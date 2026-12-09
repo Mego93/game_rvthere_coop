@@ -71,6 +71,7 @@ Status values: `todo`, `planned` (plan written), `in progress`, `done`, `needs s
 | 43b | World art pass 2: non-blocky characters with real animations for the friends, enemies and NPCs (skin, hair and beard, glasses, clothes, hat kept; fixed faces) | planned | | [design](docs/superpowers/specs/2026-11-23-world-art-pass-design.md) | Owner, by playing it |
 | 43c | World art pass 3: the race maps (five stages, Full route, airport, segment demo) dressed and de-blocked | planned | | [design](docs/superpowers/specs/2026-11-23-world-art-pass-design.md) | Owner, by playing it |
 | 43d | World art pass 4: the villa, camp and PrimeGolf upgraded (buildings, uneven ground, props) | planned | | [design](docs/superpowers/specs/2026-11-23-world-art-pass-design.md) | Owner, by playing it |
+| 40b | Mountain road climbing through bends: let curved road segments slope (and curves meet slopes) so the Ourika stage climbs about +150 to +230 m as planned instead of about 57 m | planned (owner, 2026-12-10) | | [design](docs/superpowers/specs/2026-11-18-stages-and-round3-design.md) | Owner, by playing it |
 | 44 | Final refactoring and performance: load time and frame rate on phones for every map, tidy the large modules (replaces the old step 42) | planned (last) | | [design](docs/superpowers/specs/2026-11-23-world-art-pass-design.md) | Owner |
 
 ## Owner feedback 2026-11-15
