@@ -104,6 +104,33 @@ describe('A1: the course', () => {
   });
 });
 
+describe('A1b (43a fix): the terminal under its glass roof', () => {
+  const terminal = ARRIVAL_BUILDINGS.find((b) => b.key === 'terminal')!;
+  const frontZ = terminal.center.z - terminal.size.z / 2;
+  const front = arrival.walls.filter((w) => Math.abs(w.center.z - frontZ) < 0.2 && w.halfExtents.y * 2 === terminal.size.y).sort((a, b) => a.center.x - b.center.x);
+
+  test('its walls are 4 m high, so the roof model sits on them', () => {
+    expect(terminal.size.y).toBe(4);
+    expect(front).toHaveLength(4);
+    for (const wall of front) expect(wall.center.y + wall.halfExtents.y).toBe(4);
+  });
+
+  test('its front wall leaves three exits, each at least 8 m wide and open the whole height, and each is the way out of one route', () => {
+    const exits: number[] = [];
+    for (let i = 1; i < front.length; i++) {
+      const a = front[i - 1]!.center.x + front[i - 1]!.halfExtents.x;
+      const b = front[i]!.center.x - front[i]!.halfExtents.x;
+      expect(b - a).toBeGreaterThanOrEqual(8 - 1e-9);
+      exits.push((a + b) / 2);
+    }
+    expect(exits).toHaveLength(3);
+    for (const route of ARRIVAL_ROUTES) {
+      const crossing = route.points.find((p, i) => i > 0 && route.points[i - 1]!.z > frontZ && p.z <= frontZ + 1e-9) ?? route.points.find((p) => p.z < frontZ)!;
+      expect(exits.some((x) => Math.abs(x - crossing.x) < 4.5), `${route.id} leaves by an exit`).toBe(true);
+    }
+  });
+});
+
 describe('A2: the start and the Lodgy', () => {
   test('the Lodgy is parked, unseated, inside the finish box of the rental stop', () => {
     const world = make();

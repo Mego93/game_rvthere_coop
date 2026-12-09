@@ -26,9 +26,6 @@ export function garageFit(): { scaleY: number; offsetY: number } {
 export const PODIUM_COLOUR = 0xb9b6ad;
 export const PARAPET_COLOUR = 0xc9c6bd;
 
-// The terminal is drawn in slices, one over each stretch of its front wall between two exits, so the exits stay open. A slice is a range of x, a little wider than the wall at the ends of the terminal.
-const TERMINAL_OVERHANG = 0.3;
-
 export function terminalFront(course: BuiltCourse): Box[] {
   const terminal = buildingOf('terminal');
   const frontZ = terminal.center.z - terminal.size.z / 2;
@@ -44,53 +41,27 @@ export function terminalDoors(course: BuiltCourse): [number, number][] {
   return doors;
 }
 
-export function terminalSlices(course: BuiltCourse): [number, number][] {
-  const front = terminalFront(course);
-  return front.map((w, i) => [w.center.x - w.halfExtents.x - (i === 0 ? TERMINAL_OVERHANG : 0), w.center.x + w.halfExtents.x + (i === front.length - 1 ? TERMINAL_OVERHANG : 0)]);
-}
+// The main terminal: the concourse model's wavy glass roof over the hall's walls. The model is a roof on legs: its height in its own metres, and the height below which only the legs are (they are cut away).
+export const CONCOURSE = { height: 5.55, legsTop: 2.3 };
+export const ROOF_OVERHANG = 0.8;
 
-// The terminal model is a two-storey house with a canopy and flag poles on one side. Its body (the stucco walls) is the core below, in the model's own metres; the arrival draws the core five times along the terminal, each stretched over its stretch of the box, and cuts the canopy and poles away.
-export const TERMINAL_CORE = { x0: -11.85, x1: 3.7, z0: -6.42, z1: 6.8, height: 7.31 };
-export const TERMINAL_TILES = 5;
-
-// The box the tiles cover: the collider's, a little larger so the model hides the plain walls under it and does not share their planes.
-export function terminalFit(): { center: { x: number; y: number; z: number }; size: { x: number; y: number; z: number } } {
+// Where the roof goes: its box (a little wider than the walls, stretched to fit), the lift that sets the lowest of the roof on the top of the walls, and the world height of the cut.
+export function terminalRoof(): { center: { x: number; z: number }; size: { x: number; y: number; z: number }; lift: number; clipY: number } {
   const t = buildingOf('terminal');
-  return { center: t.center, size: { x: t.size.x + 2 * TERMINAL_OVERHANG, y: t.size.y, z: t.size.z + 2 * TERMINAL_OVERHANG } };
+  const lift = t.size.y - CONCOURSE.legsTop;
+  return { center: { x: t.center.x, z: t.center.z }, size: { x: t.size.x + 2 * ROOF_OVERHANG, y: CONCOURSE.height, z: t.size.z + 2 * ROOF_OVERHANG }, lift, clipY: t.size.y };
 }
 
-export interface TerminalPiece {
-  // The x range of the tile the piece is cut from, and the range of it that is drawn (the tile less the exits).
-  tile: [number, number];
-  from: number;
-  to: number;
-  scale: { x: number; y: number; z: number };
-  // Where the model's origin goes, so the core lands on the tile.
-  position: { x: number; y: number; z: number };
+// Whether a camera at (x, y, z) is in the hall's footprint and above the roof's underside, where the roof would hide the players from it.
+export function roofBlocks(camera: { x: number; y: number; z: number }): boolean {
+  const t = buildingOf('terminal');
+  return Math.abs(camera.x - t.center.x) < t.size.x / 2 + ROOF_OVERHANG && Math.abs(camera.z - t.center.z) < t.size.z / 2 + ROOF_OVERHANG && camera.y > t.size.y - 0.3;
 }
 
-export function terminalPieces(course: BuiltCourse): TerminalPiece[] {
-  const fit = terminalFit();
-  const tileWidth = fit.size.x / TERMINAL_TILES;
-  const coreWidth = TERMINAL_CORE.x1 - TERMINAL_CORE.x0;
-  const scale = { x: tileWidth / coreWidth, y: fit.size.y / TERMINAL_CORE.height, z: fit.size.z / (TERMINAL_CORE.z1 - TERMINAL_CORE.z0) };
-  const pieces: TerminalPiece[] = [];
-  for (let i = 0; i < TERMINAL_TILES; i++) {
-    const from = fit.center.x - fit.size.x / 2 + i * tileWidth;
-    const to = from + tileWidth;
-    const position = {
-      x: (from + to) / 2 - ((TERMINAL_CORE.x0 + TERMINAL_CORE.x1) / 2) * scale.x,
-      y: 0,
-      z: fit.center.z - ((TERMINAL_CORE.z0 + TERMINAL_CORE.z1) / 2) * scale.z,
-    };
-    for (const [a, b] of terminalSlices(course)) {
-      const lo = Math.max(a, from);
-      const hi = Math.min(b, to);
-      if (hi - lo > 0.01) pieces.push({ tile: [from, to], from: lo, to: hi, scale, position });
-    }
-  }
-  return pieces;
-}
+// The light the hall is given: a pale stone floor, ceiling light strips, and (desktop only) three lamps.
+export const HALL_FLOOR_COLOUR = 0xd9d4c8;
+export const HALL_WALL_COLOUR = 0xf0efe8;
+export const HALL_LAMPS: readonly { x: number; z: number }[] = [{ x: -26, z: -7 }, { x: 0, z: -7 }, { x: 26, z: -7 }];
 
 export type CoverKind = 'planter' | 'desk' | 'taxi' | 'sedan' | 'hatch' | 'minibus';
 

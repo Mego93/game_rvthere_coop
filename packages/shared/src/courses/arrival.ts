@@ -9,7 +9,7 @@ import { makePatch, terrainHeightAt, withTerrain } from '../terrain';
 // Enemy events every ENEMY_SPACING / 6 m along each route, so about 42 m; the cap of 8 alive still holds.
 export const ARRIVAL_ENEMY_DENSITY = 6;
 
-// x east, z south, an airport district from x -110 to 110 and z 30 to -130. The terminal (x -40 to 40, z 10 to -24) holds the arrivals hall; its front wall has three exits at x -30, 0 and 30 onto the forecourt (z -24 to -62), with mounds of uneven ground either side and a stepped terrace in the middle. East of the forecourt the car park deck (x 56 to 98, z -30 to -72) stands 3.5 m up, reached by a ramp and stairs on its west side; the taxi lane runs east along z -80 under its south face; the service road goes round the back of the terminal (z 20) and down the east edge; all three end at the rental stop in the south-east corner, where the Lodgy waits.
+// x east, z south, an airport district from x -110 to 110 and z 30 to -130. The terminal (x -40 to 40, z 10 to -24, walls 4 m high under a glass roof the client draws) holds the arrivals hall; its front wall has three exits at x -30, 0 and 30 onto the forecourt (z -24 to -62), with mounds of uneven ground either side and a stepped terrace in the middle. East of the forecourt the car park deck (x 56 to 98, z -30 to -72) stands 3.5 m up, reached by a ramp and stairs on its west side; the taxi lane runs east along z -80 under its south face; the service road goes round the back of the terminal (z 20) and down the east edge; all three end at the rental stop in the south-east corner, where the Lodgy waits.
 const WEST = -110;
 const EAST = 110;
 const NORTH = 30;
@@ -19,7 +19,7 @@ const FENCE = 1.2;
 const WALL_HALF_THICKNESS = 0.15;
 const KILL_PLANE = -20;
 
-const TERMINAL = { x0: -40, x1: 40, z0: 10, z1: -24, height: 8 };
+const TERMINAL = { x0: -40, x1: 40, z0: 10, z1: -24, height: 4 };
 const EXITS: readonly (readonly [number, number])[] = [[-34, -26], [-4, 4], [26, 34]];
 
 const DECK_TOP = 3.5;

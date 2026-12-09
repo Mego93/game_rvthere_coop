@@ -2,7 +2,7 @@ import { ARRIVAL_BUILDINGS, ARRIVAL_ROUTES, getCourse, surfaceYAt, terrainHeight
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { loadManifestModel } from './modelTestHelper';
-import { BACKDROPS, DECK_TOP, FLAGS, FOUNTAIN, GARAGE_BAND, GARAGE_FLOOR, GARAGE_PARTS, RENTAL_SIGN, buildingOf, coverPieces, garageFit, landmarkAvoids, officeContainers, palmAvenue, terminalDoors, terminalFit, terminalFront, terminalPieces, terminalSlices, TERMINAL_CORE, TERMINAL_TILES } from './arrivalLayout';
+import { BACKDROPS, DECK_TOP, FLAGS, FOUNTAIN, GARAGE_BAND, GARAGE_FLOOR, GARAGE_PARTS, RENTAL_SIGN, buildingOf, coverPieces, garageFit, landmarkAvoids, officeContainers, palmAvenue, terminalDoors, terminalFront, terminalRoof, roofBlocks, CONCOURSE, ROOF_OVERHANG } from './arrivalLayout';
 import { dressMap, slopeOk } from './dressMap';
 
 const arrival = getCourse('arrival');
@@ -37,8 +37,7 @@ describe('arrival buildings', () => {
     expect(x1 - x0).toBeCloseTo(t.size.x, 0);
     expect((z0 + z1) / 2).toBeCloseTo(t.center.z, 1);
     expect(z1 - z0).toBeCloseTo(t.size.z, 0);
-    expect(terminalFit().size.x).toBeGreaterThan(t.size.x);
-    expect(terminalFit().size.y).toBe(t.size.y);
+    expect(t.size.y).toBe(4);
   });
 
   it('the rental office is a wall box the model covers exactly, and the car park the deck box', () => {
@@ -76,55 +75,59 @@ describe('arrival buildings', () => {
     expect(tops.some((y) => Math.abs(y - GARAGE_FLOOR) < 0.06)).toBe(true);
   });
 
-  it('the terminal is drawn in slices that leave each of its three exits open', () => {
+  it('the terminal has three exits, each at least 8 m wide, in a front wall of four stretches', () => {
     const doors = terminalDoors(arrival);
     expect(doors).toHaveLength(3);
-    const slices = terminalSlices(arrival);
-    expect(slices).toHaveLength(4);
-    for (const [a, b] of doors) {
-      expect(b - a).toBeGreaterThanOrEqual(8 - 1e-9);
-      for (const [from, to] of slices) expect(to <= a + 1e-9 || from >= b - 1e-9, `${from}..${to} vs door ${a}..${b}`).toBe(true);
-    }
-    // The slices are the front wall's own stretches.
-    const front = terminalFront(arrival);
-    expect(front).toHaveLength(4);
-    slices.forEach(([from, to], i) => {
-      expect(from).toBeLessThanOrEqual(front[i]!.center.x - front[i]!.halfExtents.x + 1e-9);
-      expect(to).toBeGreaterThanOrEqual(front[i]!.center.x + front[i]!.halfExtents.x - 1e-9);
-    });
+    for (const [a, b] of doors) expect(b - a).toBeGreaterThanOrEqual(8 - 1e-9);
+    expect(terminalFront(arrival)).toHaveLength(4);
   });
 
-  it('the terminal is five tiles of the model\'s body, cut to the slices: no piece reaches into an exit and together they cover every slice', () => {
-    const pieces = terminalPieces(arrival);
-    const doors = terminalDoors(arrival);
-    for (const piece of pieces) for (const [a, b] of doors) expect(piece.to <= a + 1e-9 || piece.from >= b - 1e-9).toBe(true);
-    const covered = (x: number) => pieces.some((p) => x >= p.from - 1e-9 && x <= p.to + 1e-9);
-    for (const [from, to] of terminalSlices(arrival)) for (let x = from + 0.05; x < to; x += 0.5) expect(covered(x), `${x}`).toBe(true);
-    expect(new Set(pieces.map((p) => p.tile[0])).size).toBe(TERMINAL_TILES);
-    const fit = terminalFit();
-    for (const piece of pieces) {
-      // The core lands on its tile: its left edge on the tile's, its width the tile's.
-      expect(piece.position.x + TERMINAL_CORE.x0 * piece.scale.x).toBeCloseTo(piece.tile[0], 6);
-      expect((TERMINAL_CORE.x1 - TERMINAL_CORE.x0) * piece.scale.x).toBeCloseTo(fit.size.x / TERMINAL_TILES, 6);
-      expect(piece.position.z + TERMINAL_CORE.z0 * piece.scale.z).toBeCloseTo(fit.center.z - fit.size.z / 2, 6);
-      expect(TERMINAL_CORE.height * piece.scale.y).toBeCloseTo(fit.size.y, 6);
-      // A stretch under 3 in depth keeps the facade readable.
-      expect(piece.scale.z).toBeLessThan(3);
-    }
+  it('the roof is the concourse model over the walls: a little wider, its lowest part on the wall tops and its legs cut away below them', () => {
+    const t = buildingOf('terminal');
+    const roof = terminalRoof();
+    expect(roof.size.x).toBeCloseTo(t.size.x + 2 * ROOF_OVERHANG, 9);
+    expect(roof.size.z).toBeCloseTo(t.size.z + 2 * ROOF_OVERHANG, 9);
+    expect(roof.size.y).toBe(CONCOURSE.height);
+    expect(CONCOURSE.legsTop + roof.lift).toBeCloseTo(t.size.y, 9);
+    expect(roof.clipY).toBeCloseTo(t.size.y, 9);
+    expect(roof.center.x).toBeCloseTo(t.center.x, 9);
+    expect(roof.center.z).toBeCloseTo(t.center.z, 9);
+    // The stretch stays moderate: an 80 x 34 hall from a 56 x 60 roof.
+    expect(roof.size.x / 56.08).toBeLessThan(1.6);
+    expect(roof.size.z / 60).toBeGreaterThan(0.5);
   });
 
-  it('the core numbers are those of the terminal file: the stucco walls\' box in the manifest-sized model', async () => {
-    const model = await loadManifestModel('arrival.terminal');
+  it('the concourse file is 5.55 m high and a roof on legs: nothing but legs below 2.3 m', async () => {
+    const model = await loadManifestModel('airport.concourse');
     model.updateMatrixWorld(true);
-    let walls: THREE.Mesh | null = null;
-    model.traverse((o) => { if (o.name.startsWith('Walls01')) walls = o as THREE.Mesh; });
-    const box = new THREE.Box3().setFromObject(walls!);
-    expect(box.min.x).toBeCloseTo(TERMINAL_CORE.x0, 1);
-    expect(box.max.x).toBeCloseTo(TERMINAL_CORE.x1, 1);
-    expect(box.min.z).toBeCloseTo(TERMINAL_CORE.z0, 1);
-    expect(box.max.z).toBeCloseTo(TERMINAL_CORE.z1, 1);
+    const box = new THREE.Box3().setFromObject(model);
+    expect(box.max.y).toBeCloseTo(CONCOURSE.height, 1);
     expect(box.min.y).toBeCloseTo(0, 1);
-    expect(box.max.y).toBeCloseTo(TERMINAL_CORE.height, 1);
+    const triangles = { below: 0, all: 0 };
+    const v = new THREE.Vector3();
+    model.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const position = mesh.geometry.getAttribute('position');
+      const index = mesh.geometry.getIndex()!;
+      for (let i = 0; i < index.count; i += 3) {
+        let top = -Infinity;
+        for (let k = 0; k < 3; k++) top = Math.max(top, v.fromBufferAttribute(position, index.getX(i + k)).applyMatrix4(mesh.matrixWorld).y);
+        triangles.all++;
+        if (top < CONCOURSE.legsTop) triangles.below++;
+      }
+    });
+    // The cut takes away a small part of the model: only the legs.
+    expect(triangles.below / triangles.all).toBeLessThan(0.25);
+  });
+
+  it('the roof is hidden from a camera over the hall above the wall tops, and shown from outside, from under it and from beside it', () => {
+    const t = buildingOf('terminal');
+    expect(roofBlocks({ x: 0, y: 6, z: t.center.z })).toBe(true);
+    expect(roofBlocks({ x: 0, y: t.size.y - 0.5, z: t.center.z })).toBe(false);
+    expect(roofBlocks({ x: 0, y: 2.5, z: t.center.z })).toBe(false);
+    expect(roofBlocks({ x: 0, y: 6, z: -40 })).toBe(false);
+    expect(roofBlocks({ x: 50, y: 6, z: t.center.z })).toBe(false);
   });
 
   it('the rental office is a stack of containers that stays inside its box, two high', () => {

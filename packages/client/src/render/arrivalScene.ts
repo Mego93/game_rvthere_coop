@@ -1,6 +1,6 @@
 import type { Box, BuiltCourse } from '@lodgy/shared';
 import * as THREE from 'three';
-import { DECK_TOP, BACKDROPS, BACKDROP_SINK, FLAGS, FOUNTAIN, GARAGE_BAND, GARAGE_PARTS, PARAPET_COLOUR, PODIUM_COLOUR, RENTAL_SIGN, buildingOf, coverPieces, garageFit, landmarkAvoids, officeContainers, palmAvenue, terminalPieces, type CoverKind } from './arrivalLayout';
+import { DECK_TOP, BACKDROPS, BACKDROP_SINK, FLAGS, FOUNTAIN, GARAGE_BAND, GARAGE_PARTS, PARAPET_COLOUR, PODIUM_COLOUR, RENTAL_SIGN, buildingOf, coverPieces, garageFit, landmarkAvoids, officeContainers, palmAvenue, terminalRoof, roofBlocks, HALL_FLOOR_COLOUR, HALL_LAMPS, HALL_WALL_COLOUR, type CoverKind } from './arrivalLayout';
 import { PROP_BUDGET, dressMap, groundYAt } from './dressMap';
 import { mergeBoxes, toGeometry } from './groundMerge';
 import type { SceneOptions } from './groundTextures';
@@ -11,8 +11,8 @@ import { textSignTexture } from './signTexture';
 
 export interface ArrivalScene {
   group: THREE.Group;
-  // Each frame: hides the dressing beyond the draw distance of the camera.
-  update(camera: { x: number; z: number }): void;
+  // Each frame: hides the dressing beyond the draw distance of the camera, and the hall's roof while the camera is over the hall inside it.
+  update(camera: { x: number; y?: number; z: number }): void;
   props: PropLayer | null;
 }
 
@@ -20,7 +20,7 @@ export const ARRIVAL_SEED = 4301;
 
 const solid = (colour: number, roughness = 0.9) => new THREE.MeshStandardMaterial({ color: colour, roughness, metalness: 0 });
 
-const HALL_WALL = 0xdadfe3;
+const GLASS = 0x7ea0b8;
 const FENCE = 0x4f5a63;
 const SIGN_RED = '#b8322a';
 
@@ -81,22 +81,78 @@ export function createArrivalScene(course: BuiltCourse, options: SceneOptions = 
   const isOffice = (box: Box) => box.center.x === office.center.x && box.center.z === office.center.z;
   const plain = course.walls.filter((box) => !covered.has(box) && !isOffice(box));
   const onDeck = (box: Box) => box.center.y - box.halfExtents.y > 1;
-  const hall = wallMesh(plain.filter((box) => box.halfExtents.y > 1), HALL_WALL);
+  const hall = wallMesh(plain.filter((box) => box.halfExtents.y > 1), HALL_WALL_COLOUR);
+  if (hall) (hall.material as THREE.MeshStandardMaterial).emissive.set(0x2c2c2c);
   const parapets = wallMesh(plain.filter((box) => box.halfExtents.y <= 1 && onDeck(box)), PARAPET_COLOUR);
   const fences = wallMesh(plain.filter((box) => box.halfExtents.y <= 1 && !onDeck(box)), FENCE);
   for (const mesh of [hall, parapets, fences]) if (mesh) group.add(mesh);
 
-  // The terminal: five tiles of the model's body along it, each cut to the stretches of the front wall between the exits (clipping planes; they need the renderer's local clipping on), so the three exits stay open.
-  if (hasModel('arrival.terminal')) {
-    for (const piece of terminalPieces(course)) {
-      const model = instantiate('arrival.terminal');
-      if (!model) break;
-      const root = new THREE.Group();
-      root.add(model);
-      root.scale.set(piece.scale.x, piece.scale.y, piece.scale.z);
-      root.position.set(piece.position.x, piece.position.y, piece.position.z);
-      shadowed(root);
-      group.add(clippedTo(root, [new THREE.Plane(new THREE.Vector3(1, 0, 0), -piece.from), new THREE.Plane(new THREE.Vector3(-1, 0, 0), piece.to)]));
+  // The main terminal: the concourse model's glass roof over the hall's walls, its legs cut away.
+  const fit = terminalRoof();
+  const roofParts: THREE.Object3D[] = [];
+  const roof = hasModel('airport.concourse') ? modelAt('airport.concourse', fit.center.x, fit.lift, fit.center.z, fit.size) : null;
+  if (roof) {
+    group.add(clippedTo(roof, [new THREE.Plane(new THREE.Vector3(0, 1, 0), -fit.clipY)]));
+    // Seen from the forecourt only its underside and rim show, and they are black in the shade: a soft glow keeps the metal readable.
+    roof.traverse((object) => {
+      const mesh = object as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) (material as THREE.MeshStandardMaterial).emissive?.set(0x3a4654);
+    });
+    roofParts.push(roof);
+  }
+  // Dark glass on the outside of the hall's walls, below the roof and clear of the exits.
+  const terminal = buildingOf('terminal');
+  const glass: Box[] = [];
+  for (const wall of plain.filter((box) => box.halfExtents.y > 1)) {
+    const alongX = wall.halfExtents.x >= wall.halfExtents.z;
+    const length = alongX ? wall.halfExtents.x : wall.halfExtents.z;
+    if (length < 1.5) continue;
+    const out = Math.sign(alongX ? wall.center.z - terminal.center.z : wall.center.x - terminal.center.x);
+    if (out === 0) continue;
+    const half = alongX ? wall.halfExtents.z : wall.halfExtents.x;
+    const at = (alongX ? wall.center.z : wall.center.x) + out * (half + 0.03);
+    const y0 = 0.9;
+    const y1 = terminal.size.y - 0.6;
+    glass.push({
+      center: { x: alongX ? wall.center.x : at, y: (y0 + y1) / 2, z: alongX ? at : wall.center.z },
+      halfExtents: { x: alongX ? length - 0.5 : 0.03, y: (y1 - y0) / 2, z: alongX ? 0.03 : length - 0.5 },
+      rot: { x: 0, y: 0, z: 0, w: 1 },
+    });
+  }
+  const glazing = wallMesh(glass, GLASS);
+  if (glazing) {
+    (glazing.material as THREE.MeshStandardMaterial).roughness = 0.25;
+    (glazing.material as THREE.MeshStandardMaterial).emissive.set(0x24394a);
+    glazing.name = 'hall-glazing';
+    group.add(glazing);
+  }
+  // The hall inside: a pale floor and light strips under the roof, and three lamps on a desktop.
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(terminal.size.x - 0.4, 0.04, terminal.size.z - 0.4), solid(HALL_FLOOR_COLOUR, 0.6));
+  floor.position.set(terminal.center.x, 0.02, terminal.center.z);
+  floor.receiveShadow = true;
+  floor.name = 'hall-floor';
+  group.add(floor);
+  // The model's roof does not cover the corners of the hall, so a flat ceiling under it makes the inside an interior.
+  const ceiling = new THREE.Mesh(new THREE.BoxGeometry(terminal.size.x - 0.3, 0.1, terminal.size.z - 0.3), solid(HALL_WALL_COLOUR, 0.8));
+  (ceiling.material as THREE.MeshStandardMaterial).emissive.set(0x2c2c2c);
+  ceiling.position.set(terminal.center.x, terminal.size.y - 0.1, terminal.center.z);
+  ceiling.name = 'hall-ceiling';
+  group.add(ceiling);
+  roofParts.push(ceiling);
+  const strips: Box[] = [-6, -16].flatMap((z) => [-26, 0, 26].map((x) => ({ center: { x, y: terminal.size.y - 0.17, z }, halfExtents: { x: 9, y: 0.04, z: 0.3 }, rot: { x: 0, y: 0, z: 0, w: 1 } })));
+  const lit = mergeBoxes(strips, undefined, true);
+  if (lit) {
+    const lights = new THREE.Mesh(toGeometry(lit), new THREE.MeshBasicMaterial({ color: 0xfff4d6, toneMapped: false }));
+    lights.name = 'hall-lights';
+    group.add(lights);
+  }
+  if (!phone) {
+    for (const lamp of HALL_LAMPS) {
+      const light = new THREE.PointLight(0xfff0d8, 35, 46, 1.4);
+      light.position.set(lamp.x, terminal.size.y - 0.6, lamp.z);
+      light.name = 'hall-lamp';
+      group.add(light);
     }
   }
 
@@ -172,5 +228,13 @@ export function createArrivalScene(course: BuiltCourse, options: SceneOptions = 
   const budget = phone ? PROP_BUDGET.phone : PROP_BUDGET.desktop;
   const placements = dressMap(course, 'airport', ARRIVAL_SEED, { phone, avoid: landmarkAvoids(course) });
   const props = createPropLayer(group, placements, MODEL_MANIFEST, { drawDistance: budget.drawDistance, shadows });
-  return { group, props, update: (camera) => props.update(camera) };
+  return {
+    group,
+    props,
+    update: (camera) => {
+      props.update(camera);
+      const shown = camera.y === undefined || !roofBlocks({ x: camera.x, y: camera.y, z: camera.z });
+      for (const part of roofParts) part.visible = shown;
+    },
+  };
 }
