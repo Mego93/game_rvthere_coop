@@ -102,6 +102,20 @@ describe('Sketchfab credits (step 33)', () => {
     }
   });
 
+  it('step 43a: the simplified luggage trolley, suitcase and traffic cone say so in all three credit files', () => {
+    const files = { 'luggage-trolley.glb': '30%', 'suitcase-rolling.glb': '40%', 'traffic-cone.glb': '85%' } as const;
+    for (const path of ['../../../../CREDITS.md', '../../public/CREDITS.md']) {
+      const lines = read(path).split('\n');
+      for (const [file, share] of Object.entries(files)) expect(lines.find((line) => line.includes(`\`${file}\``)), `${path} ${file}`).toContain(`simplified to ${share} of triangles`);
+    }
+    const licence = read('../../public/models/sketchfab/License.txt');
+    for (const [file, share] of Object.entries(files)) {
+      const at = licence.indexOf(`File: ${file}`);
+      expect(at, file).toBeGreaterThan(-1);
+      expect(licence.slice(at, licence.indexOf('\n\n', at)), file).toContain(`simplified to ${share} of triangles`);
+    }
+  });
+
   it('step 41c: the buggy, the tent, the camel, the table and the cushion are credited with author, source and licence', () => {
     const models = {
       'dune-buggy.glb': ['XP_Frost', 'c9838cac69904010923d5024168b0893'],
@@ -126,6 +140,25 @@ describe('Sketchfab credits (step 33)', () => {
       expect(licence, file).toContain(`File: ${file}`);
       expect(licence, file).toContain(` by ${author}`);
     }
+  });
+
+  it('step 43a: the airport models are credited with author, source and licence, and no title names a car maker, a brand or a game', () => {
+    const models = { 'taxi.glb': ['TSB3DMODELS'], 'minibus.glb': ['aeroux'], 'luggage-trolley.glb': ['iDamian'], 'building-garage.glb': ['tikoavp'], 'person-suit.glb': ['jetsu'] } as const;
+    for (const path of ['../../../../CREDITS.md', '../../public/CREDITS.md', '../../public/models/sketchfab/License.txt']) {
+      const text = read(path);
+      for (const word of ['Carbon Motors', 'CARBON MOTORS', 'Cities Skylines', 'Toyota', 'Fallout']) expect(text, `${path} ${word}`).not.toContain(word);
+    }
+    for (const path of ['../../../../CREDITS.md', '../../public/CREDITS.md']) {
+      const lines = read(path).split('\n');
+      for (const [file, [author]] of Object.entries(models)) {
+        const line = lines.find((entry) => entry.includes(`\`${file}\``));
+        expect(line, `${path} ${file}`).toContain(`by ${author} (https://sketchfab.com/${author})`);
+        expect(line, `${path} ${file}`).toContain('Modified:');
+      }
+      expect(lines.find((entry) => entry.includes('`taxi.glb`'))).toContain('"E7 Taxi (modified)"');
+    }
+    expect(files).not.toContain('person-woman.glb');
+    expect(files).not.toContain('person-girl.glb');
   });
 
   it('every Sketchfab model is in the folder License.txt, and the served credits list the two new skies', () => {

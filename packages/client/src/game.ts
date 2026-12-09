@@ -69,6 +69,7 @@ import { createAgafayScene } from './render/agafayScene';
 import { createCampScene, type CampScene } from './render/campScene';
 import { createVillaScene, type VillaScene } from './render/villaScene';
 import { createArrivalScene } from './render/arrivalScene';
+import { PODIUM_COLOUR } from './render/arrivalLayout';
 import { createGolfScene, type GolfScene } from './render/golfScene';
 import { BALL_FOLLOW_AHEAD, ballFollowPose, golfAimPose, blendFollow, headingFrom, type Heading } from './render/golfCamera';
 import { createGolfHud, type GolfHud } from './ui/golf/golfHud';
@@ -218,7 +219,7 @@ export function createGame(
   const isCamp = course.id === 'camp';
   const isRace = course.id === 'agafay';
   const sceneCourse = isGolf ? { ...course, ground: [], walls: [] } : isArrival || isCamp ? { ...course, walls: [] } : course;
-  const scene = createScene(sceneCourse, { lite: view.touchUi !== null, flat: view.softwareGl === true, tint });
+  const scene = createScene(sceneCourse, { lite: view.touchUi !== null, flat: view.softwareGl === true, tint, ...(isArrival ? { kerb: PODIUM_COLOUR } : {}) });
   const decor = createDecorRenderer(decorFor(course.id), course.route, { touch: view.touchUi !== null, softwareGl: view.softwareGl === true });
   scene.add(decor.group);
   const decorLimits = view.softwareGl === true ? SOFTWARE_DECOR : view.touchUi !== null ? TOUCH_DECOR : DESKTOP_DECOR;
@@ -381,7 +382,10 @@ export function createGame(
     : null;
   // The camp is walked like the villa (its clock and goals, no race gauges); the buggy race has its own timer.
   storyHud?.setVenue(course.id === 'villa' || isCamp ? 'villa' : isArrival ? 'foot' : isRace ? 'race' : 'outing');
-  if (story && isArrival) scene.add(createArrivalScene(course, { lite: view.touchUi !== null, flat: view.softwareGl === true }).group);
+  // The terminal's exits and the car park's cut are clipping planes on the models.
+  if (story && isArrival) renderer.localClippingEnabled = true;
+  const arrivalScene = story && isArrival ? createArrivalScene(course, { lite: view.touchUi !== null, flat: view.softwareGl === true }) : null;
+  if (arrivalScene) scene.add(arrivalScene.group);
   // The buggy race: arches at the start and the finish, and the big timer; the desert camp: the tent, the table and the camels.
   if (story && isRace) scene.add(createAgafayScene(course).group);
   const raceHud: RaceHud | null = story && isRace ? createRaceHud(document, { touch: view.touchUi !== null }) : null;
@@ -829,6 +833,7 @@ export function createGame(
     else audio.setLoop('winch', false);
     audio.setLoop('rain', rainOn(weatherTracker.weather()), { volume: 0.3 });
     decor.update(camera.position, now / 1000);
+    arrivalScene?.update(camera.position);
     const shownLook = conditions.setLook(lookFor(weatherTracker.weather()), weatherTracker.blend(now / 1000));
     renderer.toneMappingExposure = shownLook.exposure;
     const newSky = weatherTracker.takeSky(now / 1000);
@@ -972,6 +977,8 @@ export function createGame(
       conditions.dispose();
       decor.dispose();
       corridorTerrain?.dispose();
+      arrivalScene?.props?.dispose();
+      if (arrivalScene) renderer.localClippingEnabled = false;
       disposeScene(scene);
     },
   };

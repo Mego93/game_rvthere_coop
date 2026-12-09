@@ -84,3 +84,32 @@ test('the walls beside obstacles on a corridor course are not drawn', () => {
   const airport = getCourse('airport');
   expect(visibleWalls(airport)).toEqual(airport.walls);
 });
+
+const KERB = 0xb9b6ad;
+const groundMeshes = (scene: THREE.Scene) => scene.children.filter((o): o is THREE.Mesh => (o as THREE.Mesh).isMesh && (o as THREE.Mesh).geometry.getAttribute('normal') !== undefined && !o.name);
+const normalsOf = (mesh: THREE.Mesh) => mesh.geometry.getAttribute('normal');
+
+test('the sides of the ground boxes take the kerb colour when the course asks for one, and the tops keep their surface', () => {
+  const arrival = getCourse('arrival');
+  const scene = createScene({ ...arrival, walls: [] }, { flat: true, kerb: KERB });
+  const kerbs = groundMeshes(scene).filter((m) => (m.material as THREE.MeshStandardMaterial).color?.getHex() === KERB);
+  expect(kerbs).toHaveLength(1);
+  const sideNormals = normalsOf(kerbs[0]!);
+  for (let i = 0; i < sideNormals.count; i++) expect(Math.abs(sideNormals.getY(i))).toBeLessThan(0.99);
+  // The ground boxes are all road: the first mesh is their tops, the second the kerb.
+  const tops = normalsOf(scene.children[0] as THREE.Mesh);
+  for (let i = 0; i < tops.count; i++) expect(tops.getY(i)).toBeGreaterThan(0.5);
+  expect(scene.children[1]).toBe(kerbs[0]);
+  expect(tops.count * 4).toBe(sideNormals.count);
+});
+
+test('without a kerb colour the ground is drawn as before: no mesh in the kerb colour, the sides on the surface mesh', () => {
+  const scene = createScene(getCourse('segment-demo'), { flat: true });
+  expect(groundMeshes(scene).filter((m) => (m.material as THREE.MeshStandardMaterial).color?.getHex() === KERB)).toHaveLength(0);
+  const sideways = groundMeshes(scene).some((m) => {
+    const n = normalsOf(m);
+    for (let i = 0; i < n.count; i++) if (Math.abs(n.getY(i)) < 0.5) return true;
+    return false;
+  });
+  expect(sideways).toBe(true);
+});

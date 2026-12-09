@@ -1,6 +1,7 @@
 import { ANCHOR_HEIGHT, ROAD_WIDTH, ROCK_HALF, SHOP_COUNTER_HALF, STOP_POST_HEIGHT, type Box, type BuiltCourse, type ServiceStop, type Surface } from '@lodgy/shared';
 import * as THREE from 'three';
 import { fitted, hasModel, instantiate, shadowed, type FitSize } from './models';
+import { createGroundPatchMeshes } from './groundPatchMesh';
 import { groupBySurface, mergeBoxes, toGeometry } from './groundMerge';
 import { groundTexture, SURFACE_TEXTURE, tinted, type SceneOptions } from './groundTextures';
 import { createSouleymanMeshes, souleymanPlacements } from './souleyman';
@@ -36,7 +37,7 @@ const ghost = (colour: number) =>
   new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.25, depthWrite: false });
 
 // A surface with its texture, or its flat colour when the texture did not load.
-function groundMaterial(surface: Surface, { lite = false, flat = false, tint }: SceneOptions): THREE.MeshStandardMaterial {
+export function groundMaterial(surface: Surface, { lite = false, flat = false, tint }: SceneOptions): THREE.MeshStandardMaterial {
   const set = SURFACE_TEXTURE[surface];
   const map = flat ? null : groundTexture(set, 'diffuse');
   // Mud lies 1 cm above the road: the offset keeps it from z-fighting with the road far away.
@@ -48,8 +49,8 @@ function groundMaterial(surface: Surface, { lite = false, flat = false, tint }: 
   return new THREE.MeshStandardMaterial({ color: surface === 'mud' ? MUD_TINT : tinted(0xffffff, land), map, normalMap: lite ? null : groundTexture(set, 'normal'), roughness: 1, metalness: 0, ...offset });
 }
 
-function mergedMesh(boxes: readonly Box[], material: THREE.Material, bottom: boolean): THREE.Mesh | null {
-  const merged = mergeBoxes(boxes, undefined, bottom);
+function mergedMesh(boxes: readonly Box[], material: THREE.Material, bottom: boolean, part: 'all' | 'top' | 'sides' = 'all'): THREE.Mesh | null {
+  const merged = mergeBoxes(boxes, undefined, bottom, part);
   if (!merged) return null;
   const mesh = new THREE.Mesh(toGeometry(merged), material);
   mesh.receiveShadow = true;
@@ -109,9 +110,14 @@ export function createScene(course: BuiltCourse, options: SceneOptions = {}): TH
   const rails = new Set<unknown>(bridges.rails);
   const groups = groupBySurface(deck.size > 0 ? course.ground.filter((box) => !deck.has(box)) : course.ground);
   for (const surface of Object.keys(groups) as Surface[]) {
-    const mesh = mergedMesh(groups[surface]!, groundMaterial(surface, options), false);
+    const mesh = mergedMesh(groups[surface]!, groundMaterial(surface, options), false, options.kerb === undefined ? 'all' : 'top');
     if (mesh) scene.add(mesh);
   }
+  if (options.kerb !== undefined) {
+    const kerb = mergedMesh(Object.values(groups).flat(), solid(options.kerb), false, 'sides');
+    if (kerb) scene.add(kerb);
+  }
+  for (const mesh of createGroundPatchMeshes(course, (surface) => groundMaterial(surface, options))) scene.add(mesh);
   const walls = mergedMesh(rails.size > 0 ? drawn.filter((box) => !rails.has(box)) : drawn, solid(0xc98a5a), true);
   if (walls) scene.add(walls);
   if (deck.size > 0 || rails.size > 0) scene.add(createBridgeMeshes(bridges));

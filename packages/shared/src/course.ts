@@ -1,5 +1,6 @@
 import type { Surface } from './constants';
 import type { Pose, Quat, Vec3 } from './math';
+import type { EnemyEvent } from './enemies';
 import type { SpotKind } from './story/days';
 
 export interface Box {
@@ -13,6 +14,18 @@ export interface Box {
 }
 
 export interface GroundBox extends Box {
+  surface: Surface;
+}
+
+// A walkable heightfield. Heights are row-major vertices, (rows + 1) x (cols + 1) values at index `zi * (cols + 1) + xi`, over the square from (x0, z0) to (x0 + cols * cell, z0 + rows * cell). Patches never overlap.
+export interface GroundPatch {
+  id: string;
+  x0: number;
+  z0: number;
+  cell: number;
+  cols: number;
+  rows: number;
+  heights: number[];
   surface: Surface;
 }
 
@@ -55,6 +68,8 @@ export interface BuiltCourse {
   // The name the lobby shows, for a course with no def.
   label?: string;
   ground: GroundBox[];
+  // Uneven walkable ground, validated by withTerrain (terrain.ts).
+  terrain?: GroundPatch[];
   walls: Box[];
   props: Placed[];
   pickups: Placed[];
@@ -76,6 +91,8 @@ export interface BuiltCourse {
   // Enemy plan inputs carried from the course def: the event multiplier, and the last share of the route with double events.
   enemyDensity?: number;
   enemyCityShare?: number;
+  // Fixed enemy events, sorted by `along` (m of `route`), each with its spawn point `at`; they replace the plan drawn from the route.
+  enemySpawns?: EnemyEvent[];
   // Along-route spans (m) with no ambient animals, sorted and disjoint; only on courses that opt in.
   ambient?: { blocked: { from: number; to: number }[] };
   // Present on courses that opt in to the solid land beside the road: the along-route spans (m) of the obstacles that get a berm, sorted and disjoint, and the index in `walls` where the obstacle walls and caps start (they are not drawn).
