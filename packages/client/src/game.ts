@@ -69,6 +69,7 @@ import { createAgafayScene } from './render/agafayScene';
 import { createCampScene, type CampScene } from './render/campScene';
 import { createVillaScene, type VillaScene } from './render/villaScene';
 import { createArrivalScene } from './render/arrivalScene';
+import { PODIUM_COLOUR } from './render/arrivalLayout';
 import { createGolfScene, type GolfScene } from './render/golfScene';
 import { BALL_FOLLOW_AHEAD, ballFollowPose, golfAimPose, blendFollow, headingFrom, type Heading } from './render/golfCamera';
 import { createGolfHud, type GolfHud } from './ui/golf/golfHud';
@@ -218,7 +219,7 @@ export function createGame(
   const isCamp = course.id === 'camp';
   const isRace = course.id === 'agafay';
   const sceneCourse = isGolf ? { ...course, ground: [], walls: [] } : isArrival || isCamp ? { ...course, walls: [] } : course;
-  const scene = createScene(sceneCourse, { lite: view.touchUi !== null, flat: view.softwareGl === true, tint });
+  const scene = createScene(sceneCourse, { lite: view.touchUi !== null, flat: view.softwareGl === true, tint, ...(isArrival ? { kerb: PODIUM_COLOUR } : {}) });
   const decor = createDecorRenderer(decorFor(course.id), course.route, { touch: view.touchUi !== null, softwareGl: view.softwareGl === true });
   scene.add(decor.group);
   const decorLimits = view.softwareGl === true ? SOFTWARE_DECOR : view.touchUi !== null ? TOUCH_DECOR : DESKTOP_DECOR;
@@ -977,6 +978,7 @@ export function createGame(
       decor.dispose();
       corridorTerrain?.dispose();
       arrivalScene?.props?.dispose();
+      if (arrivalScene) renderer.localClippingEnabled = false;
       disposeScene(scene);
     },
   };

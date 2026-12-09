@@ -3,7 +3,7 @@ import type { ModelKey } from './modelManifest';
 export type PropTheme = 'airport' | 'city' | 'souk' | 'desert' | 'forest' | 'mountain' | 'villa' | 'golf';
 export type PropRole = 'clutter' | 'roadside' | 'wall' | 'crowd' | 'landmark' | 'building';
 
-// The small luggage and cone models are finer than they need to be, so they are weighted low: the dressing is mostly bins, barriers, benches and palms.
+// A model over 3,000 triangles is not flagged for phones. The small luggage and cone models are finer than they need to be, so they are weighted low: the dressing is mostly bins, barriers, benches and palms.
 // size: the longest side on the ground in metres, which the dressing keeps clear. weight: how often dressMap picks it within its role; 0 means it is placed by hand only. phone: also drawn on phones.
 export interface PropEntry {
   key: ModelKey;
@@ -50,10 +50,9 @@ const AIRPORT: PropEntry[] = [
   entry('airport.signWc', 'wall', 2, 1),
   entry('airport.personSuit', 'crowd', 0.6, 1, false),
   entry('airport.fountain', 'landmark', 5, 0),
-  entry('arrival.terminal', 'building', 80, 0),
-  entry('airport.garage', 'building', 42, 0),
+  entry('airport.garage', 'building', 42, 0, false),
   entry('airport.rentalOffice', 'building', 6, 0),
-  entry('airport.concourse', 'building', 60, 0),
+  entry('airport.concourse', 'building', 60, 0, false),
   entry('airport.shop', 'building', 24, 0),
 ];
 

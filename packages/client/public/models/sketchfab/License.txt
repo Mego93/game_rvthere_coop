@@ -326,7 +326,7 @@ Gold Hotel Luggage Trolley (modified) by iDamian
 https://sketchfab.com/3d-models/d89f1bba5e62451d9d11eaf599a6542b
 Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
 File: luggage-trolley.glb
-Modified: textures resized, normal/ORM maps dropped, welded and quantised; no other change; the original title named a brand and a game, so the credit gives a modified title.
+Modified: textures resized, normal/ORM maps dropped, welded and quantised; simplified to 30% of triangles; the original title named a brand and a game, so the credit gives a modified title.
 
 Suitcase by arlinetjandra
 https://sketchfab.com/3d-models/f191029a9ea5487daa65761e65be3b88
@@ -362,7 +362,7 @@ Traffic cone (Game ready) by PT34
 https://sketchfab.com/3d-models/8cdac192abd044988c314eeb6377a3a0
 Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
 File: traffic-cone.glb
-Modified: textures resized, normal/ORM maps dropped, welded and quantised; no other change.
+Modified: textures resized, normal/ORM maps dropped, welded and quantised; simplified to 85% of triangles.
 
 Fence Barricade 03 by rocz3d
 https://sketchfab.com/3d-models/2a09091d4e7b4539abe03f6a50762409

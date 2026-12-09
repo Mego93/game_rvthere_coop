@@ -4,6 +4,7 @@ import { PLAYER_HEIGHT } from '@lodgy/shared';
 import { describe, expect, it } from 'vitest';
 import { fitToTarget } from './models';
 import { MODEL_KEYS, MODEL_MANIFEST } from './modelManifest';
+import { PROP_THEMES } from './propLibrary';
 
 const PUBLIC = join(import.meta.dirname, '../../public');
 
@@ -153,6 +154,11 @@ describe('model triangle budgets', () => {
       const limit = STORY_LIMITS[key] ?? (pack === 'real' ? 20_000 : pack === 'sketchfab' ? 6500 : key.includes('palm') ? 1000 : 2500);
       expect(triangles(MODEL_MANIFEST[key].file), key).toBeLessThanOrEqual(limit);
     }
+  });
+
+  it('43a: the luggage trolley, the rolling suitcase and the traffic cone are at most 1500 triangles, and no model flagged for phones has more than 3000', () => {
+    for (const key of ['airport.luggageTrolley', 'airport.suitcaseRolling', 'airport.trafficCone'] as const) expect(triangles(MODEL_MANIFEST[key].file), key).toBeLessThanOrEqual(1500);
+    for (const entry of PROP_THEMES.airport.filter((e) => e.phone)) expect(triangles(MODEL_MANIFEST[entry.key].file), entry.key).toBeLessThanOrEqual(3000);
   });
 
   it('the real vehicle files are plain glTF: under 1.5 MB, no compression, no extensions a stock loader lacks', () => {

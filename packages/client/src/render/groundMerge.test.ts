@@ -23,6 +23,22 @@ describe('mergeBoxes', () => {
     expect(merged.indices.length / 3).toBe(12);
   });
 
+  test('a box can be split into its up-facing top and its sides', () => {
+    const boxes = [box(0, 0, 0, 2, 0.5, 3), box(9, 1, 0, 1, 1, 1)];
+    const top = mergeBoxes(boxes, TEXTURE_METRES_PER_REPEAT, false, 'top')!;
+    const sides = mergeBoxes(boxes, TEXTURE_METRES_PER_REPEAT, false, 'sides')!;
+    expect(top.positions.length / 3).toBe(8);
+    expect(sides.positions.length / 3).toBe(32);
+    for (let i = 1; i < top.normals.length; i += 3) expect(top.normals[i]).toBeGreaterThan(0.99);
+    for (let i = 1; i < sides.normals.length; i += 3) expect(Math.abs(sides.normals[i]!)).toBeLessThan(0.01);
+  });
+
+  test('a tilted ramp keeps its sloping face in the top part', () => {
+    const angle = Math.atan2(3.5, 16);
+    const ramp = box(0, 0, 0, 8, 0.5, 3, { x: 0, y: 0, z: Math.sin(angle / 2), w: Math.cos(angle / 2) });
+    expect(mergeBoxes([ramp], TEXTURE_METRES_PER_REPEAT, false, 'top')!.positions.length / 3).toBe(4);
+  });
+
   test('no boxes give no geometry', () => {
     expect(mergeBoxes([])).toBeNull();
   });

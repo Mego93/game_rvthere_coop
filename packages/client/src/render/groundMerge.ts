@@ -20,9 +20,10 @@ const AXES = ['x', 'y', 'z'] as const;
 
 // One world-space geometry for many boxes. Uvs are planar in world metres (top faces by x,z; sides by whichever
 // axis the face looks along) so neighbouring boxes of one surface share a continuous texture.
-export function mergeBoxes(boxes: readonly Box[], metresPerRepeat = TEXTURE_METRES_PER_REPEAT, bottom = false): MergedBoxes | null {
+// `part` keeps only the faces that look up ('top'), only the others ('sides'), or all of them.
+export function mergeBoxes(boxes: readonly Box[], metresPerRepeat = TEXTURE_METRES_PER_REPEAT, bottom = false, part: 'all' | 'top' | 'sides' = 'all'): MergedBoxes | null {
   if (boxes.length === 0) return null;
-  const faces = bottom ? 6 : 5;
+  const faces = part === 'top' ? 1 : part === 'sides' ? 4 : bottom ? 6 : 5;
   const positions = new Float32Array(boxes.length * faces * 12);
   const normals = new Float32Array(boxes.length * faces * 12);
   const uvs = new Float32Array(boxes.length * faces * 8);
@@ -41,6 +42,7 @@ export function mergeBoxes(boxes: readonly Box[], metresPerRepeat = TEXTURE_METR
         const c = (axis + 2) % 3;
         normal.set(0, 0, 0).setComponent(axis, sign).applyQuaternion(quat);
         const around = Math.abs(normal.y) >= Math.abs(normal.x) && Math.abs(normal.y) >= Math.abs(normal.z) ? 'top' : Math.abs(normal.x) >= Math.abs(normal.z) ? 'x' : 'z';
+        if (part === 'top' ? !(around === 'top' && normal.y > 0) : part === 'sides' && around === 'top') continue;
         // Counter-clockwise seen from outside: b x c points along +axis.
         const corners = sign === 1 ? [[-1, -1], [1, -1], [1, 1], [-1, 1]] : [[-1, -1], [-1, 1], [1, 1], [1, -1]];
         const first = vertex;

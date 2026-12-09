@@ -49,8 +49,8 @@ export function groundMaterial(surface: Surface, { lite = false, flat = false, t
   return new THREE.MeshStandardMaterial({ color: surface === 'mud' ? MUD_TINT : tinted(0xffffff, land), map, normalMap: lite ? null : groundTexture(set, 'normal'), roughness: 1, metalness: 0, ...offset });
 }
 
-function mergedMesh(boxes: readonly Box[], material: THREE.Material, bottom: boolean): THREE.Mesh | null {
-  const merged = mergeBoxes(boxes, undefined, bottom);
+function mergedMesh(boxes: readonly Box[], material: THREE.Material, bottom: boolean, part: 'all' | 'top' | 'sides' = 'all'): THREE.Mesh | null {
+  const merged = mergeBoxes(boxes, undefined, bottom, part);
   if (!merged) return null;
   const mesh = new THREE.Mesh(toGeometry(merged), material);
   mesh.receiveShadow = true;
@@ -110,8 +110,12 @@ export function createScene(course: BuiltCourse, options: SceneOptions = {}): TH
   const rails = new Set<unknown>(bridges.rails);
   const groups = groupBySurface(deck.size > 0 ? course.ground.filter((box) => !deck.has(box)) : course.ground);
   for (const surface of Object.keys(groups) as Surface[]) {
-    const mesh = mergedMesh(groups[surface]!, groundMaterial(surface, options), false);
+    const mesh = mergedMesh(groups[surface]!, groundMaterial(surface, options), false, options.kerb === undefined ? 'all' : 'top');
     if (mesh) scene.add(mesh);
+  }
+  if (options.kerb !== undefined) {
+    const kerb = mergedMesh(Object.values(groups).flat(), solid(options.kerb), false, 'sides');
+    if (kerb) scene.add(kerb);
   }
   for (const mesh of createGroundPatchMeshes(course, (surface) => groundMaterial(surface, options))) scene.add(mesh);
   const walls = mergedMesh(rails.size > 0 ? drawn.filter((box) => !rails.has(box)) : drawn, solid(0xc98a5a), true);

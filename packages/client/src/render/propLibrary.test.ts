@@ -31,14 +31,16 @@ describe('prop library', () => {
     for (const key of ['airport.arrivalsBoard', 'airport.signGate']) expect(roleOf(key), key).toBe('wall');
     expect(roleOf('airport.personSuit')).toBe('crowd');
     expect(roleOf('airport.fountain')).toBe('landmark');
-    for (const key of ['arrival.terminal', 'airport.garage', 'airport.rentalOffice']) expect(roleOf(key), key).toBe('building');
+    for (const key of ['airport.concourse', 'airport.garage', 'airport.rentalOffice']) expect(roleOf(key), key).toBe('building');
   });
 
   it('L2: the vehicles and buildings are placed by hand, so their weight is 0; the dressed roles each have a weighted prop for phones', () => {
     for (const entry of airport.filter((e) => e.role === 'building' || e.role === 'landmark' || /taxi|minibus|carSedan|carHatch/.test(e.key))) expect(entry.weight, entry.key).toBe(0);
-    for (const role of ['clutter', 'roadside', 'wall', 'crowd'] as const) {
+    // The only crowd model has 3,620 triangles, so phones have no crowd.
+    for (const role of ['clutter', 'roadside', 'wall'] as const) {
       expect(airport.filter((e) => e.role === role && e.weight > 0 && e.phone).length, role).toBeGreaterThan(0);
     }
+    expect(airport.filter((e) => e.role === 'crowd' && e.phone)).toEqual([]);
   });
 
   it('every airport model is credited, in both credit files and in the folder licence', () => {

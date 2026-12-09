@@ -78,9 +78,10 @@ describe('dressMap (R1)', () => {
     }
   });
 
-  it('the phone set is thinned down to the cap by a seed, not by a role: every dressed role is still there', () => {
+  it('the phone set is thinned down to the cap by a seed, not by a role: every role the phone has is still there, and the crowd (3,620 triangles) is not', () => {
     const small = dressMap(arrival, 'airport', 1, phone);
-    for (const role of ['clutter', 'roadside', 'wall', 'crowd']) expect(small.some((p) => p.role === role), role).toBe(true);
+    for (const role of ['clutter', 'roadside', 'wall']) expect(small.some((p) => p.role === role), role).toBe(true);
+    expect(small.some((p) => p.role === 'crowd')).toBe(false);
   });
 });
 
