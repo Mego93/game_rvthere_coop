@@ -218,10 +218,40 @@ describe('step 41c models', () => {
   });
 });
 
+describe('step 43a2 models', () => {
+  it('the backdrop keys are manifest keys in the sketchfab pack, fitted at 30 m or less (the scene stretches them to hundreds of metres)', () => {
+    const files = { 'backdrop.peaks': 'mountains-peaks', 'backdrop.massif': 'mountain-massif', 'backdrop.mosque': 'mosque-minaret', 'backdrop.minaret': 'minaret-slim' } as const;
+    for (const [key, name] of Object.entries(files)) {
+      const entry = MODEL_MANIFEST[key as keyof typeof files];
+      expect(entry.file, key).toBe(`sketchfab/${name}.glb`);
+      expect(entry.pack, key).toBe('sketchfab');
+      expect(entry.targetSize, key).toBeLessThanOrEqual(30);
+    }
+  });
+
+  it('every new model, texture and the folder licence is credited, and each credit line names its source and licence', () => {
+    const credits = readFileSync(join(PUBLIC, 'CREDITS.md'), 'utf8');
+    const licence = readFileSync(join(PUBLIC, 'models/sketchfab/License.txt'), 'utf8');
+    for (const name of ['cafe-terrace', 'hedge', 'wall-low', 'mountains-peaks', 'mountain-massif', 'mosque-minaret', 'minaret-slim', 'booth-guard', 'drain-grate', 'manhole', 'taxi-yellow', 'suitcase-brown', 'suitcase-trunk']) {
+      const line = credits.split('\n').find((l) => l.startsWith('- ') && l.includes(`\`${name}.glb\``));
+      expect(line, name).toContain('Licence: CC BY 4.0');
+      expect(line, name).toContain('https://sketchfab.com/3d-models/');
+      expect(licence, name).toContain(`File: ${name}.glb`);
+    }
+    for (const name of ['paving-pavers', 'paving-large', 'concrete', 'kerb', 'grass']) {
+      expect(credits, name).toContain(`## textures/${name}`);
+      expect(existsSync(join(PUBLIC, 'textures', name, 'diffuse.jpg')), name).toBe(true);
+      expect(existsSync(join(PUBLIC, 'textures', name, 'normal.jpg')), name).toBe(true);
+    }
+    expect(credits).toContain('CC0 1.0');
+  });
+});
+
 describe('step 43a models', () => {
   it('the airport theme\'s models are manifest keys in the sketchfab pack, fitted to their real size in metres', () => {
     const airport = MODEL_KEYS.filter((key) => key.startsWith('airport.'));
-    expect(airport.length).toBe(38);
+    // 38 of step 43a and the nine hand-placed models of step 43a2.
+    expect(airport.length).toBe(47);
     for (const key of airport) {
       expect(MODEL_MANIFEST[key].pack, key).toBe('sketchfab');
       expect(typeof MODEL_MANIFEST[key].targetSize, key).toBe('number');

@@ -2,7 +2,9 @@ import { mulberry32, type BuiltCourse } from '@lodgy/shared';
 import * as THREE from 'three';
 import { KERB_COLOUR, arrivalKerbs, arrivalMarkings, contactShadows, markingCorners, type Marking, type MarkingLayer } from './arrivalMarkings';
 import type { PropPlacement } from './dressMap';
+import { createSurfaceMeshes } from './arrivalSurfaces';
 import { mergeBoxes, toGeometry } from './groundMerge';
+import { groundTexture } from './groundTextures';
 import { canvasTexture } from './signTexture';
 
 // The picture cells of an atlas, in pixels from its top left: [x, y, width, height].
@@ -212,6 +214,8 @@ export interface GroundDetailOptions {
   // Touch or software GL: contact shadows are blobs in the dirt mesh, and the sun's shadow map is not used.
   phone: boolean;
   seed: number;
+  // Software GL: flat colours, no textures.
+  flat?: boolean;
   // The dressing the contact shadows go under; only used on a phone.
   placements?: readonly PropPlacement[];
   atlases?: Partial<Record<MarkingLayer, Atlas>>;
@@ -219,7 +223,7 @@ export interface GroundDetailOptions {
 
 export interface GroundDetail {
   group: THREE.Group;
-  // The draw calls these meshes add: the paint, the dirt (with the blobs on a phone) and the kerbs.
+  // The draw calls these meshes add: the paving, concrete and grass (two on a phone, four on a desktop), the paint, the dirt (with the blobs on a phone) and the kerbs.
   drawCalls: number;
   marks: Marking[];
 }
@@ -229,6 +233,7 @@ export function createGroundDetail(course: BuiltCourse, options: GroundDetailOpt
   group.name = 'ground-detail';
   const defaults = options.atlases?.paint && options.atlases?.dirt ? null : defaultAtlases();
   const atlas = (layer: MarkingLayer): Atlas => options.atlases?.[layer] ?? defaults![layer];
+  for (const mesh of [...createSurfaceMeshes(course, { phone: options.phone, flat: options.flat }).group.children]) group.add(mesh);
   const marks = arrivalMarkings(course, options.seed);
   const shadows = options.phone ? contactShadows(course, options.placements ?? []) : [];
   const layers: MarkingLayer[] = ['paint', 'dirt'];
@@ -242,9 +247,13 @@ export function createGroundDetail(course: BuiltCourse, options: GroundDetailOpt
     mesh.renderOrder = layer === 'paint' ? 1 : 2;
     group.add(mesh);
   }
-  const merged = mergeBoxes(arrivalKerbs(course));
+  const merged = mergeBoxes(arrivalKerbs(course), 1);
   if (merged) {
-    const kerbs = new THREE.Mesh(toGeometry(merged), new THREE.MeshStandardMaterial({ color: KERB_COLOUR, roughness: 0.9, metalness: 0 }));
+    // The kerb stone is a texture where it loaded, tinted to the paving; a flat colour otherwise.
+    const map = options.flat ? null : groundTexture('kerb', 'diffuse');
+    if (map) map.anisotropy = options.phone ? 1 : 4;
+    const normalMap = options.flat || options.phone ? null : groundTexture('kerb', 'normal');
+    const kerbs = new THREE.Mesh(toGeometry(merged), new THREE.MeshStandardMaterial({ color: map ? 0xf0ebe0 : KERB_COLOUR, map, normalMap, roughness: 0.9, metalness: 0 }));
     kerbs.name = 'ground-kerbs';
     kerbs.castShadow = !options.phone;
     kerbs.receiveShadow = !options.phone;

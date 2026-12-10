@@ -1,7 +1,9 @@
 import type { Box, BuiltCourse, TimeOfDay } from '@lodgy/shared';
 import * as THREE from 'three';
 import { DECK_TOP, BACKDROPS, BACKDROP_SINK, FLAGS, FOUNTAIN, GARAGE_BAND, GARAGE_PARTS, PARAPET_COLOUR, PODIUM_COLOUR, RENTAL_SIGN, buildingOf, coverPieces, garageFit, landmarkAvoids, officeContainers, palmAvenue, terminalRoof, roofBlocks, HALL_FLOOR_COLOUR, HALL_LAMPS, HALL_WALL_COLOUR, type CoverKind } from './arrivalLayout';
+import { createBackdrop } from './arrivalBackdrop';
 import { createFaceMeshes } from './arrivalFacesMesh';
+import { groupAvoids, groupItemsFor, groupPlacements, nearTerminal } from './arrivalGroups';
 import { createGroundDetail } from './arrivalGround';
 import { signsLit } from './arrivalLighting';
 import { PROP_BUDGET, dressMap, groundYAt } from './dressMap';
@@ -226,7 +228,7 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
     if (palm) group.add(palm);
   });
 
-  // A skyline beyond the boundary walls.
+  // Two big buildings beyond the boundary walls.
   for (const b of BACKDROPS) {
     const backdrop = modelAt(b.key, b.x, -BACKDROP_SINK, b.z, b.size);
     if (backdrop) group.add(backdrop);
@@ -234,11 +236,16 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
 
   // The rest: clutter, roadside props, wall signs and the crowd, dressed by the rules.
   const budget = phone ? PROP_BUDGET.phone : PROP_BUDGET.desktop;
-  const placements = dressMap(course, 'airport', ARRIVAL_SEED, { phone, avoid: landmarkAvoids(course) });
+  const groups = groupPlacements(course, phone);
+  const dressed = dressMap(course, 'airport', ARRIVAL_SEED, { phone, avoid: [...landmarkAvoids(course), ...groupAvoids()], dense: nearTerminal, reserve: groupItemsFor(phone).length });
+  const placements = [...dressed, ...groups];
   const props = createPropLayer(group, placements, MODEL_MANIFEST, { drawDistance: budget.drawDistance, shadows });
 
-  // The painted ground, the kerbs and the contact shadows (phones), then the faces of the buildings.
-  group.add(createGroundDetail(course, { phone, seed: ARRIVAL_SEED, placements }).group);
+  // The distant mountains, skyline and minarets.
+  group.add(createBackdrop(ARRIVAL_SEED, phone).group);
+
+  // The paving, the painted ground, the kerbs and the contact shadows (phones), then the faces of the buildings.
+  group.add(createGroundDetail(course, { phone, flat: options.flat === true, seed: ARRIVAL_SEED, placements }).group);
   group.add(createFaceMeshes(course, { phone, lit: signsLit(options.timeOfDay, phone) }).group);
   return {
     group,

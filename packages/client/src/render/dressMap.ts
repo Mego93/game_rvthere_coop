@@ -22,6 +22,10 @@ export interface DressOptions {
   phone: boolean;
   // Circles the scene fills by hand (a fountain, a flag): the dressing keeps CLEAR clear of them too.
   avoid?: readonly Avoid[];
+  // Where the ground clutter is twice as dense (the cells it holds get a second helping).
+  dense?: (x: number, z: number) => boolean;
+  // Placements the scene makes by hand: they count against the cap, so the dressing leaves room for them.
+  reserve?: number;
 }
 
 export const PROP_BUDGET = { phone: { cap: 600, drawDistance: 90 }, desktop: { cap: 1500, drawDistance: 220 } } as const;
@@ -406,8 +410,9 @@ export function dressMap(course: BuiltCourse, theme: PropTheme, seed: number, op
     }
   };
   scatter('clutter', CLUTTER_PER_M2, layout.cells, 0.1);
+  if (opts.dense) scatter('clutter', CLUTTER_PER_M2, layout.cells.filter((c) => opts.dense!(c.x, c.z)), 0.1);
   scatter('crowd', CROWD_PER_M2, layout.cells.filter((c) => c.distance >= CROWD_CLEAR).map((c) => c), 1);
-  return thin(out, opts.phone ? PROP_BUDGET.phone.cap : PROP_BUDGET.desktop.cap, rand);
+  return thin(out, (opts.phone ? PROP_BUDGET.phone.cap : PROP_BUDGET.desktop.cap) - (opts.reserve ?? 0), rand);
 }
 
 // A seeded sample of at most `cap` placements, in their original order.

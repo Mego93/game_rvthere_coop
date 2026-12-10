@@ -59,12 +59,14 @@ describe('arrival scene', () => {
     return { scene, find };
   };
 
-  it('adds the ground detail as merged decal meshes: three draw calls on a phone and on a desktop, the blob shadows only on the phone', () => {
+  it('adds the ground detail as merged meshes: five draw calls on a phone (the plaza and the beds share two, the decals two, the kerbs one) and seven on a desktop, the blob shadows only on the phone', () => {
+    const phoneNames = ['ground-dirt', 'ground-grass', 'ground-kerbs', 'ground-paint', 'ground-pavers'];
     for (const options of [{ lite: true }, { flat: true }, {}]) {
       const { find } = detail(options);
       const ground = find('ground-detail')!;
-      expect(ground.children.map((c) => c.name).sort()).toEqual(['ground-dirt', 'ground-kerbs', 'ground-paint']);
-      expect(ground.children.length).toBeLessThanOrEqual(6);
+      const names = ground.children.map((c) => c.name).sort();
+      expect(names).toEqual(options.lite || options.flat ? phoneNames : [...phoneNames, 'ground-concrete', 'ground-large'].sort());
+      if (options.lite || options.flat) expect(ground.children.length).toBeLessThanOrEqual(6);
     }
     const count = (name: string, options: { lite?: boolean }) => (detail(options).find(name) as THREE.Mesh).geometry.getAttribute('position').count;
     expect(count('ground-dirt', { lite: true })).toBeGreaterThan(count('ground-dirt', {}));

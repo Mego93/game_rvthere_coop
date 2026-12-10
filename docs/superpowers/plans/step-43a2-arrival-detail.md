@@ -108,5 +108,5 @@ Hand-composed groups, placed from a small list in `arrivalLayout.ts`:
      - decal-like props: a drain grate and a manhole.
    - Contact sheet.
 2. **Client part A, parallel with task 1.** D1 markings, kerbs and decals using the existing textures, D2 faces, D5 lighting, and D3 sky selection, with tests 1 and 4.
-3. **Client part B, after 1 and 2.** The new textures and models, D3 backdrop, D4 groups, and tests 2, 3 and 5. Screenshots taken in the real game (not a scratch page), with the sky visible: the terminal front, the forecourt, the taxi lane, the car park, the café, and the phone.
+3. [x] **Client part B, after 1 and 2.** The new textures and models, D3 backdrop, D4 groups, and tests 2, 3 and 5. Screenshots taken in the real game (not a scratch page), with the sky visible: the terminal front, the forecourt, the taxi lane, the car park, the café, and the phone.
 4. **Main session.** ROADMAP decision line, one short Sonnet review, then push, PR and merge.

@@ -20,9 +20,15 @@ const AIRPORT_NAMES = [
   'taxi', 'minibus', 'car-sedan', 'car-hatch', 'person-suit', 'fountain', 'building-garage', 'building-concourse', 'building-shop', 'building-rental-office',
 ];
 
-test('T2: the 92 Sketchfab files exist, the first 54 add at most 8 MB, the 38 of step 43a at most 6 MB, and none is over 1.5 MB', () => {
+// Step 43a2: the groups, the café, the booth, the backdrop and the street furniture (the textures are counted in arrivalBudget.test.ts).
+const DETAIL_NAMES = [
+  'cafe-terrace', 'hedge', 'wall-low', 'mountains-peaks', 'mountain-massif', 'mosque-minaret', 'minaret-slim', 'booth-guard', 'drain-grate', 'manhole',
+  'taxi-yellow', 'suitcase-brown', 'suitcase-trunk',
+];
+
+test('T2: the 105 Sketchfab files exist, the first 54 add at most 8 MB, the 38 of step 43a at most 6 MB, and none is over 1.5 MB', () => {
   const files = readdirSync(FOLDER).filter((name) => name.endsWith('.glb'));
-  expect(files.sort()).toEqual([...NAMES, ...AIRPORT_NAMES].map((name) => `${name}.glb`).sort());
+  expect(files.sort()).toEqual([...NAMES, ...AIRPORT_NAMES, ...DETAIL_NAMES].map((name) => `${name}.glb`).sort());
   const sum = (names: readonly string[]) => names.reduce((total, name) => total + statSync(join(FOLDER, `${name}.glb`)).size, 0);
   for (const file of files) expect(statSync(join(FOLDER, file)).size, file).toBeLessThanOrEqual(1.5 * 1024 * 1024);
   expect(sum(NAMES)).toBeLessThanOrEqual(8 * 1024 * 1024);

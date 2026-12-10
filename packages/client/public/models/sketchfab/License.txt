@@ -549,3 +549,81 @@ https://sketchfab.com/3d-models/d839483bc2c04404a562c0d6947f5171
 Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
 File: building-rental-office.glb
 Modified: textures resized, normal/ORM maps dropped, welded and quantised; 1 of 4 container cabins kept (yellow, door + 2 windows).
+
+Handpainted Terrace Set by Ellemieke25
+https://sketchfab.com/3d-models/c32c93f21ce749aba5c0ebe755221957
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: cafe-terrace.glb
+Modified: textures resized, normal maps dropped, welded and quantised; no other change (a parasol, a table and two chairs).
+
+Hedge by Ingenuitee
+https://sketchfab.com/3d-models/96bfd9a2cb854f239c5b58ead1fb431d
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: hedge.glb
+Modified: textures resized, normal maps dropped, welded and quantised; scaled to 5 m long; the yellow plinth recoloured stone grey.
+
+Wall low poly by ahmagh2e
+https://sketchfab.com/3d-models/98ff2cd52fee41e09ca846e5bbd0521d
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: wall-low.glb
+Modified: textures resized, normal maps dropped, welded and quantised; the two loose pillars removed (panel and cap kept).
+
+Low Poly Mountain Free by lowpolyartwork
+https://sketchfab.com/3d-models/dabda46f9be2416c93a4b584be17786b
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: mountains-peaks.glb
+Modified: textures resized, welded and quantised; scaled to 500 m wide; vertex colours, snowy tops.
+
+Mountain low poly For distant mountains by ahmagh2e
+https://sketchfab.com/3d-models/cb7f28b5ee0e4ddfb12700ff9d9d35c8
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: mountain-massif.glb
+Modified: textures resized to 512 px; simplified to 50%; scaled to 600 m.
+
+Djamaa Djedid - 3D Model of an Iconic Mosque by algiersthewhite
+https://sketchfab.com/3d-models/7617f7d2987e4479b057bf7fa394b251
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: mosque-minaret.glb
+Modified: textures resized, welded and quantised; scaled to 30 m tall; tinted warm sandstone.
+
+Minaret by fr0m_1ns1d3
+https://sketchfab.com/3d-models/bde6dcab0a89413eba4422da59f19cef
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: minaret-slim.glb
+Modified: textures resized to 256 px, welded and quantised; scaled to 25 m tall; tinted warm sandstone.
+
+Guard Booth with interior by castleonsandYT
+https://sketchfab.com/3d-models/181cd7b921c14f70ba5b64d3f4fdd8db
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: booth-guard.glb
+Modified: textures resized to 256 px; simplified to 85%; meshes joined by material.
+
+Draincover by ellisrb
+https://sketchfab.com/3d-models/5cb1dfd31a3d491a8ce3940caa5ec175
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: drain-grate.glb
+Modified: textures resized to 512 px, normal maps dropped; no other change.
+
+Manhole by bumstrum
+https://sketchfab.com/3d-models/bbf5c9aa04c24fbaba328728d955777d
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: manhole.glb
+Modified: textures resized to 512 px, normal maps dropped; no other change.
+
+Taxi stylized lowpoly by strielecki
+https://sketchfab.com/3d-models/7bfb46d51c3a432ca6b33b439f4dea1e
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: taxi-yellow.glb
+Modified: textures resized to 512 px; yaw 180 so the front faces -Z; the roof and door "TAXI" lettering and the plate are generic.
+
+Suitcase by sergeilihandristov
+https://sketchfab.com/3d-models/73505b69be8f4be09194deafdd96c684
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: suitcase-brown.glb
+Modified: textures resized; meshes joined by material (fewer draw calls).
+
+Old Suitcase // Game Ready by Xlay3D
+https://sketchfab.com/3d-models/1c927d3999e643bcaba078f03b7b2ee7
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: suitcase-trunk.glb
+Modified: textures resized; meshes joined by material (fewer draw calls).
