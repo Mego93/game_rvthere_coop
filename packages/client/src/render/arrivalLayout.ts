@@ -177,7 +177,10 @@ export function palmAvenue(course: BuiltCourse): { x: number; z: number }[] {
 
 // The circles the dressing keeps clear of: the hand-placed landmarks.
 export function landmarkAvoids(course: BuiltCourse): Avoid[] {
+  const office = buildingOf('rentalOffice');
   return [
+    // The rental office's queue barrier and awning.
+    { x: office.center.x + 1, z: office.center.z + office.size.z / 2 + 2.5, r: 4 },
     { x: FOUNTAIN.x, z: FOUNTAIN.z, r: FOUNTAIN.size / 2 },
     ...FLAGS.map((f) => ({ x: f.x, z: f.z, r: 1.7 })),
     ...palmAvenue(course).map((p) => ({ x: p.x, z: p.z, r: 1.6 })),

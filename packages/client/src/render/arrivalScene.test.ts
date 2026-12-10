@@ -52,4 +52,55 @@ describe('arrival scene', () => {
     expect(createArrivalScene(arrival, { lite: true }).group).toBeDefined();
     expect(createArrivalScene(arrival, { flat: true }).group).toBeDefined();
   });
+
+  const detail = (options: { lite?: boolean; flat?: boolean; timeOfDay?: 'dawn' | 'midday' | 'sunset' | 'night' }) => {
+    const scene = createArrivalScene(arrival, options);
+    const find = (name: string) => scene.group.getObjectByName(name);
+    return { scene, find };
+  };
+
+  it('adds the ground detail as merged decal meshes: three draw calls on a phone and on a desktop, the blob shadows only on the phone', () => {
+    for (const options of [{ lite: true }, { flat: true }, {}]) {
+      const { find } = detail(options);
+      const ground = find('ground-detail')!;
+      expect(ground.children.map((c) => c.name).sort()).toEqual(['ground-dirt', 'ground-kerbs', 'ground-paint']);
+      expect(ground.children.length).toBeLessThanOrEqual(6);
+    }
+    const count = (name: string, options: { lite?: boolean }) => (detail(options).find(name) as THREE.Mesh).geometry.getAttribute('position').count;
+    expect(count('ground-dirt', { lite: true })).toBeGreaterThan(count('ground-dirt', {}));
+    expect(count('ground-paint', { lite: true })).toBe(count('ground-paint', {}));
+  });
+
+  it('keeps the decals off the depth buffer and just over the ground, so they never fight it', () => {
+    const { find } = detail({});
+    for (const name of ['ground-paint', 'ground-dirt']) {
+      const material = (find(name) as THREE.Mesh).material as THREE.MeshStandardMaterial;
+      expect(material.polygonOffset).toBe(true);
+      expect(material.polygonOffsetFactor).toBeLessThan(0);
+      expect(material.depthWrite).toBe(false);
+    }
+  });
+
+  it('adds the building faces: solid parts, lamps, the signs and the big sign, in four draw calls', () => {
+    const { find } = detail({ lite: true });
+    const faces = find('faces')!;
+    expect(faces.children.map((c) => c.name).sort()).toEqual(['faces-lamps', 'faces-sign', 'faces-signs', 'faces-solid']);
+    for (const name of ['faces-solid', 'faces-lamps', 'faces-signs', 'faces-sign']) expect((find(name) as THREE.Mesh).isMesh).toBe(true);
+  });
+
+  it('lights the signs and the lamps with a glow and a spill of light at dusk and at night on a desktop, never by day or on a phone', () => {
+    for (const timeOfDay of ['sunset', 'night'] as const) {
+      const { find } = detail({ timeOfDay });
+      expect(find('faces-glow')).toBeDefined();
+      expect(find('sign-light')).toBeDefined();
+      expect(detail({ timeOfDay, lite: true }).find('faces-glow')).toBeUndefined();
+    }
+    for (const timeOfDay of ['dawn', 'midday'] as const) expect(detail({ timeOfDay }).find('faces-glow')).toBeUndefined();
+    expect(detail({}).find('faces-glow')).toBeUndefined();
+  });
+
+  it('casts the faces\' shadows with the sun\'s shadow map on a desktop and not on a phone', () => {
+    expect((detail({}).find('faces-solid') as THREE.Mesh).castShadow).toBe(true);
+    expect((detail({ lite: true }).find('faces-solid') as THREE.Mesh).castShadow).toBe(false);
+  });
 });

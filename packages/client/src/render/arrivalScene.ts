@@ -1,6 +1,9 @@
-import type { Box, BuiltCourse } from '@lodgy/shared';
+import type { Box, BuiltCourse, TimeOfDay } from '@lodgy/shared';
 import * as THREE from 'three';
 import { DECK_TOP, BACKDROPS, BACKDROP_SINK, FLAGS, FOUNTAIN, GARAGE_BAND, GARAGE_PARTS, PARAPET_COLOUR, PODIUM_COLOUR, RENTAL_SIGN, buildingOf, coverPieces, garageFit, landmarkAvoids, officeContainers, palmAvenue, terminalRoof, roofBlocks, HALL_FLOOR_COLOUR, HALL_LAMPS, HALL_WALL_COLOUR, type CoverKind } from './arrivalLayout';
+import { createFaceMeshes } from './arrivalFacesMesh';
+import { createGroundDetail } from './arrivalGround';
+import { signsLit } from './arrivalLighting';
 import { PROP_BUDGET, dressMap, groundYAt } from './dressMap';
 import { mergeBoxes, toGeometry } from './groundMerge';
 import type { SceneOptions } from './groundTextures';
@@ -17,6 +20,11 @@ export interface ArrivalScene {
 }
 
 export const ARRIVAL_SEED = 4301;
+
+export interface ArrivalSceneOptions extends SceneOptions {
+  // The room's time of day: the signs and the lamps are lit at dusk and at night on a desktop.
+  timeOfDay?: TimeOfDay;
+}
 
 const solid = (colour: number, roughness = 0.9) => new THREE.MeshStandardMaterial({ color: colour, roughness, metalness: 0 });
 
@@ -69,8 +77,8 @@ const COVER_FIT: Record<CoverKind, { key: keyof typeof MODEL_MANIFEST; yaw: numb
   minibus: { key: 'airport.minibus', yaw: -Math.PI / 2 },
 };
 
-// The airport district the friends arrive at, drawn over the shared course's boxes: the plain walls inside, the terminal, the car park and the rental office as models, a real model on every cover box, the fountain, flags and palms by hand, and the rest dressed by the rules of dressMap. Purely visual; the shared course owns every collision.
-export function createArrivalScene(course: BuiltCourse, options: SceneOptions = {}): ArrivalScene {
+// The airport district the friends arrive at, drawn over the shared course's boxes: the plain walls inside, the painted ground and the building faces, the terminal, the car park and the rental office as models, a real model on every cover box, the fountain, flags and palms by hand, and the rest dressed by the rules of dressMap. Purely visual; the shared course owns every collision.
+export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOptions = {}): ArrivalScene {
   const group = new THREE.Group();
   const phone = options.lite === true || options.flat === true;
   const shadows = !phone;
@@ -228,6 +236,10 @@ export function createArrivalScene(course: BuiltCourse, options: SceneOptions = 
   const budget = phone ? PROP_BUDGET.phone : PROP_BUDGET.desktop;
   const placements = dressMap(course, 'airport', ARRIVAL_SEED, { phone, avoid: landmarkAvoids(course) });
   const props = createPropLayer(group, placements, MODEL_MANIFEST, { drawDistance: budget.drawDistance, shadows });
+
+  // The painted ground, the kerbs and the contact shadows (phones), then the faces of the buildings.
+  group.add(createGroundDetail(course, { phone, seed: ARRIVAL_SEED, placements }).group);
+  group.add(createFaceMeshes(course, { phone, lit: signsLit(options.timeOfDay, phone) }).group);
   return {
     group,
     props,

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { conditionsLook } from './conditions';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { hasSky, skyFor, skyYaw, SKY_COUNT, SKY_FILES, SKY_SUN_AZIMUTH } from './environment';
+import { hasSky, lightingSkyFor, skyFor, skyYaw, SKY_COUNT, SKY_FILES, SKY_SUN_AZIMUTH } from './environment';
 
 const TIMES = ['dawn', 'midday', 'sunset', 'night'] as const;
 const azimuth = (time: (typeof TIMES)[number]) => {
@@ -33,6 +33,13 @@ describe('sky', () => {
     }
     for (const weather of ['clear', 'rain', 'sandstorm'] as const) expect(skyFor('night', weather)).toBe('night');
     expect(SKY_FILES.overcast).toBe('kloofendal_overcast_puresky_1k.hdr');
+  });
+
+  test('the light comes from the background\'s own sky unless another time of day is named, and rain still lights from the overcast one', () => {
+    expect(lightingSkyFor('sunset', 'clear')).toBe('sunset');
+    expect(lightingSkyFor('sunset', 'clear', 'midday')).toBe('midday');
+    expect(lightingSkyFor('sunset', 'rain', 'midday')).toBe('overcast');
+    expect(lightingSkyFor('night', 'clear', 'night')).toBe('night');
   });
 
   test('every sky file is in public/env', () => {

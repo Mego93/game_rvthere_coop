@@ -202,7 +202,7 @@ describe('arrival landmarks', () => {
   it('the palm avenue has a good number of palms, and the dressing keeps clear of every landmark', () => {
     expect(palmAvenue(arrival).length).toBeGreaterThanOrEqual(10);
     const avoid = landmarkAvoids(arrival);
-    expect(avoid.length).toBe(1 + FLAGS.length + palmAvenue(arrival).length);
+    expect(avoid.length).toBe(2 + FLAGS.length + palmAvenue(arrival).length);
     for (const p of dressMap(arrival, 'airport', 1, { phone: false, avoid })) for (const a of avoid) expect(Math.hypot(p.x - a.x, p.z - a.z), p.key).toBeGreaterThanOrEqual(a.r + 1.5);
   });
 });
