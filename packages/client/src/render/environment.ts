@@ -132,11 +132,17 @@ export function prewarmEnvironment(renderer: THREE.WebGLRenderer, timeOfDay: Tim
   environmentMap(renderer, skyFor(timeOfDay, weather));
 }
 
+// The sky whose light the scene gets: the background's own unless `lightingTime` names another time of day (the arrival shows the clear sky but lights from the neutral midday one).
+export function lightingSkyFor(timeOfDay: TimeOfDay, weather: Weather = 'clear', lightingTime?: TimeOfDay): SkyId {
+  return skyFor(lightingTime ?? timeOfDay, weather);
+}
+
 // Sets the sky as background and, unless `lighting` is off, as image-based light; false when the file is missing and the flat sky colour stays.
-export function applySky(renderer: THREE.WebGLRenderer, scene: THREE.Scene, look: Look, timeOfDay: TimeOfDay, lighting = true, weather: Weather = 'clear'): boolean {
+export function applySky(renderer: THREE.WebGLRenderer, scene: THREE.Scene, look: Look, timeOfDay: TimeOfDay, lighting = true, weather: Weather = 'clear', lightingTime?: TimeOfDay): boolean {
   const id = skyFor(timeOfDay, weather);
   const sky = skies.get(id);
-  const environment = sky && lighting ? environmentMap(renderer, id) : null;
+  const lightId = lightingSkyFor(timeOfDay, weather, lightingTime);
+  const environment = sky && lighting ? environmentMap(renderer, lightId) : null;
   if (!sky || (lighting && !environment)) return false;
   const yaw = (skyYaw(timeOfDay, look.sunDirection, weather) * Math.PI) / 180;
   scene.background = look.hdriBackground ? sky : toneMappedColour(look.sky, look.exposure);

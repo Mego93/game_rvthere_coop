@@ -26,11 +26,12 @@ export function tinted(colour: number, tint: number | undefined): number {
   return tint === undefined ? colour : new THREE.Color(colour).multiply(new THREE.Color(tint)).getHex();
 }
 
-export type TextureSet = 'asphalt' | 'gravel' | 'sand' | 'pebbles' | 'red-earth';
+export type TextureSet = 'asphalt' | 'gravel' | 'sand' | 'pebbles' | 'red-earth' | 'paving-pavers' | 'paving-large' | 'concrete' | 'kerb' | 'grass';
 export type TextureKind = 'diffuse' | 'normal';
 
 export const SURFACE_TEXTURE: Record<Surface, TextureSet> = { road: 'asphalt', gravel: 'gravel', sand: 'sand', riverbed: 'pebbles', mud: 'pebbles', dirt: 'red-earth' };
-export const TEXTURE_SETS: readonly TextureSet[] = ['asphalt', 'gravel', 'sand', 'pebbles', 'red-earth'];
+// The last five are the arrival's paving, concrete, kerbs and planted beds (step 43a2); no surface of the shared courses uses them.
+export const TEXTURE_SETS: readonly TextureSet[] = ['asphalt', 'gravel', 'sand', 'pebbles', 'red-earth', 'paving-pavers', 'paving-large', 'concrete', 'kerb', 'grass'];
 
 const textures = new Map<string, THREE.Texture>();
 let preload: Promise<void> | null = null;

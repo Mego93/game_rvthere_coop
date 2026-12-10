@@ -54,6 +54,16 @@ const AIRPORT: PropEntry[] = [
   entry('airport.rentalOffice', 'building', 6, 0),
   entry('airport.concourse', 'building', 60, 0, false),
   entry('airport.shop', 'building', 24, 0),
+  // Step 43a2: placed by hand (weight 0), the groups of arrivalGroups.ts. The booth and the terrace are desktop only: over 3,000 triangles of glass and chairs.
+  entry('airport.taxiYellow', 'roadside', 4.4, 0),
+  entry('airport.suitcaseBrown', 'clutter', 0.75, 0),
+  entry('airport.suitcaseTrunk', 'clutter', 0.7, 0),
+  entry('airport.cafeTerrace', 'clutter', 3, 0),
+  entry('airport.hedge', 'roadside', 5, 0),
+  entry('airport.wallLow', 'roadside', 1.63, 0),
+  entry('airport.boothGuard', 'roadside', 3, 0, false),
+  entry('airport.drainGrate', 'clutter', 0.9, 0),
+  entry('airport.manhole', 'clutter', 0.7, 0),
 ];
 
 // 43a fills the airport; the other themes come in 43c and 43d.

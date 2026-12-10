@@ -205,6 +205,21 @@ export const MODEL_MANIFEST = {
   'airport.concourse': model('sketchfab', 'building-concourse', 60),
   'airport.shop': model('sketchfab', 'building-shop', 24),
   'airport.rentalOffice': model('sketchfab', 'building-rental-office', 6),
+  // Step 43a2: the hand-placed groups
+  'airport.taxiYellow': model('sketchfab', 'taxi-yellow', 4.4),
+  'airport.suitcaseBrown': model('sketchfab', 'suitcase-brown', 0.75),
+  'airport.suitcaseTrunk': model('sketchfab', 'suitcase-trunk', 0.7),
+  'airport.cafeTerrace': model('sketchfab', 'cafe-terrace', 3),
+  'airport.hedge': model('sketchfab', 'hedge', 5),
+  'airport.wallLow': model('sketchfab', 'wall-low', 1.63),
+  'airport.boothGuard': model('sketchfab', 'booth-guard', 3),
+  'airport.drainGrate': model('sketchfab', 'drain-grate', 0.9),
+  'airport.manhole': model('sketchfab', 'manhole', 0.7),
+  // The distant backdrop; the scene stretches each to hundreds of metres, so the manifest holds a 30 m fit
+  'backdrop.peaks': model('sketchfab', 'mountains-peaks', 30),
+  'backdrop.massif': model('sketchfab', 'mountain-massif', 30),
+  'backdrop.mosque': model('sketchfab', 'mosque-minaret', 30),
+  'backdrop.minaret': model('sketchfab', 'minaret-slim', 25),
 } as const satisfies Record<string, ModelEntry>;
 
 export type ModelKey = keyof typeof MODEL_MANIFEST;

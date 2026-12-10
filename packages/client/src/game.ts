@@ -70,6 +70,7 @@ import { createCampScene, type CampScene } from './render/campScene';
 import { createVillaScene, type VillaScene } from './render/villaScene';
 import { createArrivalScene } from './render/arrivalScene';
 import { PODIUM_COLOUR } from './render/arrivalLayout';
+import { arrivalLook, arrivalSkyTime, warmHemisphere } from './render/arrivalLighting';
 import { createGolfScene, type GolfScene } from './render/golfScene';
 import { BALL_FOLLOW_AHEAD, ballFollowPose, golfAimPose, blendFollow, headingFrom, type Heading } from './render/golfCamera';
 import { createGolfHud, type GolfHud } from './ui/golf/golfHud';
@@ -215,6 +216,9 @@ export function createGame(
   // PrimeGolf and the arrival draw their own ground and walls (the golf scene and the arrival scene below); the collision stays the shared course's.
   const isGolf = course.golf !== undefined;
   const isArrival = course.id === 'arrival';
+  // The story's arrival gets the clear sunny sky, the warm light and the haze, unless the weather says otherwise.
+  const arrivalStory = isArrival && lobby.mode === 'story' && view.story !== undefined;
+  const skyTime = arrivalStory ? arrivalSkyTime(firstLobby.timeOfDay) : firstLobby.timeOfDay;
   // The camp draws its own walls (the fence and the tent); the collision stays the shared course's.
   const isCamp = course.id === 'camp';
   const isRace = course.id === 'agafay';
@@ -238,6 +242,7 @@ export function createGame(
     let found = looks.get(weather);
     if (!found) {
       found = conditionsLook(firstLobby.timeOfDay, weather);
+      if (arrivalStory) found = arrivalLook(found, firstLobby.timeOfDay);
       looks.set(weather, found);
     }
     return found;
@@ -247,9 +252,10 @@ export function createGame(
   const isTouch = view.touchUi !== null;
   // Software GL cannot afford shadows or image-based light.
   const shadows = !isTouch && !view.softwareGl;
-  const imageLight = hasSky(firstLobby.timeOfDay, startWeather) && !view.softwareGl;
+  const imageLight = hasSky(skyTime, startWeather) && hasSky(firstLobby.timeOfDay, startWeather) && !view.softwareGl;
   const conditions = applyConditions(scene, look, isTouch, vehicleConfig.halfExtents, imageLight, shadows);
-  applySky(renderer, scene, look, firstLobby.timeOfDay, imageLight, startWeather);
+  if (arrivalStory) warmHemisphere(scene);
+  applySky(renderer, scene, look, skyTime, imageLight, startWeather, firstLobby.timeOfDay);
   // A random room will meet the overcast sky later; build its light now rather than mid-run.
   if (firstLobby.weather === 'random' && imageLight) {
     prewarmEnvironment(renderer, firstLobby.timeOfDay, 'clear');
@@ -384,7 +390,7 @@ export function createGame(
   storyHud?.setVenue(course.id === 'villa' || isCamp ? 'villa' : isArrival ? 'foot' : isRace ? 'race' : 'outing');
   // The terminal's exits and the car park's cut are clipping planes on the models.
   if (story && isArrival) renderer.localClippingEnabled = true;
-  const arrivalScene = story && isArrival ? createArrivalScene(course, { lite: view.touchUi !== null, flat: view.softwareGl === true }) : null;
+  const arrivalScene = story && isArrival ? createArrivalScene(course, { lite: view.touchUi !== null, flat: view.softwareGl === true, timeOfDay: firstLobby.timeOfDay }) : null;
   if (arrivalScene) scene.add(arrivalScene.group);
   // The buggy race: arches at the start and the finish, and the big timer; the desert camp: the tent, the table and the camels.
   if (story && isRace) scene.add(createAgafayScene(course).group);
@@ -838,8 +844,8 @@ export function createGame(
     renderer.toneMappingExposure = shownLook.exposure;
     const newSky = weatherTracker.takeSky(now / 1000);
     if (newSky) {
-      const lighting = imageLight && hasSky(firstLobby.timeOfDay, newSky);
-      if (!applySky(renderer, scene, shownLook, firstLobby.timeOfDay, lighting, newSky)) {
+      const lighting = imageLight && hasSky(skyTime, newSky) && hasSky(firstLobby.timeOfDay, newSky);
+      if (!applySky(renderer, scene, shownLook, skyTime, lighting, newSky, firstLobby.timeOfDay)) {
         scene.background = toneMappedColour(shownLook.sky, shownLook.exposure);
         // The old sky's light would stay lit under a flat background.
         if (imageLight) scene.environment = null;
