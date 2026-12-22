@@ -50,7 +50,14 @@ interface WheelSpin {
   last: THREE.Vector3 | null;
   // Which way positive rolling turns the wheel nodes about their x axis.
   sign: 1 | -1;
+  // Only the buggy shows its steering.
+  steering?: { front: THREE.Object3D[]; max: number; wheel: THREE.Object3D | undefined; rest: THREE.Quaternion };
 }
+
+// The buggy's steering wheel turns about its column, which points up and back to the driver.
+const COLUMN = new THREE.Vector3(0, 0.53, 0.85).normalize();
+const STEERING_WHEEL_TURN = 1.8;
+const turn = new THREE.Quaternion();
 
 const spins = new WeakMap<THREE.Object3D, WheelSpin>();
 const forward = new THREE.Vector3();
@@ -138,7 +145,7 @@ export function createRealMesh(config: VehicleConfig): THREE.Group | null {
 export const seatsShown = (config: VehicleConfig): boolean => config.id === 'buggy';
 
 // m, how far the cushion's top is below the seat position; how high the seated human's thighs are above its feet origin, and how far behind it (the sit and drive clips at the player's height).
-const CUSHION_DROP = 0.2;
+const CUSHION_DROP = 0.246;
 const SEATED_HIPS = 0.37;
 const SEATED_BACK = 0.23;
 const SEAT_STEEL = 0xaab1b8;
@@ -162,7 +169,7 @@ const tube = (name: string, from: THREE.Vector3, to: THREE.Vector3, radius: numb
   return mesh;
 };
 
-// A bucket seat for each front place, a bench for each of the two rear rows, and a roll bar behind the last row; the model has two seats of its own, which these cover.
+// For the box fallback only (the model has its own seats): a bucket seat for each front place, a bench for each of the two rear rows, and a roll bar behind the last row.
 function createSeating(config: VehicleConfig): THREE.Group {
   const group = new THREE.Group();
   group.name = 'seating';
@@ -198,9 +205,9 @@ function createSeating(config: VehicleConfig): THREE.Group {
   return group;
 }
 
-// The buggy's model fitted to its physics: built at its own size, so it only needs putting on the ground under the collision box and the wheels set where the wheels are (round, able to roll); then the seats.
-export function createBuggyMesh(config: VehicleConfig): THREE.Group | null {
-  const model = instantiate(MODEL_KEY[config.id]);
+// The buggy's model fitted to its physics: built at its own size, so it only needs putting on the ground under the collision box and the wheels set where the wheels are (round, able to roll and steer).
+export function createBuggyMesh(config: VehicleConfig, key = MODEL_KEY[config.id]): THREE.Group | null {
+  const model = instantiate(key);
   const node = model?.children[0];
   if (!model || !node) return null;
   const bottom = config.wheelY - config.suspensionRest - config.wheelRadius;
@@ -215,9 +222,12 @@ export function createBuggyMesh(config: VehicleConfig): THREE.Group | null {
   }
   const group = new THREE.Group();
   group.add(model);
-  group.add(createSeating(config));
   shadowed(group);
-  spins.set(group, { wheels, radius: config.wheelRadius, angle: 0, last: null, sign: -1 });
+  const front = wheels.filter((wheel) => wheel.position.z < 0);
+  for (const wheel of front) wheel.rotation.order = 'YXZ';
+  const steeringWheel = node.getObjectByName('steering-wheel');
+  const steering = { front, max: config.maxSteer, wheel: steeringWheel, rest: steeringWheel?.quaternion.clone() ?? new THREE.Quaternion() };
+  spins.set(group, { wheels, radius: config.wheelRadius, angle: 0, last: null, sign: -1, steering });
   return group;
 }
 
@@ -243,8 +253,11 @@ function createRvMesh(config: VehicleConfig): THREE.Group {
 
 // The real model when it is loaded, else the Car Kit one (the Lodgy always; the RV unless boxes are chosen), else boxes: the Lodgy a body, a dark windscreen strip marking the front (-Z) and four wheels; the RV a motorhome.
 // Software GL is bound by triangle count, so it keeps the light Car Kit models (the e2e frame rate depends on it).
-export function createVehicleMesh(config: VehicleConfig, light = false): THREE.Group {
-  if (config.id === 'buggy') return (hasModel(MODEL_KEY.buggy) ? createBuggyMesh(config) : null) ?? createBoxMesh(config);
+export function createVehicleMesh(config: VehicleConfig, light = false, phone = false): THREE.Group {
+  if (config.id === 'buggy') {
+    const key = light || phone ? 'vehicle.buggy.phone' : 'vehicle.buggy';
+    return (hasModel(key) ? createBuggyMesh(config, key) : null) ?? createBoxMesh(config);
+  }
   const real = !light && (config.id === 'lodgy' || RV_MODEL === 'camper');
   const kit = config.id === 'lodgy' || RV_MODEL !== 'boxes';
   if (real && hasModel(REAL_KEY[config.id])) {
@@ -283,6 +296,11 @@ export function placeVehicleMesh(mesh: THREE.Group, state: VehicleState): void {
     spin.last.copy(mesh.position);
   } else spin.last = mesh.position.clone();
   for (const wheel of spin.wheels) wheel.rotation.x = spin.angle * spin.sign;
+  const steering = spin.steering;
+  if (!steering) return;
+  // state.steer is positive to the right; a positive turn about +y is to the left.
+  for (const wheel of steering.front) wheel.rotation.y = -state.steer * steering.max;
+  steering.wheel?.quaternion.copy(steering.rest).premultiply(turn.setFromAxisAngle(COLUMN, -state.steer * STEERING_WHEEL_TURN));
 }
 
 const RING_INNER = 0.38 * CHARACTER_SCALE;

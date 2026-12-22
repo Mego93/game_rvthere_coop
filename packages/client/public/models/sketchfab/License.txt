@@ -310,11 +310,13 @@ Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
 File: terminal.glb
 Modified: textures resized to at most 512 px and re-encoded; welded and quantised (KHR_mesh_quantization) to cut its size.
 
-Dune Buggy “jump” by XP_Frost
-https://sketchfab.com/3d-models/c9838cac69904010923d5024168b0893
-Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
-File: dune-buggy.glb
-Modified: simplified to about 8,800 triangles and textures resized to at most 256 px; the wheels split off as separate nodes so they can turn; the body narrowed to the buggy's track and its cockpit stretched to three rows; scaled to metres and turned to face -Z.
+Six-seat buggy, made for this game
+Original model and decals, no third-party art
+File: buggy.glb
+
+Six-seat buggy (phone version), made for this game
+Original model and decals, no third-party art
+File: buggy-phone.glb
 
 Tent Arab by omarme37
 https://sketchfab.com/3d-models/f3bb254a2fbe449e9450fe999a538d0a

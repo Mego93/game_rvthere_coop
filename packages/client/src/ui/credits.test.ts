@@ -38,7 +38,7 @@ describe('OpenStreetMap credit (R12, T13)', () => {
 });
 
 // Modelled for this game (step 46): no Sketchfab source to link.
-const OWN_MODELS = ['treedent.glb', 'fromage-blanc.glb', 'koke-zero.glb'];
+const OWN_MODELS = ['treedent.glb', 'fromage-blanc.glb', 'koke-zero.glb', 'buggy.glb', 'buggy-phone.glb'];
 
 describe('Sketchfab credits (step 33)', () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -128,9 +128,8 @@ describe('Sketchfab credits (step 33)', () => {
     }
   });
 
-  it('step 41c: the buggy, the tent, the camel, the table and the cushion are credited with author, source and licence', () => {
+  it('step 41c: the tent, the camel, the table and the cushion are credited with author, source and licence', () => {
     const models = {
-      'dune-buggy.glb': ['XP_Frost', 'c9838cac69904010923d5024168b0893'],
       'desert-tent.glb': ['omarme37', 'f3bb254a2fbe449e9450fe999a538d0a'],
       'camel.glb': ['omarme37', '44ef2ea4b50a49e395e5e3ebbdc99f98'],
       'low-table.glb': ['Oussama Laabidate', 'aada3f7586db4cf5a86c19148bfbcf02'],

@@ -262,7 +262,7 @@ export function createGame(
     prewarmEnvironment(renderer, firstLobby.timeOfDay, 'rain');
   }
   configureRenderer(renderer, look, shadows);
-  const vehicleMesh = createVehicleMesh(vehicleConfig, view.softwareGl);
+  const vehicleMesh = createVehicleMesh(vehicleConfig, view.softwareGl, isTouch);
   vehicleMesh.visible = false;
   scene.add(vehicleMesh);
   const bobVelocity = new THREE.Vector3();

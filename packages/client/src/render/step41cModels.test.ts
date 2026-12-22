@@ -49,7 +49,8 @@ test('step 41c: the buggy file is built at the buggy\'s own size: wheels at its 
   }
   const body = scene.children.find((child) => child.name === 'body')!;
   const bodyBox = new THREE.Box3().setFromObject(body);
-  expect(bodyBox.min.z).toBeGreaterThan(-config.halfExtents.z - 0.1);
+  // The step 46 model's bumper and mirrors reach a little past the box.
+  expect(bodyBox.min.z).toBeGreaterThan(-config.halfExtents.z - 0.15);
   expect(bodyBox.max.z).toBeLessThan(config.halfExtents.z + 0.2);
-  expect(bodyBox.max.x - bodyBox.min.x).toBeLessThan(2 * config.halfExtents.x + 0.3);
+  expect(bodyBox.max.x - bodyBox.min.x).toBeLessThan(2 * config.halfExtents.x + 0.35);
 });
