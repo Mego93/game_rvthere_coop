@@ -49,7 +49,7 @@ Removed once nothing uses them: `characterRig.ts`, `seatedPose.ts`, `enemyPose.t
 1. The exported functions of `playerMesh.ts` keep their names and signatures. The drawn height stays `PLAYER_HEIGHT`, the feet stay at the origin and the figure faces -Z.
 2. Base clip, first match wins: downed `lie` (entered through `death`), seated `drive` or `sit`, golf turn `golfSwing` held at its first frame, slide `slide`, airborne for more than 0.12 s `jumpLoop`, crouch `crouchIdle` or `crouchWalk`, carrying `carryIdle` or `carry`, holding `kneelFix`, then by speed: under 0.3 m/s `idle`, under 2.6 `walk`, under 5.5 `jog`, else `sprint`.
 3. Upper clip (spine and up, over the base): aiming `aim`, consuming `consume`, else none. It never applies while downed, seated or in golf.
-4. A moving clip's rate is the drawn speed divided by the clip's own stride speed, clamped to 0.6–1.8, so feet do not skate. The stride speeds are constants measured in task 1 and scaled by the figure's scale.
+4. A moving clip's rate is the drawn speed divided by the clip's stride speed times `HUMAN_SCALE`, clamped to 0.4-2.4. Measured strides at 1.8 m (m/s): walk 1.09, jog 6.02, sprint 9.18, crouchWalk 0.74, carry 0.69. Walk gives way to jog at 2.0 m/s (not 2.6), so the game's 4.5 m/s runs the jog near its natural pace and 7 m/s the sprint. Carrying above 1.3 m/s is the base `walk`, `jog` or `sprint` with `carryIdle` on the upper body; at or below it, `carry`. A crouch at 2.2 m/s skates a little: accepted.
 5. Clips cross-fade in 0.15 s. The mesh is no longer squashed for a crouch or tipped for a slide or a downed player: the clips do that. The name tag follows the head bone.
 6. A `shot` event plays `shoot` once on that player; `golfSwing` plays once on a stroke; a revive or respawn plays `getUp` once.
 7. Emotes: `dance` uses its clip. `sixSeven`, `dab` and `wave` keep `emotePose` timings and are applied on the arm, spine and head bones over the base. `EMOTE_SECONDS`, the ramp and the cancel rules do not change.
@@ -59,6 +59,15 @@ Removed once nothing uses them: `characterRig.ts`, `seatedPose.ts`, `enemyPose.t
 11. Souleyman's four looks, the absent friends on the couch, buggy riders and the phone's figures all use the same human.
 12. Phones: no shadow casting from hair, glasses or face parts; animation mixers of figures more than 40 m away update every third frame. Desktop: every frame.
 13. If a character file does not load, the capsule fallback of `playerMesh.ts` and the box fallback of `enemyMeshes.ts` still work.
+
+### Settled after task 1
+
+- Measured strikes: `melee` 0.30 s of 1.0 s, `shoot` 0 s, `golfSwing` 0.70 s of 1.2 s. `kneelFix` starts standing: play its kneeling part in a loop while the hold lasts.
+- The figure's meshes are merged per person, with the material colours baked into the vertex colours (times the existing values), so a dressed friend needs at most 6 draw calls. The face morphs `face0`-`face5` (sounile, rafael, nandan, alexander, luiz, huu) and the hair's `hat` morph (1 under a cap, fez or beanie) are baked into the merged geometry. Geometry is cached per look and shared by figures with the same look.
+- Brows are a `body` primitive with the `hair` material.
+- The robe replaces both outfit and trousers.
+- **Own skin tones (owner, 2026-12-22):** `CHARACTER_LOOKS` gains `skin`, the colour the `default` choice gives: Sounile and Huu `#d9a877`, Nandan `#a56b43`, the others `#f6d1a5`. The picker's portrait and swatch show it too.
+- Huu's hair is jaw length (owner, 2026-12-22); the key stays `long`.
 
 ## Tests
 
