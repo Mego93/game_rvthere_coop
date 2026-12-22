@@ -1,4 +1,5 @@
 import {
+  CHARACTER_IDS,
   NEUTRAL_INPUT,
   PLAYER_CROUCH_EYE_HEIGHT,
   PLAYER_EYE_HEIGHT,
@@ -851,7 +852,7 @@ export function createGame(
     const centre = centreText({ timer: hudModel.timer, goal: hudModel.goal, story: storyModel, race: raceHud !== null });
     const place = placeName(course.id, courseLabel(course.id).replace(/^\d+\s+/, ''), course.spots ?? [], local?.pos ?? null);
     hud.update(hudModel, markers, announced.toast ?? eventToast.current(seconds), {
-      team: teamView(lobby.players, players, playerId, story ? buffer.latestAbsent() : []),
+      team: teamView(lobby.players, players, playerId, story ? CHARACTER_IDS : []),
       feed: feed.lines(seconds),
       place,
       clock: centre.clock,
