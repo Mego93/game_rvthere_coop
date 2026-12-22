@@ -23,8 +23,9 @@ The front of the terminal (z -24, exits at x -30, 0, 30) and everything in front
   - baggage hall to lounge: x -38..-34, foot z 22, top z 14, slab open over it;
   - lounge to main hall, west: x -38..-34, top z 4, foot z -4;
   - the stopped escalator, east: x 34..38, top z 4, foot z -4.
-- **Aircraft stair**, rise 0.25, tread 0.55, 1.6 m wide: door in the far side of the cabin at x -22, down from z 59.7 to about z 67.
-- Wing underside at least 2.4 m over the apron; two engines and the landing gear are solid.
+- **Aircraft stair**, rise 0.25, tread 0.55, 1.6 m wide: door in the far side of the cabin at x -22, a 1.05 m landing from z 59.7 and 14 treads down to z 68.45 (the set B stair model).
+- Cabin inside x -24..10, z 56.3..59.7, ceiling 5.7 (2.2 m headroom); its walls are centred on z 56.15 and 59.85. Hull belly from 2.4 m over the apron.
+- Wing underside at least 2.4 m over the apron (3.0 m built); two engines and the landing gear are solid.
 - The two crates' stacks and the roadblock of the old service road move to stay clear of the new walls and routes.
 
 ## Routes (`ARRIVAL_ROUTES`, points carry their own y)
@@ -41,7 +42,7 @@ Extra links: duty-free joins passport hall and main hall; the staff door joins b
 2. Everything solid that can be seen is solid in `shared`: walls, slab, rails, counters, shelves, belts, booths, sofas over 0.5 m, seats rows, plane hull, gear, engines, trucks. Small goods and lamps are not.
 3. `dressMap` stays out of the building, the bridge and the plane. The inside is composed by hand in `terminalLayout.ts`.
 4. Pickups: ammo in the duty-free and in the cabin besides the two outside; a health kit behind the café counter, if story courses allow pickups of that kind.
-5. Enemy events: about a third per route, never within 25 m of walking distance from the start, none in the cabin's aisle ends. `EnemyEvent.at` gains an optional `y` for the upper floor.
+5. Enemy events: 6 per route on its walk line (18), never within 25 m (straight line, so also walked) of the start, none in the cabin's aisle ends. `EnemyEvent.at` gains an optional `y` for the upper floor.
 6. The camera (third person) stays inside: it stops at walls and at the slab. The roof is hidden only from above, as now.
 7. Rendering is split in zones (`hall`, `passport`, `baggage`, `duty-free`, `lounge`, `bridge+cabin`, `apron`, `outside`): a zone that cannot be seen from the player's zone is not drawn. The table of which sees which is hand-written and tested against the openings.
 8. Light: warm lamps and lanterns inside; on desktop at most 4 real lights near the player, on phones only baked or unlit glow.
@@ -70,6 +71,6 @@ Enemies run straight at a friend today, through walls. That cannot stay indoors.
 ## Tasks
 
 1. [x] Enemy navigation in `shared` (tests 1). Independent: starts now.
-2. [ ] The layout in `shared` (tests 2). Needs task 1's grid for its reachability tests.
+2. [x] The layout in `shared` (tests 2). Needs task 1's grid for its reachability tests.
 3. [ ] The look (tests 3), with the round 4 set B models and screenshots along each route.
 4. [ ] Short review, ROADMAP, full checks, merge.
