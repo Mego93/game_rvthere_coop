@@ -222,6 +222,7 @@ const draft: BuiltCourse = {
   killPlaneY: KILL_PLANE,
   targetTime: 300,
   enemyDensity: ARRIVAL_ENEMY_DENSITY,
+  enemyNav: true,
 };
 const terrained = withTerrain(draft, patches);
 

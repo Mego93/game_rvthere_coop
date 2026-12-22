@@ -486,6 +486,14 @@ export const ENEMY_REMOVE_AFTER = 2;
 // m, half extents of an enemy's hit box (its centre is reported as its position).
 export const ENEMY_HALF = vec3(PLAYER_RADIUS, PLAYER_HEIGHT / 2, PLAYER_RADIUS);
 export const ENEMY_SEED_SALT = 0xe4e1;
+// Enemy walk grid (enemyNav.ts): cell size, the sideways room an enemy needs from anything solid, the headroom from just over a step to its head, and the field refresh.
+export const ENEMY_NAV_CELL = 0.5;
+export const ENEMY_NAV_CLEARANCE = 0.35;
+export const ENEMY_NAV_HEADROOM = 1.6;
+export const ENEMY_NAV_FIELD_SECONDS = 0.5;
+export const ENEMY_NAV_FIELD_MOVE = 1;
+// rad/s
+export const ENEMY_NAV_TURN_RATE = 12;
 // Items eaten, drunk or loaded by the player himself on foot, with the self hold.
 export const SELF_ITEMS = Object.freeze(['tajine', 'treedent', 'fromageBlanc', 'kokeZero', 'ammo'] as const satisfies readonly ItemKind[]);
 export const DEFAULT_TIME_OF_DAY: TimeOfDay = 'midday';

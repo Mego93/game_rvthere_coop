@@ -14,6 +14,9 @@ import {
   ENEMY_KNIFE_REACH_Y,
   ENEMY_KNOCK_SPEED,
   ENEMY_MAX_ALIVE,
+  ENEMY_NAV_FIELD_MOVE,
+  ENEMY_NAV_FIELD_SECONDS,
+  ENEMY_NAV_TURN_RATE,
   ENEMY_REMOVE_AFTER,
   ENEMY_RUN_SPEED,
   ENEMY_SIGHT,
@@ -21,11 +24,15 @@ import {
   ENEMY_SLIP_SECONDS,
   ENEMY_SPACING,
   ENEMY_SPAWN_AHEAD,
+  PLAYER_HEIGHT,
+  PLAYER_STEP_HEIGHT,
   ROAD_WIDTH,
   TICK_DT,
+  TICK_RATE,
   type Surface,
 } from './constants';
-import { GROUP_ENEMY, GROUP_GROUND, GROUP_WORLD, groups } from './groups';
+import type { EnemyNav, NavField } from './enemyNav';
+import { GROUP_ENEMY, GROUP_GROUND, GROUP_STATIC, GROUP_WORLD, groups } from './groups';
 import type { Quat, Vec3 } from './math';
 import type { Rapier, RapierWorld, RigidBody } from './rapier';
 import { createRouteIndex, type RouteIndex } from './routeAlong';
@@ -37,7 +44,8 @@ export interface EnemyEvent {
   along: number;
   side: -1 | 1;
   // Where it spawns, instead of beside the route.
-  at?: { x: number; z: number };
+  // `y` is the floor it spawns on, where there is one over another.
+  at?: { x: number; z: number; y?: number };
 }
 
 export interface EnemySnapshot {
@@ -95,7 +103,23 @@ interface Entry {
   linger: number;
   slickDone: boolean;
   hint: number | undefined;
+  // The direction it runs in on a walk grid, which turns smoothly.
+  heading: number | undefined;
 }
+
+// A friend's distance field and where and when it was built.
+interface Friend {
+  field: NavField | null;
+  x: number;
+  y: number;
+  z: number;
+  tick: number;
+}
+
+// Feet this far under a node's floor or over it find the ground there.
+const NAV_PROBE_UP = 0.45;
+// Nodes of the way looked ahead for the furthest one in a straight line.
+const NAV_LOOK_AHEAD = 6;
 
 export interface Enemies {
   // Spawns, moves and removes; returns the stabs of this tick. Call before the physics step.
@@ -119,6 +143,7 @@ export function createEnemies(
   plan: readonly EnemyEvent[],
   seed: number,
   surfaceOf: (colliderHandle: number) => Surface | null,
+  nav: EnemyNav | null = null,
 ): Enemies {
   const index: RouteIndex = createRouteIndex(route);
   const rand = mulberry32(seed);
@@ -137,8 +162,8 @@ export function createEnemies(
   };
 
   // The ground below (x, z) and its surface, by one ray; `fallback` where the ray finds none.
-  const groundAt = (x: number, z: number, aroundY: number, fallback: number): { y: number; surface: Surface | null } => {
-    const fromY = aroundY + ANIMAL_PROBE_UP;
+  const groundAt = (x: number, z: number, aroundY: number, fallback: number, up = ANIMAL_PROBE_UP): { y: number; surface: Surface | null } => {
+    const fromY = aroundY + up;
     const hit = physics.castRay(new rapier.Ray({ x, y: fromY, z }, { x: 0, y: -1, z: 0 }), ANIMAL_PROBE_LENGTH, true, undefined, groups(GROUP_WORLD, GROUP_GROUND));
     return hit ? { y: fromY - hit.timeOfImpact, surface: surfaceOf(hit.collider.handle) } : { y: fallback, surface: null };
   };
@@ -162,7 +187,8 @@ export function createEnemies(
     const lateral = event.side * (ROAD_WIDTH / 2 + ENEMY_EDGE_OFFSET);
     const x = event.at?.x ?? at.x - at.tz * lateral;
     const z = event.at?.z ?? at.z + at.tx * lateral;
-    const y = groundAt(x, z, vehicleY, vehicleY - 1).y + ENEMY_HALF.y;
+    const floor = event.at?.y;
+    const y = (floor === undefined ? groundAt(x, z, vehicleY, vehicleY - 1) : groundAt(x, z, floor, floor, NAV_PROBE_UP)).y + ENEMY_HALF.y;
     const body = physics.createRigidBody(rapier.RigidBodyDesc.kinematicPositionBased().setTranslation(x, y, z));
     const collider = physics.createCollider(rapier.ColliderDesc.cuboid(ENEMY_HALF.x, ENEMY_HALF.y, ENEMY_HALF.z).setCollisionGroups(groups(GROUP_ENEMY, GROUP_WORLD)), body);
     const entry: Entry = {
@@ -183,6 +209,7 @@ export function createEnemies(
       linger: 0,
       slickDone: false,
       hint: undefined,
+      heading: undefined,
     };
     entries.set(entry.id, entry);
     byHandle.set(collider.handle, entry.id);
@@ -240,11 +267,177 @@ export function createEnemies(
     entry.body.setNextKinematicTranslation({ x: entry.x, y: entry.y, z: entry.z });
   };
 
+  const friends = new Map<string, Friend>();
+  let tick = 0;
+
+  const needed = (t: EnemyTarget): boolean => {
+    for (const e of entries.values()) {
+      if (e.state === 'down' || e.state === 'dead' || Math.hypot(t.feet.x - e.x, t.feet.z - e.z) > ENEMY_SIGHT) continue;
+      if (!nav!.clearLine({ x: e.x, y: e.y - ENEMY_HALF.y, z: e.z }, t.feet)) return true;
+    }
+    return false;
+  };
+
+  // At most one friend's field is rebuilt per tick: a new friend first, else the longest stale one that moved.
+  const refresh = (targets: readonly EnemyTarget[]) => {
+    tick += 1;
+    for (const id of friends.keys()) if (!targets.some((t) => t.id === id)) friends.delete(id);
+    let pick: EnemyTarget | null = null;
+    let pickTick = Infinity;
+    for (const t of targets) {
+      const known = friends.get(t.id);
+      let builtAt = -1;
+      if (known) {
+        const moved = Math.hypot(t.feet.x - known.x, t.feet.y - known.y, t.feet.z - known.z);
+        if (moved < ENEMY_NAV_FIELD_MOVE && (moved < 1e-3 || tick - known.tick < ENEMY_NAV_FIELD_SECONDS * TICK_RATE)) continue;
+        builtAt = known.tick;
+      }
+      // No field is needed while every enemy that sees the friend has a straight line to them.
+      if (builtAt < pickTick && needed(t)) {
+        pick = t;
+        pickTick = builtAt;
+      }
+    }
+    if (!pick) return;
+    const known = friends.get(pick.id);
+    // A friend in the air or off the grid keeps the last field.
+    const field = nav!.field(pick.feet, ENEMY_SIGHT, known?.field ?? undefined) ?? known?.field ?? null;
+    friends.set(pick.id, { field, x: pick.feet.x, y: pick.feet.y, z: pick.feet.z, tick });
+  };
+
+  // No floor, wall or rail between the two.
+  const unobstructed = (entry: Entry, feet: Vec3): boolean => {
+    const dx = feet.x - entry.x;
+    const dy = feet.y + PLAYER_HEIGHT / 2 - entry.y;
+    const dz = feet.z - entry.z;
+    const length = Math.hypot(dx, dy, dz);
+    if (length < 1e-6) return true;
+    const ray = new rapier.Ray({ x: entry.x, y: entry.y, z: entry.z }, { x: dx / length, y: dy / length, z: dz / length });
+    return physics.castRay(ray, length, true, undefined, groups(GROUP_WORLD, GROUP_STATIC)) === null;
+  };
+
+  const thinkNav = (grid: EnemyNav, entry: Entry, targets: readonly EnemyTarget[], stabs: Stab[]) => {
+    entry.knife = Math.max(0, entry.knife - TICK_DT);
+    entry.vx = 0;
+    entry.vz = 0;
+    const feet = { x: entry.x, y: entry.y - ENEMY_HALF.y, z: entry.z };
+    let stabbed: EnemyTarget | null = null;
+    let stabDistance: number = ENEMY_KNIFE_RANGE;
+    for (const t of targets) {
+      const d = Math.hypot(t.feet.x - entry.x, t.feet.z - entry.z);
+      if (d <= stabDistance && Math.abs(t.feet.y - feet.y) <= ENEMY_KNIFE_REACH_Y && unobstructed(entry, t.feet)) {
+        stabbed = t;
+        stabDistance = d;
+      }
+    }
+    if (stabbed) {
+      entry.yaw = Math.atan2(-(stabbed.feet.x - entry.x), -(stabbed.feet.z - entry.z));
+      entry.heading = entry.yaw;
+      entry.state = 'attack';
+      if (entry.knife <= 1e-9) {
+        entry.knife = ENEMY_KNIFE_COOLDOWN;
+        stabs.push({ playerId: stabbed.id, pos: { x: entry.x, y: entry.y, z: entry.z } });
+      }
+      return;
+    }
+
+    let best: EnemyTarget | null = null;
+    let bestDistance: number = ENEMY_SIGHT;
+    let straight = false;
+    for (const t of targets) {
+      const d = Math.hypot(t.feet.x - entry.x, t.feet.z - entry.z);
+      if (d > bestDistance) continue;
+      const clear = grid.clearLine(feet, t.feet);
+      const field = friends.get(t.id)?.field;
+      const walked = clear ? d : field ? grid.distance(field, feet) : null;
+      if (walked !== null && walked <= bestDistance) {
+        best = t;
+        bestDistance = walked;
+        straight = clear;
+      }
+    }
+    if (!best) {
+      entry.state = 'idle';
+      entry.heading = undefined;
+      return;
+    }
+
+    // Where to run: the friend, or the furthest point of the way that is in a straight line.
+    let aim: Vec3 = best.feet;
+    let step: Vec3 | null = null;
+    if (!straight) {
+      const field = friends.get(best.id)!.field!;
+      const next = grid.next(field, feet);
+      if (!next) {
+        entry.state = 'idle';
+        return;
+      }
+      step = { x: next.x, y: next.y, z: next.z };
+      aim = step;
+      let node = grid.nodeAt(step);
+      for (let k = 1; k < NAV_LOOK_AHEAD && node !== field.source; k++) {
+        node = field.parent[node]!;
+        const further = grid.position(node);
+        if (!grid.clearLine(feet, further)) break;
+        aim = further;
+      }
+    }
+
+    // Slipping, as off the grid.
+    const here = groundAt(entry.x, entry.z, feet.y, feet.y, NAV_PROBE_UP);
+    const slick = here.surface === 'mud' || here.surface === 'dirt';
+    if (entry.state === 'run' && ((slick && !entry.slickDone) || rand() < ENEMY_SLIP_CHANCE * TICK_DT)) {
+      if (slick) entry.slickDone = true;
+      entry.state = 'slip';
+      entry.slip = ENEMY_SLIP_SECONDS;
+      return;
+    }
+    entry.state = 'run';
+
+    const dx = aim.x - entry.x;
+    const dz = aim.z - entry.z;
+    const span = Math.hypot(dx, dz);
+    if (span < 1e-6) return;
+    const wanted = Math.atan2(-dx, -dz);
+    const turn = Math.atan2(Math.sin(wanted - (entry.heading ?? wanted)), Math.cos(wanted - (entry.heading ?? wanted)));
+    const most = ENEMY_NAV_TURN_RATE * TICK_DT;
+    let heading = wanted - turn + Math.max(-most, Math.min(most, turn));
+    const reach = straight ? Math.max(0, span - ENEMY_KNIFE_RANGE * 0.5) : span;
+    const length = Math.min(ENEMY_RUN_SPEED * TICK_DT, reach);
+    if (length < 1e-6) return;
+    const to = { x: entry.x - Math.sin(heading) * length, y: feet.y, z: entry.z - Math.cos(heading) * length };
+    // A turn that would clip a corner is dropped for the direct line.
+    if (!grid.clearLine(feet, to)) {
+      heading = wanted;
+      to.x = entry.x + (dx / span) * length;
+      to.z = entry.z + (dz / span) * length;
+      if (!grid.clearLine(feet, to) && step) {
+        heading = Math.atan2(-(step.x - entry.x), -(step.z - entry.z));
+        to.x = entry.x - Math.sin(heading) * length;
+        to.z = entry.z - Math.cos(heading) * length;
+      }
+    }
+    entry.heading = heading;
+    entry.yaw = Math.atan2(Math.sin(heading), Math.cos(heading));
+    const node = grid.nodeAt(to);
+    const floor = node < 0 ? feet.y : grid.position(node).y;
+    // At the edge of a stair or a gallery the ray can miss it; the grid's floor holds then.
+    const under = groundAt(to.x, to.z, floor, floor, NAV_PROBE_UP).y;
+    const y = (Math.abs(under - floor) > PLAYER_STEP_HEIGHT ? floor : under) + ENEMY_HALF.y;
+    entry.vx = (to.x - entry.x) / TICK_DT || 0;
+    entry.vz = (to.z - entry.z) / TICK_DT || 0;
+    entry.x = to.x;
+    entry.y = y;
+    entry.z = to.z;
+    entry.body.setNextKinematicTranslation({ x: entry.x, y: entry.y, z: entry.z });
+  };
+
   return {
     step(vehiclePos, targets) {
       const projected = index.project(vehiclePos.x, vehiclePos.z, vehicleHint);
       vehicleHint = projected.segment;
       const stabs: Stab[] = [];
+      if (nav) refresh(targets);
       for (const entry of [...entries.values()]) {
         const where = index.project(entry.x, entry.z, entry.hint);
         entry.hint = where.segment;
@@ -262,7 +455,8 @@ export function createEnemies(
           if (entry.slip > 1e-9) continue;
           entry.state = 'idle';
         }
-        think(entry, targets, stabs);
+        if (nav) thinkNav(nav, entry, targets, stabs);
+        else think(entry, targets, stabs);
       }
       for (const event of plan) {
         if (fired[event.id] || event.along < projected.along) continue;
@@ -309,6 +503,7 @@ export function createEnemies(
     },
     rearm(vehiclePos) {
       vehicleHint = undefined;
+      friends.clear();
       for (const entry of [...entries.values()]) remove(entry);
       const along = index.project(vehiclePos.x, vehiclePos.z).along;
       for (const event of plan) fired[event.id] = event.along <= along + AMBIENT_REARM_CLEAR;

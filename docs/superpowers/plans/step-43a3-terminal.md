@@ -69,7 +69,7 @@ Enemies run straight at a friend today, through walls. That cannot stay indoors.
 
 ## Tasks
 
-1. [ ] Enemy navigation in `shared` (tests 1). Independent: starts now.
+1. [x] Enemy navigation in `shared` (tests 1). Independent: starts now.
 2. [ ] The layout in `shared` (tests 2). Needs task 1's grid for its reachability tests.
 3. [ ] The look (tests 3), with the round 4 set B models and screenshots along each route.
 4. [ ] Short review, ROADMAP, full checks, merge.
