@@ -227,6 +227,20 @@ export function setLiteHumans(value: boolean): void {
   lite = value;
 }
 
+export const liteHumans = (): boolean => lite;
+
+// Hangs a model on a bone at a place given in the file's frame (+Z front, metres) for the rest pose; call before the first animation.
+export function attachToBone(human: Human, bone: THREE.Bone, model: THREE.Object3D, at: THREE.Vector3, scale: THREE.Vector3 = new THREE.Vector3(1, 1, 1)): THREE.Group {
+  human.root.updateWorldMatrix(true, true);
+  const inFigure = human.root.matrixWorld.clone().invert().multiply(bone.matrixWorld);
+  const wanted = new THREE.Matrix4().compose(at, new THREE.Quaternion(), scale);
+  const wrapper = new THREE.Group();
+  inFigure.invert().multiply(wanted).decompose(wrapper.position, wrapper.quaternion, wrapper.scale);
+  wrapper.add(model);
+  bone.add(wrapper);
+  return wrapper;
+}
+
 export const FAR_DISTANCE = 40;
 const FAR_EVERY = 3;
 
