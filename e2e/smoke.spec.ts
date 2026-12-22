@@ -65,7 +65,7 @@ async function createRoom(page: Page, name: string): Promise<string> {
   return new URL(page.url()).pathname.slice(1);
 }
 
-// The default course is marrakech; these specs assert on the test ground, so the admin picks it in the lobby.
+// The specs that call this assert on the test ground, so the admin picks it in the lobby.
 async function chooseTestGround(page: Page) {
   await page.locator('#lobby-course').selectOption('test');
 }
@@ -429,11 +429,12 @@ test('the full-quality render path draws the marrakech run without console or pa
   expect(consoleErrors).toEqual([]);
 });
 
-// T14: the default course is marrakech. The player boards, drives forward for 5 s on keys or on the joystick, and the vehicle has moved and the map shows its route.
+// T14: the admin picks marrakech in the lobby (the default is desert). The player boards, drives forward for 5 s on keys or on the joystick, and the vehicle has moved and the map shows its route.
 test('T14: a marrakech run drives forward for 5 s, the vehicle moves and the minimap draws', async ({ page, hasTouch }) => {
   test.setTimeout(120_000);
   const joystickUp = [{ identifier: 1, clientX: 150, clientY: 170 }];
   await createRoom(page, 'Amal');
+  await page.locator('#lobby-course').selectOption('marrakech');
   await expect(page.locator('#lobby-course')).toHaveValue('marrakech');
   const began = Date.now();
   await startRun(page).catch(() => undefined);
