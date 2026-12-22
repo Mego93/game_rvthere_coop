@@ -42,12 +42,12 @@ import { predictionActive } from './prediction/gate';
 import { createReconciler } from './prediction/reconciler';
 import { BUGGY_OFFSET, updateFollowCamera } from './render/followCamera';
 import { createPlayerMesh, disposePlayerMesh, LABEL_RANGE, placePlayerMesh, playEmote, playGetUp, playGolfStroke, playShot, seatPlayerMesh, setFigureDistance, setGolfClub, setNameVisible } from './render/playerMesh';
-import { setLiteHumans } from './render/humanRig';
+import { setLiteHumans, lookFor as figureLookFor } from './render/humanRig';
 import { createCoinMeshes } from './render/coinMesh';
 import { createAnimalMeshes } from './render/animalMeshes';
 import { createEnemyMeshes } from './render/enemyMeshes';
 import { createShotEffects } from './render/shotEffects';
-import { createViewGun } from './render/viewGun';
+import { createViewHands, heldBy } from './render/viewHands';
 import { createPropMesh, disposePropMesh, placePropMesh } from './render/propMesh';
 import { applyConditions, conditionsLook, configureRenderer, toneMappedColour, type Look } from './render/conditions';
 import { createWeatherTracker } from './render/weatherTracker';
@@ -287,9 +287,9 @@ export function createGame(
   let firstPerson = view.firstPerson === true;
   const camera = new THREE.PerspectiveCamera(firstPerson ? FIRST_PERSON_FOV : THIRD_PERSON_FOV, 1, 0.1, 1000);
   camera.position.set(0, 6, 14);
-  // The camera carries the first-person handgun, so it is part of the scene.
-  const viewGun = createViewGun();
-  if (viewGun) camera.add(viewGun);
+  // The camera carries the first-person hands, so it is part of the scene.
+  const viewHands = createViewHands();
+  if (viewHands) camera.add(viewHands.group);
   scene.add(camera);
 
   const predictor = createPredictor(rapier, course, vehicleConfig);
@@ -704,7 +704,9 @@ export function createGame(
     const local = players.find((player) => player.playerId === playerId);
     const onFoot = local !== undefined && local.seat === null;
     crosshair.hidden = !onFoot || golfScene !== null;
-    if (viewGun) viewGun.visible = firstPerson && onFoot && local.gun === true && local.downed === null && (local.hands === null || local.hands === 'hook');
+    const me = viewHands && lobby.players.find((candidate) => candidate.playerId === playerId);
+    if (me) viewHands.setLook(figureLookFor(me.appearance));
+    viewHands?.update(heldBy(local, { firstPerson, golf: golfScene !== null }), local?.pos ?? null, frameSeconds);
     if (local && onFoot) {
       const eyeTarget = isCrouchedStance(drawnStance) ? PLAYER_CROUCH_EYE_HEIGHT : PLAYER_EYE_HEIGHT;
       eyeHeight += (eyeTarget - eyeHeight) * (1 - Math.exp(-frameSeconds / EYE_EASE_SECONDS));
@@ -922,6 +924,7 @@ export function createGame(
       if (sound) audio.play(sound.kind, { ...(sound.positional ? { at: message.pos } : {}), ...(sound.volume === undefined ? {} : { volume: sound.volume }) });
       const actor = message.playerId === undefined ? undefined : playerMeshes.get(message.playerId);
       if (actor && message.kind === 'shot') playShot(actor.mesh);
+      if (message.kind === 'shot' && message.playerId === playerId) viewHands?.shot();
       if (actor && !actor.seated && (message.kind === 'revive' || message.kind === 'respawn')) playGetUp(actor.mesh);
       if (message.kind === 'shot' && message.pos && message.to) shots.fire(message.pos, message.to, message.hit === true, performance.now() / 1000);
       if (toastFor(message, playerId)) eventToast.show(message.kind, performance.now() / 1000, message.item);
