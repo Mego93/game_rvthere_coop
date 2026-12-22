@@ -41,6 +41,10 @@ describe('villa layout', () => {
     }
   });
 
+  it('turns the couches so the backrest, on the model\'s +z side, is away from the room', () => {
+    for (const couch of PLACEMENTS.filter((p) => p.key === 'villa.couch')) expect(couch.yaw).toBeCloseTo(Math.PI);
+  });
+
   it('seats each friend on the couch spot with his index in the cast', () => {
     const couch = villa.spots!.filter((spot) => spot.kind === 'couch');
     CHARACTER_IDS.forEach((id, index) => {

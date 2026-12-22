@@ -1,8 +1,10 @@
 import { CHARACTER_SCALE, quatFromAxisAngle, AXIS_Y, vec3, type Checkpoint } from '@lodgy/shared';
 import * as THREE from 'three';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { SOULEYMAN_GREETING } from '../ui/hud/eventToast';
-import { loadManifestModel } from './modelTestHelper';
+import type { HumanPart } from './humanRig';
+import { loadHumanSources, loadManifestModel } from './modelTestHelper';
+import type { HumanSources } from './models';
 import { createSouleymanMesh, createSouleymanMeshes, isFigureCheckpointAt, SOULEYMAN_LATERAL, souleymanPlacements } from './souleyman';
 
 const box = { center: vec3(0, 0, 0), halfExtents: vec3(1, 1, 1), rot: { x: 0, y: 0, z: 0, w: 1 } };
@@ -101,30 +103,43 @@ test('a quarter turn swaps the footprint extents', () => {
   expect(b.x).toBeLessThan(b.z - 0.1);
 });
 
-// The model path (step 33): the game's blocky character in four looks, merged per material and per look.
-const { loaded } = vi.hoisted(() => ({ loaded: new Map<string, () => THREE.Group>() }));
+// The human path: four looks, baked standing and merged per material and per look.
+const { loaded, human } = vi.hoisted(() => ({ loaded: new Map<string, () => THREE.Group>(), human: { sources: null as unknown } }));
 
 vi.mock('./models', async (original) => ({
   ...(await original<typeof import('./models')>()),
   hasModel: (key: string) => loaded.has(key),
   instantiate: (key: string) => loaded.get(key)?.() ?? null,
+  humanSources: () => human.sources as HumanSources | null,
 }));
 
-describe('four looks on the game character', () => {
+describe('four looks on the game human', () => {
   const place = (index: number) => ({ x: index * 3, y: 1, z: -7, yaw: 0.3, variant: index % 4 });
 
   beforeEach(async () => {
     loaded.clear();
-    const character = await loadManifestModel('character.player');
+    human.sources = await loadHumanSources();
     const headdress = await loadManifestModel('souleyman.headdress');
-    loaded.set('character.player', () => character.clone(true));
     loaded.set('souleyman.headdress', () => headdress.clone(true));
   });
+  afterEach(() => {
+    human.sources = null;
+  });
 
-  const names = (figure: THREE.Object3D) => {
-    const found: string[] = [];
-    figure.traverse((node) => found.push(node.name));
+  const parts = (figure: THREE.Object3D) => {
+    const found: { name: string; colour: string; mesh: THREE.Mesh; start: number; count: number }[] = [];
+    figure.traverse((node) => {
+      const mesh = node as THREE.Mesh;
+      if (mesh.isMesh) for (const part of (mesh.geometry.userData.parts ?? []) as HumanPart[]) found.push({ name: part.part, colour: part.colour, mesh, start: part.start, count: part.count });
+    });
     return found;
+  };
+  const top = (part: ReturnType<typeof parts>[number]) => {
+    part.mesh.updateWorldMatrix(true, false);
+    const position = part.mesh.geometry.getAttribute('position');
+    let highest = -Infinity;
+    for (let i = part.start; i < part.start + part.count; i++) highest = Math.max(highest, new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(part.mesh.matrixWorld).y);
+    return highest;
   };
 
   test('T3: a figure of each look stands on the ground, is about 1.8 x CHARACTER_SCALE tall to the head and casts shadows', () => {
@@ -133,33 +148,42 @@ describe('four looks on the game character', () => {
       figure.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(figure);
       expect(box.min.y, `look ${variant}`).toBeCloseTo(0, 2);
-      const head = figure.getObjectByName('head') as THREE.Mesh;
-      head.geometry.computeBoundingBox();
-      expect(head.geometry.boundingBox!.clone().applyMatrix4(head.matrixWorld).max.y, `look ${variant}`).toBeCloseTo(1.8 * CHARACTER_SCALE, 2);
+      const body = Math.max(...parts(figure).filter((part) => part.name === 'body').map(top));
+      // The idle pose bows the head by a few cm.
+      expect(Math.abs(body - 1.8 * CHARACTER_SCALE), `look ${variant}`).toBeLessThan(0.03);
       figure.traverse((node) => {
-        if ((node as THREE.Mesh).isMesh && !node.name.startsWith('look-')) expect((node as THREE.Mesh).castShadow, node.name).toBe(true);
+        if ((node as THREE.Mesh).isMesh) expect((node as THREE.Mesh).castShadow, node.name).toBe(true);
       });
     }
   });
 
-  test('T3: each look has its own head wear: pointed hood, white turban, red fez, the Sketchfab headdress parented to the head', () => {
-    const wear = (variant: number) => names(createSouleymanMesh(variant)).filter((name) => ['hood', 'turban', 'fez', 'headdress'].includes(name));
+  test('T3: each look has its own head wear: hood, white turban, red fez, the Sketchfab headdress on the head', () => {
+    const wear = (variant: number) => parts(createSouleymanMesh(variant)).map((part) => part.name).filter((name) => ['hood', 'turban', 'hat-fez'].includes(name));
     expect(wear(0)).toContain('hood');
     expect(wear(1)).toContain('turban');
-    expect(wear(2)).toContain('fez');
-    expect(wear(3)).toContain('headdress');
+    expect(wear(2)).toContain('hat-fez');
+    expect(wear(3)).toEqual([]);
     const figure = createSouleymanMesh(3);
-    const headdress = figure.getObjectByName('headdress')!;
-    expect(headdress.parent).toBe(figure.getObjectByName('head'));
-    for (const variant of [0, 1, 2]) expect(names(createSouleymanMesh(variant))).not.toContain('headdress');
+    figure.updateMatrixWorld(true);
+    const cloth = new THREE.Box3().setFromObject(figure.getObjectByName('headdress')!);
+    expect(cloth.max.y).toBeGreaterThan(1.75 * CHARACTER_SCALE);
+    expect(cloth.min.y).toBeGreaterThan(1.1 * CHARACTER_SCALE);
+    for (const variant of [0, 1, 2]) expect(createSouleymanMesh(variant).getObjectByName('headdress')).toBeUndefined();
   });
 
-  test('T3: the four looks differ in robe colour and in silhouette', () => {
-    const robe = (variant: number) => (createSouleymanMesh(variant).getObjectByName('robe') as THREE.Mesh).material as THREE.MeshStandardMaterial;
-    const colours = new Set([0, 1, 2, 3].map((variant) => robe(variant).color.getHex()));
-    expect(colours.size).toBe(4);
+  test('T3: the four looks differ in robe colour and in silhouette, and the third is striped', () => {
+    const robe = (variant: number) => parts(createSouleymanMesh(variant)).find((part) => part.name === 'robe')!;
+    expect(new Set([0, 1, 2, 3].map((variant) => robe(variant).colour)).size).toBe(4);
     const tops = [0, 1, 2, 3].map((variant) => new THREE.Box3().setFromObject(createSouleymanMesh(variant)).max.y);
     expect(new Set(tops.map((y) => y.toFixed(3))).size).toBeGreaterThan(1);
+    const hues = (variant: number) => {
+      const part = robe(variant);
+      const colour = part.mesh.geometry.getAttribute('color');
+      const found = new Set<string>();
+      for (let i = part.start; i < part.start + part.count; i++) found.add((colour.getZ(i) / colour.getX(i)).toFixed(2));
+      return found.size;
+    };
+    expect(hues(2)).toBeGreaterThan(hues(1));
   });
 
   test('T3: souleymanPlacements gives the look index % 4 in checkpoint order', () => {
@@ -170,7 +194,8 @@ describe('four looks on the game character', () => {
   test('T3: the merged mesh count is bounded by looks x 6 and does not grow with the figure count', () => {
     const few = createSouleymanMeshes([0, 1, 2, 3].map(place));
     const many = createSouleymanMeshes(Array.from({ length: 80 }, (_, index) => place(index)));
-    expect(few.length).toBeGreaterThan(4);
+    // At least one mesh a look.
+    expect(few.length).toBeGreaterThanOrEqual(4);
     expect(few.length).toBeLessThanOrEqual(4 * 6);
     expect(many.length).toBe(few.length);
     for (const mesh of many) expect(mesh.name).toBe('souleyman');
@@ -185,7 +210,7 @@ describe('four looks on the game character', () => {
     expect(bounds.min.y).toBeCloseTo(1, 2);
     expect(bounds.min.x).toBeLessThan(0);
     expect(bounds.max.x).toBeGreaterThan(9);
-    const withoutModel = (loaded.clear(), createSouleymanMeshes([0, 1, 2, 3].map(place)));
-    expect(withoutModel.length).toBeLessThanOrEqual(6);
+    const withoutHuman = ((human.sources = null), createSouleymanMeshes([0, 1, 2, 3].map(place)));
+    expect(withoutHuman.length).toBeLessThanOrEqual(6);
   });
 });

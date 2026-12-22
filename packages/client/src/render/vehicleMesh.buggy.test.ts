@@ -88,7 +88,8 @@ test('8: a seated figure sits at its seat, below the seat height, and all six pl
   const places = config.seats.map((seat) => seatedFigureAt(config, seat.id)!);
   for (const [index, seat] of config.seats.entries()) {
     expect(places[index]!.x).toBeCloseTo(seat.pos.x, 5);
-    expect(places[index]!.z).toBeCloseTo(seat.pos.z, 1);
+    // The human sits with its hips behind its feet origin, so the origin is forward of the seat by that much.
+    expect(places[index]!.z).toBeCloseTo(seat.pos.z - 0.23, 5);
     expect(places[index]!.y).toBeLessThan(seat.pos.y);
   }
   expect(new Set(places.map((p) => `${p.x}|${p.z}`)).size).toBe(6);

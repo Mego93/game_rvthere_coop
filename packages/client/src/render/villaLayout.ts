@@ -30,7 +30,8 @@ const EAST = -Math.PI / 2;
 export const COUCH_Z = -21.5;
 export const COUCH_SEAT_SPACING = 2.4;
 export const COUCH_WIDTH = 6.8;
-const couches = [1, 4].map((middle) => at('villa.couch', COUCH_SEAT_X(middle), FLOOR, COUCH_Z, SOUTH, { x: COUCH_WIDTH, y: 0.9, z: 1.0 }));
+// The couch model's backrest is on its +z side, so it is turned round.
+const couches = [1, 4].map((middle) => at('villa.couch', COUCH_SEAT_X(middle), FLOOR, COUCH_Z, Math.PI, { x: COUCH_WIDTH, y: 0.9, z: 1.0 }));
 // The bed row sits on the bed spots, the head to the north.
 const beds = Array.from({ length: 6 }, (_, i) => at('villa.bed', -2.5 + 1.8 * i, FLOOR, -12, Math.PI / 2, { x: 1.5, y: 0.6, z: 2.1 }));
 // The desk the laptops stand on runs along the wing's north wall.
@@ -64,7 +65,7 @@ export const PLACEMENTS: readonly Placement[] = [
 ];
 
 // Where each friend sits on the couch while nobody plays him: the seat with his index in the cast.
-export const seatFor = (id: CharacterId, cast: readonly CharacterId[]): { x: number; y: number; z: number } => ({ x: COUCH_SEAT_X(Math.max(0, cast.indexOf(id))), y: FLOOR, z: COUCH_Z + 0.2 });
+export const seatFor = (id: CharacterId, cast: readonly CharacterId[]): { x: number; y: number; z: number } => ({ x: COUCH_SEAT_X(Math.max(0, cast.indexOf(id))), y: FLOOR, z: COUCH_Z + 0.4 });
 
 // Olive trees (the broadleaf in grey-green) and palms, all on the lawn outside the paths and the buildings.
 export const OLIVES: readonly { x: number; z: number; size: number }[] = [

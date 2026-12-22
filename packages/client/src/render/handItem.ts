@@ -1,14 +1,23 @@
 import * as THREE from 'three';
-
-// Where the hand is in an arm node's own frame (the arm hangs along -y, the right arm's hand a little outside the node).
-const HAND_RIGHT = new THREE.Vector3(-0.2, -0.85, 0.02);
+import { posedHand } from './humanRig';
+import { MELEE_STRIKE, type ClipName } from './humanMotion';
 
 // The point of the model the hand holds, as fractions of its box (x is always the middle): the pistol's grip, the knife's handle and a hand's width up the driver's shaft.
-export const GRIPS = { gun: { y: 0.25, z: 0.18 }, knife: { y: 0.47, z: 0.11 }, driver: { y: 0.5, z: 0.11 } } as const;
+export const GRIPS = { gun: { y: 0.3, z: 0.18 }, knife: { y: 0.47, z: 0.11 }, driver: { y: 0.5, z: 0.11 } } as const;
+// The pickup models are oversized for a hand.
+export const HELD_SCALE = { gun: 0.6, knife: 0.7, driver: 1 } as const;
 export type GripKind = keyof typeof GRIPS;
 
-// Puts a model in a character's right hand. The model's +z end (muzzle, blade) points down the arm, so it points forward when the arm is raised forward, and its +y is up.
-export function holdInRightHand(arm: THREE.Object3D, model: THREE.Object3D, grip: GripKind): THREE.Group {
+// The moment each item is set by, and where the model's +z (muzzle, blade, club head) points then, in the figure's frame (+Z front).
+export const HOLDS: Record<GripKind, { clip: ClipName; seconds: number; direction: readonly [number, number, number] }> = {
+  gun: { clip: 'aim', seconds: 0, direction: [0, 0, 1] },
+  knife: { clip: 'melee', seconds: MELEE_STRIKE, direction: [0, 0, 1] },
+  // Down and a little forward, to the ball on the ground at address.
+  driver: { clip: 'golfSwing', seconds: 0, direction: [0, -0.91, 0.41] },
+};
+
+// Puts a model in the right hand of a figure whose hand bone is in its rest pose; the model's +y is up.
+export function holdInRightHand(hand: THREE.Object3D, model: THREE.Object3D, grip: GripKind): THREE.Group {
   model.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(model);
   const size = box.getSize(new THREE.Vector3());
@@ -16,16 +25,20 @@ export function holdInRightHand(arm: THREE.Object3D, model: THREE.Object3D, grip
   const point = new THREE.Vector3((box.min.x + box.max.x) / 2, box.min.y + size.y * at.y, box.min.z + size.z * at.z);
   const wrapper = new THREE.Group();
   wrapper.name = `held-${grip}`;
-  arm.updateWorldMatrix(true, false);
-  // The arm node's units are not metres (the character's model is scaled).
-  wrapper.scale.setScalar(1 / new THREE.Vector3().setFromMatrixScale(arm.matrixWorld).x);
-  wrapper.rotation.x = Math.PI / 2;
-  wrapper.position.copy(HAND_RIGHT);
+  hand.updateWorldMatrix(true, false);
+  // The bone's units are not metres (the figure is scaled).
+  wrapper.scale.setScalar(HELD_SCALE[grip] / new THREE.Vector3().setFromMatrixScale(hand.matrixWorld).x);
+  // In the palm, towards the knuckle of the middle finger.
+  const finger = hand.children.find((child) => child.name === 'middle_01_r');
+  if (finger) wrapper.position.copy(finger.position).multiplyScalar(0.75);
+  const hold = HOLDS[grip];
+  const posed = posedHand(hold.clip, hold.seconds);
+  if (posed) {
+    const wanted = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...hold.direction).normalize());
+    wrapper.quaternion.copy(posed.rotation).invert().multiply(wanted);
+  }
   model.position.sub(point);
   wrapper.add(model);
-  arm.add(wrapper);
+  hand.add(wrapper);
   return wrapper;
 }
-
-// Raised forward and a little up, the pose of an arm aiming.
-export const AIM_ARM = new THREE.Euler(-1.5, 0, 0);

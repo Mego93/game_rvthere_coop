@@ -285,3 +285,36 @@ export function disposeHuman(human: Human): void {
   human.mixer.uncacheRoot(human.root);
   skeletons.get(human)?.dispose();
 }
+
+export interface HandPose {
+  // Relative to the figure in the file's frame (+Z front, metres).
+  position: THREE.Vector3;
+  rotation: THREE.Quaternion;
+}
+
+const hands = new WeakMap<HumanSources, Map<string, HandPose>>();
+
+// Where the right hand is at a moment of a clip; held items are set in the hand by it.
+export function posedHand(clip: ClipName, seconds: number): HandPose | null {
+  const sources = humanSources();
+  if (!sources) return null;
+  let cache = hands.get(sources);
+  if (!cache) hands.set(sources, (cache = new Map()));
+  const key = `${clip}@${seconds}`;
+  let found = cache.get(key);
+  if (!found) {
+    const root = sources.body.getObjectByName('root')!.clone(true);
+    const figure = new THREE.Group().add(root);
+    const posed = sources.clips.find((candidate) => candidate.name === clip);
+    if (posed) {
+      const mixer = new THREE.AnimationMixer(figure);
+      mixer.clipAction(posed).play().time = seconds;
+      mixer.update(0);
+    }
+    figure.updateMatrixWorld(true);
+    const hand = figure.getObjectByName(HUMAN_BONES.handRight)!;
+    found = { position: hand.getWorldPosition(new THREE.Vector3()), rotation: hand.getWorldQuaternion(new THREE.Quaternion()) };
+    cache.set(key, found);
+  }
+  return found;
+}

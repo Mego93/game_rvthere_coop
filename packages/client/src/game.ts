@@ -41,7 +41,8 @@ import { createSnapshotBuffer } from './net/snapshotBuffer';
 import { predictionActive } from './prediction/gate';
 import { createReconciler } from './prediction/reconciler';
 import { BUGGY_OFFSET, updateFollowCamera } from './render/followCamera';
-import { createPlayerMesh, disposePlayerMesh, LABEL_RANGE, placePlayerMesh, playEmote, setGolfClub, setNameVisible } from './render/playerMesh';
+import { createPlayerMesh, disposePlayerMesh, LABEL_RANGE, placePlayerMesh, playEmote, playGetUp, playGolfStroke, playShot, seatPlayerMesh, setFigureDistance, setGolfClub, setNameVisible } from './render/playerMesh';
+import { setLiteHumans } from './render/humanRig';
 import { createCoinMeshes } from './render/coinMesh';
 import { createAnimalMeshes } from './render/animalMeshes';
 import { createEnemyMeshes } from './render/enemyMeshes';
@@ -63,7 +64,6 @@ import { FIRST_PERSON_FOV, onFootPose, seatedPose } from './render/firstPersonCa
 import { cameraPlacement } from './render/shoulderCamera';
 import { createWinchMesh, disposeWinchMesh, placeWinchMesh } from './render/winchMesh';
 import { createSeatRing, createVehicleMesh, disposeSeatRing, placeSeatRing, placeVehicleMesh, seatedFigureAt, seatsShown } from './render/vehicleMesh';
-import { applySeatedPose } from './render/seatedPose';
 import { worldVehicleId } from './render/worldVehicle';
 import { createAgafayScene } from './render/agafayScene';
 import { createCampScene, type CampScene } from './render/campScene';
@@ -281,6 +281,7 @@ export function createGame(
   scene.add(winchMesh);
   const coinMeshes = createCoinMeshes(scene, course.coins);
   const animalMeshes = createAnimalMeshes(scene);
+  setLiteHumans(isTouch);
   const enemyMeshes = createEnemyMeshes(scene);
   const shots = createShotEffects(scene);
   let firstPerson = view.firstPerson === true;
@@ -588,21 +589,22 @@ export function createGame(
         entry = { mesh: createPlayerMesh(info.name, info.colour, info.appearance), name: info.name, colour: info.colour, look, seated: sitting !== null };
         playerMeshes.set(player.playerId, entry);
         // A seated figure rides in the buggy's frame, so it follows the body's bounce.
-        if (sitting) {
-          applySeatedPose(entry.mesh);
-          vehicleMesh.add(entry.mesh);
-        } else scene.add(entry.mesh);
+        if (sitting) vehicleMesh.add(entry.mesh);
+        else scene.add(entry.mesh);
       }
+      const distance = Math.hypot(player.pos.x - camera.position.x, player.pos.y - camera.position.y, player.pos.z - camera.position.z);
+      setFigureDistance(entry.mesh, distance);
       if (sitting) {
         entry.mesh.position.set(sitting.x, sitting.y, sitting.z);
         entry.mesh.rotation.set(0, 0, 0);
         entry.mesh.visible = !(firstPerson && player.playerId === playerId);
+        seatPlayerMesh(entry.mesh, player.seat === 'driver' ? 'drive' : 'sit', seconds, clock);
       } else {
         entry.mesh.visible = player.seat === null && !(firstPerson && player.playerId === playerId);
         placePlayerMesh(entry.mesh, player, seconds, clock);
       }
       if (golfScene) setGolfClub(entry.mesh, golfNow !== null && golfNow.turn !== null && info.appearance.characterId === golfNow.turn);
-      setNameVisible(entry.mesh, player.playerId !== playerId && Math.hypot(player.pos.x - camera.position.x, player.pos.y - camera.position.y, player.pos.z - camera.position.z) <= LABEL_RANGE);
+      setNameVisible(entry.mesh, player.playerId !== playerId && distance <= LABEL_RANGE);
     }
     for (const [id, entry] of playerMeshes) {
       if (present.has(id)) continue;
@@ -696,7 +698,7 @@ export function createGame(
     }
     syncPropMeshes(sampled?.props ?? [], players);
     animalMeshes.update(sampled?.animals ?? []);
-    enemyMeshes.update(sampled?.enemies ?? [], frameSeconds);
+    enemyMeshes.update(sampled?.enemies ?? [], frameSeconds, camera.position);
     shots.update(now / 1000);
 
     const local = players.find((player) => player.playerId === playerId);
@@ -888,7 +890,14 @@ export function createGame(
       predictor.setProps(buffer.latestProps().filter((prop) => !held.has(prop.id)));
       const entry = snapshot.players.find((player) => player.playerId === playerId);
       latestLocal = entry ?? null;
+      const golfBefore = golfNow;
       golfNow = buffer.latestGolf();
+      // A ball appearing is the stroke of whoever's turn it was.
+      if (golfBefore && !golfBefore.ball && golfNow?.ball) {
+        const striker = lobby.players.find((candidate) => candidate.appearance.characterId === golfBefore.turn);
+        const figure = striker && playerMeshes.get(striker.playerId);
+        if (figure) playGolfStroke(figure.mesh);
+      }
       if (emoteOpen && (!entry || entry.seat !== null || entry.downed !== null)) view.onEmoteWheelClose();
       refreshMenu(menuFeet(lastDrawn, latestLocal?.pos ?? null), null, false);
       if (entry && predictionActive(entry)) reconciler.correct(predictedFrom(entry), snapshot.ackSeq);
@@ -911,6 +920,9 @@ export function createGame(
       if (message.kind === 'checkpoint' && !isFigureCheckpointAt(course.checkpoints, message.pos)) return;
       const sound = soundFor(message, playerId);
       if (sound) audio.play(sound.kind, { ...(sound.positional ? { at: message.pos } : {}), ...(sound.volume === undefined ? {} : { volume: sound.volume }) });
+      const actor = message.playerId === undefined ? undefined : playerMeshes.get(message.playerId);
+      if (actor && message.kind === 'shot') playShot(actor.mesh);
+      if (actor && !actor.seated && (message.kind === 'revive' || message.kind === 'respawn')) playGetUp(actor.mesh);
       if (message.kind === 'shot' && message.pos && message.to) shots.fire(message.pos, message.to, message.hit === true, performance.now() / 1000);
       if (toastFor(message, playerId)) eventToast.show(message.kind, performance.now() / 1000, message.item);
     },
