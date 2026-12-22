@@ -80,6 +80,9 @@ export interface WorldEvent {
   // 'shot': where the ray ended (`pos` is the eye it left from) and whether it hit an enemy.
   to?: Vec3;
   hit?: boolean;
+  // 'shot': this hit was the last one; 'revive': the friend who revived.
+  killed?: true;
+  byId?: string;
   // 'spot': the spot used.
   spotId?: string;
   spotKind?: SpotKind;
@@ -602,7 +605,7 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
       if (completed.action === 'revive') {
         players.revive(patient.id, PLAYER_REVIVE_HEALTH);
         // Stamped with the tick this step produces, like every other event.
-        events.push({ kind: 'revive', tick: tick + 1, playerId: patient.id, pos: { ...patient.pos } });
+        events.push({ kind: 'revive', tick: tick + 1, playerId: patient.id, pos: { ...patient.pos }, byId: player.id });
       } else {
         patient.health = Math.min(PLAYER_MAX_HEALTH, patient.health + HEALTH_KIT_HEAL);
         if (patient.downed === null) events.push({ kind: 'use', tick: tick + 1, playerId: player.id, pos: { ...patient.pos } });
@@ -634,8 +637,9 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
       const { origin, dir } = aimRay(player.pos, fields.yaw, fields.pitch, player.crouched);
       const shot = castShot(rapier, physics, origin, dir, GUN_RANGE, insideChassis(origin) ? vehicle.chassisHandle : null);
       const to = vec3(origin.x + dir.x * shot.distance, origin.y + dir.y * shot.distance, origin.z + dir.z * shot.distance);
-      const hit = shot.handle !== null && enemies !== null && enemies.damage(shot.handle, GUN_DAMAGE * (player.koke > 0 ? KOKE_MULTIPLIER : 1));
-      events.push({ kind: 'shot', tick: tick + 1, playerId: player.id, pos: origin, to, hit });
+      let killed = false;
+      const hit = shot.handle !== null && enemies !== null && enemies.damage(shot.handle, GUN_DAMAGE * (player.koke > 0 ? KOKE_MULTIPLIER : 1), () => (killed = true));
+      events.push({ kind: 'shot', tick: tick + 1, playerId: player.id, pos: origin, to, hit, ...(killed ? { killed: true as const } : {}) });
     }
   };
 

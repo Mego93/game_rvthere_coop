@@ -71,7 +71,7 @@ Tests: manifest and credits; hands hidden in third person, when seated, downed o
 
 ## Tasks
 
-1. [ ] Server facts: events, tally, ping (tests 4, 5).
+1. [x] Server facts: events, tally, ping (tests 4, 5).
 2. [ ] The interface on desktop and phone (tests 1, 2, 3, 6, 7), with screenshots of every mode.
 3. [ ] Models: hands, gun, knives, items, enemy outfits, buggy (part B tests), with screenshots.
 4. [ ] Short review, ROADMAP, full checks, merge.

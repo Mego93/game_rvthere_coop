@@ -538,6 +538,9 @@ test('S7: a friend downed for 60 s without a revive loses the day: the villa is 
   expect(ctx.friend('sounile').cash).toBe(0);
   expect(ctx.friend('luiz').cash).toBe(0);
   expect(ctx.week().goals.map((goal) => goal.status)).toEqual(['pending', 'pending', 'pending']);
+  // Step 46: the new day starts its tally again.
+  ctx.run(3 * 60);
+  expect(ctx.lastOf('tally').players[p2!.playerId]!.downs).toBe(0);
   ctx.room.dispose();
 });
 

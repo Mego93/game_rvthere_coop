@@ -214,6 +214,10 @@ export interface EventMessage {
   // 'shot': where the ray ended (`pos` is the eye it left from) and whether it hit an enemy.
   to?: Vec3;
   hit?: boolean;
+  // 'shot': this hit was the last one.
+  killed?: true;
+  // 'revive': the friend who revived.
+  byId?: string;
   // 'spot': the spot used.
   spotId?: string;
   spotKind?: SpotKind;
@@ -250,7 +254,21 @@ export type ServerMessage =
   | { type: 'complain'; playerId: string; line: number }
   | { type: 'fakeRepublic'; pick: 0 | 1 | 2; outcome: number }
   | RaceResultMessage
+  | TallyMessage
   | { type: 'ping' };
+
+// What one friend did in this run or story day.
+export interface Tally {
+  knockouts: number;
+  revives: number;
+  downs: number;
+}
+
+// Every player's tally and ping in ms (0 before the first), by player id.
+export interface TallyMessage {
+  type: 'tally';
+  players: Record<string, Tally & { ping: number }>;
+}
 
 // The buggy race was won: its time, the target and the medal.
 export interface RaceResultMessage {
@@ -662,6 +680,8 @@ export function parseServerMessage(raw: string): ServerMessage | null {
         : null;
     case 'daySummary':
       return Number.isSafeInteger(data.day) && [data.done, data.missed, data.skipped].every((list) => Array.isArray(list) && list.every(isText)) ? message : null;
+    case 'tally':
+      return isRecord(data.players) && Object.values(data.players).every((row) => isRecord(row) && ['knockouts', 'revives', 'downs', 'ping'].every((key) => isCount(row[key]))) ? message : null;
     case 'toast':
       return isText(data.text) ? message : null;
     case 'complain':
@@ -714,6 +734,8 @@ export function parseServerMessage(raw: string): ServerMessage | null {
         (data.item === undefined || isText(data.item)) &&
         (data.to === undefined || isVec3(data.to)) &&
         (data.hit === undefined || typeof data.hit === 'boolean') &&
+        (data.killed === undefined || data.killed === true) &&
+        (data.byId === undefined || isText(data.byId)) &&
         (data.spotId === undefined || isText(data.spotId)) &&
         (data.spotKind === undefined || (SPOT_KINDS as readonly unknown[]).includes(data.spotKind)) &&
         (data.ring === undefined || data.ring === null || isText(data.ring)) &&
