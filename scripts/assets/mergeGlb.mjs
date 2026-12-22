@@ -1,6 +1,6 @@
 // Dev only: draws a model in one call by packing its materials into one texture atlas, or cuts the first-person arms into a left and a right mesh. Usage:
 //   node scripts/assets/mergeGlb.mjs <in.glb> <out.glb> [--tile 512] [--flat (drop the normal maps)]
-//   node scripts/assets/mergeGlb.mjs --arms <posed.glb> <rigged.glb> <out.glb>
+//   node scripts/assets/mergeGlb.mjs --arms <posed.glb> <rigged.glb> <out.glb> [bare-forearms.glb]
 import { statSync } from 'node:fs';
 import { Document, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
@@ -53,11 +53,12 @@ function addPrimitive(doc, buffer, data, material) {
     .setIndices(attribute('SCALAR', count > 65535 ? new Uint32Array(data.index) : new Uint16Array(data.index)))
     .setMaterial(material);
   if (data.part) primitive.setAttribute('_PART', attribute('SCALAR', new Float32Array(data.part)));
+  if (data.bare) primitive.setAttribute('_BARE', attribute('VEC3', new Float32Array(data.bare.flat())));
   return primitive;
 }
 
 function join(pieces) {
-  const out = { position: [], normal: [], uv: [], index: [], part: pieces.some((p) => p.part) ? [] : null };
+  const out = { position: [], normal: [], uv: [], index: [], part: pieces.some((p) => p.part) ? [] : null, bare: pieces.some((p) => p.bare) ? [] : null };
   for (const piece of pieces) {
     const base = out.position.length;
     out.position.push(...piece.position);
@@ -65,6 +66,7 @@ function join(pieces) {
     out.uv.push(...piece.uv);
     out.index.push(...piece.index.map((i) => i + base));
     out.part?.push(...piece.part);
+    out.bare?.push(...piece.bare);
   }
   return out;
 }
@@ -158,8 +160,30 @@ export async function mergeGlb(input, output, { tile = 512, flat: noNormals = fa
 }
 
 // Part per vertex: 0 skin, 1 glove, 2 upper sleeve, 3 forearm sleeve (skin on a friend in a tee).
-export async function cutArms(posedPath, riggedPath, output) {
+export async function cutArms(posedPath, riggedPath, output, barePath) {
   const posed = primitivesOf(await io.read(posedPath));
+  // The bare-forearm variant is the same mesh with the forearms slimmed: its positions are kept beside the sleeved ones, matched by texture point and side.
+  const names = (await io.read(posedPath)).getRoot().listMeshes().flatMap((mesh) => mesh.listPrimitives().map((primitive) => primitive.getMaterial().getName()));
+  const at = (name, uv, position) => `${name === 'skin-arm' ? 'sleeve' : name}|${uv.map((value) => value.toFixed(4))}|${Math.sign(position[0])}`;
+  const bare = new Map();
+  if (barePath) {
+    for (const mesh of (await io.read(barePath)).getRoot().listMeshes()) {
+      for (const primitive of mesh.listPrimitives()) {
+        const position = primitive.getAttribute('POSITION');
+        const uv = primitive.getAttribute('TEXCOORD_0');
+        for (let i = 0; i < position.getCount(); i++) {
+          const point = position.getElement(i, []);
+          const key = at(primitive.getMaterial().getName(), uv.getElement(i, []), point);
+          bare.set(key, [...(bare.get(key) ?? []), point]);
+        }
+      }
+    }
+  }
+  const bared = (name, uv, position) => {
+    const found = bare.get(at(name, uv, position)) ?? [];
+    const distance = (p) => Math.hypot(p[0] - position[0], p[1] - position[1], p[2] - position[2]);
+    return found.reduce((best, p) => (best === null || distance(p) < distance(best) ? p : best), null) ?? position;
+  };
   const rigged = await io.read(riggedPath);
   const joints = rigged.getRoot().listSkins()[0].listJoints().map((joint) => joint.getName());
   const skinned = rigged.getRoot().listMeshes()[0].listPrimitives();
@@ -180,7 +204,7 @@ export async function cutArms(posedPath, riggedPath, output) {
     const forearm = (name) => !/_(arm)_/.test(name) && !name.startsWith('chest');
     for (const [side, letter] of [['left', 'L_'], ['right', 'R_']]) {
       const map = new Map();
-      const piece = { position: [], normal: [], uv: [], index: [], part: [] };
+      const piece = { position: [], normal: [], uv: [], index: [], part: [], bare: [] };
       for (let t = 0; t < primitive.index.length; t += 3) {
         const corners = primitive.index.slice(t, t + 3);
         if (!(bone[corners[0]] ?? '').startsWith(letter)) continue;
@@ -190,6 +214,7 @@ export async function cutArms(posedPath, riggedPath, output) {
             piece.position.push(primitive.position[vertex]);
             piece.normal.push(primitive.normal[vertex]);
             piece.uv.push(primitive.uv[vertex]);
+            piece.bare.push(bared(names[part], primitive.uv[vertex], primitive.position[vertex]));
             piece.part.push(part === 2 && forearm(bone[vertex]) ? 3 : part);
           }
           piece.index.push(map.get(vertex));
@@ -220,5 +245,5 @@ export async function cutArms(posedPath, riggedPath, output) {
 }
 
 const args = process.argv.slice(2);
-if (args[0] === '--arms') console.log(await cutArms(args[1], args[2], args[3]), 'bytes');
+if (args[0] === '--arms') console.log(await cutArms(args[1], args[2], args[3], args[4]), 'bytes');
 else if (args.length >= 2) console.log(await mergeGlb(args[0], args[1], { tile: args.includes('--tile') ? Number(args[args.indexOf('--tile') + 1]) : 512, flat: args.includes('--flat') }), 'bytes');

@@ -108,6 +108,32 @@ test('each arm is painted: sleeves, skin and a bare forearm in a tee', () => {
   expect(colourCount('tee')).toBeGreaterThan(jacket + 100);
 });
 
+test('a tee draws slimmer forearms, and a jacket gets the sleeves back', () => {
+  const hands = createViewHands()!;
+  const geometry = (hands.group.getObjectByName('arm-right') as THREE.Mesh).geometry;
+  // The skin's area over the forearm: a slimmer arm has less of it.
+  const forearm = () => {
+    const at = geometry.getAttribute('position');
+    const part = geometry.getAttribute('_part');
+    const index = geometry.getIndex()!;
+    let area = 0;
+    for (let i = 0; i < index.count; i += 3) {
+      const corners = [0, 1, 2].map((k) => index.getX(i + k));
+      if (corners.some((corner) => part.getX(corner) !== 3)) continue;
+      const [a, b, c] = corners.map((corner) => new THREE.Vector3().fromBufferAttribute(at, corner));
+      area += new THREE.Triangle(a, b, c).getArea();
+    }
+    return area;
+  };
+  const look = { skin: '#d9a877', top: '#1b1b1f' };
+  hands.setLook({ ...look, outfit: 'jacket' });
+  const sleeved = forearm();
+  hands.setLook({ ...look, outfit: 'tee' });
+  expect(forearm()).toBeLessThan(sleeved * 0.95);
+  hands.setLook({ ...look, outfit: 'jacket' });
+  expect(forearm()).toBeCloseTo(sleeved, 9);
+});
+
 test('a shot kicks the hands for 0.12 s, and the walk sway stops with sway off', () => {
   const hands = createViewHands()!;
   expect(hands.sway).toBe(true);
@@ -138,4 +164,41 @@ test('no hands without the arms model', () => {
   loaded.delete('view.arms');
   expect(createViewHands()).toBeNull();
   loaded.set('view.arms', arms);
+});
+
+test('the barrel\'s line meets the crosshair\'s line at 15-20 m and reads as aimed there, not across the view', () => {
+  const hands = createViewHands()!;
+  hands.update('gun', { x: 0, z: 0 }, 0.016);
+  hands.group.updateMatrixWorld(true);
+  const gun = hands.group.getObjectByName('view-gun')!;
+  // Two points on the suppressor's axis, in the gun model's own frame: bottom-centred, muzzle +z.
+  const muzzle = gun.localToWorld(new THREE.Vector3(0, 0.143, 0.2));
+  const rear = gun.localToWorld(new THREE.Vector3(0, 0.143, 0.05));
+  const direction = muzzle.clone().sub(rear).normalize();
+  const at = muzzle.clone().addScaledVector(direction, (-17 - muzzle.z) / direction.z);
+  expect(Math.hypot(at.x, at.y)).toBeLessThan(0.02);
+  // On screen the barrel leans at most 40 degrees from upright.
+  const screen = (p: THREE.Vector3) => new THREE.Vector2(p.x / -p.z, p.y / -p.z);
+  const lean = screen(muzzle).sub(screen(rear));
+  expect(Math.abs(Math.atan2(lean.x, lean.y)) * (180 / Math.PI)).toBeLessThan(40);
+});
+
+test('a tee leaves the hands where they are: only what was slimmed or tucked moves, and by little', () => {
+  const hands = createViewHands()!;
+  const geometry = (hands.group.getObjectByName('arm-right') as THREE.Mesh).geometry;
+  const look = { skin: '#d9a877', top: '#1b1b1f' };
+  hands.setLook({ ...look, outfit: 'jacket' });
+  const sleeved = geometry.getAttribute('position').array.slice();
+  hands.setLook({ ...look, outfit: 'tee' });
+  const bare = geometry.getAttribute('position').array;
+  const part = geometry.getAttribute('_part');
+  let worst = 0;
+  let still = 0;
+  for (let i = 0; i < part.count; i++) {
+    const moved = Math.hypot(bare[i * 3]! - sleeved[i * 3]!, bare[i * 3 + 1]! - sleeved[i * 3 + 1]!, bare[i * 3 + 2]! - sleeved[i * 3 + 2]!);
+    worst = Math.max(worst, moved);
+    if (part.getX(i) === 0 && moved < 1e-6) still += 1;
+  }
+  expect(worst).toBeLessThan(0.06);
+  expect(still).toBeGreaterThan(600);
 });

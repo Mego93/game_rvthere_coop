@@ -27,13 +27,21 @@ export function armColours(look: Pick<HumanLook, 'skin' | 'top' | 'outfit'>): [s
 }
 
 // The arm textures are light and neutral (skin 0.80, cloth 0.72 in sRGB), so the tint is raised to read as the figure's own colour.
-const PART_GAIN = [1.65, 1, 2.05, 2.05] as const;
-const SKIN_GAIN = 1.65;
+// Skin is a little under the neutral's full lift, so that the hands do not read paler than the friend's face.
+const PART_GAIN = [1.5, 1, 2.05, 2.05] as const;
+const SKIN_GAIN = 1.5;
 
 // The whole view model is drawn nearer to the eye at a smaller scale, which looks the same and clips less into walls.
 const VIEW_SCALE = 0.6;
 // The grip in front of the camera, before the scale.
-const GRIP_AT = new THREE.Vector3(0.135, -0.18, -0.48);
+const GRIP_AT = new THREE.Vector3(0.095, -0.195, -0.48);
+// The barrel is turned a little so that its line meets the crosshair's this far ahead, in metres.
+const AIM_AT = 17;
+// The barrel's height over the grip, in the arms' frame.
+const BARREL_OVER_GRIP = 0.081;
+const AIM_RUN = AIM_AT / VIEW_SCALE + GRIP_AT.z;
+const AIM_YAW = Math.atan(GRIP_AT.x / AIM_RUN);
+const AIM_PITCH = Math.atan(-(GRIP_AT.y + BARREL_OVER_GRIP) / AIM_RUN);
 // Where the gun's origin sits from the grip, in the arms' and the gun's shared frame.
 export const GUN_FROM_GRIP = new THREE.Vector3(0, -0.062, 0.15);
 // An item's centre from the grip, in the same frame, and the longest side it is shown at.
@@ -47,54 +55,19 @@ const WALK_SPEED = 4;
 const STRIDE = 3.2;
 
 // The arm model's forearm is a puffy sleeve. Bared, its vertices are drawn in to a smooth taper round the arm's long axis and take one flat spot of the skin's texture.
-const WRIST_RADIUS = 0.033;
-const ELBOW_RADIUS = 0.062;
 // The middle of the flat strip mergeGlb.mjs adds under the arms' texture.
 const FLAT_SPOT = [0.5, 520 / 528] as const;
-// The share of the forearm, from the elbow, over which the taper eases back into the sleeve.
-const ELBOW_EASE = 0.25;
-
+// The tee shape: the file's slimmed forearms, drawn from the flat spot so that no sleeve folds show on the skin.
 function bareShape(geometry: THREE.BufferGeometry): { position: Float32Array; uv: Float32Array } {
-  const at = geometry.getAttribute('position');
+  const at = geometry.getAttribute('_bare') ?? geometry.getAttribute('position');
   const part = geometry.getAttribute('_part');
   const source = geometry.getAttribute('uv');
   const position = new Float32Array(at.count * 3);
   const uv = new Float32Array(at.count * 2);
-  const forearm: number[] = [];
   for (let i = 0; i < at.count; i++) {
     position.set([at.getX(i), at.getY(i), at.getZ(i)], i * 3);
-    uv.set([source.getX(i), source.getY(i)], i * 2);
-    if (part.getX(i) === 3) forearm.push(i);
+    uv.set(part.getX(i) === 3 ? FLAT_SPOT : [source.getX(i), source.getY(i)], i * 2);
   }
-  if (forearm.length === 0) return { position, uv };
-  const points = forearm.map((i) => new THREE.Vector3(at.getX(i), at.getY(i), at.getZ(i)));
-  const centre = points.reduce((sum, p) => sum.add(p), new THREE.Vector3()).divideScalar(points.length);
-  // The longest direction of the cloud, found by repeating the spread on a start along the arms' own depth.
-  const axis = new THREE.Vector3(0, 0, 1);
-  const offset = new THREE.Vector3();
-  for (let round = 0; round < 12; round++) {
-    const next = new THREE.Vector3();
-    for (const p of points) {
-      offset.subVectors(p, centre);
-      next.addScaledVector(offset, offset.dot(axis));
-    }
-    axis.copy(next.normalize());
-  }
-  // The axis points from the elbow to the wrist, which is by the grip (the origin).
-  if (centre.dot(axis) > 0) axis.negate();
-  const along = points.map((p) => offset.subVectors(p, centre).dot(axis));
-  const from = Math.min(...along);
-  const length = Math.max(...along) - from;
-  forearm.forEach((index, i) => {
-    const t = (along[i]! - from) / length;
-    const onAxis = centre.clone().addScaledVector(axis, along[i]!);
-    const out = points[i]!.clone().sub(onAxis);
-    const radius = THREE.MathUtils.lerp(ELBOW_RADIUS, WRIST_RADIUS, t);
-    const drawn = THREE.MathUtils.lerp(out.length(), radius, THREE.MathUtils.smoothstep(t, 0, ELBOW_EASE));
-    onAxis.addScaledVector(out.normalize(), drawn);
-    position.set([onAxis.x, onAxis.y, onAxis.z], index * 3);
-    uv.set(FLAT_SPOT, index * 2);
-  });
   return { position, uv };
 }
 
@@ -145,6 +118,9 @@ export function createViewHands(options: { sway?: boolean } = {}): ViewHands | n
     const found = source.getObjectByName(name) as THREE.Mesh | undefined;
     if (!found?.isMesh) continue;
     const geometry = found.geometry.clone().applyMatrix4(found.matrixWorld).translate(-gripAt.x, -gripAt.y, -gripAt.z);
+    // The bare positions are moved the same way; three.js only moves the ones it knows.
+    const slim = geometry.getAttribute('_bare') as THREE.BufferAttribute | undefined;
+    if (slim) geometry.setAttribute('_bare', slim.clone().applyMatrix4(found.matrixWorld).applyMatrix4(new THREE.Matrix4().makeTranslation(-gripAt.x, -gripAt.y, -gripAt.z)));
     geometry.userData = {};
     // Plain float copies, so that the two shapes can be written into them.
     for (const attribute of ['position', 'uv']) {
@@ -264,7 +240,7 @@ export function createViewHands(options: { sway?: boolean } = {}): ViewHands | n
         GRIP_AT.y - Math.abs(Math.cos(phase)) * 0.01 * amount + 0.014 * recoil - 0.1 * low,
         GRIP_AT.z + 0.05 * recoil,
       );
-      kick.rotation.x = 0.16 * recoil - 0.22 * low;
+      kick.rotation.set(AIM_PITCH + 0.16 * recoil - 0.22 * low, AIM_YAW, 0, 'YXZ');
     },
     shot() {
       shotAge = 0;
