@@ -7,18 +7,20 @@ export type ClipName =
 
 type MovingClip = 'walk' | 'jog' | 'sprint' | 'crouchWalk' | 'carry';
 
-// Placeholders in m/s at the file's 1.8 m, until task 1 measures the clips.
-export const STRIDE_SPEEDS: Record<MovingClip, number> = { walk: 1.4, jog: 3.5, sprint: 6, crouchWalk: 1.2, carry: 1.4 };
-// Placeholder: the fraction of the melee clip at which the knife lands, until task 1 measures it.
-export const MELEE_STRIKE = 0.45;
+// m/s at the file's 1.8 m, measured from the clips' feet.
+export const STRIDE_SPEEDS: Record<MovingClip, number> = { walk: 1.09, jog: 6.02, sprint: 9.18, crouchWalk: 0.74, carry: 0.69 };
+// The fraction of the melee clip at which the knife lands (0.3 s of 1.0 s).
+export const MELEE_STRIKE = 0.3;
 // The file is 1.8 m tall and drawn at PLAYER_HEIGHT.
 export const HUMAN_SCALE = PLAYER_HEIGHT / 1.8;
 
-const MIN_RATE = 0.6;
-const MAX_RATE = 1.8;
+const MIN_RATE = 0.4;
+const MAX_RATE = 2.4;
 const STILL_SPEED = 0.3;
-const JOG_SPEED = 2.6;
+const JOG_SPEED = 2;
 const SPRINT_SPEED = 5.5;
+// Above this the carry walk skates, so the legs walk or run and only the arms carry.
+const CARRY_WALK_SPEED = 1.3;
 const KNOCKBACK_SECONDS = 0.35;
 const GET_UP_SECONDS = 0.45;
 
@@ -51,6 +53,8 @@ export interface EnemyMotion {
   phase?: number;
 }
 
+const gait = (speed: number): ClipName => (speed < JOG_SPEED ? 'walk' : speed < SPRINT_SPEED ? 'jog' : 'sprint');
+
 const rateFor = (clip: MovingClip, speed: number) => Math.min(MAX_RATE, Math.max(MIN_RATE, speed / (STRIDE_SPEEDS[clip] * HUMAN_SCALE)));
 
 function baseClip(input: MotionInput): ClipName {
@@ -61,17 +65,17 @@ function baseClip(input: MotionInput): ClipName {
   if (input.stance === 'slide') return 'slide';
   if (!input.grounded) return 'jumpLoop';
   if (input.stance === 'crouch') return moving ? 'crouchWalk' : 'crouchIdle';
-  if (input.carrying) return moving ? 'carry' : 'carryIdle';
+  if (input.carrying) return !moving ? 'carryIdle' : input.speed > CARRY_WALK_SPEED ? gait(input.speed) : 'carry';
   if (input.holding === 'fix') return 'kneelFix';
-  if (!moving) return 'idle';
-  return input.speed < JOG_SPEED ? 'walk' : input.speed < SPRINT_SPEED ? 'jog' : 'sprint';
+  return moving ? gait(input.speed) : 'idle';
 }
 
 // `jumpLoop` is asked for as soon as the feet leave the ground; the animator waits out short hops.
 export function motionFor(input: MotionInput): Motion {
   const base = baseClip(input);
   const free = !input.downed && input.seated === 'none' && !input.golf;
-  const upper = !free ? null : input.aiming ? 'aim' : input.holding === 'consume' ? 'consume' : null;
+  const carryArms = input.carrying && input.speed > CARRY_WALK_SPEED && base === gait(input.speed);
+  const upper = !free ? null : input.aiming ? 'aim' : input.holding === 'consume' ? 'consume' : carryArms ? 'carryIdle' : null;
   // The golf swing is held at its first frame until the stroke.
   const rate = base === 'golfSwing' ? 0 : base in STRIDE_SPEEDS ? rateFor(base as MovingClip, input.speed) : 1;
   return { base, upper, rate };

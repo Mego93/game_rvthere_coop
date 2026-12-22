@@ -1,4 +1,4 @@
-import { CHARACTER_IDS, CHARACTER_NAMES, GLASSES_CHOICES, HAT_CHOICES, SKIN_CHOICES, TOP_CHOICES, defaultAppearance, type Appearance, type CharacterId, type LobbyMessage } from '@lodgy/shared';
+import { CHARACTER_IDS, CHARACTER_NAMES, GLASSES_CHOICES, HAT_CHOICES, SKIN_CHOICES, TOP_CHOICES, defaultAppearance, type Appearance, type CharacterId, type LobbyMessage, type SkinChoice } from '@lodgy/shared';
 import { CHARACTER_LOOKS, SKIN_TONES } from '../render/characterLooks';
 
 export interface PickerCard {
@@ -35,6 +35,9 @@ export const OPTION_ROWS: readonly OptionRow[] = [
   { key: 'skin', label: 'Skin', choices: SKIN_CHOICES, swatches: SKIN_CHOICES.map((choice) => SKIN_TONES[choice]) },
 ];
 
+// The colour of a skin swatch on a friend's own card: `default` is that friend's tone.
+export const skinSwatch = (characterId: CharacterId, choice: SkinChoice): string => (choice === 'default' ? CHARACTER_LOOKS[characterId].skin : SKIN_TONES[choice]);
+
 const SWEATSHIRT = '#8a8f98';
 const SUIT = '#2b2f3a';
 
@@ -67,7 +70,7 @@ export function portraitModel(appearance: Appearance, withAddOns: boolean): Port
     hat: shown.hat,
     under: look.under !== undefined,
     stripe: look.trim !== undefined || look.outfit === 'halfzip',
-    skin: SKIN_TONES[shown.skin],
+    skin: skinSwatch(appearance.characterId, shown.skin),
     topColour: top === 'sweatshirt' ? SWEATSHIRT : top === 'suit' ? SUIT : look.top,
     trousers: look.trousers,
     hairColour: look.hair.colour,

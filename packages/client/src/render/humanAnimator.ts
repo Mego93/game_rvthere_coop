@@ -27,7 +27,8 @@ export interface AnimatorMotion {
 export interface Animator {
   // `now` is the clock `emote` was given; without it the animator counts `seconds` from the emote's start.
   update(motion: AnimatorMotion, seconds: number, now?: number): void;
-  playOnce(clip: ClipName): void;
+  // `from` starts the clip that many seconds in.
+  playOnce(clip: ClipName, from?: number): void;
   // null stops a running emote.
   emote(emote: Emote | null, now: number): void;
 }
@@ -35,6 +36,8 @@ export interface Animator {
 const FADE_SECONDS = 0.15;
 const AIRBORNE_SECONDS = 0.12;
 const UPPER_ONCE: readonly ClipName[] = ['shoot', 'aim', 'consume'];
+// kneelFix starts standing and ends standing: it kneels once, then loops this part while it is asked for.
+export const KNEEL_LOOP = { from: 1, to: 4.2 } as const;
 
 // One clip as it plays: its lower and upper body halves, kept at one time.
 interface Channel {
@@ -44,6 +47,8 @@ interface Channel {
   time: number;
   speed: number;
   loop: boolean;
+  // Seconds looped once reached; without it a looping clip loops whole.
+  span?: { from: number; to: number };
 }
 
 // Weights of one layer, always summing to 1 once it has a clip.
@@ -121,6 +126,7 @@ export function createAnimator(human: AnimatedHuman): Animator {
         return action;
       };
       found = { lower: half('lower'), upper: half('upper'), duration: clip.duration, time: 0, speed: 1, loop: !once };
+      if (name === 'kneelFix' && !once && clip.duration > KNEEL_LOOP.to) found.span = KNEEL_LOOP;
     }
     channels.set(key, found);
     return found;
@@ -173,9 +179,10 @@ export function createAnimator(human: AnimatedHuman): Animator {
   };
 
   return {
-    playOnce(name) {
+    playOnce(name, from = 0) {
       const found = startOnce(name);
       if (!found) return;
+      found.time = from;
       if (UPPER_ONCE.includes(name)) upperOnce = found;
       else wholeOnce = { name, channel: found };
     },
@@ -247,7 +254,9 @@ export function createAnimator(human: AnimatedHuman): Animator {
         } else if (lower > 0 || upper > 0) {
           const speed = found === upperOnce ? 1 : found.speed;
           const time = found.time + seconds * speed;
-          found.time = found.loop ? time % found.duration : Math.min(found.duration, time);
+          const span = found.span;
+          if (span && time > span.to) found.time = span.from + ((time - span.from) % (span.to - span.from));
+          else found.time = found.loop ? time % found.duration : Math.min(found.duration, time);
           if (found === wanted && motion.phase !== undefined) found.time = motion.phase * found.duration;
         }
         found.lower.setEffectiveWeight(lower).time = found.time;

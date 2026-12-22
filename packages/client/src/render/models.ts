@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MODEL_KEYS, MODEL_MANIFEST, MODELS_BASE_URL, type ModelKey, type ModelTarget } from './modelManifest';
+import { HUMAN_FILES, MODEL_KEYS, MODEL_MANIFEST, MODELS_BASE_URL, type ModelKey, type ModelTarget } from './modelManifest';
 import { dressTent } from './tentLook';
 
 interface Vec3Like {
@@ -169,6 +169,17 @@ const templates = new Map<ModelKey, THREE.Group>();
 const clips = new Map<ModelKey, THREE.AnimationClip[]>();
 let preloading: Promise<void> | null = null;
 
+export interface HumanSources {
+  body: THREE.Object3D;
+  clips: readonly THREE.AnimationClip[];
+}
+let human: HumanSources | null = null;
+
+// Null until both files have loaded.
+export function humanSources(): HumanSources | null {
+  return human;
+}
+
 export function hasModel(key: string): boolean {
   return templates.has(key as ModelKey);
 }
@@ -188,6 +199,18 @@ async function load(onProgress?: (done: number, total: number) => void): Promise
   let done = 0;
   const parsed = new Map<string, THREE.Object3D | null>();
   const animations = new Map<string, THREE.AnimationClip[]>();
+  const total = files.length + Object.keys(HUMAN_FILES).length;
+  const loadHuman = async (file: string) => {
+    try {
+      return await loader.loadAsync(MODELS_BASE_URL + file);
+    } catch (error) {
+      console.warn(`model ${file} failed to load`, error);
+      return null;
+    } finally {
+      onProgress?.(++done, total);
+    }
+  };
+  const humanFiles = Promise.all([loadHuman(HUMAN_FILES.body), loadHuman(HUMAN_FILES.clips)]);
   await Promise.all(
     files.map(async (file) => {
       try {
@@ -198,9 +221,11 @@ async function load(onProgress?: (done: number, total: number) => void): Promise
         parsed.set(file, null);
         console.warn(`model ${file} failed to load`, error);
       }
-      onProgress?.(++done, files.length);
+      onProgress?.(++done, total);
     }),
   );
+  const [body, motion] = await humanFiles;
+  if (body && motion) human = { body: body.scene, clips: motion.animations };
   for (const key of MODEL_KEYS) {
     const entry = MODEL_MANIFEST[key];
     const scene = parsed.get(entry.file);

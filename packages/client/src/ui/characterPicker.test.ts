@@ -1,7 +1,7 @@
-import { defaultAppearance, type Appearance, type LobbyMessage, type LobbyPlayer } from '@lodgy/shared';
+import { CHARACTER_IDS, defaultAppearance, type Appearance, type LobbyMessage, type LobbyPlayer } from '@lodgy/shared';
 import { expect, test } from 'vitest';
-import { SKIN_TONES } from '../render/characterLooks';
-import { OPTION_ROWS, createPickerState, mergeAppearance, optionText, pickerView, portraitModel } from './characterPicker';
+import { CHARACTER_LOOKS, SKIN_TONES } from '../render/characterLooks';
+import { OPTION_ROWS, createPickerState, mergeAppearance, optionText, pickerView, portraitModel, skinSwatch } from './characterPicker';
 
 const player = (playerId: string, name: string, appearance: Appearance, connected = true): LobbyPlayer => ({
   playerId,
@@ -195,7 +195,7 @@ test('S6: the portrait model carries the skin colour of the own card, the defaul
   expect(shown.skin).toBe(SKIN_TONES.dark);
   expect(shown).not.toHaveProperty('eyes');
   expect(shown).not.toHaveProperty('smile');
-  expect(portraitModel(own, false).skin).toBe(SKIN_TONES.default);
+  expect(portraitModel(own, false).skin).toBe(CHARACTER_LOOKS[own.characterId].skin);
 });
 
 test('S6: the portrait model resolves the character look, glasses default and add-ons', () => {
@@ -203,4 +203,12 @@ test('S6: the portrait model resolves the character look, glasses default and ad
   expect(portraitModel(defaultAppearance('luiz'), true)).toMatchObject({ facial: 'none', glasses: 'none', hair: 'swept' });
   expect(portraitModel({ ...defaultAppearance('luiz'), glasses: 'round', top: 'suit', hat: 'fez' }, true)).toMatchObject({ glasses: 'round', top: 'suit', hat: 'fez' });
   expect(portraitModel({ ...defaultAppearance('luiz'), glasses: 'round', top: 'suit', hat: 'fez' }, false)).toMatchObject({ glasses: 'none', top: 'own', hat: 'none' });
+});
+
+test("step 43b: the default skin swatch and portrait are the friend's own tone, the other choices the shared ones", () => {
+  for (const id of CHARACTER_IDS) {
+    expect(skinSwatch(id, 'default')).toBe(CHARACTER_LOOKS[id].skin);
+    expect(portraitModel(defaultAppearance(id), true).skin).toBe(CHARACTER_LOOKS[id].skin);
+    expect(skinSwatch(id, 'brown')).toBe(SKIN_TONES.brown);
+  }
 });

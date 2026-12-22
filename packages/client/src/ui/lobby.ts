@@ -1,6 +1,6 @@
 import { CHAT_LIMIT, CHAT_FORM_STYLE, createChatForm, renderChatLines, type ChatLine, type SubmitResult } from './chat';
 import { CAMPAIGN, CHARACTER_IDS, ROOM_MODES, CHARACTER_NAMES, TIMES_OF_DAY, VEHICLE_IDS, WEATHER_SETTINGS, courseIds, defaultAppearance, getCourseDef, type Appearance, type LobbyMessage, type RoomSettings, type WeatherSetting } from '@lodgy/shared';
-import { OPTION_ROWS, createPickerState, optionText, portraitModel } from './characterPicker';
+import { OPTION_ROWS, createPickerState, optionText, portraitModel, skinSwatch } from './characterPicker';
 import { lobbyDayText } from './story/summaryView';
 
 export const VEHICLE_LABELS: Record<string, string> = { lodgy: 'Lodgy', rv: 'RV' };
@@ -554,6 +554,7 @@ export function createLobby(doc: Document, handlers: LobbyHandlers): LobbyScreen
       paintPortrait(parts.portrait, own ? shown.appearance : defaultAppearance(card.characterId), own);
     }
     for (const { key, choices } of OPTION_ROWS) for (const choice of choices) pickSegments.get(`${key}:${choice}`)!.setAttribute('aria-pressed', String(shown.appearance[key] === choice));
+      pickSegments.get('skin:default')!.style.setProperty('--swatch', skinSwatch(shown.appearance.characterId, 'default'));
   };
 
   const makeCard = (): PlayerCard => {

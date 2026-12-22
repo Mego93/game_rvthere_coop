@@ -28,7 +28,20 @@ test('rule 2: each base branch beats every branch after it', () => {
 test('rule 2: moving while crouched or carrying, and the speed bands', () => {
   expect(of({ stance: 'crouch', speed: 0.3 }).base).toBe('crouchWalk');
   expect(of({ carrying: true, speed: 0.3 }).base).toBe('carry');
-  expect([0, 0.29, 0.3, 2.59, 2.6, 5.49, 5.5, 9].map((speed) => of({ speed }).base)).toEqual(['idle', 'idle', 'walk', 'walk', 'jog', 'jog', 'sprint', 'sprint']);
+  expect([0, 0.29, 0.3, 1.99, 2, 5.49, 5.5, 9].map((speed) => of({ speed }).base)).toEqual(['idle', 'idle', 'walk', 'walk', 'jog', 'jog', 'sprint', 'sprint']);
+});
+
+test('rule 4: the measured strides and strike', () => {
+  expect(STRIDE_SPEEDS).toEqual({ walk: 1.09, jog: 6.02, sprint: 9.18, crouchWalk: 0.74, carry: 0.69 });
+  expect(MELEE_STRIKE).toBe(0.3);
+});
+
+test('rule 4: carrying above 1.3 m/s walks or runs with the arms still carrying', () => {
+  expect(of({ carrying: true, speed: 1.3 })).toMatchObject({ base: 'carry', upper: null });
+  expect(of({ carrying: true, speed: 1.31 })).toMatchObject({ base: 'walk', upper: 'carryIdle' });
+  expect(of({ carrying: true, speed: 4.5 })).toMatchObject({ base: 'jog', upper: 'carryIdle' });
+  expect(of({ carrying: true, speed: 7 })).toMatchObject({ base: 'sprint', upper: 'carryIdle' });
+  expect(of({ carrying: true, speed: 7, grounded: false }).upper).toBeNull();
 });
 
 test('rule 2: golf holds the first frame', () => {
@@ -46,11 +59,11 @@ test('rule 3: aim over consume, none while downed, seated or in golf', () => {
   }
 });
 
-test('rule 4: a moving clip runs at speed over its stride, clamped to 0.6-1.8; still clips at 1', () => {
+test('rule 4: a moving clip runs at speed over its stride, clamped to 0.4-2.4; still clips at 1', () => {
   const walk = STRIDE_SPEEDS.walk * HUMAN_SCALE;
   expect(of({ speed: walk }).rate).toBeCloseTo(1, 9);
-  expect(of({ speed: 0.3 }).rate).toBe(0.6);
-  expect(of({ speed: 100 }).rate).toBe(1.8);
+  expect(of({ speed: 0.3 }).rate).toBe(0.4);
+  expect(of({ speed: 100 }).rate).toBe(2.4);
   expect(of({ speed: 4 }).rate).toBeCloseTo(4 / (STRIDE_SPEEDS.jog * HUMAN_SCALE), 9);
   expect(of({ speed: 1, carrying: true }).rate).toBeCloseTo(1 / (STRIDE_SPEEDS.carry * HUMAN_SCALE), 9);
   expect(of({}).rate).toBe(1);
@@ -59,7 +72,7 @@ test('rule 4: a moving clip runs at speed over its stride, clamped to 0.6-1.8; s
 
 test('rule 8: idle, run and dead', () => {
   expect(enemyMotion('idle', 3)).toEqual({ base: 'idle', once: false, rate: 1 });
-  expect(enemyMotion('run', 3)).toEqual({ base: 'sprint', once: false, rate: Math.min(1.8, Math.max(0.6, ENEMY_RUN_SPEED / (STRIDE_SPEEDS.sprint * HUMAN_SCALE))) });
+  expect(enemyMotion('run', 3)).toEqual({ base: 'sprint', once: false, rate: Math.min(2.4, Math.max(0.4, ENEMY_RUN_SPEED / (STRIDE_SPEEDS.sprint * HUMAN_SCALE))) });
   expect(enemyMotion('dead', 3)).toEqual({ base: 'death', once: true, rate: 1 });
 });
 

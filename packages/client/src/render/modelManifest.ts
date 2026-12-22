@@ -227,3 +227,6 @@ export type ModelKey = keyof typeof MODEL_MANIFEST;
 export const MODEL_KEYS = Object.keys(MODEL_MANIFEST) as ModelKey[];
 
 export const MODELS_BASE_URL = '/models/';
+
+// The skinned human and its clips; loaded as they are, not fitted like the models above.
+export const HUMAN_FILES = { body: 'characters/human.glb', clips: 'characters/human-clips.glb' } as const;

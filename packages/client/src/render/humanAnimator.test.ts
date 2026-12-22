@@ -1,7 +1,7 @@
 import { EMOTE_SECONDS } from '@lodgy/shared';
 import * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
-import { createAnimator, type AnimatedHuman, type HumanBone } from './humanAnimator';
+import { KNEEL_LOOP, createAnimator, type AnimatedHuman, type HumanBone } from './humanAnimator';
 import type { ClipName } from './humanMotion';
 
 const Z = new THREE.Vector3(0, 0, 1);
@@ -281,5 +281,30 @@ describe('humanAnimator', () => {
     b.animator.update(still('jog'), 0);
     expect(a.angle('pelvis')).toBeCloseTo(angleOf('idle'), 3);
     expect(b.angle('pelvis')).toBeCloseTo(angleOf('jog'), 3);
+  });
+
+  test('rule 2: kneelFix kneels once and then loops its kneeling part', () => {
+    const h = human();
+    const tracks = Object.entries(h.all).map(([bone, b]) => new THREE.QuaternionKeyframeTrack(`${bone}.quaternion`, [0, 5.2], [
+      ...h.rest[bone]!.toArray(),
+      ...h.rest[bone]!.clone().multiply(new THREE.Quaternion().setFromAxisAngle(Z, 0.52)).toArray(),
+    ]));
+    h.figure.actions.set('kneelFix', h.figure.mixer.clipAction(new THREE.AnimationClip('kneelFix', 5.2, tracks)));
+    const animator = createAnimator(h.figure);
+    const at = () => h.angle('pelvis') / 0.1;
+    animator.update(still('kneelFix'), 0);
+    const hold = { base: 'kneelFix' as const, rate: 1 };
+    run(animator, hold, KNEEL_LOOP.to - 0.2);
+    expect(at()).toBeCloseTo(KNEEL_LOOP.to - 0.2, 2);
+    run(animator, hold, 0.5);
+    expect(at()).toBeCloseTo(KNEEL_LOOP.from + 0.3, 2);
+  });
+
+  test('playOnce can start part of the way into a clip', () => {
+    const h = human();
+    h.animator.update(still('idle'), 0);
+    h.animator.playOnce('golfSwing', 1);
+    run(h.animator, still('idle'), 0.5);
+    expect(h.angle('pelvis')).toBeCloseTo(angleOf('golfSwing') + 0.15, 2);
   });
 });
