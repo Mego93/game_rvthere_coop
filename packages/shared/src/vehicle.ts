@@ -12,6 +12,7 @@ import {
   type Surface,
 } from './constants';
 import { GROUP_WORLD, groups } from './groups';
+import type { Box } from './course';
 import { AXIS_Y, IDENTITY, add, clamp, dot, rotate, scale, vec3, type Pose, type Quat, type Vec3 } from './math';
 import type { Rapier, RapierWorld, RigidBody } from './rapier';
 import type { VehicleConfig } from './vehicles';
@@ -68,6 +69,19 @@ export interface Vehicle {
 const WHEEL_COUNT = 4;
 const FRONT_WHEELS = 2;
 const FORWARD = vec3(0, 0, -1);
+// m/s over which the drive force goes from engineForce to rollingForce.
+const ROLLING_FROM = 6;
+const ROLLING_FULL = 11;
+// The crawl gear applies in the course's low-gear boxes and on ground pitched more than this (sine of 10 degrees).
+const CRAWL_PITCH = 0.17;
+// m/s² at which speed is shed on entering it, down to this far under the crawl speed, about where its drive force runs out.
+const CRAWL_SHED = 20;
+const CRAWL_MARGIN = 2;
+
+const inBox = (box: Box, p: Vec3): boolean => {
+  const local = rotate({ x: -box.rot.x, y: -box.rot.y, z: -box.rot.z, w: box.rot.w }, vec3(p.x - box.center.x, p.y - box.center.y, p.z - box.center.z));
+  return Math.abs(local.x) <= box.halfExtents.x && Math.abs(local.y) <= box.halfExtents.y && Math.abs(local.z) <= box.halfExtents.z;
+};
 
 export function createVehicle(
   rapier: Rapier,
@@ -76,7 +90,7 @@ export function createVehicle(
   // A pose on the ground; the chassis centre is placed above it by the ride height.
   spawn: Pose,
   surfaceOf: (colliderHandle: number) => Surface | null,
-  options: { gripScale?: number } = {},
+  options: { gripScale?: number; lowGear?: readonly Box[] } = {},
 ): Vehicle {
   let gripScale = options.gripScale ?? 1;
   const h = config.halfExtents;
@@ -135,6 +149,18 @@ export function createVehicle(
   let health = 1;
   let previousVelocity: Vec3 = { ...body.linvel() };
   let impact = 0;
+  let crawling = false;
+  const setCrawl = (on: boolean) => {
+    if (on === crawling) return;
+    crawling = on;
+    const gear = on ? config.crawl! : config;
+    for (let i = 0; i < WHEEL_COUNT; i++) {
+      controller.setWheelSuspensionRestLength(i, gear.suspensionRest);
+      controller.setWheelSuspensionStiffness(i, gear.suspensionStiffness);
+      controller.setWheelSuspensionCompression(i, gear.suspensionCompression);
+      controller.setWheelSuspensionRelaxation(i, gear.suspensionRelaxation);
+    }
+  };
 
   const forwardSpeed = () => dot(body.linvel(), rotate(body.rotation(), FORWARD));
 
@@ -159,8 +185,13 @@ export function createVehicle(
       steer = clamp(controls.steer, -1, 1);
       const speed = forwardSpeed();
       const knee = config.fadeKnee ?? 0;
-      const fade = throttle >= 0 ? (1 - speed / config.maxSpeed) / (1 - knee) : 1 + speed / config.reverseSpeed;
-      const force = Math.min(config.engineForce, (config.enginePower ?? Infinity) / Math.max(Math.abs(speed), 1));
+      const forward = rotate(body.rotation(), FORWARD);
+      setCrawl(config.crawl !== undefined && (Math.abs(forward.y) > CRAWL_PITCH || (options.lowGear?.some((box) => inBox(box, body.translation())) ?? false)));
+      const top = crawling ? config.crawl!.speed : config.maxSpeed;
+      const fade = throttle >= 0 ? (1 - speed / top) / (1 - knee) : 1 + speed / config.reverseSpeed;
+      const rolling = clamp((speed - ROLLING_FROM) / (ROLLING_FULL - ROLLING_FROM), 0, 1);
+      const pull = config.engineForce + ((config.rollingForce ?? config.engineForce) - config.engineForce) * rolling;
+      const force = Math.min(pull, (config.enginePower ?? Infinity) / Math.max(Math.abs(speed), 1));
       const drive = fuel > 0 ? throttle * force * clamp(fade, 0, 1) : 0;
       fuel = Math.max(0, fuel - Math.abs(throttle) * config.fuelBurn * TICK_DT);
       const moving = Math.abs(speed) > VEHICLE_STOPPED_SPEED;
@@ -178,6 +209,11 @@ export function createVehicle(
         controller.setWheelBrake(i, held ? (resistance * TICK_DT) / WHEEL_COUNT : 0);
         // A positive steering angle turns left, so right-positive input is negated.
         if (i < FRONT_WHEELS) controller.setWheelSteering(i, -steer * config.maxSteer);
+      }
+      if (crawling && speed > top - CRAWL_MARGIN && surfaces.some((s) => s !== null)) {
+        const shed = Math.min(speed - (top - CRAWL_MARGIN), CRAWL_SHED * TICK_DT);
+        const v = body.linvel();
+        body.setLinvel(add(v, scale(forward, -shed)), true);
       }
       // Wheel rays ignore players.
       controller.updateVehicle(TICK_DT, undefined, groups(GROUP_WORLD, GROUP_WORLD));

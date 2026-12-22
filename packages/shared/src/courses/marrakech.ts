@@ -6,7 +6,7 @@ export const marrakech: CourseDef = {
   id: 'marrakech',
   label: 'Full route',
   segments: MARRAKECH_SEGMENTS,
-  targetTime: 1800,
+  targetTime: 1610,
   ambient: true,
   corridor: true,
   enemyCityShare: ENEMY_CITY_SHARE,

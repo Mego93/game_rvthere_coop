@@ -48,10 +48,10 @@ describe('the buggy', () => {
     expect(zeroTo100).toBeLessThanOrEqual(6.5);
   });
 
-  test('reaches a top speed within 1 m/s of 33', () => {
+  test('reaches a top speed within 1.5 m/s of 39', () => {
     const { top } = launch('buggy', 'dirt');
-    expect(top).toBeGreaterThanOrEqual(32);
-    expect(top).toBeLessThanOrEqual(34);
+    expect(top).toBeGreaterThanOrEqual(37.5);
+    expect(top).toBeLessThanOrEqual(39);
   });
 
   test('grips on sand and dirt at least as well as the Lodgy on the road', () => {
@@ -71,12 +71,14 @@ describe('the buggy', () => {
   });
 });
 
-describe('the Lodgy is unchanged', () => {
-  test('flat road full throttle reaches 100 km/h in 10.28 s', () => {
-    expect(launch('lodgy', 'road').zeroTo100).toBeCloseTo(10.28, 2);
+describe('the Lodgy at its step 45 speeds', () => {
+  test('flat road full throttle reaches 100 km/h in 6 s +- 0.5 s', () => {
+    const { zeroTo100 } = launch('lodgy', 'road');
+    expect(zeroTo100).toBeGreaterThanOrEqual(5.5);
+    expect(zeroTo100).toBeLessThanOrEqual(6.5);
   });
 
-  test('top speed config is 33 m/s', () => {
-    expect(VEHICLES.lodgy.maxSpeed).toBe(33);
+  test('top speed config is 42 m/s', () => {
+    expect(VEHICLES.lodgy.maxSpeed).toBe(42);
   });
 });

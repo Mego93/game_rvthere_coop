@@ -239,7 +239,7 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
   const story = options.story === true;
   const holdDowned = options.holdDowned === true || story;
   const finishByPlayers = course.finishBy === 'players';
-  const vehicle = createVehicle(rapier, physics, story || finishByPlayers || options.freeFuel === true ? { ...vehicleConfig, fuelBurn: 0 } : vehicleConfig, start.spawn, statics.surfaceOf, { gripScale: gripOf(weather) });
+  const vehicle = createVehicle(rapier, physics, story || finishByPlayers || options.freeFuel === true ? { ...vehicleConfig, fuelBurn: 0 } : vehicleConfig, start.spawn, statics.surfaceOf, { gripScale: gripOf(weather), lowGear: course.lowGear });
   // Queries see nothing until the broad phase has run once, and spawn rays are cast before the first tick.
   physics.timestep = 0;
   physics.step();

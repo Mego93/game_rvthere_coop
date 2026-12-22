@@ -18,6 +18,8 @@ beforeAll(async () => {
 });
 
 const PLAYER = 'p1';
+// Just under the Lodgy's top speed before step 45: the scripted driver, which does not brake for bends, lifts off above it.
+const CRUISE = 30;
 
 function seated(courseId: string, vehicleId: VehicleId, pose?: { pos: ReturnType<typeof vec3>; rot: { x: number; y: number; z: number; w: number } }): World {
   const course = getCourse(courseId);
@@ -39,7 +41,7 @@ function driveWhole(courseId: string, vehicleId: VehicleId): { world: World; rea
   const world = seated(courseId, vehicleId);
   const total = course.route.slice(1).reduce((sum, [x, z], i) => sum + Math.hypot(x - course.route[i]![0], z - course.route[i]![1]), 0);
   const seconds = timeLimit(total, VEHICLES[vehicleId].maxSpeed);
-  const result = driveWorld(world, PLAYER, total, { timeoutTicks: Math.ceil(seconds * TICK_RATE) });
+  const result = driveWorld(world, PLAYER, total, { timeoutTicks: Math.ceil(seconds * TICK_RATE), cruise: CRUISE });
   return { world, reached: result.reached, seconds };
 }
 

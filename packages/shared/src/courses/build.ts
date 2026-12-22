@@ -213,6 +213,7 @@ export function buildCourse(def: CourseDef): BuiltCourse {
     const prefix = `s${index}-`;
     ground.push(...local.ground.map(at.box));
     course.walls.push(...local.walls.map(at.box));
+    if (local.lowGear) (course.lowGear ??= []).push(...local.lowGear.map(at.box));
     course.props.push(...local.props.map(at.placed(prefix)));
     course.pickups.push(...local.pickups.map(at.placed(prefix)));
     course.anchors.push(...local.anchors.map(at.placed(prefix)));
