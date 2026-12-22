@@ -1,8 +1,11 @@
-import { ARRIVAL_BUILDINGS, ARRIVAL_ROUTES, getCourse, surfaceYAt, terrainHeightAt } from '@lodgy/shared';
+import { ARRIVAL_BUILDINGS, ARRIVAL_ROUTES, ARRIVAL_WALL_BOXES, getCourse, surfaceYAt, terrainHeightAt } from '@lodgy/shared';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { loadManifestModel } from './modelTestHelper';
-import { BACKDROPS, DECK_TOP, FLAGS, FOUNTAIN, GARAGE_BAND, GARAGE_FLOOR, GARAGE_PARTS, RENTAL_SIGN, buildingOf, coverPieces, garageFit, landmarkAvoids, officeContainers, palmAvenue, terminalDoors, terminalFront, terminalRoof, roofBlocks, CONCOURSE, ROOF_OVERHANG } from './arrivalLayout';
+import { BACKDROPS, DECK_TOP, FLAGS, FOUNTAIN, GARAGE_BAND, GARAGE_FLOOR, GARAGE_PARTS, RENTAL_SIGN, buildingOf, coverPieces, garageFit, landmarkAvoids, officeContainers, palmAvenue, composedAt, terminalDoors, terminalFront, terminalRoof, roofBlocks, CONCOURSE, ROOF_OVERHANG } from './arrivalLayout';
+import { arrivalMarkings } from './arrivalMarkings';
+import { ARRIVAL_SEED } from './arrivalScene';
+import { arrivalSurfaces } from './arrivalSurfaces';
 import { dressMap, slopeOk } from './dressMap';
 
 const arrival = getCourse('arrival');
@@ -37,7 +40,7 @@ describe('arrival buildings', () => {
     expect(x1 - x0).toBeCloseTo(t.size.x, 0);
     expect((z0 + z1) / 2).toBeCloseTo(t.center.z, 1);
     expect(z1 - z0).toBeCloseTo(t.size.z, 0);
-    expect(t.size.y).toBe(4);
+    expect(t.size.y).toBe(8);
   });
 
   it('the rental office is a wall box the model covers exactly, and the car park the deck box', () => {
@@ -123,11 +126,11 @@ describe('arrival buildings', () => {
 
   it('the roof is hidden from a camera over the hall above the wall tops, and shown from outside, from under it and from beside it', () => {
     const t = buildingOf('terminal');
-    expect(roofBlocks({ x: 0, y: 6, z: t.center.z })).toBe(true);
+    expect(roofBlocks({ x: 0, y: t.size.y + 2, z: t.center.z })).toBe(true);
     expect(roofBlocks({ x: 0, y: t.size.y - 0.5, z: t.center.z })).toBe(false);
     expect(roofBlocks({ x: 0, y: 2.5, z: t.center.z })).toBe(false);
-    expect(roofBlocks({ x: 0, y: 6, z: -40 })).toBe(false);
-    expect(roofBlocks({ x: 50, y: 6, z: t.center.z })).toBe(false);
+    expect(roofBlocks({ x: 0, y: t.size.y + 2, z: -40 })).toBe(false);
+    expect(roofBlocks({ x: 50, y: t.size.y + 2, z: t.center.z })).toBe(false);
   });
 
   it('the rental office is a stack of containers that stays inside its box, two high', () => {
@@ -168,8 +171,8 @@ describe('arrival cover', () => {
     for (const p of pieces.filter((q) => q.kind === 'sedan' || q.kind === 'hatch')) expect(p.box.center.y - p.box.halfExtents.y).toBeCloseTo(DECK_TOP, 9);
   });
 
-  it('every other wall box is structure: a boundary, a terminal wall, a fence, a parapet or the office', () => {
-    const covered = new Set(coverPieces(arrival).map((p) => p.box));
+  it('every other wall box is structure: a boundary, a terminal wall, a fence, a parapet or the office, or one the shared course composes the inside and the plane of', () => {
+    const covered = new Set([...coverPieces(arrival).map((p) => p.box), ...Object.values(ARRIVAL_WALL_BOXES).flat()]);
     for (const wall of arrival.walls) {
       if (covered.has(wall)) continue;
       const thin = 2 * Math.min(wall.halfExtents.x, wall.halfExtents.z) <= 0.4;
@@ -204,5 +207,13 @@ describe('arrival landmarks', () => {
     const avoid = landmarkAvoids(arrival);
     expect(avoid.length).toBe(2 + FLAGS.length + palmAvenue(arrival).length);
     for (const p of dressMap(arrival, 'airport', 1, { phone: false, avoid })) for (const a of avoid) expect(Math.hypot(p.x - a.x, p.z - a.z), p.key).toBeGreaterThanOrEqual(a.r + 1.5);
+  });
+});
+
+describe('arrival composed rectangles', () => {
+  it('get no scattered prop, painted mark or paving from the outside art', () => {
+    for (const p of dressMap(arrival, 'airport', ARRIVAL_SEED, { phone: false, avoid: landmarkAvoids(arrival) })) expect(composedAt(p.x, p.z), `${p.key} ${p.x},${p.z}`).toBe(false);
+    for (const m of arrivalMarkings(arrival, ARRIVAL_SEED)) expect(composedAt(m.x, m.z), `${m.kind} ${m.x},${m.z}`).toBe(false);
+    for (const r of arrivalSurfaces(arrival)) expect(composedAt((r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2), `${r.kind} ${r.x0},${r.z0}`).toBe(false);
   });
 });

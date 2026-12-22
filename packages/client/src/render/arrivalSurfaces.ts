@@ -1,6 +1,6 @@
 import { terrainHeightAt, type Box, type BuiltCourse } from '@lodgy/shared';
 import * as THREE from 'three';
-import { coverPieces, palmAvenue, terminalDoors } from './arrivalLayout';
+import { composedAt, coverPieces, palmAvenue, terminalDoors } from './arrivalLayout';
 import { groundYAt } from './dressMap';
 import { groundTexture, type TextureSet } from './groundTextures';
 
@@ -27,7 +27,7 @@ const PLAZA = { x0: -18, x1: 16, z0: -62, z1: -24.4 };
 const SLABS = { x0: -40, x1: 40, z0: -36, z1: -24.4 };
 const TERRACE = { x0: -10, x1: 10, z0: -48, z1: -38 };
 const APRON = { x0: 58.2, x1: 77, z0: -120, z1: -100 };
-const YARD = { x0: -34, x1: 34, z0: 24.7, z1: 29.8 };
+const YARD = { x0: -34, x1: 34, z0: 26.7, z1: 30.8 };
 // Grass beds: a square round each palm, the strips along the terminal front between the exits, and a margin round each planter.
 const PALM_BED = 2;
 const FRONT_BEDS = { z0: -27.6, z1: -24.6, spans: [[-24.5, -9.5], [9.5, 24.5]] as const };
@@ -71,7 +71,7 @@ function flatBase(course: BuiltCourse, x: number, z: number): number | null {
   const known = heights as number[];
   if (Math.max(...known) - Math.min(...known) > FLAT) return null;
   for (const [dx, dz] of [[0, 0], [-h, -h], [h, -h], [-h, h], [h, h]]) {
-    if (terrainHeightAt(course, x + dx!, z + dz!) !== null || inWall(course, x + dx!, z + dz!, known[0]! + 0.05)) return null;
+    if (composedAt(x + dx!, z + dz!) || terrainHeightAt(course, x + dx!, z + dz!) !== null || inWall(course, x + dx!, z + dz!, known[0]! + 0.05)) return null;
   }
   return known[0]!;
 }

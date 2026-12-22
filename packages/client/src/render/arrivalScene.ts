@@ -114,7 +114,8 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
   // Dark glass on the outside of the hall's walls, below the roof and clear of the exits.
   const terminal = buildingOf('terminal');
   const glass: Box[] = [];
-  for (const wall of plain.filter((box) => box.halfExtents.y > 1)) {
+  // The outer walls only: the full-height ones.
+  for (const wall of plain.filter((box) => box.halfExtents.y * 2 >= terminal.size.y - 0.01)) {
     const alongX = wall.halfExtents.x >= wall.halfExtents.z;
     const length = alongX ? wall.halfExtents.x : wall.halfExtents.z;
     if (length < 1.5) continue;

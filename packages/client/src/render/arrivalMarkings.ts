@@ -1,5 +1,5 @@
 import { mulberry32, terrainHeightAt, type Box, type BuiltCourse } from '@lodgy/shared';
-import { FLAGS, FOUNTAIN, buildingOf, coverPieces, palmAvenue, terminalDoors, terminalFront } from './arrivalLayout';
+import { FLAGS, FOUNTAIN, buildingOf, composedAt, coverPieces, palmAvenue, terminalDoors, terminalFront } from './arrivalLayout';
 import { groundYAt, walkLines, type PropPlacement } from './dressMap';
 import { PROP_THEMES } from './propLibrary';
 
@@ -88,12 +88,6 @@ function across(c: Pick<Marking, 'x' | 'z' | 'w' | 'd' | 'yaw'>): { x: number; z
 
 const FLAT = 0.015;
 
-// Whether (x, z) is in the terminal's hall, whose own floor is drawn a few centimetres over the ground.
-const inHall = (x: number, z: number): boolean => {
-  const t = buildingOf('terminal');
-  return Math.abs(x - t.center.x) < t.size.x / 2 + 0.5 && Math.abs(z - t.center.z) < t.size.z / 2 + 0.5;
-};
-
 // The marking placed a hair over the ground, or null where the rectangle is not on flat walkable ground or reaches into a wall box.
 function placed(course: BuiltCourse, c: Candidate, off = false): Marking | null {
   const base = groundYAt(course, c.x, c.z);
@@ -102,8 +96,9 @@ function placed(course: BuiltCourse, c: Candidate, off = false): Marking | null 
     const ground = groundYAt(course, p.x, p.z);
     if (ground === null || Math.abs(ground - base) > FLAT) return null;
     if (inWall(course, p.x, p.z, base + 0.05)) return null;
+    if (composedAt(p.x, p.z, 0.5)) return null;
     // Scattered marks stay off the gravel patches, which are drawn by their own meshes.
-    if (off && (terrainHeightAt(course, p.x, p.z) !== null || inHall(p.x, p.z))) return null;
+    if (off && terrainHeightAt(course, p.x, p.z) !== null) return null;
   }
   return { ...c, y: base + MARKING_LIFT };
 }
@@ -157,8 +152,8 @@ function fixed(course: BuiltCourse): Candidate[] {
   // The taxi rank: its slots and its name on the ground.
   for (const x of RANK_X) out.push(candidate('line', 'solid', x, -66, LINE, 5.2));
   out.push(candidate('text', 'taxi', -33, -69.6, 5.6, 1.4));
-  // The service roads' centre lines, behind the terminal and down the east edge.
-  out.push(...dashes(-46, 20, 95, 20, 3, 3, LINE, PAINT_YELLOW), ...dashes(101, 15, 101, -90, 3, 3, LINE, PAINT_YELLOW));
+  // The service roads' centre lines, from the apron past the terminal and down the east edge.
+  out.push(...dashes(58, 20, 95, 20, 3, 3, LINE, PAINT_YELLOW), ...dashes(101, 15, 101, -90, 3, 3, LINE, PAINT_YELLOW));
   // The deck: arrows along the aisle and the bays.
   for (const x of [62, 76, 86]) out.push(candidate('arrow', 'arrow', x, -50, 1.4, 3.2, -Math.PI / 2));
   DECK_BAYS.forEach(([x, z], i) => out.push(...bay(i, x, z, 5.6, 2.5)));
@@ -247,9 +242,9 @@ const KERB_EDGES: readonly (readonly [number, number, number, number])[] = [
   // The taxi lane, just inside its pen.
   [-5.5, -75.9, 45.5, -75.9],
   [-5.5, -84.1, 45.5, -84.1],
-  // The service road behind the terminal and down the east edge.
-  [-49, 24.5, 97, 24.5],
-  [-49, 15.5, 97, 15.5],
+  // The service road east of the terminal and down the east edge.
+  [50, 24.5, 97, 24.5],
+  [50, 15.5, 97, 15.5],
   [97, 24.5, 97, -93],
   [105, 24.5, 105, -93],
   // The rental stop's apron.
