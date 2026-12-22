@@ -63,7 +63,7 @@ import { disposeScene } from './render/disposeScene';
 import { FIRST_PERSON_FOV, onFootPose, seatedPose } from './render/firstPersonCamera';
 import { cameraPlacement } from './render/shoulderCamera';
 import { createWinchMesh, disposeWinchMesh, placeWinchMesh } from './render/winchMesh';
-import { createSeatRing, createVehicleMesh, disposeSeatRing, placeSeatRing, placeVehicleMesh, seatedFigureAt, seatsShown } from './render/vehicleMesh';
+import { createSeatRing, createVehicleMesh, disposeSeatRing, placeSeatRing, placeVehicleMesh, seatedFigureAt, seatsShown, winchPoint } from './render/vehicleMesh';
 import { worldVehicleId } from './render/worldVehicle';
 import { createAgafayScene } from './render/agafayScene';
 import { createCampScene, type CampScene } from './render/campScene';
@@ -604,7 +604,8 @@ export function createGame(
         placePlayerMesh(entry.mesh, player, seconds, clock);
       }
       if (golfScene) setGolfClub(entry.mesh, golfNow !== null && golfNow.turn !== null && info.appearance.characterId === golfNow.turn);
-      setNameVisible(entry.mesh, player.playerId !== playerId && distance <= LABEL_RANGE);
+      // Seated riders carry no tag, as in the other vehicles: the buggy's roof would cut it.
+      setNameVisible(entry.mesh, sitting === null && player.playerId !== playerId && distance <= LABEL_RANGE);
     }
     for (const [id, entry] of playerMeshes) {
       if (present.has(id)) continue;
@@ -691,10 +692,10 @@ export function createGame(
     const cable = sampled?.cable;
     winchMesh.visible = vehicle !== null && cable !== undefined;
     if (vehicle && cable) {
-      const mount = add(vehicle.pos, rotate(vehicle.rot, vehicleConfig.winchMount));
+      const mount = add(vehicle.pos, rotate(vehicle.rot, winchPoint(vehicleConfig)));
       const holder = cable.state === 'held' ? players.find((player) => player.playerId === cable.holderId) : undefined;
       const hook = cable.state === 'stowed' ? mount : holder ? holdPoseAt(holder.pos, holder.yaw).pos : cable.hookPos;
-      placeWinchMesh(winchMesh, mount, hook, cable.state !== 'stowed');
+      placeWinchMesh(winchMesh, mount, hook, cable.state !== 'stowed', vehicleConfig.id === 'buggy');
     }
     syncPropMeshes(sampled?.props ?? [], players);
     animalMeshes.update(sampled?.animals ?? []);

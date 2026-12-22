@@ -1,5 +1,6 @@
 import { CHARACTER_SCALE, type Vec3, type VehicleConfig, type VehicleState } from '@lodgy/shared';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SEAT_RING_SECONDS } from '../ui/hud/seatToast';
 import { fitToTarget, hasModel, instantiate, shadowed } from './models';
 
@@ -141,7 +142,11 @@ export function createRealMesh(config: VehicleConfig): THREE.Group | null {
   return group;
 }
 
-// The buggy has no roof and no doors, so its players are drawn sitting in it, six of them: three rows of two seats.
+// Where the cable is drawn from, in the vehicle's frame: the buggy model's winch drum, below the physics' mount.
+export const winchPoint = (config: VehicleConfig): Vec3 =>
+  config.id === 'buggy' ? { x: 0, y: config.wheelY - config.suspensionRest - config.wheelRadius + 0.615, z: -2.09 } : config.winchMount;
+
+// The buggy has no doors and open sides, so its players are drawn sitting in it, six of them: three rows of two seats.
 export const seatsShown = (config: VehicleConfig): boolean => config.id === 'buggy';
 
 // m, how far the cushion's top is below the seat position; how high the seated human's thighs are above its feet origin, and how far behind it (the sit and drive clips at the player's height).
@@ -205,6 +210,15 @@ function createSeating(config: VehicleConfig): THREE.Group {
   return group;
 }
 
+// The model's sides start behind the front riders' knees: a dark footwell, sides and front, hides their shins beside the springs.
+function createFootwell(ground: number): THREE.Mesh {
+  const panel = (width: number, depth: number, x: number, z: number) => new THREE.BoxGeometry(width, 0.48, depth).translate(x, ground + 0.76, z);
+  const geometry = mergeGeometries([panel(0.02, 0.44, -0.67, -1.38), panel(0.02, 0.44, 0.67, -1.38), panel(1.36, 0.02, 0, -1.6)]);
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: 0x343336, roughness: 0.9, metalness: 0 }));
+  mesh.name = 'footwell';
+  return mesh;
+}
+
 // The buggy's model fitted to its physics: built at its own size, so it only needs putting on the ground under the collision box and the wheels set where the wheels are (round, able to roll and steer).
 export function createBuggyMesh(config: VehicleConfig, key = MODEL_KEY[config.id]): THREE.Group | null {
   const model = instantiate(key);
@@ -222,6 +236,7 @@ export function createBuggyMesh(config: VehicleConfig, key = MODEL_KEY[config.id
   }
   const group = new THREE.Group();
   group.add(model);
+  group.add(createFootwell(bottom));
   shadowed(group);
   const front = wheels.filter((wheel) => wheel.position.z < 0);
   for (const wheel of front) wheel.rotation.order = 'YXZ';

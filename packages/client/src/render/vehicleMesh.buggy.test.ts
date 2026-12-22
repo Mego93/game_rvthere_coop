@@ -6,7 +6,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { MODEL_MANIFEST } from './modelManifest';
 import { prepareModel } from './models';
-import { createBuggyMesh, createVehicleMesh, placeVehicleMesh, seatedFigureAt, seatsShown } from './vehicleMesh';
+import { createBuggyMesh, createVehicleMesh, placeVehicleMesh, seatedFigureAt, seatsShown, winchPoint } from './vehicleMesh';
+import { createWinchMesh, placeWinchMesh } from './winchMesh';
 
 const loaded = new Map<string, () => THREE.Group>();
 
@@ -152,4 +153,44 @@ test('46: the front wheels and the steering wheel turn with the steering, the ba
   expect(wheel.quaternion.angleTo(rest)).toBeGreaterThan(0.5);
   placeVehicleMesh(mesh, state(0));
   expect(wheel.quaternion.angleTo(rest)).toBeLessThan(1e-6);
+});
+
+test('46: the buggy\'s cable starts at the model\'s own winch drum; the others at the physics mount', () => {
+  const at = winchPoint(config);
+  expect(at.x).toBe(0);
+  expect(at.y).toBeCloseTo(bottom + 0.615, 2);
+  expect(at.z).toBeCloseTo(-2.09, 2);
+  expect(winchPoint(VEHICLES.lodgy)).toEqual(VEHICLES.lodgy.winchMount);
+  expect(winchPoint(VEHICLES.rv)).toEqual(VEHICLES.rv.winchMount);
+});
+
+test('46: a stowed hook box is hidden where the model has its own winch, and shown once the cable is out', () => {
+  const winch = createWinchMesh();
+  const hook = winch.getObjectByName('hook')!;
+  const at = winchPoint(config);
+  placeWinchMesh(winch, at, at, false, true);
+  expect(hook.visible).toBe(false);
+  placeWinchMesh(winch, at, { x: 0, y: 0, z: -5 }, true, true);
+  expect(hook.visible).toBe(true);
+  placeWinchMesh(winch, at, at, false);
+  expect(hook.visible).toBe(true);
+});
+
+test('46: a footwell closes the gap beside the front springs, where the front riders\' shins would show', () => {
+  const mesh = createBuggyMesh(config)!;
+  mesh.updateMatrixWorld(true);
+  const well = mesh.getObjectByName('footwell')!;
+  for (const side of [-1, 1]) {
+    for (const z of [-1.25, -1.35, -1.45]) {
+      for (const y of [0.62, 0.8, 0.95]) {
+        const ray = new THREE.Raycaster(new THREE.Vector3(side * 3, bottom + y, z), new THREE.Vector3(-side, 0, 0));
+        const hit = ray.intersectObject(well)[0];
+        expect(hit, `${side} ${z} ${y}`).toBeDefined();
+        expect(Math.abs(hit!.point.x)).toBeGreaterThan(0.6);
+      }
+    }
+  }
+  // Ahead of the toes too, seen from the front.
+  const ray = new THREE.Raycaster(new THREE.Vector3(0.45, bottom + 0.8, -4), new THREE.Vector3(0, 0, 1));
+  expect(ray.intersectObject(well)[0]?.point.z).toBeLessThan(-1.5);
 });
