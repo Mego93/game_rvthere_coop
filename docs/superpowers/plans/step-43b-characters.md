@@ -86,4 +86,4 @@ Existing tests that change: `characterRig.test.ts`, `enemyPose.test.ts` and `sea
 2. [x] `humanMotion`, `humanRig`, `humanAnimator` (tests 1, 2, 4).
 3. [x] Friends, enemies, Souleyman, villa and buggy moved to the human; held items, emotes, golf; old rig removed (test 5).
 4. [x] Picker and portrait without eyes and smile (test 6).
-5. [ ] Short review, screenshots from the real game, ROADMAP, full checks, merge.
+5. [x] Short review, screenshots from the real game, ROADMAP, full checks, merge.
