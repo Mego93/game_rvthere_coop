@@ -1,9 +1,8 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { PLAYER_HEIGHT } from '@lodgy/shared';
 import { describe, expect, it } from 'vitest';
 import { fitToTarget } from './models';
-import { MODEL_KEYS, MODEL_MANIFEST } from './modelManifest';
+import { HUMAN_FILES, MODEL_KEYS, MODEL_MANIFEST } from './modelManifest';
 import { PROP_THEMES } from './propLibrary';
 
 const PUBLIC = join(import.meta.dirname, '../../public');
@@ -84,13 +83,10 @@ describe('step 41b models', () => {
   });
 });
 
-describe('character fit', () => {
-  it('T9: the character is fitted to the player height, not a literal', () => {
-    expect(MODEL_MANIFEST['character.player'].targetSize).toBe(PLAYER_HEIGHT);
-    const box = { min: { x: -0.3, y: 0, z: -0.2 }, max: { x: 0.3, y: 1.8, z: 0.2 } };
-    const { scale } = fitToTarget(box, MODEL_MANIFEST['character.player'].targetSize);
-    expect(1.8 * scale.y).toBeCloseTo(PLAYER_HEIGHT, 9);
-    expect(scale.x).toBeCloseTo(scale.y, 9);
+describe('human files', () => {
+  it('T9: the body and clips are in the characters folder and no fitted model stands in for them', () => {
+    for (const file of Object.values(HUMAN_FILES)) expect(existsSync(join(PUBLIC, 'models', file)), file).toBe(true);
+    expect(MODEL_KEYS.filter((key) => MODEL_MANIFEST[key].file.startsWith('characters/'))).toEqual([]);
   });
 });
 

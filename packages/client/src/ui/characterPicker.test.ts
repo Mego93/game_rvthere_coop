@@ -1,7 +1,7 @@
-import { defaultAppearance, type Appearance, type LobbyMessage, type LobbyPlayer } from '@lodgy/shared';
+import { CHARACTER_IDS, defaultAppearance, type Appearance, type LobbyMessage, type LobbyPlayer } from '@lodgy/shared';
 import { expect, test } from 'vitest';
-import { SKIN_TONES } from '../render/characterLooks';
-import { OPTION_ROWS, createPickerState, mergeAppearance, optionText, pickerView, portraitModel } from './characterPicker';
+import { CHARACTER_LOOKS, SKIN_TONES } from '../render/characterLooks';
+import { OPTION_ROWS, createPickerState, mergeAppearance, optionText, pickerView, portraitModel, skinSwatch } from './characterPicker';
 
 const player = (playerId: string, name: string, appearance: Appearance, connected = true): LobbyPlayer => ({
   playerId,
@@ -157,24 +157,28 @@ test('P16: a new choice clears the note and reset clears everything', () => {
   expect(state.view(lobby, 'p1')!.pending).toBeNull();
 });
 
-test('S6: the option rows are glasses, top, hat, skin, eyes, smile, with the S7 labels', () => {
-  expect(OPTION_ROWS.map((row) => row.key)).toEqual(['glasses', 'top', 'hat', 'skin', 'eyes', 'smile']);
-  const labels = (key: string) => OPTION_ROWS.find((row) => row.key === key)!.choices.map(optionText);
-  expect(labels('skin')).toEqual(['Default', 'Tan', 'Brown', 'Dark']);
-  expect(labels('eyes')).toEqual(['Default', 'Wide', 'Sleepy', 'Happy']);
-  expect(labels('smile')).toEqual(['Default', 'Grin', 'Neutral']);
+test('step 43b: the option rows are glasses, top, hat and skin, with no eyes or smile', () => {
+  expect(OPTION_ROWS.map((row) => row.key)).toEqual(['glasses', 'top', 'hat', 'skin']);
+  expect(OPTION_ROWS.find((row) => row.key === 'skin')!.choices.map(optionText)).toEqual(['Default', 'Tan', 'Brown', 'Dark']);
   expect(OPTION_ROWS.find((row) => row.key === 'skin')!.swatches).toEqual(Object.values(SKIN_TONES));
   for (const row of OPTION_ROWS) if (row.key !== 'skin') expect(row.swatches).toBeUndefined();
 });
 
-test('S6: a skin, eyes or smile tap keeps every other choice and sends the full appearance', () => {
+test('S6: a skin tap keeps every other choice and sends the full appearance', () => {
   const own = { ...defaultAppearance('sounile'), glasses: 'round', hat: 'cap' } as const;
   const lobby = message([player('p1', 'Amal', own)]);
   const state = createPickerState();
   expect(state.choose(lobby, 'p1', { skin: 'dark' })).toEqual({ ...own, skin: 'dark' });
-  expect(state.choose(lobby, 'p1', { eyes: 'happy' })).toEqual({ ...own, skin: 'dark', eyes: 'happy' });
-  expect(state.choose(lobby, 'p1', { smile: 'grin' })).toEqual({ ...own, skin: 'dark', eyes: 'happy', smile: 'grin' });
-  expect(state.choose(lobby, 'p1', { smile: 'grin' })).toBeNull();
+  expect(state.choose(lobby, 'p1', { skin: 'dark' })).toBeNull();
+});
+
+test('step 43b: eyes and smile are always sent as default, also over a saved value', () => {
+  const own = { ...defaultAppearance('sounile'), eyes: 'wide', smile: 'grin' } as const;
+  const lobby = message([player('p1', 'Amal', own)]);
+  const state = createPickerState();
+  expect(state.choose(lobby, 'p1', { hat: 'none' })).toBeNull();
+  expect(state.choose(lobby, 'p1', { hat: 'cap' })).toEqual({ ...defaultAppearance('sounile'), hat: 'cap' });
+  expect(createPickerState().choose(lobby, 'p1', { characterId: 'huu' })).toEqual(defaultAppearance('huu'));
 });
 
 test('S6: a pending skin choice is kept until the echo shows it, and an echo differing only in skin does not clear it', () => {
@@ -185,16 +189,13 @@ test('S6: a pending skin choice is kept until the echo shows it, and an echo dif
   expect(mergeAppearance(pending, pending)).toEqual({ appearance: pending, pending: null });
 });
 
-test('S6: the portrait model carries the skin colour, eyes and smile of the own card, defaults elsewhere', () => {
+test('S6: the portrait model carries the skin colour of the own card, the default elsewhere, and no eyes or smile', () => {
   const own = { ...defaultAppearance('rafael'), skin: 'dark', eyes: 'sleepy', smile: 'grin' } as const;
   const shown = portraitModel(own, true);
   expect(shown.skin).toBe(SKIN_TONES.dark);
-  expect(shown.eyes).toBe('sleepy');
-  expect(shown.smile).toBe('grin');
-  const other = portraitModel(own, false);
-  expect(other.skin).toBe(SKIN_TONES.default);
-  expect(other.eyes).toBe('default');
-  expect(other.smile).toBe('default');
+  expect(shown).not.toHaveProperty('eyes');
+  expect(shown).not.toHaveProperty('smile');
+  expect(portraitModel(own, false).skin).toBe(CHARACTER_LOOKS[own.characterId].skin);
 });
 
 test('S6: the portrait model resolves the character look, glasses default and add-ons', () => {
@@ -202,4 +203,12 @@ test('S6: the portrait model resolves the character look, glasses default and ad
   expect(portraitModel(defaultAppearance('luiz'), true)).toMatchObject({ facial: 'none', glasses: 'none', hair: 'swept' });
   expect(portraitModel({ ...defaultAppearance('luiz'), glasses: 'round', top: 'suit', hat: 'fez' }, true)).toMatchObject({ glasses: 'round', top: 'suit', hat: 'fez' });
   expect(portraitModel({ ...defaultAppearance('luiz'), glasses: 'round', top: 'suit', hat: 'fez' }, false)).toMatchObject({ glasses: 'none', top: 'own', hat: 'none' });
+});
+
+test("step 43b: the default skin swatch and portrait are the friend's own tone, the other choices the shared ones", () => {
+  for (const id of CHARACTER_IDS) {
+    expect(skinSwatch(id, 'default')).toBe(CHARACTER_LOOKS[id].skin);
+    expect(portraitModel(defaultAppearance(id), true).skin).toBe(CHARACTER_LOOKS[id].skin);
+    expect(skinSwatch(id, 'brown')).toBe(SKIN_TONES.brown);
+  }
 });

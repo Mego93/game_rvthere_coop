@@ -137,9 +137,10 @@ export function createRealMesh(config: VehicleConfig): THREE.Group | null {
 // The buggy has no roof and no doors, so its players are drawn sitting in it, six of them: three rows of two seats.
 export const seatsShown = (config: VehicleConfig): boolean => config.id === 'buggy';
 
-// m, how far the cushion's top is below the seat position, and how high a seated figure's hips are above its feet origin.
+// m, how far the cushion's top is below the seat position; how high the seated human's thighs are above its feet origin, and how far behind it (the sit and drive clips at the player's height).
 const CUSHION_DROP = 0.2;
-const SEATED_HIPS = 0.52;
+const SEATED_HIPS = 0.37;
+const SEATED_BACK = 0.23;
 const SEAT_STEEL = 0xaab1b8;
 const SEAT_LEATHER = 0x3b2f25;
 const SEAT_WIDTH = 0.5;
@@ -148,7 +149,7 @@ const BENCH_WIDTH = 1.5;
 // Where a seated figure's feet origin is, in the vehicle's frame; null for a seat the vehicle does not have.
 export function seatedFigureAt(config: VehicleConfig, seatId: string): Vec3 | null {
   const seat = config.seats.find((candidate) => candidate.id === seatId);
-  return seat ? { x: seat.pos.x, y: seat.pos.y - CUSHION_DROP - SEATED_HIPS, z: seat.pos.z } : null;
+  return seat ? { x: seat.pos.x, y: seat.pos.y - CUSHION_DROP - SEATED_HIPS, z: seat.pos.z - SEATED_BACK } : null;
 }
 
 const tube = (name: string, from: THREE.Vector3, to: THREE.Vector3, radius: number, colour: number): THREE.Mesh => {

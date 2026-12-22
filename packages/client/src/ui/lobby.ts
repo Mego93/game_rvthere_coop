@@ -1,6 +1,6 @@
 import { CHAT_LIMIT, CHAT_FORM_STYLE, createChatForm, renderChatLines, type ChatLine, type SubmitResult } from './chat';
 import { CAMPAIGN, CHARACTER_IDS, ROOM_MODES, CHARACTER_NAMES, TIMES_OF_DAY, VEHICLE_IDS, WEATHER_SETTINGS, courseIds, defaultAppearance, getCourseDef, type Appearance, type LobbyMessage, type RoomSettings, type WeatherSetting } from '@lodgy/shared';
-import { OPTION_ROWS, createPickerState, optionText, portraitModel } from './characterPicker';
+import { OPTION_ROWS, createPickerState, optionText, portraitModel, skinSwatch } from './characterPicker';
 import { lobbyDayText } from './story/summaryView';
 
 export const VEHICLE_LABELS: Record<string, string> = { lodgy: 'Lodgy', rv: 'RV' };
@@ -235,12 +235,7 @@ const STYLE = `${CHAT_FORM_STYLE}
 .pt-eyes::before, .pt-eyes::after { content: ''; position: absolute; top: 0; width: 3px; height: 3px; background: var(--portrait-eye); }
 .pt-eyes::before { left: 0; }
 .pt-eyes::after { right: 0; }
-.pt[data-eyes='wide'] .pt-eyes::before, .pt[data-eyes='wide'] .pt-eyes::after { top: -1px; width: 5px; height: 5px; border-radius: 50%; background: var(--portrait-white); box-shadow: inset 0 0 0 1.5px var(--portrait-eye); }
-.pt[data-eyes='sleepy'] .pt-eyes::before, .pt[data-eyes='sleepy'] .pt-eyes::after { top: 2px; width: 4px; height: 1.5px; }
-.pt[data-eyes='happy'] .pt-eyes::before, .pt[data-eyes='happy'] .pt-eyes::after { top: 0; width: 4px; height: 3px; background: transparent; border-top: 2px solid var(--portrait-eye); border-radius: 50% 50% 0 0; }
 .pt-smile { display: block; left: 17px; bottom: 30px; width: 10px; height: 3px; border-bottom: 2px solid var(--portrait-mouth); border-radius: 0 0 6px 6px; }
-.pt[data-smile='grin'] .pt-smile { left: 15px; width: 14px; height: 4px; border-bottom: 0; background: var(--portrait-mouth); box-shadow: inset 0 1.5px 0 var(--portrait-white); }
-.pt[data-smile='neutral'] .pt-smile { height: 2px; border-bottom: 0; border-radius: 1px; background: var(--portrait-mouth); }
 .pt-hair { left: 10px; bottom: 38px; width: 24px; height: 11px; border-radius: 12px 12px 3px 3px; background: var(--hair); }
 .pt:not([data-hair='bald']) .pt-hair { display: block; }
 .pt[data-hair='wavy'] .pt-hair { left: 8px; width: 28px; height: 13px; bottom: 37px; border-radius: 10px; }
@@ -313,8 +308,6 @@ function paintPortrait(portrait: HTMLElement, appearance: Appearance, withAddOns
   data.hat = model.hat;
   data.under = model.under ? 'yes' : 'no';
   data.stripe = model.stripe ? 'yes' : 'no';
-  data.eyes = model.eyes;
-  data.smile = model.smile;
   const style = portrait.style;
   style.setProperty('--top', model.topColour);
   style.setProperty('--trousers', model.trousers);
@@ -561,6 +554,7 @@ export function createLobby(doc: Document, handlers: LobbyHandlers): LobbyScreen
       paintPortrait(parts.portrait, own ? shown.appearance : defaultAppearance(card.characterId), own);
     }
     for (const { key, choices } of OPTION_ROWS) for (const choice of choices) pickSegments.get(`${key}:${choice}`)!.setAttribute('aria-pressed', String(shown.appearance[key] === choice));
+      pickSegments.get('skin:default')!.style.setProperty('--swatch', skinSwatch(shown.appearance.characterId, 'default'));
   };
 
   const makeCard = (): PlayerCard => {

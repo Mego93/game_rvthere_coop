@@ -1,9 +1,10 @@
-import { CHARACTER_SCALE, EMOTE_SECONDS, isCrouchedStance, PLAYER_COLOURS, PLAYER_COLOUR_PATTERN, PLAYER_HEIGHT, PLAYER_RADIUS, type Appearance, type Emote, type PlayerSnapshot } from '@lodgy/shared';
+import { CHARACTER_SCALE, defaultAppearance, EMOTE_SECONDS, isCrouchedStance, PLAYER_COLOURS, PLAYER_COLOUR_PATTERN, PLAYER_HEIGHT, PLAYER_RADIUS, type Appearance, type Emote, type PlayerSnapshot } from '@lodgy/shared';
 import * as THREE from 'three';
-import { applyLook } from './characterRig';
-import { EMOTE_NODES, emotePose, emoteWeight, type PoseNode } from './emotePose';
-import { AIM_ARM, holdInRightHand } from './handItem';
-import { animationsOf, hasModel, instantiate, shadowed } from './models';
+import { holdInRightHand } from './handItem';
+import { createAnimator, type Animator, type AnimatorMotion } from './humanAnimator';
+import { motionFor } from './humanMotion';
+import { createFigureClock, createHuman, disposeHuman, lookFor, type Human, type HumanLook } from './humanRig';
+import { hasModel, instantiate, shadowed } from './models';
 
 export const HEAD_RADIUS = 0.2 * CHARACTER_SCALE;
 export const NAME_TAG_OFFSET = 0.3 * CHARACTER_SCALE;
@@ -36,56 +37,47 @@ function nameSprite(name: string): THREE.Sprite {
 
 // Other players' names show within this many metres.
 export const LABEL_RANGE = 40;
-const IDLE_SPEED = 0.3;
-const WALK_SPEED_FOR_CLIP = 1.6;
 const SPEED_SMOOTHING = 10;
-
-// Per driven node: `base` is the last rotation the clip (or the rest pose) gave it, `out` the last one the emote wrote.
-interface NodeOverlay {
-  base: THREE.Quaternion;
-  out: THREE.Quaternion;
-}
-// An emote's start on the caller's clock, where the player stood, and its driven nodes.
-interface EmoteRun {
-  emote: Emote;
-  start: number;
-  x: number;
-  z: number;
-  overlays: Map<PoseNode, NodeOverlay>;
-}
-// The driver in a character's hand, as a fraction of its real 1.12 m.
-const GOLF_CLUB_SCALE = 0.7;
-const POSE_NODES: readonly PoseNode[] = ['torso', 'arm-left', 'arm-right', 'head'];
 const EMOTE_CANCEL_DISTANCE = 1;
+// m/s: a player moving faster than this leaves the get-up, so nobody slides on the ground.
+const GET_UP_CANCEL_SPEED = 0.5;
+// The driver in a figure's hand, as a fraction of its real 1.12 m.
+const GOLF_CLUB_SCALE = CHARACTER_SCALE;
+// How far behind the tee the golfer stands, so that the club meets the ball; golfers stand side-on, the target to their left.
+export const GOLF_STAND_BACK = 0.7;
+// A stroke is heard of as the ball leaves, so the swing starts near the top of the backswing.
+export const GOLF_STROKE_FROM = 0.5;
 
-interface Animation {
-  nodes: Partial<Record<PoseNode, THREE.Object3D>>;
-  emote: EmoteRun | null;
-  mixer: THREE.AnimationMixer;
-  idle: THREE.AnimationAction;
-  walk: THREE.AnimationAction;
+interface Figure {
+  human: Human;
+  animator: Animator;
+  clock: (seconds: number, distance: number) => number | null;
+  distance: number;
+  // A running emote: its start on the caller's clock and where the player stood.
+  emote: { start: number; x: number; z: number } | null;
   x: number;
   z: number;
   speed: number;
   fresh: boolean;
+  golf: boolean;
   // The handgun in the right hand, shown while the player is on foot with a gun.
   gun: THREE.Object3D | null;
   // The golf driver in the right hand, shown while it is the player's turn in PrimeGolf.
   driver: THREE.Object3D | null;
-  // The arm's rotation from before the gun raised it; the mixer writes a node only when its clip value changes, so it is put back by hand.
-  aimBase: THREE.Quaternion | null;
+  // The head bone's height in the rest pose, in the mesh's frame.
+  headRest: number;
 }
 
-const animations = new WeakMap<THREE.Object3D, Animation>();
+const figures = new WeakMap<THREE.Object3D, Figure>();
 
 const CROUCH_SCALE = 0.6;
 const SLIDE_TILT = (25 * Math.PI) / 180;
 // The drawn stance eases in about this long, like the camera eye.
 const STANCE_EASE_SECONDS = 0.1;
-// `height` scales the body's Y (1 standing); `tilt` leans it back (radians).
+// The capsule fallback: `height` scales the body's Y (1 standing); `tilt` leans it back (radians).
 const stances = new WeakMap<THREE.Object3D, { height: number; tilt: number }>();
 
-// Crouching squashes the body (not the name) and sliding leans it back; both ease, and snap when no time has passed.
+// The capsule has no clips: crouching squashes the body (not the name) and sliding leans it back; both ease, and snap when no time has passed.
 function applyStance(mesh: THREE.Group, stance: PlayerSnapshot['stance'], seconds: number): number {
   const state = stances.get(mesh) ?? { height: 1, tilt: 0 };
   stances.set(mesh, state);
@@ -101,55 +93,48 @@ function applyStance(mesh: THREE.Group, stance: PlayerSnapshot['stance'], second
   return state.tilt;
 }
 
-// The blocky character, in the look of its appearance or else its shirt and sleeves in the player's colour, turned to face -Z and fitted to the player's height; null when the model did not load.
+// A figure without an appearance wears a plain sweatshirt in the player's colour.
+const plainLook = (colour: string): HumanLook => ({ ...lookFor({ ...defaultAppearance('sounile'), top: 'sweatshirt' }), top: colour, facial: 'none' });
+
+const headPoint = new THREE.Vector3();
+function headHeight(mesh: THREE.Group, figure: Figure): THREE.Vector3 {
+  figure.human.bones.head.updateWorldMatrix(true, false);
+  return mesh.worldToLocal(figure.human.bones.head.getWorldPosition(headPoint));
+}
+
+// The human in the look of its appearance or else its top in the player's colour, turned to face -Z; null when its files did not load.
 function createCharacter(colour: string, appearance?: Appearance): THREE.Group | null {
-  if (!hasModel('character.player')) return null;
-  const model = instantiate('character.player');
-  const clipList = animationsOf('character.player');
-  const idleClip = clipList.find((clip) => clip.name === 'idle');
-  const walkClip = clipList.find((clip) => clip.name === 'walk');
-  if (!model || !idleClip || !walkClip) return null;
-  // shadowed sets every flag, so the look goes on after it to keep small parts out of the shadow pass.
-  shadowed(model);
-  if (appearance) applyLook(model, appearance);
-  else {
-    const shirt = new THREE.MeshStandardMaterial({ color: colour, roughness: 1, metalness: 0 });
-    model.traverse((node) => {
-      if (node.name === 'torso' || node.name === 'arm-left' || node.name === 'arm-right') (node as THREE.Mesh).material = shirt;
-    });
-  }
+  const human = createHuman(appearance ? lookFor(appearance) : plainLook(colour));
+  if (!human) return null;
   const group = new THREE.Group();
-  group.add(model);
+  group.add(human.root);
   // The file's front is +Z; players face -Z.
-  model.rotation.y = Math.PI;
-  const mixer = new THREE.AnimationMixer(model);
-  const idle = mixer.clipAction(idleClip).play();
-  const walk = mixer.clipAction(walkClip).play();
-  walk.setEffectiveWeight(0);
-  const nodes: Animation['nodes'] = {};
-  for (const name of POSE_NODES) nodes[name] = model.getObjectByName(name) ?? undefined;
-  const arm = nodes['arm-right'];
+  human.root.rotation.y = Math.PI;
   let gun: THREE.Object3D | null = null;
-  if (arm && hasModel('prop.gun')) {
-    gun = holdInRightHand(arm, shadowed(instantiate('prop.gun')!), 'gun');
+  if (hasModel('prop.gun')) {
+    gun = holdInRightHand(human.bones.handRight, shadowed(instantiate('prop.gun')!), 'gun');
     gun.visible = false;
   }
   let driver: THREE.Object3D | null = null;
-  if (arm && hasModel('golf.driver')) {
-    // The file's head is at the top (+y); the hand grip wants it at +z, down the arm.
+  if (hasModel('golf.driver')) {
+    // The file's head is at the top (+y); the hand grip wants it at +z.
     const club = new THREE.Group();
     club.add(shadowed(instantiate('golf.driver')!));
     club.rotation.x = Math.PI / 2;
-    // The characters are small (0.8 of a person), so the club is too.
     club.scale.setScalar(GOLF_CLUB_SCALE);
-    driver = holdInRightHand(arm, club, 'driver');
+    driver = holdInRightHand(human.bones.handRight, club, 'driver');
     driver.visible = false;
   }
-  animations.set(group, { nodes, emote: null, mixer, idle, walk, x: 0, z: 0, speed: 0, fresh: true, gun, driver, aimBase: null });
+  const animator = createAnimator(human);
+  animator.update({ base: 'idle' }, 0);
+  const figure: Figure = { human, animator, clock: createFigureClock(), distance: 0, emote: null, x: 0, z: 0, speed: 0, fresh: true, golf: false, gun, driver, headRest: 0 };
+  group.updateMatrixWorld(true);
+  figure.headRest = headHeight(group, figure).y;
+  figures.set(group, figure);
   return group;
 }
 
-// A character model (or a capsule body and a sphere head in the player's colour, a dark visor on the front (-Z), ignoring the appearance), and the name above.
+// The human (or a capsule body and a sphere head in the player's colour, a dark visor on the front (-Z), ignoring the appearance), and the name above.
 export function createPlayerMesh(name: string, colour: string, appearance?: Appearance): THREE.Group {
   const safe = PLAYER_COLOUR_PATTERN.test(colour) ? colour : PLAYER_COLOURS[0];
   const character = createCharacter(safe, appearance);
@@ -182,102 +167,115 @@ export function createPlayerMesh(name: string, colour: string, appearance?: Appe
   return group;
 }
 
-const scratchEuler = new THREE.Euler();
-const scratchQuat = new THREE.Quaternion();
-
-// A node the node's own value differs from `out` was rewritten by the mixer: that is the new base.
-function syncBase(overlay: NodeOverlay, node: THREE.Object3D): void {
-  if (!node.quaternion.equals(overlay.out)) overlay.base.copy(node.quaternion);
+// The mixer moves (less often when far away on a phone) and the name follows the head.
+function animate(mesh: THREE.Group, figure: Figure, motion: AnimatorMotion, seconds: number, now: number): void {
+  const passed = figure.clock(seconds, figure.distance);
+  if (passed === null) return;
+  figure.animator.update(motion, passed, now);
+  const label = mesh.getObjectByName('label');
+  if (!label) return;
+  const head = headHeight(mesh, figure);
+  label.position.set(head.x, head.y + PLAYER_HEIGHT + NAME_TAG_OFFSET - figure.headRest, head.z);
 }
 
-function endEmote(animation: Animation): void {
-  if (!animation.emote) return;
-  for (const [name, overlay] of animation.emote.overlays) {
-    const node = animation.nodes[name];
-    if (!node) continue;
-    syncBase(overlay, node);
-    node.quaternion.copy(overlay.base);
-  }
-  animation.emote = null;
+function endEmote(figure: Figure, now: number): void {
+  if (!figure.emote) return;
+  figure.emote = null;
+  figure.animator.emote(null, now);
 }
 
-// Starts an emote on a character mesh; `now` is in seconds on the clock placePlayerMesh is given. The capsule fallback has no nodes and ignores it.
+// Starts an emote on a character mesh; `now` is in seconds on the clock placePlayerMesh is given. The capsule fallback ignores it.
 export function playEmote(mesh: THREE.Group, emote: Emote, now: number): void {
-  const animation = animations.get(mesh);
-  if (!animation) return;
-  endEmote(animation);
-  const overlays = new Map<PoseNode, NodeOverlay>();
-  for (const name of EMOTE_NODES[emote]) {
-    const node = animation.nodes[name];
-    if (node) overlays.set(name, { base: node.quaternion.clone(), out: node.quaternion.clone() });
-  }
-  animation.emote = { emote, start: now, x: animation.x, z: animation.z, overlays };
+  const figure = figures.get(mesh);
+  if (!figure) return;
+  figure.emote = { start: now, x: figure.x, z: figure.z };
+  figure.animator.emote(emote, now);
 }
 
-function applyEmote(animation: Animation, player: PlayerSnapshot, now: number): void {
-  const run = animation.emote;
-  if (!run) return;
-  const t = now - run.start;
-  const moved = Math.hypot(player.pos.x - run.x, player.pos.z - run.z) > EMOTE_CANCEL_DISTANCE;
-  if (t >= EMOTE_SECONDS || moved || player.seat !== null || player.downed !== null) {
-    endEmote(animation);
-    return;
-  }
-  const weight = emoteWeight(t);
-  const pose = emotePose(run.emote, t);
-  for (const [name, overlay] of run.overlays) {
-    const node = animation.nodes[name]!;
-    syncBase(overlay, node);
-    const { x, y, z } = pose[name];
-    node.quaternion.copy(overlay.base).slerp(scratchQuat.setFromEuler(scratchEuler.set(x, y, z)), weight);
-    overlay.out.copy(node.quaternion);
-  }
-}
-
-// A downed player lies on their back, rotated 90 degrees about the yaw-right axis; the capsule stays upright.
-// `now` (seconds, the clock playEmote was given) drives a running emote.
+// Places a figure and picks its clips. `now` (seconds, the clock playEmote was given) drives a running emote.
 export function placePlayerMesh(mesh: THREE.Group, player: PlayerSnapshot, seconds = 0, now = 0): void {
   const downed = player.downed !== null;
-  const animation = animations.get(mesh);
-  if (animation && seconds > 0 && mesh.visible) {
-    // Horizontal speed from the drawn movement, smoothed; a restart's jump counts as standing.
-    const raw = animation.fresh ? 0 : Math.hypot(player.pos.x - animation.x, player.pos.z - animation.z) / seconds;
-    animation.speed += ((raw > 20 ? 0 : raw) - animation.speed) * Math.min(1, seconds * SPEED_SMOOTHING);
-    const walking = Math.min(1, Math.max(0, (animation.speed - IDLE_SPEED) / IDLE_SPEED));
-    animation.walk.setEffectiveWeight(walking);
-    animation.idle.setEffectiveWeight(1 - walking);
-    animation.walk.setEffectiveTimeScale(Math.max(0.6, animation.speed / WALK_SPEED_FOR_CLIP));
-    animation.mixer.update(seconds);
-  }
-  if (animation) {
-    applyEmote(animation, player, now);
-    // The gun is held up while the player is on foot and free-handed; a running emote keeps the arm it is using.
-    const armed = player.gun === true && player.seat === null && !downed && (player.hands === null || player.hands === 'hook');
-    if (animation.gun) {
-      animation.gun.visible = armed;
-      const arm = animation.nodes['arm-right'];
-      if (arm && armed && !animation.emote) {
-        animation.aimBase ??= arm.quaternion.clone();
-        arm.quaternion.setFromEuler(AIM_ARM);
-      } else if (arm && animation.aimBase && !animation.emote) {
-        arm.quaternion.copy(animation.aimBase);
-        animation.aimBase = null;
-      }
-    }
-    animation.x = player.pos.x;
-    animation.z = player.pos.z;
-    animation.fresh = false;
-  }
-  mesh.position.set(player.pos.x, player.pos.y + (downed ? PLAYER_RADIUS : 0), player.pos.z);
+  mesh.position.set(player.pos.x, player.pos.y, player.pos.z);
   mesh.rotation.order = 'YXZ';
-  const tilt = applyStance(mesh, downed ? undefined : player.stance, seconds);
-  mesh.rotation.set(downed ? Math.PI / 2 : tilt, player.yaw, 0);
+  const figure = figures.get(mesh);
+  if (!figure) {
+    // A downed capsule lies on its back, turned 90 degrees about the yaw-right axis.
+    if (downed) mesh.position.y += PLAYER_RADIUS;
+    const tilt = applyStance(mesh, downed ? undefined : player.stance, seconds);
+    mesh.rotation.set(downed ? Math.PI / 2 : tilt, player.yaw, 0);
+    return;
+  }
+  mesh.rotation.set(0, player.yaw, 0);
+  if (seconds > 0 && mesh.visible) {
+    // Horizontal speed from the drawn movement, smoothed; a restart's jump counts as standing.
+    const raw = figure.fresh ? 0 : Math.hypot(player.pos.x - figure.x, player.pos.z - figure.z) / seconds;
+    figure.speed += ((raw > 20 ? 0 : raw) - figure.speed) * Math.min(1, seconds * SPEED_SMOOTHING);
+  }
+  figure.x = player.pos.x;
+  figure.z = player.pos.z;
+  figure.fresh = false;
+  const emote = figure.emote;
+  if (emote && (now - emote.start >= EMOTE_SECONDS || Math.hypot(player.pos.x - emote.x, player.pos.z - emote.z) > EMOTE_CANCEL_DISTANCE || player.seat != null || downed)) endEmote(figure, now);
+  const free = player.hands == null || player.hands === 'hook';
+  // The gun is held up while the player is on foot and free-handed; a running emote keeps the arm it is using.
+  // A golfer on turn stands side-on behind the tee, the gun put away.
+  const golfing = figure.golf && !downed && player.seat == null;
+  const armed = player.gun === true && player.seat == null && !downed && free && !golfing;
+  if (figure.gun) figure.gun.visible = armed;
+  figure.human.root.rotation.y = golfing ? Math.PI / 2 : Math.PI;
+  figure.human.root.position.x = golfing ? -GOLF_STAND_BACK : 0;
+  if (!mesh.visible) return;
+  if (!downed && figure.speed > GET_UP_CANCEL_SPEED) figure.animator.stopOnce('getUp');
+  const hold = player.hold;
+  const motion = motionFor({
+    speed: figure.speed,
+    grounded: player.grounded !== false,
+    vy: player.vy ?? 0,
+    stance: player.stance ?? 'stand',
+    seated: 'none',
+    carrying: !free,
+    aiming: armed,
+    downed,
+    holding: !hold ? 'none' : hold.action === 'useItem' && hold.targetId === player.playerId ? 'consume' : 'fix',
+    golf: golfing,
+  });
+  animate(mesh, figure, motion, seconds, now);
+}
+
+// Sits a figure in the buggy or on a couch; the caller places the mesh. The capsule fallback stays as it is.
+export function seatPlayerMesh(mesh: THREE.Group, seat: 'sit' | 'drive', seconds = 0, now = 0): void {
+  const figure = figures.get(mesh);
+  if (!figure || !mesh.visible) return;
+  endEmote(figure, now);
+  if (figure.gun) figure.gun.visible = false;
+  animate(mesh, figure, { base: seat }, seconds, now);
+}
+
+// Metres from the camera, for rule 12's slower far figures on phones.
+export function setFigureDistance(mesh: THREE.Group, distance: number): void {
+  const figure = figures.get(mesh);
+  if (figure) figure.distance = distance;
+}
+
+export function playShot(mesh: THREE.Group): void {
+  figures.get(mesh)?.animator.playOnce('shoot');
+}
+
+export function playGetUp(mesh: THREE.Group): void {
+  // A hidden figure would play it whenever it shows again.
+  if (mesh.visible) figures.get(mesh)?.animator.playOnce('getUp');
+}
+
+export function playGolfStroke(mesh: THREE.Group): void {
+  figures.get(mesh)?.animator.playOnce('golfSwing', GOLF_STROKE_FROM);
 }
 
 // The golf driver in the figure's right hand: on during that player's turn in PrimeGolf.
 export function setGolfClub(mesh: THREE.Group, shown: boolean): void {
-  const driver = animations.get(mesh)?.driver;
-  if (driver) driver.visible = shown;
+  const figure = figures.get(mesh);
+  if (!figure) return;
+  figure.golf = shown;
+  if (figure.driver) figure.driver.visible = shown;
 }
 
 // Names show only for other players near the camera.
@@ -288,7 +286,8 @@ export function setNameVisible(mesh: THREE.Group, visible: boolean): void {
 
 // Frees the GPU resources of a mesh made by createPlayerMesh; the model's shared geometry and textures stay.
 export function disposePlayerMesh(mesh: THREE.Group): void {
-  animations.get(mesh)?.mixer.stopAllAction();
+  const figure = figures.get(mesh);
+  if (figure) disposeHuman(figure.human);
   mesh.traverse((object) => {
     if (object instanceof THREE.Mesh) {
       if (object.geometry.userData.shared !== true) object.geometry.dispose();

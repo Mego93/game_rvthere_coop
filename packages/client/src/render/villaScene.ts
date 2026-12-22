@@ -4,8 +4,7 @@ import { SPOT_LABELS, markerShown } from '../ui/story/spots';
 import { mergeBoxes, toGeometry } from './groundMerge';
 import type { SceneOptions } from './groundTextures';
 import { fitted, hasModel, instantiate, shadowed, type FitSize } from './models';
-import { createPlayerMesh, disposePlayerMesh } from './playerMesh';
-import { applySeatedPose, SEAT_DROP } from './seatedPose';
+import { createPlayerMesh, disposePlayerMesh, seatPlayerMesh } from './playerMesh';
 import { DESK, OLIVES, OLIVE_TINT, PALMS, PLACEMENTS, VILLA_COURT, VILLA_GYM, VILLA_HOUSE, VILLA_POOL, VILLA_WATER_Y, seatFor } from './villaLayout';
 import { createPoolWater } from './water';
 
@@ -15,6 +14,11 @@ export interface VillaScene {
   update(args: { feet: Vec3 | null; absent: readonly CharacterId[]; now: number; night: boolean }): void;
   dispose(): void;
 }
+
+// m above the floor that a seated figure's feet are placed, so that its thighs lie on the couch's seat (0.45 high).
+export const SEAT_DROP = 0.08;
+// The laptop on a seated figure's thighs, in the figure's frame (front -Z), at its hands.
+const LAP = { y: 0.47, z: -0.09 };
 
 const solid = (colour: number, roughness = 0.9) => new THREE.MeshStandardMaterial({ color: colour, roughness, metalness: 0 });
 
@@ -198,19 +202,22 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
   const seat = (id: CharacterId, index: number) => {
     const colour = PLAYER_COLOURS[index % PLAYER_COLOURS.length]!;
     const figure = createPlayerMesh(CHARACTER_NAMES[id], colour, defaultAppearance(id));
-    applySeatedPose(figure);
+    seatPlayerMesh(figure, 'sit');
     const place = seatFor(id, CHARACTER_IDS);
     figure.position.set(place.x, place.y + SEAT_DROP, place.z);
     // The figures face south, into the room.
     figure.rotation.set(0, Math.PI, 0);
-    const laptop = modelAt('villa.laptop', 0, 0.62, -0.42, { x: 0.34, y: 0.23, z: 0.32 }, Math.PI);
+    const laptop = modelAt('villa.laptop', 0, LAP.y, LAP.z, { x: 0.34, y: 0.23, z: 0.32 }, Math.PI);
     if (laptop) figure.add(laptop);
     return figure;
   };
 
+  let last: number | null = null;
   return {
     group,
     update({ feet, absent, now }) {
+      const seconds = last === null ? 0 : Math.max(0, now - last);
+      last = now;
       for (const { spot, sprite } of markers) {
         const shown = markerShown(spot, feet);
         sprite.visible = shown;
@@ -228,6 +235,7 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
         absentFigures.set(id, figure);
         group.add(figure);
       }
+      for (const figure of absentFigures.values()) seatPlayerMesh(figure, 'sit', seconds, now);
     },
     dispose() {
       for (const figure of absentFigures.values()) disposePlayerMesh(figure);

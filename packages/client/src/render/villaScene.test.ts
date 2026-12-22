@@ -1,0 +1,51 @@
+import { CHARACTER_IDS, getCourse } from '@lodgy/shared';
+import * as THREE from 'three';
+import { beforeAll, expect, test, vi } from 'vitest';
+import { loadHumanSources } from './modelTestHelper';
+import type { HumanSources } from './models';
+import { createVillaScene } from './villaScene';
+import { seatFor } from './villaLayout';
+
+const loaded = vi.hoisted(() => ({ sources: null as unknown }));
+// Only the laptop model is there, as a small box.
+vi.mock('./models', async (original) => ({
+  ...(await original<typeof import('./models')>()),
+  humanSources: () => loaded.sources as HumanSources | null,
+  hasModel: (key: string) => key === 'villa.laptop',
+  instantiate: () => new THREE.Group().add(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.3), new THREE.MeshStandardMaterial())),
+}));
+
+beforeAll(async () => {
+  const context = new Proxy({}, { get: () => vi.fn() });
+  (globalThis as unknown as { document: unknown }).document = { createElement: () => ({ width: 0, height: 0, getContext: () => context }) };
+  loaded.sources = await loadHumanSources();
+});
+
+const figuresOf = (group: THREE.Group) => group.children.filter((child) => child.getObjectByName('pelvis'));
+const where = (root: THREE.Object3D, name: string) => {
+  root.updateMatrixWorld(true);
+  return root.getObjectByName(name)!.getWorldPosition(new THREE.Vector3());
+};
+
+test('absent friends sit on the couch, hands at the laptop on their laps, and leave when someone plays them', () => {
+  const villa = createVillaScene(getCourse('villa')!);
+  const args = { feet: null, night: false };
+  villa.update({ ...args, absent: ['sounile', 'huu'], now: 1 });
+  villa.update({ ...args, absent: ['sounile', 'huu'], now: 1.5 });
+  const [first] = figuresOf(villa.group);
+  expect(figuresOf(villa.group)).toHaveLength(2);
+  const seat = seatFor('sounile', CHARACTER_IDS);
+  expect(first!.position.x).toBe(seat.x);
+  // The hips rest at the couch's seat, about 0.5 above the floor, facing +z into the room.
+  expect(where(first!, 'pelvis').y - seat.y).toBeGreaterThan(0.45);
+  expect(where(first!, 'pelvis').y - seat.y).toBeLessThan(0.6);
+  expect(where(first!, 'calf_r').z).toBeGreaterThan(where(first!, 'pelvis').z);
+  const laptop = first!.children.at(-1)!;
+  const keys = new THREE.Box3().setFromObject(laptop).getCenter(new THREE.Vector3());
+  for (const hand of ['hand_r', 'hand_l']) expect(where(first!, hand).distanceTo(keys)).toBeLessThan(0.3);
+  const skeleton = vi.spyOn((first!.getObjectByName('solid') as THREE.SkinnedMesh).skeleton, 'dispose');
+  villa.update({ ...args, absent: ['huu'], now: 2 });
+  expect(figuresOf(villa.group)).toHaveLength(1);
+  expect(skeleton).toHaveBeenCalled();
+  villa.dispose();
+});

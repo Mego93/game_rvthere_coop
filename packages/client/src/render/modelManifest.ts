@@ -1,4 +1,4 @@
-import { ANIMAL_HALF_GOAT, COIN_RADIUS, ITEM_KINDS, PLAYER_HEIGHT, PROP_KINDS } from '@lodgy/shared';
+import { ANIMAL_HALF_GOAT, COIN_RADIUS, ITEM_KINDS, PROP_KINDS } from '@lodgy/shared';
 
 export type ModelTarget = number | { x: number; y: number; z: number };
 
@@ -21,8 +21,6 @@ export const MODEL_MANIFEST = {
   // CC BY models; the vehicle fit measures them again, so the size is only a starting scale
   'vehicle.lodgy.real': model('real', 'lodgy-merc_tv', 4.5),
   'vehicle.rv.real': model('real', 'camper-libau', 6.8),
-  // character
-  'character.player': model('characters', 'character-c', PLAYER_HEIGHT),
   // prop
   'prop.crate': model('sketchfab', 'crate', longest(PROP_KINDS.crate.halfExtents)),
   'prop.cart': model('sketchfab', 'cart', longest(PROP_KINDS.cart.halfExtents)),
@@ -227,3 +225,6 @@ export type ModelKey = keyof typeof MODEL_MANIFEST;
 export const MODEL_KEYS = Object.keys(MODEL_MANIFEST) as ModelKey[];
 
 export const MODELS_BASE_URL = '/models/';
+
+// The skinned human and its clips; loaded as they are, not fitted like the models above.
+export const HUMAN_FILES = { body: 'characters/human.glb', clips: 'characters/human-clips.glb' } as const;

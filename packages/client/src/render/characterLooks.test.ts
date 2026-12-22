@@ -11,7 +11,7 @@ describe('CHARACTER_LOOKS', () => {
 
   test.each([...CHARACTER_IDS])('%s uses valid lowercase hex colours and known styles', (id) => {
     const look = CHARACTER_LOOKS[id];
-    const colours = [look.top, look.trousers, look.hair.colour, ...(look.trim ? [look.trim] : []), ...(look.under ? [look.under] : [])];
+    const colours = [look.top, look.trousers, look.hair.colour, look.skin, ...(look.trim ? [look.trim] : []), ...(look.under ? [look.under] : [])];
     for (const colour of colours) {
       expect(colour).toMatch(HEX);
       expect(PLAYER_COLOUR_PATTERN.test(colour)).toBe(true);
@@ -52,6 +52,12 @@ describe('CHARACTER_LOOKS', () => {
     expect(CHARACTER_LOOKS.nandan.trousers).toBe(CHARACTER_LOOKS.luiz.trousers);
     expect(luma(CHARACTER_LOOKS.luiz.hair.colour)).toBeGreaterThan(0.6);
     for (const id of ['sounile', 'nandan', 'alexander', 'huu'] as const) expect(luma(CHARACTER_LOOKS[id].hair.colour)).toBeLessThan(0.2);
+  });
+
+  test('each friend has their own skin tone', () => {
+    expect(Object.fromEntries(CHARACTER_IDS.map((id) => [id, CHARACTER_LOOKS[id].skin]))).toEqual({
+      sounile: '#d9a877', rafael: '#f6d1a5', nandan: '#a56b43', alexander: '#f6d1a5', luiz: '#f6d1a5', huu: '#d9a877',
+    });
   });
 
   test('is frozen', () => {
