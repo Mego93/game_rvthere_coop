@@ -118,7 +118,7 @@ describe('no snapshot (T11, H13, R9)', () => {
     const model = build({ vehicle: null, players: [], status: null });
     expect(model.vehicle).toBeNull();
     expect(model.mapEntities).toEqual([]);
-    expect(model.compass).toEqual({ marker: null, label: '', side: 0 });
+    expect(model.goal).toBeNull();
     expect(model.timer).toBe('0:00.0');
     expect(model.wallet).toBe(0);
     expect(model.prompt).toBeNull();
@@ -229,39 +229,26 @@ describe('map entities (T13, R4)', () => {
   });
 });
 
-describe('compass (R7, H2, H4)', () => {
-  const at = (pos: Vec3, yaw: number, over: Partial<OverlayData> = {}) => build({ players: [player('p1', pos.x, pos.z)], aim: { yaw, pitch: 0 }, ...over });
-  test('on foot: aim yaw and own position; target dead ahead is centred', () => {
-    // Target is checkpoint 1 at (0, -100); standing at the origin facing -z.
-    const model = at(vec3(0, 0, 0), 0, { vehicle: { ...vehicle, pos: vec3(500, 1, 500) } });
-    expect(model.heading).toBe(0);
-    expect(model.compass.marker).toBeCloseTo(0.5);
-    expect(model.compass.label).toBe('100 m');
-    expect(model.compass.side).toBe(0);
+describe('the goal on the radar (R7, H2, H4)', () => {
+  const at = (pos: Vec3, over: Partial<OverlayData> = {}) => build({ players: [player('p1', pos.x, pos.z)], ...over });
+  test('on foot: the bearing and distance from the own position', () => {
+    // Target is checkpoint 1 at (0, -100).
+    const model = at(vec3(0, 0, 0), { vehicle: { ...vehicle, pos: vec3(500, 1, 500) } });
+    expect(model.goal!.bearing).toBeCloseTo(0);
+    expect(model.goal!.distance).toBeCloseTo(100);
   });
   test('predicted position wins over the snapshot position on foot', () => {
-    expect(at(vec3(0, 0, 0), 0, { predicted: vec3(0, 0, -40) }).compass.label).toBe('60 m');
+    expect(at(vec3(0, 0, 0), { predicted: vec3(0, 0, -40) }).goal!.distance).toBeCloseTo(60);
   });
-  test('seated: vehicle position and vehicle yaw', () => {
-    const turned = quatFromAxisAngle(AXIS_Y, Math.PI / 2);
-    const model = build({ players: [player('p1', 999, 999, { seat: 'driver' })], vehicle: { ...vehicle, pos: vec3(0, 1, -50), rot: turned }, aim: { yaw: 0, pitch: 0 } });
-    expect(model.heading).toBeCloseTo(Math.PI / 2);
-    expect(model.compass.label).toBe('50 m');
-  });
-  test('behind: no marker, edge side by the sign of the offset', () => {
-    // Facing +z (yaw PI) with the target at -z: offset is +-PI, wrapped to +PI, so the right edge.
-    const model = at(vec3(0, 0, 0), Math.PI);
-    expect(model.compass.marker).toBeNull();
-    expect(model.compass.side).toBe(1);
-    const left = at(vec3(0, 0, 0), -2.5 + 0);
-    expect(left.compass.side).toBe(-1);
+  test('seated: from the vehicle position', () => {
+    const model = build({ players: [player('p1', 999, 999, { seat: 'driver' })], vehicle: { ...vehicle, pos: vec3(0, 1, -50) } });
+    expect(model.goal!.distance).toBeCloseTo(50);
   });
   test('won: no target', () => {
-    const model = build({ status: { ...status, won: true } });
-    expect(model.compass).toEqual({ marker: null, label: '', side: 0 });
+    expect(build({ status: { ...status, won: true } }).goal).toBeNull();
   });
   test('after the last checkpoint the target is the finish', () => {
-    expect(build({ status: { ...status, checkpoint: 1 }, players: [player('p1', 0, 0)] }).compass.label).toBe('300 m');
+    expect(build({ status: { ...status, checkpoint: 1 }, players: [player('p1', 0, 0)] }).goal!.distance).toBeCloseTo(300);
   });
 });
 
@@ -328,8 +315,21 @@ describe('dashboard', () => {
     expect(dashboard!.rpm).toBeGreaterThan(1500);
   });
 
-  test('hidden on foot and in another seat', () => {
+  test('shown to a passenger too, hidden on foot', () => {
     expect(build({ vehicle: moving }).dashboard).toBeNull();
-    expect(build({ vehicle: moving, players: [player('p1', 0, 0, { seat: 'passenger' })] }).dashboard).toBeNull();
+    expect(build({ vehicle: moving, players: [player('p1', 0, 0, { seat: 'passenger' })] }).dashboard).toMatchObject({ kmh: 36 });
+  });
+});
+
+describe('step 46: enemies on the radar, the belt gun and the shop', () => {
+  test('live enemies are map entities; downed and dead ones are not', () => {
+    const enemies = [{ id: 1, x: 3, y: 0, z: 4, yaw: 0, state: 'run' as const }, { id: 2, x: 5, y: 0, z: 6, yaw: 0, state: 'dead' as const }, { id: 3, x: 5, y: 0, z: 6, yaw: 0, state: 'down' as const }];
+    const model = buildHudModel(data(), { checkpoints: [], finish: { center: vec3(0, 0, 0), halfExtents: vec3(1, 1, 1), rot: IDENTITY } }, enemies);
+    expect(model.mapEntities.filter((entity) => entity.kind === 'enemy')).toEqual([{ id: 'enemy-1', kind: 'enemy', x: 3, z: 4 }]);
+  });
+  test('the handgun is out only on foot', () => {
+    expect(build({ players: [player('p1', 0, 0, { gun: true })] }).gun).toEqual({ owned: true, drawn: true });
+    expect(build({ players: [player('p1', 0, 0, { gun: true, seat: 'driver' })] }).gun).toEqual({ owned: true, drawn: false });
+    expect(build().gun).toEqual({ owned: false, drawn: false });
   });
 });

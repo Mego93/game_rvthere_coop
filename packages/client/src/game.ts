@@ -28,7 +28,7 @@ import {
   type Rapier,
   type SnapshotMessage,
   type Vec3,
-  type VehicleState,
+  type VehicleState, type TallyMessage
 } from '@lodgy/shared';
 import * as THREE from 'three';
 import { engineRate, rainOn, winchOn } from './audio/engine';
@@ -81,7 +81,7 @@ import { landText, type LandText } from './ui/golf/golfView';
 import { IDLE_SHOT, aimYaw, shotMessage, stepShot, type ShotState } from './ui/golf/shot';
 import { showBubble, tickBubble } from './render/speechBubble';
 import { complaintText } from './ui/story/complaints';
-import { storyHudModel } from './ui/story/needsView';
+import { cashText, storyHudModel } from './ui/story/needsView';
 import { createStoryHud } from './ui/story/storyHud';
 import { isComplainKey, isPhoneKey, type StoryUi } from './ui/story/storyUi';
 import { gateGoalLabel, spotPrompt, usableSpot } from './ui/story/spots';
@@ -90,6 +90,15 @@ import { createEventToast, toastFor } from './ui/hud/eventToast';
 import { createSeatAnnouncer } from './ui/hud/seatToast';
 import { interactAction, overlayText, type OverlayData } from './ui/overlay';
 import { createHud } from './ui/hud/hud';
+import { facePortrait } from './render/facePortraits';
+import { courseLabel } from './ui/lobby';
+import { crosshairOpen, crosshairShown } from './ui/hud/crosshair';
+import { createFeed } from './ui/hud/feed';
+import { centreText, walletText } from './ui/hud/hudExtras';
+import { createGoalNotice } from './ui/hud/messageBar';
+import { placeName } from './ui/hud/placeName';
+import { scoreboardView } from './ui/hud/scoreboardView';
+import { teamView } from './ui/hud/teamView';
 import { buildHudModel } from './ui/hud/hudModel';
 import { projectMarker } from './ui/hud/downedMarkers';
 import { CLOSED, createShopMenu, gateControl, menuFeet, menuInput, shopMenuState, type ShopMenuState } from './ui/shopMenu';
@@ -127,6 +136,7 @@ export interface Game {
   pushSnapshot(snapshot: SnapshotMessage): void;
   // Plays the sound of a server event as it arrives.
   onEvent(message: EventMessage): void;
+  onTally(message: TallyMessage): void;
   // The controls panel or the tutorial opened or closed: the game stands still, and Esc is not the game's while it is open.
   setControlsOpen(open: boolean): void;
   // The chat panel opened or closed: the game stands still while it is open.
@@ -161,7 +171,6 @@ export interface GameView {
   firstSeq?: number;
   renderer: THREE.WebGLRenderer;
   overlay: HTMLElement;
-  crosshair: HTMLElement;
   // The initialised Rapier module.
   rapier: Rapier;
   // Makes the run's input source; chosen once at load by the page.
@@ -206,7 +215,7 @@ export function createGame(
   firstLobby: LobbyMessage,
   send: (message: ClientMessage) => void,
 ): Game {
-  const { renderer, overlay, crosshair, rapier } = view;
+  const { renderer, overlay, rapier } = view;
   let lobby = firstLobby;
   const colourIn = (message: LobbyMessage) => message.players.find((info) => info.playerId === playerId)?.colour ?? '#ffffff';
   let ownColour = colourIn(firstLobby);
@@ -371,7 +380,15 @@ export function createGame(
   runMenu.setMuted(view.muted);
   const hudRoot = document.createElement('div');
   document.body.append(hudRoot);
-  const hud = createHud(hudRoot, { touch: view.touchUi !== null, route: course.route, finish: { x: course.finish.center.x, z: course.finish.center.z } });
+  const hud = createHud(hudRoot, { touch: view.touchUi !== null, route: course.route, finish: { x: course.finish.center.x, z: course.finish.center.z }, portrait: facePortrait, onFaces: () => (boardTapped = !boardTapped) });
+  // The scoreboard is held with Tab, or opened and closed by a tap on the faces.
+  let boardHeld = false;
+  let boardTapped = false;
+  let tally: TallyMessage['players'] = {};
+  let lastShot = -Infinity;
+  let lastFeet: Vec3 | null = null;
+  const feed = createFeed();
+  const goalNotice = createGoalNotice();
   // Story mode: the villa's dressing and absent friends, and the needs HUD.
   const story = lobby.mode === 'story' ? view.story : undefined;
   let villa: VillaScene | null = null;
@@ -482,7 +499,19 @@ export function createGame(
     camera.updateProjectionMatrix();
     view.onViewChange?.(on);
   };
+  const onKeyUp = (event: KeyboardEvent) => {
+    if (event.code === 'Tab') boardHeld = false;
+  };
+  const onWindowBlur = () => {
+    boardHeld = false;
+  };
   const onKeyDown = (event: KeyboardEvent) => {
+    // In a menu Tab still moves the focus.
+    if (event.code === 'Tab' && lobby.phase === 'playing' && !anyOpen()) {
+      event.preventDefault();
+      boardHeld = true;
+      return;
+    }
     if (isViewKey(event, event.target instanceof Element ? event.target.tagName : null)) {
       setFirstPerson(!firstPerson);
       return;
@@ -519,6 +548,8 @@ export function createGame(
     else if (lobby.phase === 'playing') applyRun('esc');
   };
   window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('blur', onWindowBlur);
   // The frame loop starts the loops again when the tab is visible.
   const onVisibility = () => {
     if (document.visibilityState === 'hidden') for (const loop of LOOPS) audio.setLoop(loop, false);
@@ -703,7 +734,6 @@ export function createGame(
 
     const local = players.find((player) => player.playerId === playerId);
     const onFoot = local !== undefined && local.seat === null;
-    crosshair.hidden = !onFoot || golfScene !== null;
     if (viewGun) viewGun.visible = firstPerson && onFoot && local.gun === true && local.downed === null && (local.hands === null || local.hands === 'hook');
     if (local && onFoot) {
       const eyeTarget = isCrouchedStance(drawnStance) ? PLAYER_CROUCH_EYE_HEIGHT : PLAYER_EYE_HEIGHT;
@@ -783,7 +813,7 @@ export function createGame(
       ...(local && onFoot ? { eye: eyeHeight } : {}),
     };
     overlay.textContent = overlayText(overlayData);
-    let hudModel = buildHudModel(overlayData, { checkpoints: course.checkpoints, finish: course.finish });
+    let hudModel = buildHudModel(overlayData, { checkpoints: course.checkpoints, finish: course.finish }, sampled?.enemies ?? []);
     if (raceHud) hudModel = { ...hudModel, timerHidden: true };
     let spotAt: ReturnType<typeof usableSpot> = null;
     let gateLabel: string | null = null;
@@ -795,7 +825,7 @@ export function createGame(
       camp?.update({ feet, now: now / 1000 });
       for (const text of story.takeToasts()) eventToast.showText(text, now / 1000);
       const friend = story.friend();
-      storyHud.update(state ? storyHudModel(state, story.character()) : null, friend?.bank ?? 0, friend?.cash ?? 0, story.canComplain());
+      storyHud.update(state ? storyHudModel(state, story.character()) : null, story.canComplain());
       spotAt = local && onFoot && local.downed === null ? usableSpot(course.spots ?? [], feet) : null;
       gateLabel = state ? gateGoalLabel(state.day, state.goals) : null;
       const line = spotAt ? spotPrompt(spotAt.kind, state?.night === true, gateLabel) : null;
@@ -812,7 +842,49 @@ export function createGame(
       const projected = projectMarker(project, cameraSpaceZ, other.pos, window.innerWidth, window.innerHeight);
       return { id: other.id, name: other.name, seconds: other.seconds, ...projected };
     });
-    hud.update(hudModel, markers, announced.toast ?? eventToast.current(now / 1000));
+    const seconds = now / 1000;
+    const storyState = story?.state() ?? null;
+    const storyModel = story && storyState ? storyHudModel(storyState, story.character()) : null;
+    const cash = story ? (story.friend()?.cash ?? 0) : null;
+    const speed = lastFeet && local && frameSeconds > 0 ? Math.hypot(local.pos.x - lastFeet.x, local.pos.z - lastFeet.z) / frameSeconds : 0;
+    lastFeet = local?.pos ?? null;
+    const centre = centreText({ timer: hudModel.timer, goal: hudModel.goal, story: storyModel, race: raceHud !== null });
+    const place = placeName(course.id, courseLabel(course.id).replace(/^\d+\s+/, ''), course.spots ?? [], local?.pos ?? null);
+    hud.update(hudModel, markers, announced.toast ?? eventToast.current(seconds), {
+      team: teamView(lobby.players, players, playerId, story ? buffer.latestAbsent() : []),
+      feed: feed.lines(seconds),
+      place,
+      clock: centre.clock,
+      sub: centre.sub,
+      subWarn: centre.warn,
+      cash: walletText(hudModel.wallet, cash),
+      shopKey: !view.touchUi && (hudModel.shopInReach || spotAt?.kind === 'shop') ? 'E' : null,
+      goal: goalNotice.update(storyModel?.goals.find((goal) => goal.status === 'pending')?.label ?? null, seconds),
+      crosshair: {
+        shown: golfScene === null && crosshairShown({ onFoot: onFoot && local.downed === null, firstPerson, armed: hudModel.gun.drawn }),
+        open: crosshairOpen(speed, seconds - lastShot),
+      },
+      board: boardHeld || boardTapped
+        ? {
+            title: place,
+            note: storyState ? `Bank ${cashText(story?.friend()?.bank ?? 0)}${view.touchUi ? '' : '   P phone   Z complain (Luiz)'}` : '',
+            ...scoreboardView({
+              players: lobby.players,
+              snapshot: players,
+              tally,
+              localId: playerId,
+              goals: storyModel?.goals ?? [],
+              cashOf: storyState
+                ? (id) => {
+                    const who = lobby.players.find((entry) => entry.playerId === id)?.appearance.characterId;
+                    const friend = who ? storyState.friends[who] : undefined;
+                    return friend ? cashText(friend.cash) : null;
+                  }
+                : undefined,
+            }),
+          }
+        : null,
+    });
     hud.setVisible(lobby.phase === 'playing' && !anyOpen());
     storyHud?.setVisible(lobby.phase === 'playing' && !anyOpen() && golfScene === null);
     if (raceHud) {
@@ -903,7 +975,13 @@ export function createGame(
       if (entry && predictionActive(entry)) reconciler.correct(predictedFrom(entry), snapshot.ackSeq);
       else reconciler.suspend();
     },
+    onTally(message) {
+      tally = message.players;
+    },
     onEvent(message) {
+      const at = performance.now() / 1000;
+      if (message.kind === 'shot' && message.playerId === playerId) lastShot = at;
+      feed.add(message, (id) => lobby.players.find((entry) => entry.playerId === id)?.name, at);
       if (message.kind === 'golfLand' && golfScene) {
         const at = performance.now() / 1000;
         golfPop = landText(message.ring ?? null, message.points ?? 0);
@@ -964,6 +1042,8 @@ export function createGame(
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('resize', resize);
       window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onWindowBlur);
       document.removeEventListener('pointerlockchange', onLockChange);
       view.touchUi?.onMenu(() => {});
       gate.release();
@@ -985,7 +1065,6 @@ export function createGame(
       input.dispose();
       predictor.dispose();
       if (!keepPointerLock && document.pointerLockElement === renderer.domElement) document.exitPointerLock();
-      crosshair.hidden = true;
       for (const entry of playerMeshes.values()) disposePlayerMesh(entry.mesh);
       playerMeshes.clear();
       for (const entry of propMeshes.values()) disposePropMesh(entry.mesh);

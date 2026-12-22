@@ -17,13 +17,15 @@ describe('?hudtest', () => {
 
   it('samples every HUD element at once', () => {
     for (const touch of [false, true]) {
-      const model = sampleModel(touch);
+      const model = sampleModel(touch, true);
+      expect(model.dashboard).not.toBeNull();
+      expect(sampleModel(touch).combat.ammo).not.toBeNull();
       expect(model.vehicle).not.toBeNull();
       expect(model.ownSeat).not.toBeNull();
       expect(model.prompt).toBeTruthy();
       expect(model.hold).not.toBeNull();
       expect(model.downedSelf).not.toBeNull();
-      expect(model.compass.marker).not.toBeNull();
+      expect(model.goal).not.toBeNull();
       expect(model.slots.every((slot) => slot.kind !== null)).toBe(true);
     }
     expect(sampleModel(true).prompt).toMatch(/^Act to /);

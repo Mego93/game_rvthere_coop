@@ -5,9 +5,12 @@ import { tutorialDone } from './tutorialDone';
 const INSETS = { left: 47, right: 47, bottom: 21 };
 
 // The prompt's text and its hold bar are measured as two boxes; the prompt itself wraps both.
-const COMMON = ['hud-compass', 'hud-minimap', 'hud-vehicle', 'hud-health', 'hud-dashboard', 'hud-prompt-text', 'hud-prompt-hold', 'hud-seat-toast', 'hud-downed', 'chat-toasts', 'hud-combat'];
-const DESKTOP = [...COMMON, 'hud-slots'];
-const TOUCH = [...COMMON, 'touch-menu', 'touch-chat', 'touch-emote', 'touch-view', 'touch-actions', 'touch-slots'];
+const SHARED = ['hud-minimap', 'hud-place', 'hud-team', 'hud-feed', 'hud-cash', 'hud-health', 'hud-combat', 'hud-emblem', 'hud-prompt-text', 'hud-prompt-hold', 'hud-downed', 'chat-toasts'];
+// The bottom right of the middle: the rounds on foot, the speed, fuel and condition in the vehicle.
+const FOOT = [...SHARED, 'hud-ammo'];
+const DRIVE = [...SHARED, 'hud-dashboard', 'hud-vehicle'];
+const onDesktop = (ids: string[]) => [...ids, 'hud-slots'];
+const onPhone = (ids: string[]) => [...ids, 'touch-menu', 'touch-chat', 'touch-emote', 'touch-view', 'touch-actions', 'touch-slots'];
 
 interface Box { id: string; x: number; y: number; w: number; h: number }
 
@@ -31,42 +34,54 @@ async function measure(page: Page, ids: string[]): Promise<Box[]> {
 
 const overlaps = (a: Box, b: Box) => a.x < b.x + b.w - 0.5 && b.x < a.x + a.w - 0.5 && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5;
 
+// Every box is shown, inside the safe area, and clear of every other one.
+function fits(boxes: Box[], size: { width: number; height: number }, inset: { left: number; right: number; bottom: number }): void {
+  for (const box of boxes) {
+    expect(box.w, `${box.id} is shown`).toBeGreaterThan(0);
+    expect(box.x, `${box.id} inside the left inset`).toBeGreaterThanOrEqual(inset.left - 0.5);
+    expect(box.x + box.w, `${box.id} inside the right inset`).toBeLessThanOrEqual(size.width - inset.right + 0.5);
+    expect(box.y, `${box.id} below the top`).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.h, `${box.id} above the bottom inset`).toBeLessThanOrEqual(size.height - inset.bottom + 0.5);
+  }
+  const clashes: string[] = [];
+  boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => overlaps(a, b) && clashes.push(`${a.id} x ${b.id}`)));
+  expect(clashes).toEqual([]);
+}
+
 test.describe('HUD layout (V8)', () => {
   for (const size of sizes) {
-    for (const mode of size.touch ? ['hudtest', 'hudtest=drive'] : ['hudtest']) {
+    for (const mode of ['hudtest', 'hudtest=drive']) {
       test(`${size.name} ${mode}: no two HUD boxes overlap`, async ({ browser }, info) => {
         test.skip(info.project.name !== 'desktop', 'sizes and touch are set here, once');
         const context = await browser.newContext({ viewport: { width: size.width, height: size.height }, hasTouch: size.touch, storageState: tutorialDone('http://localhost:3100') });
         const page = await context.newPage();
         await page.goto(`/?${mode}`);
         if (size.touch) await page.addStyleTag({ content: `:root { --safe-left: ${INSETS.left}px; --safe-right: ${INSETS.right}px; --safe-bottom: ${INSETS.bottom}px; }` });
-        await expect(page.locator('#hud-compass')).toBeVisible();
+        await expect(page.locator('#hud-minimap')).toBeVisible();
         await expect(page.locator('#chat-toasts .chat-toast')).toHaveCount(3);
         if (size.touch) await expect(page.locator('#touch-ui')).toBeVisible();
-        const ids = size.touch ? TOUCH : DESKTOP;
+        const list = mode === 'hudtest' ? FOOT : DRIVE;
+        const ids = size.touch ? onPhone(list) : onDesktop(list);
         const boxes = await measure(page, ids);
         const inset = size.touch ? INSETS : { left: 0, right: 0, bottom: 0 };
-
-        for (const box of boxes) {
-          expect(box.w, `${box.id} is shown`).toBeGreaterThan(0);
-          expect(box.x, `${box.id} inside the left inset`).toBeGreaterThanOrEqual(inset.left - 0.5);
-          expect(box.x + box.w, `${box.id} inside the right inset`).toBeLessThanOrEqual(size.width - inset.right + 0.5);
-          expect(box.y, `${box.id} below the top`).toBeGreaterThanOrEqual(0);
-          expect(box.y + box.h, `${box.id} above the bottom inset`).toBeLessThanOrEqual(size.height - inset.bottom + 0.5);
-        }
-        const clashes: string[] = [];
-        boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => overlaps(a, b) && clashes.push(`${a.id} x ${b.id}`)));
-        expect(clashes).toEqual([]);
+        fits(boxes, size, inset);
+        // The prompt and the toast share the message bar: a prompt wins.
+        await expect(page.locator('#hud-seat-toast')).toBeHidden();
 
         const by = (id: string) => boxes.find((box) => box.id === id)!;
-        // The seat chip is inside the vehicle panel.
-        const seat = (await measure(page, ['hud-seat']))[0]!;
-        expect(seat.w).toBeGreaterThan(0);
-        expect(seat.y).toBeGreaterThanOrEqual(by('hud-vehicle').y - 0.5);
-        expect(seat.y + seat.h).toBeLessThanOrEqual(by('hud-vehicle').y + by('hud-vehicle').h + 0.5);
+        // The radar in the top left corner, the faces in the middle of the top, the feed on the right or, on a phone, beside the radar.
+        expect(by('hud-minimap').x).toBeLessThan(size.width * 0.15);
+        expect(by('hud-minimap').y).toBeLessThan(40);
+        expect(Math.abs(by('hud-team').x + by('hud-team').w / 2 - size.width / 2)).toBeLessThanOrEqual(1);
+        expect(by('hud-place').y).toBeGreaterThanOrEqual(by('hud-minimap').y + by('hud-minimap').h - 0.5);
+        expect(Math.abs(by('hud-emblem').x + by('hud-emblem').w / 2 - size.width / 2)).toBeLessThanOrEqual(1);
+        expect(by('hud-health').x + by('hud-health').w).toBeLessThan(size.width / 2);
+        expect(await page.locator('#hud-team .face:visible').count()).toBe(6);
         if (size.touch) {
-          expect(by('hud-compass').h).toBeLessThanOrEqual(36);
-          expect(by('touch-emote').x - (by('hud-compass').x + by('hud-compass').w)).toBeGreaterThanOrEqual(8);
+          expect(by('hud-minimap').w).toBe(96);
+          expect(await page.locator('#hud-feed .line:visible').count()).toBeLessThanOrEqual(2);
+          expect(await page.locator('#hud-team .name:visible').count()).toBe(1);
+          expect(by('hud-team').h, 'the faces are a touch target').toBeGreaterThanOrEqual(44);
           // Three chat toasts fit their box without clipping, and every touch slot is a real target.
           expect(await page.evaluate(() => { const box = document.getElementById('chat-toasts')!; return box.scrollHeight <= box.clientHeight; })).toBe(true);
           const slotSizes = await page.evaluate(() => [...document.querySelectorAll('#touch-slots button')].map((b) => { const r = b.getBoundingClientRect(); return [r.width, r.height]; }));
@@ -79,17 +94,6 @@ test.describe('HUD layout (V8)', () => {
             expect(by(id).w).toBe(44);
             expect(by(id).h).toBe(44);
           }
-          const vehicle = by('hud-vehicle');
-          expect(vehicle.h).toBeLessThanOrEqual(52);
-          expect(vehicle.w).toBeLessThanOrEqual(Math.min(320, size.width * 0.6));
-          expect(vehicle.y).toBeCloseTo(56, 0);
-          expect(Math.abs(vehicle.x + vehicle.w / 2 - size.width / 2)).toBeLessThanOrEqual(1);
-          expect(by('hud-seat-toast').y).toBeCloseTo(116, 0);
-          expect(by('chat-toasts').y).toBeCloseTo(150, 0);
-          expect(by('chat-toasts').h).toBeLessThanOrEqual(64);
-          expect(by('chat-toasts').w).toBeLessThanOrEqual(size.width * 0.4 + 0.5);
-          // The dashboard sits at the left under the chat toasts.
-          expect(by('hud-dashboard').y).toBeGreaterThanOrEqual(by('chat-toasts').y + by('chat-toasts').h);
           // Step 39: on foot the Fire button is a 56 px target at the bottom right of the action column, and Drive hides it.
           const fire = (await measure(page, ['touch-fire']))[0]!;
           if (mode === 'hudtest') {
@@ -98,32 +102,53 @@ test.describe('HUD layout (V8)', () => {
             expect(fire.x).toBeGreaterThanOrEqual(by('touch-actions').x + 4);
             expect(fire.x + fire.w).toBeLessThanOrEqual(by('touch-actions').x + by('touch-actions').w + 0.5);
             expect(fire.y + fire.h).toBeGreaterThan(by('touch-actions').y + by('touch-actions').h - 12);
-            expect(by('hud-combat').x + by('hud-combat').w).toBeLessThanOrEqual(by('touch-slots').x + 0.5);
           } else expect(fire.w).toBe(0);
           // Smoke B13: the action column sits fully below the Menu button.
           expect(by('touch-actions').y).toBeGreaterThanOrEqual(by('touch-menu').y + by('touch-menu').h);
         } else {
-          // Prompt directly above the slots, toast under the compass.
-          expect(by('hud-prompt-hold').y + by('hud-prompt-hold').h).toBeLessThanOrEqual(by('hud-slots').y + 0.5);
-          expect(by('hud-seat-toast').y).toBeGreaterThanOrEqual(by('hud-compass').y + by('hud-compass').h);
-          // The dashboard is in the bottom right corner.
-          expect(by('hud-dashboard').x + by('hud-dashboard').w).toBeGreaterThan(size.width - 24);
-          expect(by('hud-dashboard').y + by('hud-dashboard').h).toBeGreaterThan(size.height - 24);
+          expect(await page.locator('#hud-feed .line:visible').count()).toBe(5);
+          // The message bar stands above the bottom row and clear of the belt at the right edge.
+          expect(by('hud-prompt-hold').y + by('hud-prompt-hold').h).toBeLessThan(by('hud-health').y);
+          expect(by('hud-slots').x + by('hud-slots').w).toBeGreaterThan(size.width - 40);
+          expect(by('hud-cash').x).toBeLessThan(40);
         }
         await context.close();
       });
     }
+
+    test(`${size.name} hudtest=board: the scoreboard fits and overlaps nothing`, async ({ browser }, info) => {
+      test.skip(info.project.name !== 'desktop', 'sizes and touch are set here, once');
+      const context = await browser.newContext({ viewport: { width: size.width, height: size.height }, hasTouch: size.touch, storageState: tutorialDone('http://localhost:3100') });
+      const page = await context.newPage();
+      await page.goto('/?hudtest=board');
+      if (size.touch) await page.addStyleTag({ content: `:root { --safe-left: ${INSETS.left}px; --safe-right: ${INSETS.right}px; --safe-bottom: ${INSETS.bottom}px; }` });
+      await expect(page.locator('#scoreboard')).toBeVisible();
+      await expect(page.locator('#scoreboard .row')).toHaveCount(7);
+      const ids = ['scoreboard', 'hud-minimap', 'hud-team', 'hud-cash', 'hud-health', ...(size.touch ? ['touch-menu', 'touch-chat', 'touch-emote', 'touch-actions', 'touch-slots'] : ['hud-emblem', 'hud-slots', 'hud-feed'])];
+      fits(await measure(page, ids), size, size.touch ? INSETS : { left: 0, right: 0, bottom: 0 });
+      expect(await page.evaluate(() => { const board = document.getElementById('scoreboard')!; return board.scrollHeight <= board.clientHeight; })).toBe(true);
+      // Chat lines and the view button make way.
+      await expect(page.locator('#chat-toasts')).toBeHidden();
+      if (size.touch) {
+        // A tap on the faces closes it, another opens it.
+        await page.locator('#hud-team').tap();
+        await expect(page.locator('#scoreboard')).toBeHidden();
+        await page.locator('#hud-team').tap();
+        await expect(page.locator('#scoreboard')).toBeVisible();
+      }
+      await context.close();
+    });
   }
 
-  // Step 41: the story HUD beside the race HUD. At the villa the race gauges (compass, vehicle panel, dashboard) hide; on an outing the full race HUD shows with the compact story HUD.
-  const GAUGES = ['hud-compass', 'hud-vehicle', 'hud-dashboard'];
+  // Step 41 and 46: the story HUD beside the shooter HUD. At the villa the vehicle's numbers stay away; the clock, the money and the goals are the HUD's and its scoreboard's, so only the needs and, on a phone, three buttons are the story's.
+  const BUTTONS = ['story-goals-btn', 'story-phone-btn', 'story-complain-btn'];
   const storyCases = [
-    { name: '667x375 story (villa)', width: 667, height: 375, touch: true, mode: 'hudtest=story', ids: [...TOUCH.filter((id) => !GAUGES.includes(id)), 'story-needs', 'story-clock', 'story-goals-btn', 'story-phone-btn', 'story-complain-btn'] },
-    { name: '844x390 story (villa)', width: 844, height: 390, touch: true, mode: 'hudtest=story', ids: [...TOUCH.filter((id) => !GAUGES.includes(id)), 'story-needs', 'story-clock', 'story-goals-btn', 'story-phone-btn', 'story-complain-btn'] },
-    { name: '667x375 story (outing)', width: 667, height: 375, touch: true, mode: 'hudtest=storydrive', ids: [...TOUCH, 'story-needs'] },
-    { name: '1280x720 story (villa)', width: 1280, height: 720, touch: false, mode: 'hudtest=story', ids: [...DESKTOP.filter((id) => !GAUGES.includes(id)), 'story-needs', 'story-panel'] },
-    { name: '1280x720 story (outing)', width: 1280, height: 720, touch: false, mode: 'hudtest=storydrive', ids: [...DESKTOP, 'story-needs', 'story-panel'] },
-    { name: '1920x1080 story (outing)', width: 1920, height: 1080, touch: false, mode: 'hudtest=storydrive', ids: [...DESKTOP, 'story-needs', 'story-panel'] },
+    { name: '667x375 story (villa)', width: 667, height: 375, touch: true, mode: 'hudtest=story', ids: [...onPhone(FOOT), 'story-needs', ...BUTTONS] },
+    { name: '844x390 story (villa)', width: 844, height: 390, touch: true, mode: 'hudtest=story', ids: [...onPhone(FOOT), 'story-needs', ...BUTTONS] },
+    { name: '667x375 story (outing)', width: 667, height: 375, touch: true, mode: 'hudtest=storydrive', ids: [...onPhone(DRIVE), 'story-needs'] },
+    { name: '1280x720 story (villa)', width: 1280, height: 720, touch: false, mode: 'hudtest=story', ids: [...onDesktop(FOOT), 'story-needs'] },
+    { name: '1280x720 story (outing)', width: 1280, height: 720, touch: false, mode: 'hudtest=storydrive', ids: [...onDesktop(DRIVE), 'story-needs'] },
+    { name: '1920x1080 story (outing)', width: 1920, height: 1080, touch: false, mode: 'hudtest=storydrive', ids: [...onDesktop(DRIVE), 'story-needs'] },
   ];
   for (const story of storyCases) {
     test(`${story.name}: the story HUD fits and overlaps nothing`, async ({ browser }, info) => {
@@ -135,17 +160,9 @@ test.describe('HUD layout (V8)', () => {
       await expect(page.locator('#story-needs')).toBeVisible();
       await expect(page.locator('#chat-toasts .chat-toast')).toHaveCount(3);
       const boxes = await measure(page, story.ids);
-      const inset = story.touch ? INSETS : { left: 0, right: 0, bottom: 0 };
-      for (const box of boxes) {
-        expect(box.w, `${box.id} is shown`).toBeGreaterThan(0);
-        expect(box.x, `${box.id} inside the left inset`).toBeGreaterThanOrEqual(inset.left - 0.5);
-        expect(box.x + box.w, `${box.id} inside the right inset`).toBeLessThanOrEqual(story.width - inset.right + 0.5);
-        expect(box.y, `${box.id} below the top`).toBeGreaterThanOrEqual(0);
-        expect(box.y + box.h, `${box.id} above the bottom inset`).toBeLessThanOrEqual(story.height - inset.bottom + 0.5);
-      }
-      const clashes: string[] = [];
-      boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => overlaps(a, b) && clashes.push(`${a.id} x ${b.id}`)));
-      expect(clashes).toEqual([]);
+      fits(boxes, story, story.touch ? INSETS : { left: 0, right: 0, bottom: 0 });
+      await expect(page.locator('#hud-sub')).toHaveText('Day 1 14:20');
+      await expect(page.locator('#hud-cash')).toContainText('1,450 dh');
       if (story.touch && story.mode === 'hudtest=story') {
         for (const id of ['story-goals-btn', 'story-phone-btn', 'story-complain-btn']) {
           const box = boxes.find((entry) => entry.id === id)!;
@@ -153,11 +170,10 @@ test.describe('HUD layout (V8)', () => {
         }
       }
       if (!story.touch) {
-        // Beside the health bar, on the same line.
+        // Above the money.
         const needs = boxes.find((entry) => entry.id === 'story-needs')!;
-        const health = boxes.find((entry) => entry.id === 'hud-health')!;
-        expect(needs.x).toBeGreaterThanOrEqual(health.x + health.w);
-        expect(Math.abs(needs.y + needs.h - (health.y + health.h))).toBeLessThanOrEqual(1);
+        const cash = boxes.find((entry) => entry.id === 'hud-cash')!;
+        expect(needs.y + needs.h).toBeLessThanOrEqual(cash.y + 0.5);
       }
       await context.close();
     });
@@ -182,20 +198,9 @@ test.describe('HUD layout (V8)', () => {
       if (golf.touch) await page.addStyleTag({ content: `:root { --safe-left: ${INSETS.left}px; --safe-right: ${INSETS.right}px; --safe-bottom: ${INSETS.bottom}px; }` });
       await expect(page.locator('#golf-turn')).toBeVisible();
       await expect(page.locator('#chat-toasts .chat-toast')).toHaveCount(3);
-      const boxes = await measure(page, golf.ids);
-      const inset = golf.touch ? INSETS : { left: 0, right: 0, bottom: 0 };
-      for (const box of boxes) {
-        expect(box.w, `${box.id} is shown`).toBeGreaterThan(0);
-        expect(box.x, `${box.id} inside the left inset`).toBeGreaterThanOrEqual(inset.left - 0.5);
-        expect(box.x + box.w, `${box.id} inside the right inset`).toBeLessThanOrEqual(golf.width - inset.right + 0.5);
-        expect(box.y, `${box.id} below the top`).toBeGreaterThanOrEqual(0);
-        expect(box.y + box.h, `${box.id} above the bottom inset`).toBeLessThanOrEqual(golf.height - inset.bottom + 0.5);
-      }
-      const clashes: string[] = [];
-      boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => overlaps(a, b) && clashes.push(`${a.id} x ${b.id}`)));
-      expect(clashes).toEqual([]);
+      fits(await measure(page, golf.ids), golf, golf.touch ? INSETS : { left: 0, right: 0, bottom: 0 });
       // The race gauges are gone.
-      const gone = await measure(page, ['hud-compass', 'hud-minimap', 'hud-vehicle', 'hud-health', 'hud-dashboard', 'hud-slots', 'hud-prompt-text']);
+      const gone = await measure(page, ['hud-minimap', 'hud-team', 'hud-feed', 'hud-cash', 'hud-vehicle', 'hud-health', 'hud-dashboard', 'hud-ammo', 'hud-emblem', 'hud-slots', 'hud-prompt-text']);
       for (const box of gone) expect(box.w, `${box.id} is hidden`).toBe(0);
       if (golf.mode === 'hudtest=golf') {
         await expect(page.locator('#golf-turn')).toHaveText('Your turn!');
@@ -216,12 +221,13 @@ test.describe('HUD layout (V8)', () => {
     });
   }
 
-  // Step 41c: the race HUD (timer and target) in the Agafay world; it shows with the race gauges and overlaps nothing.
+  // Step 41c and 46: the race clock and its target are the centre clock, between the faces.
+  const RACE = DRIVE.filter((id) => id !== 'hud-team');
   const raceCases = [
-    { name: '667x375 race', width: 667, height: 375, touch: true, ids: [...TOUCH, 'race-timer', 'race-target'] },
-    { name: '844x390 race', width: 844, height: 390, touch: true, ids: [...TOUCH, 'race-timer', 'race-target'] },
-    { name: '1280x720 race', width: 1280, height: 720, touch: false, ids: [...DESKTOP, 'race-timer', 'race-target', 'story-panel'] },
-    { name: '1920x1080 race', width: 1920, height: 1080, touch: false, ids: [...DESKTOP, 'race-timer', 'race-target', 'story-panel'] },
+    { name: '667x375 race', width: 667, height: 375, touch: true, ids: [...onPhone(RACE), 'race-timer', 'race-target'] },
+    { name: '844x390 race', width: 844, height: 390, touch: true, ids: [...onPhone(RACE), 'race-timer', 'race-target'] },
+    { name: '1280x720 race', width: 1280, height: 720, touch: false, ids: [...onDesktop(RACE), 'race-timer', 'race-target'] },
+    { name: '1920x1080 race', width: 1920, height: 1080, touch: false, ids: [...onDesktop(RACE), 'race-timer', 'race-target'] },
   ];
   for (const race of raceCases) {
     test(`${race.name}: the race HUD fits, overlaps nothing and shows the timer and the target`, async ({ browser }, info) => {
@@ -234,18 +240,14 @@ test.describe('HUD layout (V8)', () => {
       await expect(page.locator('#chat-toasts .chat-toast')).toHaveCount(3);
       await expect(page.locator('#race-timer')).toHaveText('1:23.4');
       await expect(page.locator('#race-target')).toHaveText('Gold under 2:40');
-      const boxes = await measure(page, race.ids);
-      const inset = race.touch ? INSETS : { left: 0, right: 0, bottom: 0 };
-      for (const box of boxes) {
-        expect(box.w, `${box.id} is shown`).toBeGreaterThan(0);
-        expect(box.x, `${box.id} inside the left inset`).toBeGreaterThanOrEqual(inset.left - 0.5);
-        expect(box.x + box.w, `${box.id} inside the right inset`).toBeLessThanOrEqual(race.width - inset.right + 0.5);
-        expect(box.y, `${box.id} below the top`).toBeGreaterThanOrEqual(0);
-        expect(box.y + box.h, `${box.id} above the bottom inset`).toBeLessThanOrEqual(race.height - inset.bottom + 0.5);
+      fits(await measure(page, race.ids), race, race.touch ? INSETS : { left: 0, right: 0, bottom: 0 });
+      // Between the third and the fourth face.
+      const [timer, target] = await measure(page, ['race-timer', 'race-target']);
+      const faces = await page.locator('#hud-team .side').evaluateAll((sides) => sides.map((side) => { const r = side.getBoundingClientRect(); return { left: r.left, right: r.right }; }));
+      for (const box of [timer!, target!]) {
+        expect(box.x, `${box.id} right of the left faces`).toBeGreaterThanOrEqual(faces[0]!.right - 0.5);
+        expect(box.x + box.w, `${box.id} left of the right faces`).toBeLessThanOrEqual(faces[1]!.left + 0.5);
       }
-      const clashes: string[] = [];
-      boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => overlaps(a, b) && clashes.push(`${a.id} x ${b.id}`)));
-      expect(clashes).toEqual([]);
       await context.close();
     });
   }

@@ -6,7 +6,7 @@ import type { GolfSnapshot } from '@lodgy/shared';
 const STYLE = `
 #golf-hud { position: fixed; inset: 0; z-index: 6; box-sizing: border-box; pointer-events: none; user-select: none; -webkit-user-select: none; color: var(--on-glass); text-shadow: var(--glass-text-shadow); font: 600 13px/1.3 var(--font-text); font-variant-numeric: tabular-nums; }
 #golf-hud[hidden], #golf-hud [hidden] { display: none !important; }
-#golf-hud .glass { background: var(--glass); border: 1px solid var(--glass-line); border-radius: 12px; }
+#golf-hud .glass { background: var(--hud-box-solid); border: solid var(--hud); border-width: 0 2px; border-radius: 0; }
 #golf-hud #golf-turn { position: absolute; top: calc(8px + var(--safe-top)); left: 50%; transform: translateX(-50%); box-sizing: border-box; height: 28px; padding: 0 14px; display: flex; align-items: center; white-space: nowrap; font: 700 16px/1 var(--font-display); }
 #golf-hud #golf-turn.mine { border-color: var(--glass-accent); color: var(--glass-accent); }
 #golf-hud #golf-balls { position: absolute; top: calc(40px + var(--safe-top)); left: 50%; transform: translateX(-50%); box-sizing: border-box; height: 24px; padding: 0 12px; display: flex; align-items: center; white-space: nowrap; font-size: 12px; }
@@ -34,7 +34,7 @@ const STYLE = `
 #golf-hud.touch #golf-board { left: auto; right: calc(12px + var(--safe-right)); transform: none; top: calc(118px + var(--safe-top)); padding: 6px 8px; gap: 2px; }
 #golf-hud.touch #golf-board .line { height: 18px; grid-template-columns: 64px auto 36px; gap: 5px; }
 #golf-hud.touch #golf-board .ball { width: 22px; height: 15px; font-size: 10px; }
-#hud.golf-world #hud-compass, #hud.golf-world #hud-minimap, #hud.golf-world #hud-vehicle, #hud.golf-world #hud-health, #hud.golf-world #hud-dashboard, #hud.golf-world #hud-slots, #hud.golf-world #hud-prompt, #hud.golf-world #hud-combat, #hud.golf-world #hud-seat-toast { display: none !important; }
+#hud.golf-world #hud-minimap, #hud.golf-world #hud-place, #hud.golf-world #hud-team, #hud.golf-world #hud-feed, #hud.golf-world #hud-cash, #hud.golf-world #hud-health, #hud.golf-world #hud-combat, #hud.golf-world #hud-emblem, #hud.golf-world #hud-ammo, #hud.golf-world #hud-vehicle, #hud.golf-world #hud-dashboard, #hud.golf-world #hud-slots, #hud.golf-world #hud-crosshair, #hud.golf-world #hud-prompt, #hud.golf-world #hud-seat-toast, #hud.golf-world #hud-shade-top, #hud.golf-world #hud-shade-bottom { display: none !important; }
 body.golf-world #touch-slots, body.golf-world #touch-view { display: none !important; }
 @keyframes golf-pop { from { opacity: 0; transform: translateX(-50%) scale(0.8); } to { opacity: 1; transform: translateX(-50%) scale(1); } }
 @media (prefers-reduced-motion: reduce) { #golf-hud #golf-pop { animation: none; } }

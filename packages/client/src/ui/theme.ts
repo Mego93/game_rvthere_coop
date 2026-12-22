@@ -28,6 +28,25 @@ export const TOKENS: Readonly<Record<string, string>> = {
   '--glass-route': 'rgba(255, 255, 255, 0.55)',
   '--glass-halo': 'rgba(0, 0, 0, 0.6)',
   '--glass-text-shadow': '0 1px 2px rgba(0, 0, 0, 0.55)',
+  // The one HUD colour and what carries it over the scene
+  '--hud': '#ffb84a',
+  '--hud-ink': '#1c1712',
+  '--hud-shade': 'rgba(12, 10, 8, 0.66)',
+  '--hud-box': 'rgba(12, 10, 8, 0.5)',
+  '--hud-box-solid': 'rgba(20, 16, 12, 0.92)',
+  '--hud-face-back': '#a9b6c2',
+  '--hud-face-empty': '#2a241d',
+  '--hud-radar-back': 'rgba(10, 16, 22, 0.62)',
+  '--hud-route': 'rgba(207, 198, 178, 0.5)',
+  '--hud-cross': '#6dff7a',
+  '--hud-text-shadow': 'var(--glass-text-shadow)',
+  // HUD sizes: --v is a hundredth of a wide screen's height, held between a 375 px phone and 1080 px.
+  '--v': 'clamp(3.75px, min(1vh, 0.5625vw), 10.8px)',
+  '--hud-margin': 'calc(var(--v) * 2.6)',
+  '--hud-radar': 'clamp(96px, calc(var(--v) * 26), 280px)',
+  '--hud-face': 'clamp(34px, calc(var(--v) * 6.67), 72px)',
+  '--hud-num': 'clamp(26px, calc(var(--v) * 5), 54px)',
+  '--hud-cash': 'clamp(19px, calc(var(--v) * 4.26), 46px)',
   // Safe-area insets as tokens, so a layout check can stand in for a notched phone.
   '--safe-top': 'env(safe-area-inset-top, 0px)',
   '--safe-right': 'env(safe-area-inset-right, 0px)',
@@ -100,9 +119,35 @@ export const UI_CLASS = {
   input: 'ui-input',
 } as const;
 
-const rootBlock = `:root {\n${Object.entries(TOKENS)
+// Inside a menu the same names mean the dark square style, so the menus' own rules need no change.
+export const PANEL_TOKENS: Readonly<Record<string, string>> = {
+  '--sand': '#1c1712',
+  '--sand-deep': '#3a3127',
+  '--paper': '#2a241d',
+  '--ink': '#f4efe6',
+  '--ink-soft': '#b9ad9c',
+  // Text on an accent fill
+  '--white': '#1c1712',
+  '--teal': '#ffb84a',
+  '--terracotta': '#ffb84a',
+  '--terracotta-strong': '#ffb84a',
+  '--terracotta-deep': '#ffcb7a',
+  '--saffron': '#6b4a12',
+  '--majorelle': '#ffb84a',
+  '--focus': '#ffb84a',
+  '--danger': '#ff8a75',
+  '--ok': '#7ee28a',
+  '--warn': '#ffb84a',
+  '--info': '#8fc4ff',
+  '--radius-panel': '2px',
+  '--radius-ctl': '2px',
+};
+
+const block = (selector: string, tokens: Readonly<Record<string, string>>) => `${selector} {\n${Object.entries(tokens)
   .map(([name, value]) => `  ${name}: ${value};`)
   .join('\n')}\n}`;
+
+const rootBlock = block(':root', TOKENS);
 
 export const THEME_CSS = `${rootBlock}
 body { font-family: var(--font-text); color: var(--ink); }
@@ -112,7 +157,10 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 h1, h2, h3 { font-family: var(--font-display); letter-spacing: 0.01em; }
 kbd { font-family: var(--font-mono); }
 .ui-panel[hidden], .ui-btn[hidden], .ui-chip[hidden], .ui-slot[hidden], .ui-toast[hidden], .ui-input[hidden] { display: none; }
-.ui-panel { position: relative; box-sizing: border-box; color: var(--ink); border: 5px solid transparent; border-radius: var(--radius-panel); background: linear-gradient(var(--sand), var(--sand)) padding-box, var(--zellige) border-box 0 0 / 10px 10px; box-shadow: var(--shadow); }
+${block('.ui-panel', PANEL_TOKENS)}
+.ui-panel { position: relative; box-sizing: border-box; color: var(--ink); border: 1px solid var(--glass-line); border-top: 3px solid var(--hud); border-radius: var(--radius-panel); background: var(--sand); box-shadow: var(--shadow); }
+.ui-panel .ui-btn { border: 1px solid var(--glass-line-strong); box-shadow: none; }
+.ui-panel .ui-btn-primary { border-color: var(--hud); }
 .ui-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; min-width: 44px; min-height: 44px; padding: 8px 16px; font: 600 16px/1.2 var(--font-text); color: var(--ink); background: var(--paper); border: 2px solid var(--ink); border-radius: var(--radius-ctl); box-shadow: 0 3px 0 var(--ink); cursor: pointer; transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease), background-color var(--dur) var(--ease), opacity var(--dur) var(--ease); }
 .ui-btn:hover:not(:disabled) { background: var(--sand-deep); }
 .ui-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }

@@ -4,15 +4,15 @@ import { RACE_RESULT_SECONDS, type RaceHudView, type RaceResultView } from './ra
 const STYLE = `
 #race-hud { position: fixed; inset: 0; z-index: 6; box-sizing: border-box; pointer-events: none; user-select: none; -webkit-user-select: none; color: var(--on-glass); text-shadow: var(--glass-text-shadow); font: 600 13px/1.3 var(--font-text); font-variant-numeric: tabular-nums; }
 #race-hud[hidden] { display: none !important; }
-#race-hud #race-box { position: absolute; top: calc(80px + var(--safe-top)); left: 50%; transform: translateX(-50%); box-sizing: border-box; padding: 6px 20px 7px; display: grid; justify-items: center; gap: 2px; background: var(--glass); border: 1px solid var(--glass-line); border-radius: 14px; }
-#race-hud #race-timer { font: 700 36px/1 var(--font-display); letter-spacing: 0.01em; }
-#race-hud #race-target { font-size: 13px; white-space: nowrap; opacity: 0.9; }
+#race-hud #race-box { position: absolute; top: calc(8px + var(--safe-top) + clamp(2px, calc(var(--v) * 0.74), 8px)); left: 50%; transform: translateX(-50%); display: grid; justify-items: center; gap: 0.4em; text-align: center; }
+#race-hud #race-timer { font: 700 clamp(17px, calc(var(--v) * 3.9), 42px)/1 var(--font-display); white-space: nowrap; }
+#race-hud #race-target { color: var(--hud); font: 700 clamp(9px, calc(var(--v) * 1.4), 15px)/1.2 var(--font-display); text-transform: uppercase; white-space: nowrap; }
 #race-hud #race-box.gold #race-timer { color: var(--glass-accent); }
 #race-hud #race-box.silver #race-timer { color: var(--item-koke); }
 #race-hud #race-box.bronze #race-timer { color: var(--item-tajine); }
-#race-hud.touch #race-box { top: calc(122px + var(--safe-top)); left: calc(8px + var(--safe-left)); transform: none; height: 26px; padding: 0 10px; display: flex; align-items: center; gap: 8px; border-radius: 12px; }
-#race-hud.touch #race-timer { font-size: 17px; }
-#race-hud.touch #race-target { font-size: 11px; }
+#race-hud.touch #race-box { top: calc(10px + var(--safe-top)); width: 52px; gap: 2px; }
+#race-hud.touch #race-timer { font-size: 16px; }
+#race-hud.touch #race-target { font-size: 8px; white-space: normal; }
 `;
 
 export interface RaceHud {
