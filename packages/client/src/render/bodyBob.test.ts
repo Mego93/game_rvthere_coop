@@ -23,21 +23,27 @@ describe('bodyBob', () => {
     expect(bodyBob(rest, vec3(-0.2, 0, 0), 1 / 60, 10).roll).toBeLessThan(0);
   });
 
-  it('clamps pitch and roll to 0.03 rad (0.02 for the RV) and lift to 0.03 m', () => {
+  it('clamps pitch and roll to 0.015 rad (0.01 for the RV) and lift to 0.015 m', () => {
     const wild = bodyBob(rest, vec3(1000, 1000, -1000), 1 / 60, 40);
-    expect(MAX_TILT).toBe(0.03);
-    expect(MAX_LIFT).toBe(0.03);
+    expect(MAX_TILT).toBe(0.015);
+    expect(MAX_LIFT).toBe(0.015);
     expect(Math.abs(wild.pitch)).toBeLessThanOrEqual(MAX_TILT);
     expect(Math.abs(wild.roll)).toBeLessThanOrEqual(MAX_TILT);
     expect(Math.abs(wild.lift)).toBeLessThanOrEqual(MAX_LIFT);
     const wildBack = bodyBob(rest, vec3(-1000, -1000, 1000), 1 / 60, 40);
     expect(Math.abs(wildBack.pitch)).toBe(MAX_TILT);
     expect(Math.abs(wildBack.lift)).toBeLessThanOrEqual(MAX_LIFT);
-    expect(MAX_TILT_RV).toBe(0.02);
+    expect(MAX_TILT_RV).toBe(0.01);
     const rv = bodyBob(rest, vec3(1000, 1000, -1000), 1 / 60, 40, MAX_TILT_RV);
     expect(Math.abs(rv.pitch)).toBe(MAX_TILT_RV);
     expect(Math.abs(rv.roll)).toBe(MAX_TILT_RV);
     expect(rv.lift).toBe(wild.lift);
+  });
+
+  it('tilts half as far as before step 45 for the same acceleration', () => {
+    const { pitch, roll } = bodyBob(rest, vec3(1 / 60, 0, -1 / 60), 1 / 60, 10);
+    expect(pitch).toBeCloseTo(0.002, 6);
+    expect(roll).toBeCloseTo(0.002, 6);
   });
 
   it('stays finite on non-finite input', () => {
@@ -47,9 +53,9 @@ describe('bodyBob', () => {
 });
 
 describe('cameraShake', () => {
-  it('is zero at rest and never above 0.02 m at any speed or time', () => {
+  it('is zero at rest and never above 0.01 m at any speed or time', () => {
     expect(cameraShake(3, 0)).toEqual({ x: 0, y: 0 });
-    expect(MAX_SHAKE).toBe(0.02);
+    expect(MAX_SHAKE).toBe(0.01);
     for (let t = 0; t < 10; t += 0.013) for (const speed of [5, 20, 40, 200]) {
       const { x, y } = cameraShake(t, speed);
       expect(Math.abs(x)).toBeLessThanOrEqual(MAX_SHAKE);

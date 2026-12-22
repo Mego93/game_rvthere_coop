@@ -1,4 +1,4 @@
-export const GEAR_TOPS: readonly number[] = [8, 14, 20, 27, 34];
+export const GEAR_TOPS: readonly number[] = [8, 14, 20, 27, 34, 43];
 export const IDLE_RPM = 900;
 export const REDLINE_RPM = 7000;
 const LOW_RPM = 1500;
