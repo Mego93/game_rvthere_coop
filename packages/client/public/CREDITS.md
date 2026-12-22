@@ -42,6 +42,8 @@ Kenney, Nature Kit 2.1. Source: https://kenney.nl/assets/nature-kit (https://ope
 
 ## models/characters
 
+`human.glb` (the body, faces, clothes, hair and accessories of every figure) is built from MakeHuman (http://www.makehumancommunity.org) data: base mesh, morph targets, skin weights, clothes, hair, shoes and eyebrows, released under CC0 1.0 by Data Collection AB, Joel Palmius and Jonas Hauquier, with clothes and hair from the MakeHuman community asset packs, also CC0 1.0, by Margaret Toigo, Elvaerwyn, culturalibre, RehmanPolanski, aethelraed, mindfront and wdg. The data files were taken from the `ara3d-data` 1.4.0 package (https://registry.npmjs.org/ara3d-data). `human-clips.glb` is retargeted from Quaternius's Universal Animation Library 1 and 2 (Standard), CC0 1.0 (https://opengameart.org/content/universal-animation-library and https://opengameart.org/content/universal-animation-library-2); the golf swing is keyed by the build script. Faces are invented. Built by `scripts/assets/buildCharacters.py`.
+
 Kenney, Blocky Characters 2.0 (`character-c`). Source: https://opengameart.org/content/blocky-characters (https://kenney.nl/assets/blocky-characters). Licence: CC0 1.0. The pack's own `License.txt` sits in the folder.
 
 ## models/sketchfab
