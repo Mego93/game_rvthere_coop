@@ -31,6 +31,8 @@ export const MODEL_MANIFEST = {
   'prop.light': model('city-roads', 'construction-light', 1.2),
   // the handgun: in a player's hand, and as the gun item; the longest side in metres
   'prop.gun': model('sketchfab', 'gun', 0.4),
+  // first person: both forearms posed round the handgun, in its frame (muzzle +z, an empty node 'grip' at the pistol grip); the size is the file's own, so it is not rescaled
+  'view.arms': model('sketchfab', 'arms', 0.659),
   // anchor
   'anchor.palm': model('nature', 'tree_palm', 6),
   'anchor.boulder': model('sketchfab', 'rocks', 2.2),
@@ -45,8 +47,11 @@ export const MODEL_MANIFEST = {
   'item.kokeZero': model('sketchfab', 'koke-zero', longest(ITEM_KINDS.kokeZero.halfExtents)),
   'item.ammo': model('sketchfab', 'ammo', longest(ITEM_KINDS.ammo.halfExtents)),
   coin: model('sketchfab', 'coin', COIN_RADIUS * 2),
-  // enemy: the knife in an enemy's hand, the longest side in metres
-  'enemy.knife': model('sketchfab', 'knife', 0.55),
+  // enemy: the blades in an enemy's hand and the plate vest and ski mask on one outfit, the longest side in metres
+  'enemy.knife': model('sketchfab', 'knife', 0.3),
+  'enemy.karambit': model('sketchfab', 'karambit', 0.2),
+  'enemy.vest': model('sketchfab', 'vest', 0.5),
+  'enemy.skimask': model('sketchfab', 'skimask', 0.34),
   // animal
   'animal.goat': model('sketchfab', 'goat', longest(ANIMAL_HALF_GOAT)),
   'animal.scooter': model('sketchfab', 'scooter', longest(PROP_KINDS.scooter.halfExtents)),

@@ -1,8 +1,8 @@
-Low Poly Jerry Can - Fuel Can by prorookie123
-https://sketchfab.com/3d-models/low-poly-jerry-can-fuel-can-cc3fa5c4c9f44abc9e9abf2f3cf27d29
+Jerrycan by abazibiz
+https://sketchfab.com/3d-models/jerrycan-95a8a60bef634725be13d7f091d828de
 Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
 File: jerrycan.glb
-Modified: textures resized to at most 256 px and re-encoded; unused data removed.
+Modified: textures resized to at most 256 px and re-encoded; repainted red, simplified to 2900 triangles, the normal map dropped; unused data removed.
 
 Old Tool Box by Марк
 https://sketchfab.com/3d-models/old-tool-box-31b3d48ddc8f4b40a4099647fa016305
@@ -10,17 +10,17 @@ Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
 File: toolbox.glb
 Modified: textures resized to at most 256 px and re-encoded; unused data removed.
 
-Health kit by cs
-https://sketchfab.com/3d-models/health-kit-f84d239f92364681b9ee901d517b90b8
+Tactical FIRST AID KIT by Ruslan Koschey
+https://sketchfab.com/3d-models/tactical-first-aid-kit-011c33c121284bc88bb765a85511dae1
 Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
 File: first-aid.glb
-Modified: textures resized to at most 256 px and re-encoded; unused data removed.
+Modified: textures resized to at most 256 px and re-encoded; the red cross recoloured green, simplified to 2900 triangles, the normal map dropped; unused data removed.
 
 Low Poly Tajine - Earthenware Pot by SoapyCanine
 https://sketchfab.com/3d-models/low-poly-tajine-earthenware-pot-d94e461276e5447d809650a9afb52955
 Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
 File: tajine.glb
-Modified: textures resized to at most 256 px and re-encoded; unused data removed.
+Modified: textures resized to at most 256 px and re-encoded; unused data removed. The two materials packed into one texture.
 
 Coin - Low Poly Medieval, CC0 by Avramania
 https://sketchfab.com/3d-models/coin-low-poly-medieval-cc0-6c092b0c3aae431ba26556fb8af68d99
@@ -38,7 +38,7 @@ Lowpoly Concrete Barrier by qb
 https://sketchfab.com/3d-models/lowpoly-concrete-barrier-e0fb4ba5ee434433bbdb4a16aaa2f8fb
 Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
 File: barrier.glb
-Modified: textures resized to at most 256 px and re-encoded; unused data removed.
+Modified: textures resized to at most 256 px and re-encoded; unused data removed. Brand stencils painted out.
 
 Hat gadi (Indian Hand Cart) by 4mecharmi
 https://sketchfab.com/3d-models/hat-gadi-indian-hand-cart-a108b5dd469045f182eabf41f10b0d26
@@ -46,11 +46,11 @@ Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
 File: cart.glb
 Modified: textures resized to at most 256 px and re-encoded; unused data removed.
 
-Orange Vespa Low poly by bicraft
-https://sketchfab.com/3d-models/orange-vespa-low-poly-0339ea59d4584d0abc9074c382396af2
+Scooter Motorcycle by NORBERTO-3D
+https://sketchfab.com/3d-models/scooter-motorcycle-53474287ff1045e49f82819f50b8736f
 Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
 File: scooter.glb
-Modified: textures resized to at most 256 px and re-encoded; unused data removed.
+Modified: textures resized to at most 256 px and re-encoded; simplified to 3000 triangles, the materials packed into one texture; unused data removed.
 
 Low-poly Goat by Zafflex
 https://sketchfab.com/3d-models/low-poly-goat-e08bb2e734004870b1ed4c21f111a854
@@ -70,11 +70,11 @@ Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
 File: tyres.glb
 Modified: textures resized to at most 256 px and re-encoded; unused data removed.
 
-PSX Style Traffic Cone by wooolvie
-https://sketchfab.com/3d-models/psx-style-traffic-cone-1e00acb7d0b14c4380549f423fe0f34b
+Traffic cone (Game ready) by PT34
+https://sketchfab.com/3d-models/traffic-cone-game-ready-8cdac192abd044988c314eeb6377a3a0
 Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
 File: cone.glb
-Modified: textures resized to at most 256 px and re-encoded; unused data removed.
+Modified: textures resized to at most 256 px and re-encoded; one cone kept, simplified to 1700 triangles, the normal map dropped; unused data removed.
 
 Stylised Agave Plant by SunsetScorpion
 https://sketchfab.com/3d-models/stylised-agave-plant-705fed6ebab542f8acf6016c70edea35
@@ -118,23 +118,17 @@ Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
 File: headdress.glb
 Modified: textures resized to at most 256 px and re-encoded; unused data removed.
 
-Bubblegum by ZwiebelGames
-https://sketchfab.com/3d-models/bubblegum-c65ee426f5104b35befe416c8154495c
-Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+Treedent gum tube, made for this game
+Original model and label, no third-party art
 File: treedent.glb
-Modified: textures resized to at most 256 px and re-encoded; unused data removed; recoloured (the label texture replaced by a flat colour).
 
-psx Yogurt cup by Brainsick Games
-https://sketchfab.com/3d-models/psx-yogurt-cup-f686b13e43554c76bbec6c025810bacc
-Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+Fromage blanc tub, made for this game
+Original model and label, no third-party art
 File: fromage-blanc.glb
-Modified: textures resized to at most 256 px and re-encoded; unused data removed; recoloured (the label texture replaced by a flat colour).
 
-Soda Can (modified) by x2w-soda
-https://sketchfab.com/3d-models/coca-cola-soda-can-762794c155b84267a906c29507322734
-Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+Koke Zero can, made for this game
+Original model and label, no third-party art
 File: koke-zero.glb
-Modified: textures resized to at most 256 px and re-encoded; unused data removed; recoloured (the label texture replaced by a flat black colour).
 
 Old Ammo Crate by SuperMopsek
 https://sketchfab.com/3d-models/old-ammo-crate-6a834e917e4f4194a29e9f66e6915d8a
@@ -142,17 +136,41 @@ Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
 File: ammo.glb
 Modified: textures resized to at most 256 px and re-encoded; unused data removed.
 
-Pistol by DJMaesen
-https://sketchfab.com/3d-models/pistol-5f6ec54257de449cacc8c872660b40d3
+PB (Pistol with suppressor) by Ecler
+https://sketchfab.com/3d-models/pb-pistol-with-suppressor-4a03720f14394717a5f49faf9cbb6546
 Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
 File: gun.glb
-Modified: textures resized to at most 256 px and re-encoded; unused data removed.
+Modified: textures resized to at most 512 px and re-encoded; simplified to 3000 triangles, the materials packed into one texture; unused data removed.
 
-M9 Bayonet knife by Michael Karel
-https://sketchfab.com/3d-models/m9-bayonet-knife-eb61a59f65e449d2a2eabbaef76a4a43
+Combat Knife by OverLord
+https://sketchfab.com/3d-models/combat-knife-48e00da7aeb94530a5d0e0c3d58ca274
 Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
 File: knife.glb
-Modified: textures resized to at most 256 px and re-encoded; unused data removed.
+Modified: textures resized to at most 256 px and re-encoded; simplified to 1200 triangles, the materials packed into one texture; unused data removed.
+
+First Person arms by DJMaesen
+https://sketchfab.com/3d-models/first-person-arms-e3c42c05b22944e5839deb8e003f0987
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: arms.glb
+Modified: textures resized to at most 512 px and re-encoded; posed round the pistol, split into a left and a right arm, the skin and sleeve textures made neutral so that each friend tints them, a flat strip added under the texture for bare forearms; unused data removed.
+
+Karambit by Diamonddogkz
+https://sketchfab.com/3d-models/karambit-dfd7606f189a413681305a39b8841ce8
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: karambit.glb
+Modified: textures resized to at most 256 px and re-encoded; simplified to 2600 triangles; unused data removed.
+
+Tactical Plate Carrier Vest - Game Ready by Exactly
+https://sketchfab.com/3d-models/tactical-plate-carrier-vest-game-ready-3b51e6329dbb4b0aa14e43f12eb6c42a
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: vest.glb
+Modified: textures resized to at most 384 px and re-encoded; the flag patch painted out, simplified to 3000 triangles; unused data removed.
+
+Balaclava by Alexander Kurmanin
+https://sketchfab.com/3d-models/balaclava-da7ccabba333455db76ecf22c39e341f
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: skimask.glb
+Modified: textures resized to at most 256 px and re-encoded; simplified to 2600 triangles; unused data removed.
 
 Pine tree by Andriy Shekh
 https://sketchfab.com/3d-models/pine-tree-e52769d653cd4e52a4acff3041961e65

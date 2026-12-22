@@ -2,16 +2,17 @@ import * as THREE from 'three';
 import { posedHand } from './humanRig';
 import { MELEE_STRIKE, type ClipName } from './humanMotion';
 
-// The point of the model the hand holds, as fractions of its box (x is always the middle): the pistol's grip, the knife's handle and a hand's width up the driver's shaft.
-export const GRIPS = { gun: { y: 0.3, z: 0.18 }, knife: { y: 0.47, z: 0.11 }, driver: { y: 0.5, z: 0.11 } } as const;
-// The pickup models are oversized for a hand.
-export const HELD_SCALE = { gun: 0.6, knife: 0.7, driver: 1 } as const;
+// The point of the model the hand holds, as fractions of its box (x is always the middle): the pistol's grip, the knives' handles and a hand's width up the driver's shaft.
+export const GRIPS = { gun: { y: 0.45, z: 0.12 }, knife: { y: 0.47, z: 0.2 }, karambit: { y: 0.72, z: 0.38 }, driver: { y: 0.5, z: 0.11 } } as const;
+// A little over life size, so that they read at the game's distances.
+export const HELD_SCALE = { gun: 0.8, knife: 1.2, karambit: 1.5, driver: 1 } as const;
 export type GripKind = keyof typeof GRIPS;
 
 // The moment each item is set by, and where the model's +z (muzzle, blade, club head) points then, in the figure's frame (+Z front).
 export const HOLDS: Record<GripKind, { clip: ClipName; seconds: number; direction: readonly [number, number, number] }> = {
   gun: { clip: 'aim', seconds: 0, direction: [0, 0, 1] },
   knife: { clip: 'melee', seconds: MELEE_STRIKE, direction: [0, 0, 1] },
+  karambit: { clip: 'melee', seconds: MELEE_STRIKE, direction: [0, 0, 1] },
   // Down and a little forward, to the ball on the ground at address.
   driver: { clip: 'golfSwing', seconds: 0, direction: [0, -0.91, 0.41] },
 };

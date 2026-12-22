@@ -37,6 +37,9 @@ describe('OpenStreetMap credit (R12, T13)', () => {
   }
 });
 
+// Modelled for this game (step 46): no Sketchfab source to link.
+const OWN_MODELS = ['treedent.glb', 'fromage-blanc.glb', 'koke-zero.glb'];
+
 describe('Sketchfab credits (step 33)', () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
   const files = readdirSync(new URL('../../public/models/sketchfab/', import.meta.url)).filter((name) => name.endsWith('.glb'));
@@ -47,6 +50,10 @@ describe('Sketchfab credits (step 33)', () => {
       for (const file of files) {
         const entry = lines.find((line) => line.startsWith('- ') && line.includes(`\`${file}\``));
         expect(entry, file).toBeDefined();
+        if (OWN_MODELS.includes(file)) {
+          expect(entry, file).toContain('made for this game');
+          continue;
+        }
         expect(entry, file).toContain('https://sketchfab.com/3d-models/');
         expect(entry, file).toMatch(/Licence: (CC BY 4\.0|CC0 1\.0)/);
         expect(entry, file).toMatch(/Modified: (textures resized|simplified)/);
@@ -54,11 +61,16 @@ describe('Sketchfab credits (step 33)', () => {
     });
   }
 
-  it('step 39: the recoloured models say so and the can keeps its modified title', () => {
+  it('step 46: the hands, weapons and items name their artists, and the three made here say so', () => {
+    const artists = { 'arms.glb': 'bumstrum', 'gun.glb': 'ecler', 'knife.glb': 'San.Dro', 'karambit.glb': 'Diamonddogkz', 'vest.glb': 'txyrm70', 'skimask.glb': 'kurmanin', 'jerrycan.glb': 'abazibiz', 'first-aid.glb': 'ruskoschey', 'cone.glb': 'PT34', 'scooter.glb': 'norberto3d' } as const;
     for (const path of ['../../../../CREDITS.md', '../../public/CREDITS.md']) {
       const lines = read(path).split('\n');
-      for (const file of ['treedent.glb', 'fromage-blanc.glb', 'koke-zero.glb']) expect(lines.find((line) => line.includes(`\`${file}\``)), file).toContain('recoloured');
-      expect(lines.find((line) => line.includes('`koke-zero.glb`'))).toContain('"Soda Can (modified)" by x2w-soda (https://sketchfab.com/x2w-soda)');
+      for (const [file, artist] of Object.entries(artists)) {
+        const line = lines.find((entry) => entry.includes(`\`${file}\``));
+        expect(line, `${path} ${file}`).toContain(`(https://sketchfab.com/${artist})`);
+        expect(line, `${path} ${file}`).toContain('CC BY 4.0');
+      }
+      for (const file of OWN_MODELS) expect(lines.find((line) => line.includes(`\`${file}\``)), `${path} ${file}`).toContain('made for this game');
     }
   });
 
