@@ -1,4 +1,4 @@
-import { CHARACTER_IDS, CHARACTER_NAMES, EYES_CHOICES, GLASSES_CHOICES, HAT_CHOICES, SKIN_CHOICES, SMILE_CHOICES, TOP_CHOICES, defaultAppearance, type Appearance, type CharacterId, type LobbyMessage } from '@lodgy/shared';
+import { CHARACTER_IDS, CHARACTER_NAMES, GLASSES_CHOICES, HAT_CHOICES, SKIN_CHOICES, TOP_CHOICES, defaultAppearance, type Appearance, type CharacterId, type LobbyMessage } from '@lodgy/shared';
 import { CHARACTER_LOOKS, SKIN_TONES } from '../render/characterLooks';
 
 export interface PickerCard {
@@ -19,7 +19,7 @@ export interface PickerView {
 
 export const optionText = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
 
-type OptionKey = 'glasses' | 'top' | 'hat' | 'skin' | 'eyes' | 'smile';
+type OptionKey = 'glasses' | 'top' | 'hat' | 'skin';
 export interface OptionRow {
   key: OptionKey;
   label: string;
@@ -33,14 +33,12 @@ export const OPTION_ROWS: readonly OptionRow[] = [
   { key: 'top', label: 'Top', choices: TOP_CHOICES },
   { key: 'hat', label: 'Hat', choices: HAT_CHOICES },
   { key: 'skin', label: 'Skin', choices: SKIN_CHOICES, swatches: SKIN_CHOICES.map((choice) => SKIN_TONES[choice]) },
-  { key: 'eyes', label: 'Eyes', choices: EYES_CHOICES },
-  { key: 'smile', label: 'Smile', choices: SMILE_CHOICES },
 ];
 
 const SWEATSHIRT = '#8a8f98';
 const SUIT = '#2b2f3a';
 
-// What a card's flat portrait shows; the add-ons, skin, eyes and smile only for the own card (`withAddOns`).
+// What a card's flat portrait shows; the add-ons and skin only for the own card (`withAddOns`).
 export interface PortraitModel {
   top: 'own' | 'sweatshirt' | 'suit';
   hair: string;
@@ -50,8 +48,6 @@ export interface PortraitModel {
   under: boolean;
   stripe: boolean;
   skin: string;
-  eyes: string;
-  smile: string;
   topColour: string;
   trousers: string;
   hairColour: string;
@@ -72,8 +68,6 @@ export function portraitModel(appearance: Appearance, withAddOns: boolean): Port
     under: look.under !== undefined,
     stripe: look.trim !== undefined || look.outfit === 'halfzip',
     skin: SKIN_TONES[shown.skin],
-    eyes: shown.eyes,
-    smile: shown.smile,
     topColour: top === 'sweatshirt' ? SWEATSHIRT : top === 'suit' ? SUIT : look.top,
     trousers: look.trousers,
     hairColour: look.hair.colour,
@@ -83,6 +77,9 @@ export function portraitModel(appearance: Appearance, withAddOns: boolean): Port
 }
 
 const same = (a: Appearance, b: Appearance) => a.characterId === b.characterId && a.glasses === b.glasses && a.top === b.top && a.hat === b.hat && a.skin === b.skin && a.eyes === b.eyes && a.smile === b.smile;
+
+// The face is fixed: a saved choice of eyes or smile is never sent back.
+const fixedFace = (appearance: Appearance): Appearance => ({ ...appearance, eyes: 'default', smile: 'default' });
 
 // A local choice stays until the server's entry equals it.
 export function mergeAppearance(server: Appearance, pending: Appearance | null): { appearance: Appearance; pending: Appearance | null } {
@@ -131,8 +128,8 @@ export function createPickerState(): PickerState {
       const shown = pickerView(message, localId, pending);
       if (!shown) return null;
       if (change.characterId !== undefined && shown.cards.find((card) => card.characterId === change.characterId)?.state !== 'free') return null;
-      const next = { ...shown.appearance, ...change };
-      if (same(next, shown.appearance)) return null;
+      const next = fixedFace({ ...shown.appearance, ...change });
+      if (same(next, fixedFace(shown.appearance))) return null;
       pending = next;
       note = '';
       return next;

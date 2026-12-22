@@ -38,8 +38,8 @@ New files in `packages/client/src/render/`:
 - `humanMotion.ts` (pure, no Three.js)
   - `interface MotionInput { speed: number; grounded: boolean; vy: number; stance: 'stand' | 'crouch' | 'slide'; seated: 'none' | 'sit' | 'drive'; carrying: boolean; aiming: boolean; downed: boolean; holding: 'none' | 'fix' | 'consume'; golf: boolean }`
   - `motionFor(input: MotionInput): { base: ClipName; upper: ClipName | null; rate: number }`
-  - `enemyMotion(state: EnemyState): { base: ClipName; once: boolean }`
-- `humanAnimator.ts`: `createAnimator(human)` with `update(motion, seconds)`, `playOnce(clip)`, `emote(emote, now)`.
+  - `enemyMotion(state: EnemyState, t: number): { base: ClipName; once: boolean; rate: number; duration?: number; phase?: number }`: `t` is the seconds since the state began, `duration` fits a clip into a window, `phase` (0..1) places the melee clip on the stab cooldown.
+- `humanAnimator.ts`: `createAnimator(human)` with `update(motion, seconds, now?)`, `playOnce(clip)`, `emote(emote | null, now)`. The animator waits out rule 2's 0.12 s airborne and plays `death` on entering `lie`.
 
 Changed: `playerMesh.ts`, `enemyMeshes.ts`, `souleyman.ts`, `villaScene.ts`, `handItem.ts`, `models.ts`, `modelManifest.ts`, `game.ts`, `ui/characterPicker.ts`, `ui/lobby.ts`.
 Removed once nothing uses them: `characterRig.ts`, `seatedPose.ts`, `enemyPose.ts`, `character-c.glb` and its texture. `colourMaterial`, `cached` and `merged` move to `sharedMeshes.ts` if other files still need them.
@@ -76,5 +76,5 @@ Existing tests that change: `characterRig.test.ts`, `enemyPose.test.ts` and `sea
 1. [ ] Assets: pick bodies, build `human.glb` and `human-clips.glb`, test 3, a contact sheet of the six friends and of the main poses.
 2. [ ] `humanMotion`, `humanRig`, `humanAnimator` (tests 1, 2, 4).
 3. [ ] Friends, enemies, Souleyman, villa and buggy moved to the human; held items, emotes, golf; old rig removed (test 5).
-4. [ ] Picker and portrait without eyes and smile (test 6).
+4. [x] Picker and portrait without eyes and smile (test 6).
 5. [ ] Short review, screenshots from the real game, ROADMAP, full checks, merge.
