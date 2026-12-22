@@ -72,7 +72,7 @@ test('rule 4: a moving clip runs at speed over its stride, clamped to 0.4-2.4; s
 
 test('rule 8: idle, run and dead', () => {
   expect(enemyMotion('idle', 3)).toEqual({ base: 'idle', once: false, rate: 1 });
-  expect(enemyMotion('run', 3)).toEqual({ base: 'sprint', once: false, rate: Math.min(2.4, Math.max(0.4, ENEMY_RUN_SPEED / (STRIDE_SPEEDS.sprint * HUMAN_SCALE))) });
+  expect(enemyMotion('run', 3)).toEqual({ base: 'jog', once: false, rate: ENEMY_RUN_SPEED / (STRIDE_SPEEDS.jog * HUMAN_SCALE) });
   expect(enemyMotion('dead', 3)).toEqual({ base: 'death', once: true, rate: 1 });
 });
 
@@ -100,4 +100,10 @@ test('rule 8: slip is knockback, lie, getUp inside the slip time', () => {
 test('rule 8: down is knockback then lie', () => {
   expect(enemyMotion('down', 0)).toMatchObject({ base: 'knockback', once: true });
   expect(enemyMotion('down', 5)).toMatchObject({ base: 'lie', once: false });
+});
+
+test('rule 3: a crouching carrier shows the carry arms over the crouch legs', () => {
+  expect(of({ stance: 'crouch', carrying: true })).toMatchObject({ base: 'crouchIdle', upper: 'carryIdle' });
+  expect(of({ stance: 'crouch', carrying: true, speed: 2.2 })).toMatchObject({ base: 'crouchWalk', upper: 'carryIdle' });
+  expect(of({ stance: 'crouch' })).toMatchObject({ upper: null });
 });

@@ -149,8 +149,8 @@ describe('four looks on the game human', () => {
       const box = new THREE.Box3().setFromObject(figure);
       expect(box.min.y, `look ${variant}`).toBeCloseTo(0, 2);
       const body = Math.max(...parts(figure).filter((part) => part.name === 'body').map(top));
-      // The idle pose bows the head by a few cm.
-      expect(Math.abs(body - 1.8 * CHARACTER_SCALE), `look ${variant}`).toBeLessThan(0.03);
+      // The idle pose stands with soft knees.
+      expect(Math.abs(body - 1.8 * CHARACTER_SCALE), `look ${variant}`).toBeLessThan(0.015);
       figure.traverse((node) => {
         if ((node as THREE.Mesh).isMesh) expect((node as THREE.Mesh).castShadow, node.name).toBe(true);
       });
