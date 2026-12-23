@@ -13,9 +13,10 @@ test('T4: no blue checkpoint box, one Souleyman per checkpoint', () => {
   scene.traverse((object) => {
     const material = (object as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined;
     // Service stops use the same blue; they only exist on courses with stops.
-    if (material?.transparent && material.color?.getHex() === OLD_CHECKPOINT_BLUE) blue.push(object);
+    // A stop is marked by one ring group of two flat meshes.
+    if (material?.transparent && material.color?.getHex() === OLD_CHECKPOINT_BLUE) blue.push(object.parent!);
   });
-  expect(blue).toHaveLength(course.stops.filter((stop) => stop.kind !== 'fuel').length);
+  expect(new Set(blue).size).toBe(course.stops.filter((stop) => stop.kind !== 'fuel').length);
 });
 
 const souleymanMeshes = (scene: THREE.Scene) => {

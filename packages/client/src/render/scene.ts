@@ -41,6 +41,9 @@ export function groundMaterial(surface: Surface, { lite = false, flat = false, t
   if (ground && (surface === 'sand' || surface === 'gravel' || surface === 'dirt')) return ground.apply(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }));
   const set = SURFACE_TEXTURE[surface];
   const map = flat ? null : groundTexture(set, 'diffuse');
+  // On the race stages the sky's light would wash the asphalt blue.
+  const warm = ground && (surface === 'road' || surface === 'riverbed') && map;
+  if (warm) return new THREE.MeshStandardMaterial({ color: 0xf6e9d8, map, normalMap: lite ? null : groundTexture(set, 'normal'), roughness: 1, metalness: 0, envMapIntensity: 0.3 });
   // Mud lies 1 cm above the road: the offset keeps it from z-fighting with the road far away.
   // The road and the mud keep their colour; the land beside the road takes the theme's tint.
   const land = surface === 'gravel' || surface === 'sand' || surface === 'dirt' ? tint : undefined;
@@ -93,6 +96,22 @@ function stopScenery(stop: ServiceStop): THREE.Group | null {
   return group;
 }
 
+// The stop's pad marked on the ground: a soft disc and a ring, the zone's own shape.
+function stopRing(stop: ServiceStop): THREE.Group {
+  const colour = stop.kind === 'fuel' ? 0xf97316 : 0x3b82f6;
+  const flat = (geometry: THREE.BufferGeometry, opacity: number) => {
+    const mesh = new THREE.Mesh(geometry.rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }));
+    mesh.scale.set(stop.zone.halfExtents.x, 1, stop.zone.halfExtents.z);
+    return mesh;
+  };
+  const group = new THREE.Group();
+  group.name = 'stop-ring';
+  group.add(flat(new THREE.CircleGeometry(1, 40), 0.14), flat(new THREE.RingGeometry(0.86, 1, 40), 0.75));
+  group.position.set(stop.zone.center.x, stop.operatePoint.y + 0.05, stop.zone.center.z);
+  group.quaternion.set(stop.zone.rot.x, stop.zone.rot.y, stop.zone.rot.z, stop.zone.rot.w);
+  return group;
+}
+
 // The walls to draw: the walls beside obstacles on a corridor course (they start at `corridor.wallsFrom`) are invisible, the berms show them; a rock is drawn as its boulder.
 export function visibleWalls(course: BuiltCourse): readonly Box[] {
   return (course.corridor ? course.walls.slice(0, course.corridor.wallsFrom) : course.walls).filter((box) => !box.rock);
@@ -136,7 +155,7 @@ export function createScene(course: BuiltCourse, options: SceneOptions = {}): TH
   }
 
   for (const stop of course.stops) {
-    scene.add(boxMesh(stop.zone, ghost(stop.kind === 'fuel' ? 0xf97316 : 0x3b82f6)));
+    scene.add(stopRing(stop));
     const post = new THREE.Mesh(new THREE.BoxGeometry(0.3, STOP_POST_HEIGHT, 0.3), solid(stop.kind === 'fuel' ? 0xf97316 : 0x3b82f6));
     post.position.set(stop.operatePoint.x, stop.operatePoint.y + STOP_POST_HEIGHT / 2, stop.operatePoint.z);
     scene.add(post);

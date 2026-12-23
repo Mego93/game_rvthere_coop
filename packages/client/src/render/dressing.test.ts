@@ -40,8 +40,14 @@ describe('dressing (43c Task 3)', () => {
     const course = getCourse(id);
     const alongs = placed.get(id)!.filter((p) => !COVER.test(p.model) && routeDistance(course, p.x, p.z).distance <= 40).map((p) => alongOf(course.route, p.x, p.z)).sort((a, b) => a - b);
     const length = course.route.reduce((sum, p, i) => (i === 0 ? 0 : sum + Math.hypot(p[0] - course.route[i - 1]![0], p[1] - course.route[i - 1]![1])), 0);
-    const points = [0, ...alongs, length];
-    const worst = Math.max(...points.slice(1).map((a, i) => a - points[i]!));
+    // Over a ravine the river is what there is to see.
+    const spans = [[0, 0], ...alongs.map((a) => [a, a] as const), ...course.ravines.map((r) => [r.from, r.to] as const), [length, length]].sort((a, b) => a[0]! - b[0]!);
+    let reached = 0;
+    let worst = 0;
+    for (const [from, to] of spans) {
+      worst = Math.max(worst, from! - reached);
+      reached = Math.max(reached, to!);
+    }
     expect(worst).toBeLessThanOrEqual(id === 'desert' ? 150 : 60);
   });
 

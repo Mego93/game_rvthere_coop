@@ -1,6 +1,7 @@
 import { BRIDGE_ABUTMENT, CORRIDOR_OUTER, WATER_DEPTH_BELOW_ROAD, routeFrame, type BuiltCourse } from '@lodgy/shared';
 import * as THREE from 'three';
 import type { SceneOptions } from './groundTextures';
+import { landHeight } from './terrain';
 
 export interface WaterPlane {
   // Centre of the plane.
@@ -80,8 +81,41 @@ function waterMaterial({ lite = false, flat = false }: SceneOptions): { material
   return { material, normals };
 }
 
-function waterPlane(material: THREE.Material, normals: THREE.DataTexture | null, length: number, width: number, yaw: number, at: { x: number; y: number; z: number }): THREE.Mesh {
-  const geometry = new THREE.PlaneGeometry(length, width);
+// m between the river's vertices, fine enough for the foam to follow the bank.
+const RIVER_CELL = 2;
+// m, a depth for water with no bed to measure.
+const OPEN_WATER = 3;
+
+// Colour from the depth, and white water where the bed comes up to the surface, along the banks and around rocks.
+function shaded(material: THREE.MeshStandardMaterial, time: { value: number }): void {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = time;
+    shader.vertexShader = `attribute float depth;\nvarying float vDepth;\nvarying vec2 vRiverAt;\n${shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvDepth = depth;\nvRiverAt = ( modelMatrix * vec4( position, 1.0 ) ).xz;')}`;
+    shader.fragmentShader = `uniform float uTime;\nvarying float vDepth;\nvarying vec2 vRiverAt;\n${shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      float wave = sin( vRiverAt.x * 2.1 + uTime * 1.3 ) * sin( vRiverAt.y * 1.7 - uTime ) * 0.5 + sin( ( vRiverAt.x + vRiverAt.y ) * 4.3 + uTime * 2.2 ) * 0.5;
+      vec3 shallow = vec3( 0.13, 0.2, 0.12 );
+      vec3 deep = vec3( 0.012, 0.075, 0.09 );
+      diffuseColor.rgb = mix( shallow, deep, smoothstep( 0.1, 1.6, vDepth ) ) * ( 1.0 + wave * 0.12 );
+      float foam = 1.0 - smoothstep( 0.02, 0.45 + wave * 0.18, vDepth );
+      diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.75, 0.78, 0.74 ), foam * 0.85 );
+      diffuseColor.a = mix( 0.55, 0.9, smoothstep( 0.0, 1.2, vDepth ) ) + foam * 0.2;`)}`;
+  };
+  material.customProgramCacheKey = () => 'river';
+}
+
+function waterPlane(material: THREE.Material, normals: THREE.DataTexture | null, length: number, width: number, yaw: number, at: { x: number; y: number; z: number }, course?: BuiltCourse, time?: { value: number }): THREE.Mesh {
+  const geometry = new THREE.PlaneGeometry(length, width, course ? Math.ceil(length / RIVER_CELL) : 1, course ? Math.ceil(width / RIVER_CELL) : 1);
+  const local = geometry.getAttribute('position');
+  const depth = new Float32Array(local.count).fill(OPEN_WATER);
+  if (course) {
+    // The plane is laid flat (x stays, y turns to -z) and then turned by `yaw`.
+    for (let i = 0; i < local.count; i++) {
+      const u = local.getX(i);
+      const v = -local.getY(i);
+      depth[i] = at.y - landHeight(course, at.x + u * Math.cos(yaw) + v * Math.sin(yaw), at.z - u * Math.sin(yaw) + v * Math.cos(yaw));
+    }
+  }
+  geometry.setAttribute('depth', new THREE.BufferAttribute(depth, 1));
   // The ripples repeat every 6 m on every plane.
   const uv = geometry.getAttribute('uv');
   for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * length) / 6, (uv.getY(i) * width) / 6);
@@ -90,11 +124,10 @@ function waterPlane(material: THREE.Material, normals: THREE.DataTexture | null,
   mesh.rotation.set(-Math.PI / 2, yaw, 0);
   mesh.position.set(at.x, at.y, at.z);
   mesh.renderOrder = 1;
-  if (normals) {
-    mesh.onBeforeRender = () => {
-      normals.offset.set((performance.now() * SCROLL_SPEED) % 1, (performance.now() * SCROLL_SPEED * 0.6) % 1);
-    };
-  }
+  mesh.onBeforeRender = () => {
+    if (time) time.value = performance.now() / 1000;
+    normals?.offset.set((performance.now() * SCROLL_SPEED) % 1, (performance.now() * SCROLL_SPEED * 0.6) % 1);
+  };
   return mesh;
 }
 
@@ -103,7 +136,9 @@ export function createWaterMeshes(course: BuiltCourse, options: SceneOptions = {
   const planes = waterPlanes(course);
   if (planes.length === 0) return group;
   const { material, normals } = waterMaterial(options);
-  for (const plane of planes) group.add(waterPlane(material, normals, plane.length, plane.width, plane.yaw, plane));
+  const time = { value: 0 };
+  shaded(material, time);
+  for (const plane of planes) group.add(waterPlane(material, normals, plane.length, plane.width, plane.yaw, plane, course, time));
   return group;
 }
 

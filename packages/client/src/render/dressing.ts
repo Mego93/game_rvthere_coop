@@ -1,4 +1,5 @@
 import type { ModelKey } from './modelManifest';
+import type { WaterPlane } from './water';
 
 // Step 43c, Task 3: what makes each stage look like its own place. Decor only, placed by the scatter's own rules.
 export interface DressingSite {
@@ -8,6 +9,7 @@ export interface DressingSite {
   frameAt(along: number): { x: number; z: number; tx: number; tz: number };
   place(key: ModelKey, x: number, z: number, yaw: number, scale: number, reach: readonly [number, number], radius: number, tint?: number): boolean;
   sizeOf(key: ModelKey): number;
+  rivers: readonly (WaterPlane & { depthAt(x: number, z: number): number })[];
 }
 
 // m from the centre line: soft plants may stand from here, solid things only from SOLID_FROM.
@@ -167,6 +169,20 @@ export function* dressStage(id: string, site: DressingSite): Generator<void> {
     }
     return false;
   };
+
+  // Reeds in the shallows and pebbles along the banks of each river.
+  for (const river of site.rivers) {
+    for (let u = -river.length / 2 - 2; u <= river.length / 2 + 2; u += 1.5) {
+      yield;
+      for (let v = -river.width / 2; v <= river.width / 2; v += 1.5) {
+        const x = river.x + u * Math.cos(river.yaw) + v * Math.sin(river.yaw) + between(-0.6, 0.6);
+        const z = river.z - u * Math.sin(river.yaw) + v * Math.cos(river.yaw) + between(-0.6, 0.6);
+        const depth = river.depthAt(x, z);
+        if (depth > -0.15 && depth < 0.35 && random() < 0.45) site.place('decor.grass.reeds', x, z, random() * Math.PI * 2, between(0.55, 0.9), [SOFT_FROM, Infinity], 0.4);
+        else if (depth > -0.8 && depth < -0.15 && random() < 0.3) site.place('decor.stone.a', x, z, random() * Math.PI * 2, between(0.25, 0.33), [SOFT_FROM, Infinity], 0.3);
+      }
+    }
+  }
 
   for (const [share, side, items] of look.landmarks) {
     yield;

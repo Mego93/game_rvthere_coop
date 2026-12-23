@@ -1,5 +1,6 @@
 import { CORRIDOR_BERM_FADE, CORRIDOR_BERM_MARGIN, CORRIDOR_OUTER, ROAD_WIDTH, STAGE_IDS, corridorOf, rotate, routeFrame, segmentRanges, type BuiltCourse, type Box, type CourseDef, type Placed, type SegmentDef } from '@lodgy/shared';
 import { dressStage } from './dressing';
+import { waterPlanes } from './water';
 import { MODEL_MANIFEST, type ModelKey } from './modelManifest';
 import { landHeight, routeDistance, surfaceYAt, terrainHeight } from './terrain';
 
@@ -318,6 +319,15 @@ export function* scatterDecorSteps(course: BuiltCourse, def: CourseDef | null, s
 
   const blockers: { x: number; z: number }[] = [...course.props, ...course.pickups, ...course.anchors, ...course.coins].map((p: Placed) => ({ x: p.pose.pos.x, z: p.pose.pos.z }));
   const water = course.decor.filter((d) => d.kind === 'water' && d.size).map((d): Box => ({ center: d.pose.pos, halfExtents: d.size!, rot: d.pose.rot }));
+  // The rivers under the bridges: nothing but reeds stands where their bed is under water.
+  const rivers = corridor ? waterPlanes(course) : [];
+  const submerged = (x: number, z: number): boolean => rivers.some((r) => {
+    const dx = x - r.x;
+    const dz = z - r.z;
+    const u = dx * Math.cos(r.yaw) - dz * Math.sin(r.yaw);
+    const v = dx * Math.sin(r.yaw) + dz * Math.cos(r.yaw);
+    return Math.abs(u) <= r.length / 2 && Math.abs(v) <= r.width / 2 && landHeight(course, x, z) < r.y + 0.15;
+  });
 
   // Mud patches (decor stays 1 m clear of them) and the hidden obstacle walls (1 m clear), the walls bucketed by 32 m cells.
   const mud = course.ground.filter((g) => g.surface === 'mud');
@@ -387,6 +397,7 @@ export function* scatterDecorSteps(course: BuiltCourse, def: CourseDef | null, s
     for (const box of mud) if (inBox(box, x, z, MUD_MARGIN)) return false;
     for (const box of wallCells.get(`${Math.floor(x / WALL_CELL)},${Math.floor(z / WALL_CELL)}`) ?? []) if (inBox(box, x, z, WALL_MARGIN)) return false;
     if (crowded(x, z, radius)) return false;
+    if (key !== 'decor.grass.reeds' && rivers.length > 0 && submerged(x, z)) return false;
     // No shop stands within sight of another with the same sign.
     if (key.startsWith('decor.building.shop') && out.some((o) => o.model === key && Math.hypot(o.x - x, o.z - z) < SHOP_APART)) return false;
     const near = distance <= NEAR_MAX;
@@ -416,6 +427,7 @@ export function* scatterDecorSteps(course: BuiltCourse, def: CourseDef | null, s
         return placed;
       },
       sizeOf,
+      rivers: rivers.map((r) => ({ ...r, depthAt: (x: number, z: number) => r.y - landHeight(course, x, z) })),
     });
   }
   for (const zone of zones) {
