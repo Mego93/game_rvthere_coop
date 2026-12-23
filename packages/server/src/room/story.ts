@@ -8,6 +8,7 @@ import {
   KITCHEN_WITHDRAW,
   LUNCH_RETURN_SECONDS,
   OUTFIT_BUYERS,
+  SOUK_AREAS,
   OUTFIT_DECLINE_HAPPINESS,
   PLAYER_HEIGHT,
   PLAYER_RADIUS,
@@ -275,7 +276,11 @@ export function createStoryDirector(host: StoryHost) {
       clock: week!.clock,
       dayLength: STORY_DAY_SECONDS,
       night: nightSince !== null,
-      goals: week!.goals.map((goal) => ({ id: goal.id, label: day.goals.find((def) => def.id === goal.id)?.label ?? goal.id, status: goal.status })),
+      goals: week!.goals.map((goal) => {
+        const def = day.goals.find((entry) => entry.id === goal.id);
+        const note = def?.kind === 'souk' && goal.status === 'pending' && heldForTailor() ? ' (first: see the tailor)' : '';
+        return { id: goal.id, label: `${def?.label ?? goal.id}${note}`, status: goal.status };
+      }),
       friends,
       ...(away?.kind === 'souk' ? { areas: [...visited] } : {}),
     };
@@ -344,6 +349,12 @@ export function createStoryDirector(host: StoryHost) {
     dirty = true;
   };
 
+  // The group is not taken home while a buyer who is here has neither bought nor said no.
+  const tailorWaits = () => pendingOfKind('tailor') !== undefined && present().some((id) => OUTFIT_BUYERS.includes(id) && week!.friends[id].outfit === null && !declined.has(id));
+  const explored = (world: World) => (world.course.areas ?? []).every((area) => visited.has(area.id));
+  // Only the tailor is left to see to.
+  const heldForTailor = () => away?.kind === 'souk' && visited.size === SOUK_AREAS.length && tailorWaits();
+
   const checkSouk = (world: World) => {
     refreshView(world);
     const snaps = host.connected().map((player) => view.find((snap) => snap.playerId === player.playerId));
@@ -357,7 +368,7 @@ export function createStoryDirector(host: StoryHost) {
     }
     checkTailor();
     const goal = pendingOfKind('souk');
-    if (!goal || snaps.length === 0 || !(world.course.areas ?? []).every((area) => visited.has(area.id))) return;
+    if (!goal || snaps.length === 0 || !explored(world) || tailorWaits()) return;
     const car = world.snapshot().vehicle.pos;
     if (!snaps.every((snap) => snap && snap.downed === null && Math.hypot(snap.pos.x - car.x, snap.pos.z - car.z) <= SOUK_CAR_RADIUS)) return;
     week = goalDone(week!, goal.id, present());
