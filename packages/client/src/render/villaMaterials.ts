@@ -176,8 +176,8 @@ export interface VillaMaterials {
 }
 
 const WARM = 0xffae5c;
-const NIGHT_LIT: readonly (readonly [MaterialName, number, number])[] = [
-  ['ceiling', 0xffc98a, 0.7], ['renderInside', WARM, 0.42], ['floorLiving', WARM, 0.32], ['floorKitchen', WARM, 0.32], ['floorWing', WARM, 0.32],
+export const NIGHT_LIT: readonly (readonly [MaterialName, number, number])[] = [
+  ['ceiling', 0xffc98a, 0.7], ['renderInside', WARM, 0.42], ['floorLiving', WARM, 0.32],
   ['rugs', WARM, 0.32], ['rubber', 0xbfe4ff, 0.35], ['linen', WARM, 0.3], ['velvet', WARM, 0.45], ['curtain', WARM, 0.3], ['cabinet', WARM, 0.3],
   ['woodDark', WARM, 0.35], ['woodLight', WARM, 0.3], ['zellige', WARM, 0.35], ['paving', 0xffc084, 0.5], ['flag', 0xffc084, 0.55], ['coping', 0xffc084, 0.45],
   ['gravel', 0xd9b48c, 0.45], ['render', 0xd9a878, 0.28], ['lawn', 0x93abd8, 0.46], ['court', 0xa8c8e8, 0.45], ['courtBlue', 0xa8c8e8, 0.45],

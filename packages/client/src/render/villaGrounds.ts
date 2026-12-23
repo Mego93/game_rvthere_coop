@@ -158,12 +158,6 @@ function gateAndStreet(kit: Kit, m: VillaMaterials): void {
       kit.add(m.get('canvas'), new THREE.BoxGeometry(3.4, 0.04, 1.7), x, 2.5, front - 0.75, tilt(-0.24));
     } else kit.add(m.get('fabricRed'), new THREE.BoxGeometry(2.2, 0.04, 0.9), x, 2.45, front - 0.4, tilt(-0.3));
   }
-  for (const [x, z] of [[4.9, 37.4], [5.3, 36.6]] as const) {
-    for (let k = 0; k < 3; k++) {
-      kit.box(m.get('woodLight'), 0.55, 0.3, 0.42, x, k * 0.31, z, 0.02);
-      for (let i = 0; i < 6; i++) if (k === 2) kit.ball(m.get(x > 5 ? 'orange' : 'lemon'), 0.07, x - 0.18 + (i % 3) * 0.18, 0.93, z - 0.09 + Math.floor(i / 3) * 0.18);
-    }
-  }
 }
 
 // Low garden lamps along the paths.

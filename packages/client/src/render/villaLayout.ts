@@ -55,7 +55,10 @@ const YAW: Partial<Record<ModelKey, (s: VillaSolid) => number>> = {
 };
 
 // Every model that stands for a solid thing fills that thing's box.
-const solids: Placement[] = VILLA_SOLIDS.filter((s) => !s.key.startsWith('proc.')).map((s) => at(s.key as ModelKey, s.x, s.floor, s.z, YAW[s.key as ModelKey]?.(s) ?? 0, { x: s.w, y: s.h, z: s.d }));
+const solids: Placement[] = VILLA_SOLIDS.filter((s) => /^(villa|airport)\./.test(s.key)).map((s) => {
+  const model = s.drawn ?? s;
+  return at(s.key as ModelKey, model.x, s.floor, model.z, YAW[s.key as ModelKey]?.(s) ?? 0, { x: model.w, y: s.h, z: model.d });
+});
 
 // The desk the laptops stand on runs along the wing's north wall.
 export const DESK_TOP = FLOOR + 0.75;

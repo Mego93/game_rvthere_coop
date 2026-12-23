@@ -12,7 +12,7 @@ import { PATH_LAMPS, buildGrounds, groundAt } from './villaGrounds';
 import { buildHouse } from './villaHouse';
 import { Kit, painted } from './villaKit';
 import { NEIGHBOURS, OLIVES, OUTSIDE_PALMS, PALMS, PHONE_SKIPS, PLACEMENTS, SHADE_TREES, SHRUBS, TABLE_LAPTOPS, VILLA_POOL, VILLA_WATER_Y, seatFor } from './villaLayout';
-import { createVillaMaterials } from './villaMaterials';
+import { NIGHT_LIT, createVillaMaterials } from './villaMaterials';
 import { THINGS } from './villaThings';
 import { createPoolWater } from './water';
 
@@ -173,7 +173,9 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
   group.add(built);
   // The plain-coloured things are drawn together, but for those whose glow the night turns up.
   const stillBuilt = new THREE.Group();
-  for (const mesh of [...built.children]) if (!['villa-lamp', 'villa-poolLamp', 'villa-window'].includes(mesh.name)) stillBuilt.add(mesh);
+  // What changes at night keeps its own material, which the merge of plain colours would swap for another.
+  const ownMaterial = new Set(['lamp', 'poolLamp', 'window', ...NIGHT_LIT.map(([name]) => name)].map((name) => `villa-${name}`));
+  for (const mesh of [...built.children]) if (!ownMaterial.has(mesh.name)) stillBuilt.add(mesh);
   group.add(stillBuilt);
   mergeStatic(group, [stillBuilt]);
   const ripples = caustics();

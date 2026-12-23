@@ -342,9 +342,14 @@ export const THINGS: Record<string, Draw> = {
     }
     for (const z of [-0.5, 0.2]) kit.box(m.get('black'), 0.22, 0.09, 0.3, 0.1, 0.02, z, 0.03);
   },
+  'proc.crates': (kit, m, s) => {
+    for (let k = 0; k < 3; k++) kit.box(m.get('woodLight'), s.w, 0.3, s.d, 0, k * 0.31, 0, 0.02);
+    for (let i = 0; i < 6; i++) kit.ball(m.get(s.x > 5 ? 'orange' : 'lemon'), 0.07, -0.18 + (i % 3) * 0.18, 0.93, -0.09 + Math.floor(i / 3) * 0.18);
+  },
+  'proc.gymBall': (kit, m, s) => kit.ball(m.get('velvet'), s.w / 2, 0, s.w / 2, 0),
   'proc.luggage': (kit, m, s) => {
     // Two hard cases and a soft bag on top of one.
-    kit.box(m.get('velvet'), s.w - 0.3, s.h, s.d / 2 - 0.05, -0.1, 0, -s.d / 4, 0.08);
+    kit.box(m.get('velvet'), s.w - 0.05, s.h, s.d / 2 - 0.05, 0, 0, -s.d / 4, 0.08);
     kit.box(m.get('black'), s.w - 0.05, s.h - 0.22, s.d / 2 - 0.05, 0, 0, s.d / 4, 0.08);
     kit.box(m.get('fabricMustard'), s.w - 0.3, 0.2, s.d / 2 - 0.2, 0, s.h - 0.22, s.d / 4, 0.08);
     for (const [z, y] of [[-s.d / 4, s.h], [s.d / 4, s.h - 0.02]] as const) kit.box(m.get('chrome'), 0.16, 0.02, 0.04, 0, y, z);

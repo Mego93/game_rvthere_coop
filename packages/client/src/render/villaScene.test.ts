@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { beforeAll, expect, test, vi } from 'vitest';
 import { loadHumanSources } from './modelTestHelper';
 import type { HumanSources } from './models';
+import { NIGHT_LIT } from './villaMaterials';
 import { createVillaScene } from './villaScene';
 import { seatFor } from './villaLayout';
 
@@ -47,5 +48,16 @@ test('absent friends sit on the couch, hands at the laptop on their laps, and le
   villa.update({ ...args, absent: ['huu'], now: 2 });
   expect(figuresOf(villa.group)).toHaveLength(1);
   expect(skeleton).toHaveBeenCalled();
+  villa.dispose();
+}, 30_000);
+
+test('every surface that is lit at night is still drawn with its own material after the merge', () => {
+  const villa = createVillaScene(getCourse('villa')!);
+  villa.update({ feet: null, night: true, absent: [], now: 1 });
+  for (const [name, , strength] of NIGHT_LIT) {
+    const mesh = villa.group.getObjectByName(`villa-${name}`) as THREE.Mesh | undefined;
+    expect(mesh, name).toBeDefined();
+    expect((mesh!.material as THREE.MeshStandardMaterial).emissiveIntensity, name).toBe(strength);
+  }
   villa.dispose();
 }, 30_000);

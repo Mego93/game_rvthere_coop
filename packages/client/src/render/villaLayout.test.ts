@@ -1,6 +1,6 @@
 import { CHARACTER_IDS, VILLA_SOLIDS, VILLA_WALLS, getCourse, type Box } from '@lodgy/shared';
 import { describe, expect, it } from 'vitest';
-import { COUCH_Z, OLIVES, PALMS, PLACEMENTS, VILLA_COURT, VILLA_POOL, seatFor } from './villaLayout';
+import { COUCH_Z, OLIVES, PALMS, PLACEMENTS, SHADE_TREES, VILLA_COURT, VILLA_POOL, seatFor } from './villaLayout';
 import { THINGS } from './villaThings';
 
 const villa = getCourse('villa');
@@ -71,11 +71,25 @@ describe('villa layout', () => {
   });
 
   it('gives every solid model of the shared list a placement that fills its box', () => {
-    for (const solid of VILLA_SOLIDS.filter((s) => !s.key.startsWith('proc.'))) {
-      const placed = PLACEMENTS.find((p) => p.key === solid.key && p.x === solid.x && p.z === solid.z);
-      expect(placed, `${solid.key} ${solid.x},${solid.z}`).toBeDefined();
-      expect(placed!.y).toBe(solid.floor);
-      expect(placed!.size).toEqual({ x: solid.w, y: solid.h, z: solid.d });
+    // Further boxes of one model ('part.') and tree trunks place nothing of their own.
+    for (const solid of VILLA_SOLIDS.filter((s) => /^(villa|airport)\./.test(s.key))) {
+      const at = solid.drawn ?? solid;
+      const placed = PLACEMENTS.filter((p) => p.key === solid.key && p.x === at.x && p.z === at.z);
+      expect(placed, `${solid.key} ${solid.x},${solid.z}`).toHaveLength(1);
+      expect(placed[0]!.y).toBe(solid.floor);
+      expect(placed[0]!.size).toEqual({ x: at.w, y: solid.h, z: at.d });
+    }
+  });
+
+  it('gives every tree and palm a slim box at its trunk, clear of the paths from the gravel court', () => {
+    const trunks = VILLA_SOLIDS.filter((s) => s.key === 'tree.trunk');
+    const trees = [...OLIVES, ...SHADE_TREES, ...PALMS];
+    expect(trunks).toHaveLength(trees.length);
+    for (const tree of trees) expect(trunks.some((t) => Math.hypot(t.x - tree.x, t.z - tree.z) < 0.6), `${tree.x},${tree.z}`).toBe(true);
+    for (const trunk of trunks) {
+      expect(Math.max(trunk.w, trunk.d)).toBeLessThanOrEqual(0.7);
+      // The Lodgy's way out.
+      expect(Math.abs(trunk.x) > 5 || trunk.z < 20, `${trunk.x},${trunk.z}`).toBe(true);
     }
   });
 

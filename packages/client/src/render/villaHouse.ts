@@ -189,7 +189,6 @@ function gymInside(kit: Kit, m: VillaMaterials): void {
   kit.box(m.get('mirror'), 8, 2, 0.02, 25, 0.35, G.z1 - VILLA_WALL_HALF - 0.025);
   for (let x = 21; x <= 29; x += 2) kit.box(m.get('black'), 0.04, 2.04, 0.04, x, 0.33, G.z1 - VILLA_WALL_HALF - 0.04);
   for (const [x, z, material] of [[22.5, 17.5, 'towelBlue'], [23.8, 17.8, 'velvet'], [21, 19.8, 'fabricMustard']] as const) kit.box(m.get(material), 0.7, 0.025, 1.8, x, y, z, 0.012, tilt(0, 0.12));
-  for (const [x, z, r] of [[20, 20.8, 0.32], [20.8, 21.3, 0.24]] as const) kit.ball(m.get('velvet'), r, x, y + r, z);
   for (const [x, z] of [[29.5, 20.9], [30, 21.3]] as const) kit.cyl(m.get('black'), 0.13, 0.17, 0.3, x, y, z, 12);
   for (let k = 0; k < 3; k++) kit.box(m.get('white'), 0.5, 0.06, 0.32, 33.4, 0.95 + k * 0.065, 17, 0.02);
   kit.box(m.get('woodLight'), 0.4, 0.05, 1.2, 33.5, 0.88, 17.2, 0.01);
