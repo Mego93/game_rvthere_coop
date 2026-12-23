@@ -194,19 +194,18 @@ function mergeParts(body: THREE.Object3D, look: HumanLook, chosen: readonly Chos
 // Geometry is made once per look and shared by every figure that wears it.
 const geometries = new WeakMap<HumanSources, Map<string, { solid: THREE.BufferGeometry | null; detail: THREE.BufferGeometry | null }>>();
 
-function geometryFor(sources: HumanSources, look: HumanLook) {
+function geometryFor(sources: HumanSources, look: HumanLook, whole: boolean) {
   let cache = geometries.get(sources);
   if (!cache) geometries.set(sources, (cache = new Map()));
-  const key = JSON.stringify(look);
+  const key = `${whole ? 'whole' : ''}${JSON.stringify(look)}`;
   let found = cache.get(key);
   if (!found) {
     const chosen = chosenParts(look);
     // The eyes and brows go with the small parts, the skin with the clothes.
     const small = (entry: Chosen, material: string) => entry.detail === true || (entry.part === 'body' && material !== 'skin');
-    found = {
-      solid: mergeParts(sources.body, look, chosen, (entry, material) => !small(entry, material)),
-      detail: mergeParts(sources.body, look, chosen, small),
-    };
+    found = whole
+      ? { solid: mergeParts(sources.body, look, chosen, () => true), detail: null }
+      : { solid: mergeParts(sources.body, look, chosen, (entry, material) => !small(entry, material)), detail: mergeParts(sources.body, look, chosen, small) };
     cache.set(key, found);
   }
   return found;
@@ -261,7 +260,9 @@ export function createFigureClock(): (seconds: number, distance: number) => numb
 const skeletons = new WeakMap<Human, THREE.Skeleton>();
 
 // A figure with its own skeleton in the rest pose, facing +Z, drawn at the player's height; null when a file did not load.
-export function createHuman(look: HumanLook): Human | null {
+// `whole` is for crowds: one mesh that casts no shadow, so one draw call a figure.
+export function createHuman(look: HumanLook, opts: { whole?: boolean } = {}): Human | null {
+  const whole = opts.whole === true;
   const sources = humanSources();
   if (!sources) return null;
   const source = primitives(sources.body, 'shoes')[0];
@@ -273,8 +274,8 @@ export function createHuman(look: HumanLook): Human | null {
   const skeleton = new THREE.Skeleton(source.skeleton.bones.map((bone) => byName.get(bone.name)!), source.skeleton.boneInverses);
   const root = new THREE.Group();
   root.add(cloned);
-  const { solid, detail } = geometryFor(sources, look);
-  for (const [name, geometry, shadow] of [['solid', solid, true], ['detail', detail, !lite]] as const) {
+  const { solid, detail } = geometryFor(sources, look, whole);
+  for (const [name, geometry, shadow] of [['solid', solid, !whole], ['detail', detail, !lite]] as const) {
     if (!geometry) continue;
     const mesh = new THREE.SkinnedMesh(geometry, material);
     mesh.name = name;
