@@ -5,6 +5,7 @@ import { groundHeightAt } from '../groundProbe';
 import { AXIS_Y, IDENTITY, deepFreeze, quatFromAxisAngle, vec3, type Vec3 } from '../math';
 import { createRouteIndex } from '../routeAlong';
 import { makePatch, terrainHeightAt, withTerrain } from '../terrain';
+import { ARRIVAL_STREET } from './arrivalStreet';
 import { ARRIVAL_WALL_BOXES, CABIN, EXITS, TERMINAL, TERMINAL_GROUND } from './terminalLayout';
 
 export const ARRIVAL_ENEMY_DENSITY = 6;
@@ -145,8 +146,8 @@ const walls: Box[] = [
   wall(WEST, SOUTH, EAST, SOUTH),
   // The terminal, the jet bridge, the airliner and what furnishes them.
   ...Object.values(ARRIVAL_WALL_BOXES).flat(),
-  // Planters on the forecourt, between the mounds.
-  ...[[-14, -56], [-9, -56], [9, -56], [14, -56], [-12, -31], [12, -31]].map(([x, z]) => solid(x!, z!, 1.5, 0.6, COVER_HEIGHT)),
+  // Planters on the forecourt, between the mounds and beside the middle exit.
+  ...[[-14, -56], [-9, -56], [9, -56], [14, -56], [-9, -26.4], [9, -26.4]].map(([x, z]) => solid(x!, z!, 1.5, 0.6, COVER_HEIGHT)),
   // A taxi rank and a minibus on the south edge of the forecourt.
   ...[-40, -33, -26].map((x) => car(x, -66)),
   solid(-48, -71, 3.5, 1.2, 2.2),
@@ -310,4 +311,7 @@ const enemySpawns: EnemyEvent[] = spawnPoints
   .sort((a, b) => a.along - b.along)
   .map((e, id) => ({ id, along: e.along, side: 1 as const, at: e.at }));
 
-export const arrival: BuiltCourse = deepFreeze({ ...terrained, route: mainRoute, enemySpawns });
+// The street's solid things, added once the ground is known to stand them on.
+const streetBoxes: Box[] = ARRIVAL_STREET.map((s) => ({ center: vec3(s.x, (s.y ?? heightAt(s.x, s.z)) + s.h / 2, s.z), halfExtents: vec3(s.w / 2, s.h / 2, s.d / 2), rot: quatFromAxisAngle(AXIS_Y, s.yaw) }));
+
+export const arrival: BuiltCourse = deepFreeze({ ...terrained, walls: [...terrained.walls, ...streetBoxes], route: mainRoute, enemySpawns });
