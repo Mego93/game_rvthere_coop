@@ -25,6 +25,7 @@ import { createCredits } from './ui/credits';
 import { createControlsPanel, isHelpKey } from './ui/controls';
 import { createEmoteWheel } from './ui/emoteWheel';
 import { createHome, errorText } from './ui/home';
+import { facePortrait } from './render/facePortraits';
 import { createLobby } from './ui/lobby';
 import { createResults } from './ui/results';
 import { createStageBanner, stageBannerText } from './ui/stageBanner';
@@ -107,6 +108,8 @@ const assetsReady = Promise.all([
   }),
 ]).then(() => {
   assetsLoading = false;
+  // A lobby already on screen gets its pictures now.
+  if (phase === 'lobby' && latestLobby) lobby.show(latestLobby, playerId);
 });
 // Touch devices and software GL draw the light files; the renderer is not made yet, so a spare context asks.
 function drawsLightModels(): boolean {
@@ -128,7 +131,6 @@ const RAPIER_FAILED = 'The game could not load its physics engine. Reload the pa
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const overlay = document.querySelector<HTMLElement>('#overlay')!;
 const reconnectOverlay = document.querySelector<HTMLElement>('#reconnect')!;
-const crosshair = document.querySelector<HTMLElement>('#crosshair')!;
 
 // Safari's pinch gesture would zoom the page.
 document.addEventListener('gesturestart', (event) => event.preventDefault());
@@ -267,7 +269,7 @@ const lobby = createLobby(document, {
   onCredits: () => credits.open(),
   onTutorial: () => tutorial.open(),
   onChat: sendChat,
-});
+}, facePortrait);
 
 const results = createResults(document.querySelector<HTMLElement>('#results')!, {
   onNext: () => socket?.send({ type: 'next' }),
@@ -352,6 +354,9 @@ function onStage(message: StageMessage) {
 
 function onMessage(message: ServerMessage) {
   switch (message.type) {
+    case 'tally':
+      game?.onTally(message);
+      return;
     case 'welcome':
       if (autoJoining && autoJoinPlayerId !== '' && message.playerId !== autoJoinPlayerId) {
         // The slot expired or was taken; never become a new player silently.
@@ -495,7 +500,9 @@ function startGame(lobby: LobbyMessage) {
       ? createTouchSource({ surface: canvas, win: window, doc: document, width: () => window.innerWidth, controls })
       : createInputSource(createKeyboardSource(window), createMouseLook(canvas, document, pointerGate));
   touchUi?.setVisible(true);
-  game = createGame({ firstSeq, renderer, overlay, crosshair, rapier: RAPIER, input, touchUi, pointerGate, audio, muted, softwareGl, firstPerson: loadFirstPerson(fpSearch, storageOrNull()), onViewChange: (on) => saveFirstPerson(on, storageOrNull()), sway: loadSway(storageOrNull()), onSwayChange: (on) => saveSway(on, storageOrNull()), onMute: toggleMute, onHelp: () => helpPanel.open(), onTutorial: () => tutorial.open(), controlsOpen: menuPanelOpen(), chatOpen: chatPanel.isOpen(), emoteOpen: emoteWheel.isOpen(), story: lobby.mode === 'story' ? storyUi : undefined, onChat: () => chatPanel.open(), onEmoteWheel: () => emoteWheel.open(), onEmoteWheelClose: () => emoteWheel.close() }, playerId, lobby, (outgoing) => socket?.send(outgoing));
+  // Building the stage and compiling its shaders can block the page for longer than the server waits for a silent client.
+  socket?.send({ type: 'loading' });
+  game = createGame({ firstSeq, renderer, overlay, rapier: RAPIER, input, touchUi, pointerGate, audio, muted, softwareGl, firstPerson: loadFirstPerson(fpSearch, storageOrNull()), onViewChange: (on) => saveFirstPerson(on, storageOrNull()), sway: loadSway(storageOrNull()), onSwayChange: (on) => saveSway(on, storageOrNull()), onMute: toggleMute, onHelp: () => helpPanel.open(), onTutorial: () => tutorial.open(), controlsOpen: menuPanelOpen(), chatOpen: chatPanel.isOpen(), emoteOpen: emoteWheel.isOpen(), story: lobby.mode === 'story' ? storyUi : undefined, onChat: () => chatPanel.open(), onEmoteWheel: () => emoteWheel.open(), onEmoteWheelClose: () => emoteWheel.close() }, playerId, lobby, (outgoing) => socket?.send(outgoing));
   warmNextStage(lobby);
 }
 

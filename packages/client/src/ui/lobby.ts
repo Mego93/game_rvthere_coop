@@ -230,6 +230,8 @@ const STYLE = `${CHAT_FORM_STYLE}
 .pt-tie { left: 21px; bottom: 8px; width: 3px; height: 17px; background: var(--portrait-tie); }
 .pt[data-top='suit'] .pt-tie { display: block; }
 .pt { isolation: isolate; }
+.pt.photo { background: var(--hud-face-back) center top / cover; }
+.pt.photo > * { display: none !important; }
 .pt-head { display: block; left: 11px; bottom: 26px; width: 22px; height: 22px; border-radius: 50%; background: var(--skin, var(--portrait-skin)); }
 .pt-eyes { display: block; left: 15px; bottom: 38px; width: 14px; height: 4px; }
 .pt-eyes::before, .pt-eyes::after { content: ''; position: absolute; top: 0; width: 3px; height: 3px; background: var(--portrait-eye); }
@@ -317,7 +319,8 @@ function paintPortrait(portrait: HTMLElement, appearance: Appearance, withAddOns
   style.setProperty('--skin', model.skin);
 }
 
-export function createLobby(doc: Document, handlers: LobbyHandlers): LobbyScreen {
+// `portrait` gives the picture of a friend's own human, the same one the HUD shows; without it the flat shapes stay.
+export function createLobby(doc: Document, handlers: LobbyHandlers, portrait: (appearance: Appearance) => string | null = () => null): LobbyScreen {
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, id?: string, text?: string) => {
     const element = doc.createElement(tag);
     if (id) element.id = id;
@@ -551,7 +554,11 @@ export function createLobby(doc: Document, handlers: LobbyHandlers): LobbyScreen
       parts.button.setAttribute('aria-label', card.state === 'taken' ? `${card.name}, taken by ${card.holderName}${card.away ? ' (away)' : ''}` : card.name);
       parts.button.setAttribute('aria-pressed', String(own));
       parts.sub.textContent = own ? 'You' : card.state === 'taken' ? `${card.holderName}${card.away ? ' (away)' : ''}` : 'Free';
-      paintPortrait(parts.portrait, own ? shown.appearance : defaultAppearance(card.characterId), own);
+      const look = own ? shown.appearance : defaultAppearance(card.characterId);
+      paintPortrait(parts.portrait, look, own);
+      const picture = portrait(look);
+      parts.portrait.classList.toggle('photo', picture !== null);
+      parts.portrait.style.backgroundImage = picture === null ? '' : `url("${picture}")`;
     }
     for (const { key, choices } of OPTION_ROWS) for (const choice of choices) pickSegments.get(`${key}:${choice}`)!.setAttribute('aria-pressed', String(shown.appearance[key] === choice));
       pickSegments.get('skin:default')!.style.setProperty('--swatch', skinSwatch(shown.appearance.characterId, 'default'));

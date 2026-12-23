@@ -11,6 +11,17 @@ export const NAME_TAG_OFFSET = 0.3 * CHARACTER_SCALE;
 const LABEL_WIDTH = 256;
 const LABEL_HEIGHT = 64;
 
+// A name keeps its real size from this distance on; closer, it shrinks so that it never grows on the screen.
+export const NAME_TAG_FULL = 8;
+const NAME_TAG_LEAST = 0.15;
+
+export function nameTagScale(distance: number): number {
+  return Math.min(1, Math.max(NAME_TAG_LEAST, distance / NAME_TAG_FULL));
+}
+
+const tagPosition = new THREE.Vector3();
+const eyePosition = new THREE.Vector3();
+
 function nameSprite(name: string): THREE.Sprite {
   const canvas = document.createElement('canvas');
   canvas.width = LABEL_WIDTH;
@@ -32,6 +43,10 @@ function nameSprite(name: string): THREE.Sprite {
   sprite.scale.set(1.0, 0.25, 1);
   sprite.position.y = PLAYER_HEIGHT + NAME_TAG_OFFSET;
   sprite.name = 'label';
+  sprite.onBeforeRender = (_renderer, _scene, camera) => {
+    const size = nameTagScale(tagPosition.setFromMatrixPosition(sprite.matrixWorld).distanceTo(eyePosition.setFromMatrixPosition(camera.matrixWorld)));
+    sprite.scale.set(size, 0.25 * size, 1);
+  };
   return sprite;
 }
 

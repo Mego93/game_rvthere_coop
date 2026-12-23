@@ -46,6 +46,7 @@ import {
   type ServerMessage,
   type SnapshotMessage,
   type StageMessage,
+  type Tally,
   type Week,
   type World,
   type WorldCarry,
@@ -77,6 +78,10 @@ export interface RoomPlayer {
   chatAt: number;
   // Room-clock time of the last emote sent on; kept across reconnects.
   emoteAt: number;
+  // Kept across stages and reconnects; a new run or story day starts it again.
+  tally: Tally;
+  // The last ping round trip in ms, 0 before the first.
+  ping: number;
 }
 
 export interface Room {
@@ -214,6 +219,28 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
     for (const player of players) if (player.connected) player.connection.send(data);
   };
 
+  let tallyAt = Number.NEGATIVE_INFINITY;
+  let tallyChanged = false;
+  const newTally = (): Tally => ({ knockouts: 0, revives: 0, downs: 0 });
+  const tallyMessage = (): ServerMessage => ({ type: 'tally', players: Object.fromEntries(players.map((player) => [player.playerId, { ...player.tally, ping: player.ping }])) });
+  const resetTallies = () => {
+    for (const player of players) player.tally = newTally();
+    tallyChanged = true;
+  };
+  const count = (playerId: string | undefined, key: keyof Tally) => {
+    const player = players.find((entry) => entry.playerId === playerId);
+    if (!player) return;
+    player.tally[key] += 1;
+    tallyChanged = true;
+  };
+  // At most once per second for a change, else every 3 s for the ping.
+  const sendTally = (now: number) => {
+    if (phase !== 'playing' || now - tallyAt < (tallyChanged ? 1 : 3) - 1e-6) return;
+    tallyAt = now;
+    tallyChanged = false;
+    broadcast(tallyMessage());
+  };
+
   // The course the story's world is on (the villa or an outing's stage), or null outside a story run.
   let storyCourse: string | null = null;
 
@@ -312,6 +339,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       if (player?.connected) player.connection.send(JSON.stringify(message));
     },
     toLobby: () => enterLobby(),
+    dayRestarted: () => resetTallies(),
     changed: broadcastLobby,
   });
 
@@ -366,7 +394,12 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
     for (const player of players) if (player.connected) inputs.set(player.playerId, player.queue.next().input);
     const events = current.step(inputs);
     if (events.some((event) => event.kind === 'vehicleLost')) restarted = true;
-    for (const event of events) broadcast({ type: 'event', ...event, tick: event.tick + tickOffset } satisfies EventMessage);
+    for (const event of events) {
+      broadcast({ type: 'event', ...event, tick: event.tick + tickOffset } satisfies EventMessage);
+      if (event.kind === 'shot' && event.killed) count(event.playerId, 'knockouts');
+      else if (event.kind === 'revive') count(event.byId, 'revives');
+      else if (event.kind === 'downed') count(event.playerId, 'downs');
+    }
     tick += 1;
     worldTicks += 1;
     if (storyCourse !== null) {
@@ -450,6 +483,8 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
         chatTokens: CHAT_BURST,
         chatAt: now,
         emoteAt: Number.NEGATIVE_INFINITY,
+        tally: newTally(),
+        ping: 0,
       };
       nextPlayerNumber += 1;
       creatorToken ??= token;
@@ -513,6 +548,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
     catchUp(player) {
       if (phase === 'playing' && (chainIndex !== null || storyCourse !== null)) player.connection.send(JSON.stringify(stageMessage()));
       if (phase === 'results' && lastResults) player.connection.send(JSON.stringify(lastResults));
+      if (phase === 'playing') player.connection.send(JSON.stringify(tallyMessage()));
       for (const line of chatHistory) player.connection.send(JSON.stringify({ ...line, replay: true }));
     },
     setReady(player, ready) {
@@ -576,6 +612,8 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       lastResults = null;
       world = fresh;
       phase = 'playing';
+      resetTallies();
+      tallyAt = Number.NEGATIVE_INFINITY;
       if (story) director.begin();
       broadcastLobby();
       if (chainIndex !== null || story) broadcast(stageMessage());
@@ -607,6 +645,8 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       lastSent.clear();
       restarted = true;
       old?.dispose();
+      // A stage of a chain is restarted within the same run.
+      if (chainIndex === null) resetTallies();
       return null;
     },
     restartCheckpoint(by) {
@@ -698,6 +738,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       }
       // After the win the world is frozen, even if more ticks are due.
       for (let i = 0; i < due; i++) if (stepOnce(world!)) break;
+      sendTally(now);
     },
     emptySince: () => emptySince,
     everJoinedByOthers: () => joinedByOthers,

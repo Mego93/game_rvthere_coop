@@ -108,11 +108,11 @@ test('two players share a room, board the vehicle, and only the driver drives @k
     // Snapshots are arriving: the tick shown keeps rising.
     const before = await tick(page);
     await expect.poll(() => tick(page)).toBeGreaterThan(before);
-    for (const id of ['hud-compass', 'hud-minimap', 'hud-vehicle', 'hud-health', 'hud-slots']) await expect(page.locator(`#${id}`)).toBeVisible();
+    for (const id of ['hud-minimap', 'hud-team', 'hud-cash', 'hud-health', 'hud-slots']) await expect(page.locator(`#${id}`)).toBeVisible();
     // The prompt has no size while it has no text, so it is only checked to be attached.
     await expect(page.locator('#hud-prompt')).toBeAttached();
     await expect(page.locator('#hud-health')).toHaveClass(/\bfull\b/);
-    await expect(page.locator('#hud-compass-label')).toBeVisible();
+    await expect(page.locator('#hud-sub')).toContainText(' m');
   }
 
   // Amal stands beside the driver's door and boards as the driver.
@@ -421,7 +421,7 @@ test('the full-quality render path draws the marrakech run without console or pa
   await page.locator('#home-primary').click();
   await expect(page.locator('#home')).toBeHidden({ timeout: 30_000 });
   await startRun(page);
-  await expect(page.locator('#hud-compass')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('#hud-minimap')).toBeVisible({ timeout: 30_000 });
   await expect.poll(() => tick(page), { timeout: 20_000 }).toBeGreaterThan(0);
   const before = await tick(page);
   await expect.poll(() => tick(page), { timeout: 20_000 }).toBeGreaterThan(before);

@@ -409,8 +409,11 @@ describe('step 39 rule 2: shots at enemies', () => {
     const world = duel();
     const first = fire(world, 1);
     expect(first[0]!.hit).toBe(true);
+    expect('killed' in first[0]!).toBe(false);
     expect(enemyList(world)[0]!.state).not.toBe('dead');
-    fire(world, seconds(GUN_COOLDOWN) * 2);
+    const rest = fire(world, seconds(GUN_COOLDOWN) * 2);
+    // Step 46: only the shot that takes the last health says so.
+    expect(rest.map((e) => e.killed)).toEqual([undefined, true]);
     expect(enemyList(world)[0]!.state).toBe('dead');
     expect(fire(world, seconds(GUN_COOLDOWN) + 1).every((e) => e.hit === false)).toBe(true);
     run(world, seconds(ENEMY_REMOVE_AFTER) + 5);
