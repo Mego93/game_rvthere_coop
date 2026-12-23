@@ -32,7 +32,7 @@ const floorAt = (x: number, z: number): number | null => {
 const SPOTS_BEFORE = [
   'kitchen kitchen -31 -20 2.2', 'chef chef -26 -20 2.2',
   // Since the living room's photo the couch spots stand inside the U of the sofa.
-  'couch-0 couch -13.9 -11.8 0.8', 'couch-1 couch -13.9 -13.6 0.8', 'couch-2 couch -12.7 -15.2 0.8', 'couch-3 couch -10.3 -15.2 0.8', 'couch-4 couch -9.1 -13.6 0.8', 'couch-5 couch -9.1 -11.8 0.8',
+  'couch-0 couch -10.7 -10.2 0.8', 'couch-1 couch -12.5 -10.2 0.8', 'couch-2 couch -14.1 -11.4 0.8', 'couch-3 couch -14.1 -13.8 0.8', 'couch-4 couch -12.5 -15 0.8', 'couch-5 couch -10.7 -15 0.8',
   'board board -12 -4 2',
   ...Array.from({ length: 6 }, (_, i) => `laptop-${i} laptop ${(-2.5 + 1.8 * i).toFixed(1)} -21.5 0.8`),
   ...Array.from({ length: 6 }, (_, i) => `bed-${i} bed ${(-2.5 + 1.8 * i).toFixed(1)} -12 0.8`),

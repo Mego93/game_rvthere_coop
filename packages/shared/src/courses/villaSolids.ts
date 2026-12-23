@@ -129,21 +129,21 @@ const kitchen: VillaSolid[] = [
 ];
 
 const living: VillaSolid[] = [
-  // The U-shaped sofa: its back, its two arms and the broad end of the east one.
-  at('proc.sofa', -11.5, -16.55, 8.6, 1.1, 0.9),
-  at('proc.sofa', -15.25, -13.3, 1.1, 5.4, 0.9),
-  at('proc.sofa', -7.75, -13.3, 1.1, 5.4, 0.9),
-  at('proc.sofa', -8.2, -9.8, 2.0, 1.6, 0.6),
+  // The U-shaped sofa, open to the windows in the east: its back, its two arms and the broad end of the north one.
+  at('proc.sofa', -15.45, -12.6, 1.1, 8.6, 0.9),
+  at('proc.sofa', -12.2, -8.85, 5.4, 1.1, 0.9),
+  at('proc.sofa', -12.2, -16.35, 5.4, 1.1, 0.9),
+  at('proc.sofa', -8.7, -15.9, 1.6, 2.0, 0.6),
   at('proc.coffeeTable', -11.5, -12.6, 1.35, 1.35, 0.42),
-  at('proc.ironing', -16.9, -9.4, 1.3, 0.45, 0.95),
-  at('proc.partySpeaker', -6.2, -6.4, 0.55, 0.5, 1.1),
-  at('proc.console', -4.5, -12.5, 0.55, 2.2, 0.8),
-  at('proc.stems', -4.6, -10.6, 0.6, 0.6, 1.2),
+  at('proc.ironing', -7.0, -7.0, 1.3, 0.45, 0.95),
+  at('proc.partySpeaker', -10.2, -20.2, 0.55, 0.5, 1.1),
+  at('proc.console', -4.5, -20.4, 0.55, 2.2, 0.8),
+  at('proc.stems', -4.6, -22.0, 0.6, 0.6, 1.2),
   at('proc.board', -12, -2.45, 1.8, 0.35, 1.9),
   at('villa.monstera', -19.4, -23.2, 0.8, 0.8, 1.35),
   at('villa.monstera', -4.7, -23.2, 0.8, 0.8, 1.35),
   at('villa.monstera', -4.7, -3.0, 0.8, 0.8, 1.35),
-  at('villa.monstera', -4.7, -14.6, 0.8, 0.8, 1.35),
+  at('villa.monstera', -4.7, -18.6, 0.8, 0.8, 1.35),
   at('proc.pot', -10, -2.6, 0.6, 0.6, 0.7),
 ];
 

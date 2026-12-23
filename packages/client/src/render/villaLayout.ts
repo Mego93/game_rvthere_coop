@@ -76,11 +76,11 @@ export const PLACEMENTS: readonly Placement[] = [
 ];
 export const TABLE_LAPTOPS: readonly Placement[] = onTables;
 
-// The sofa's six seats, in the order of the couch spots: the west arm, the back, the east arm; `yaw` turns a figure to face into the U.
+// The sofa's six seats, in the order of the couch spots: the south arm, the back, the north arm; `yaw` turns a figure to face into the U.
 export const SOFA_SEATS: readonly { x: number; z: number; yaw: number }[] = [
-  { x: -14.85, z: -11.8, yaw: -Math.PI / 2 }, { x: -14.85, z: -13.6, yaw: -Math.PI / 2 },
-  { x: -12.7, z: -16.15, yaw: Math.PI }, { x: -10.3, z: -16.15, yaw: Math.PI },
-  { x: -8.15, z: -13.6, yaw: Math.PI / 2 }, { x: -8.15, z: -11.8, yaw: Math.PI / 2 },
+  { x: -10.7, z: -9.25, yaw: 0 }, { x: -12.5, z: -9.25, yaw: 0 },
+  { x: -15.05, z: -11.4, yaw: -Math.PI / 2 }, { x: -15.05, z: -13.8, yaw: -Math.PI / 2 },
+  { x: -12.5, z: -15.95, yaw: Math.PI }, { x: -10.7, z: -15.95, yaw: Math.PI },
 ];
 // Where each friend sits while nobody plays him: the seat with his index in the cast.
 export const seatFor = (id: CharacterId, cast: readonly CharacterId[]): { x: number; y: number; z: number; yaw: number } => ({ ...SOFA_SEATS[Math.max(0, cast.indexOf(id))]!, y: FLOOR });

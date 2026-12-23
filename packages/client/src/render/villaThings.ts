@@ -305,7 +305,9 @@ export const THINGS: Record<string, Draw> = {
     for (const side of [-1, 1]) kit.box(m.get('shag'), 0.07, s.h - 0.52, 0.2, side * (s.w / 2 - 0.05), 0.5, back * (s.d / 2 - 0.12), 0.035);
   },
   // The brown velvet U: its back, its two arms and the broad end of the east one, with black and taupe cushions.
-  'proc.sofa': (kit, m, s) => {
+  'proc.sofa': (kit, m, solid) => kit.with(0, 0, 0, Math.PI / 2, () => {
+    // Drawn as if it opened south, then turned to open east: w is then its length north to south.
+    const s = { w: solid.d, d: solid.w, h: solid.h };
     const velvet = m.get('velvet');
     const throwOn = (x: number, y: number, z: number, yaw: number, dark: boolean) => kit.with(x, y, z, yaw, () => kit.box(m.get(dark ? 'shag' : 'curtain'), 0.52, 0.42, 0.16, 0, 0, 0, 0.07, tilt(-0.2)));
     if (s.w === 2) {
@@ -318,18 +320,18 @@ export const THINGS: Record<string, Draw> = {
       slab(kit, velvet, s.w - 0.1, s.h - 0.45, 0.36, 0, 0.45, -s.d / 2 + 0.18, 0.16);
       for (const x of [-3.5, -2.4, 0, 2.4, 3.3]) throwOn(x, 0.45, -s.d / 2 + 0.47, x * 0.08, x !== -2.4 && x !== 2.4);
     } else {
-      const out = s.x < -11.5 ? -1 : 1;
+      const out = solid.z > -12.6 ? -1 : 1;
       slab(kit, velvet, s.w, 0.43, s.d, 0, 0.02, 0, 0.45);
       slab(kit, velvet, 0.36, s.h - 0.45, s.d - 0.5, out * (s.w / 2 - 0.18), 0.45, -0.2, 0.16);
       for (const z of [-2.0, -0.9, 0.9, 2.2]) throwOn(out * (s.w / 2 - 0.47), 0.45, z, -out * (Math.PI / 2), z < 0);
     }
-  },
+  }),
   // The round marble top on its brass drum, on the black shaggy rug, with cans, a cap and a remote.
   'proc.coffeeTable': (kit, m, s) => {
     const r = s.w / 2 + 0.065;
-    slab(kit, m.get('shag'), 4.6, 0.012, 3.6, 0, 0, 0.25, 0.05);
+    slab(kit, m.get('shag'), 3.6, 0.012, 4.6, 0.25, 0, 0, 0.05);
     const random = seeded(23);
-    for (let i = 0; i < 700; i++) kit.add(m.get('shag'), blade(0.035), random() * 4.6 - 2.3, 0.025, random() * 3.6 - 1.55, tilt(random() * 2 - 1, random() * 6.3, random() * 2 - 1));
+    for (let i = 0; i < 700; i++) kit.add(m.get('shag'), blade(0.035), random() * 3.6 - 1.55, 0.025, random() * 4.6 - 2.3, tilt(random() * 2 - 1, random() * 6.3, random() * 2 - 1));
     kit.cyl(m.get('brass'), 0.36, 0.4, s.h - 0.07, 0, 0.012, 0, 24);
     kit.cyl(m.get('floorLiving'), r, r, 0.07, 0, s.h - 0.058, 0, 32);
     for (const [x, z] of [[0.45, -0.15], [0.3, 0.42], [-0.5, 0.05]] as const) kit.cyl(m.get('fabricRed'), 0.033, 0.033, 0.12, x, s.h, z, 10);

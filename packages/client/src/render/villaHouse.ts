@@ -133,9 +133,22 @@ function ceiling(kit: Kit, m: VillaMaterials): void {
   for (let z = z0 + 1; z < z1; z += 2.6) for (const x of [x0 - rim / 2, x1 + rim / 2]) spot(x, z, TOP - 0.14);
   for (let x = -32; x < -21; x += 2.6) for (const z of [-22.6, -16.5, -9, -4]) spot(x, z, TOP);
   for (let x = -17; x < -5; x += 3.6) for (const z of [-22, -3.6]) spot(x, z, TOP);
-  // The air conditioner high on the south wall.
-  kit.box(m.get('white'), 1.15, 0.34, 0.22, -10.1, 2.4, H.z1 - VILLA_WALL_HALF - 0.12, 0.06);
-  kit.box(m.get('black'), 0.95, 0.025, 0.02, -10.1, 2.45, H.z1 - VILLA_WALL_HALF - 0.235);
+  // Wide black-framed sliding windows on the east wall, curtains to the floor beside each, and the air conditioner between.
+  const face = -4 - VILLA_WALL_HALF - SKIN;
+  for (const z of [-17.2, -11.8]) {
+    kit.box(m.get('mirror'), 0.02, 1.45, 2.6, face - 0.01, 0.95, z);
+    for (const dz of [-1.3, 0, 1.3]) kit.box(m.get('black'), 0.06, 1.55, 0.09, face - 0.03, 0.9, z + dz);
+    for (const y of [0.9, 2.4]) kit.box(m.get('black'), 0.06, 0.09, 2.7, face - 0.03, y, z);
+    for (const end of [-1, 1]) {
+      const cloth = new THREE.PlaneGeometry(0.75, 2.88, 24, 1);
+      const at = cloth.getAttribute('position');
+      for (let i = 0; i < at.count; i++) at.setZ(i, Math.sin(at.getX(i) * 26) * 0.07);
+      cloth.computeVertexNormals();
+      kit.add(m.get('curtain'), cloth, face - 0.14, 1.5, z + end * 1.75, tilt(0, -Math.PI / 2));
+    }
+  }
+  kit.box(m.get('white'), 0.22, 0.34, 1.15, face - 0.11, 2.45, -14.5, 0.06);
+  kit.box(m.get('black'), 0.02, 0.025, 0.95, face - 0.225, 2.5, -14.5);
 }
 
 function solarPanels(kit: Kit, m: VillaMaterials): void {
