@@ -111,9 +111,7 @@ export function mergeStatic(target: THREE.Object3D, roots: readonly THREE.Object
         if (instanced.instanceColor || instanced.count * mesh.geometry.getAttribute('position').count > INSTANCE_VERTICES) return;
       }
       if (cell > 0) {
-        const instanced = mesh as unknown as THREE.InstancedMesh;
-        if (!instanced.boundingSphere) instanced.computeBoundingSphere();
-        const centre = instanced.boundingSphere!.center;
+        const centre = new THREE.Box3().setFromObject(mesh).getCenter(new THREE.Vector3());
         square = `${Math.floor(centre.x / cell)},${Math.floor(centre.z / cell)}`;
       }
       const flat = flatOf(mesh.material);

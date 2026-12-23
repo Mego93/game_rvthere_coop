@@ -89,6 +89,15 @@ const COVER_FIT: Record<CoverKind, { key: keyof typeof MODEL_MANIFEST; yaw: numb
   minibus: { key: 'airport.minibus', yaw: -Math.PI / 2 },
 };
 
+const outOfTheTerminal = (p: { x: number; y?: number; z: number }) => zoneAt(p.x, (p.y ?? 0) + 1, p.z) === 'outside';
+
+// The clutter, roadside props, wall signs and crowd of the district, dressed by the rules. The terminal and its apron are furnished by hand: the rules leave them alone.
+export function placementsOf(course: BuiltCourse, phone: boolean) {
+  const groups = groupPlacements(course, phone);
+  const dressed = dressMap(course, 'airport', ARRIVAL_SEED, { phone, avoid: [...landmarkAvoids(course), ...groupAvoids()], dense: nearTerminal, reserve: groupItemsFor(phone).length });
+  return [...dressed, ...groups].filter(outOfTheTerminal);
+}
+
 // The airport district the friends arrive at, drawn over the shared course's boxes: the plain walls inside, the painted ground and the building faces, the terminal, the car park and the rental office as models, a real model on every cover box, the fountain, flags and palms by hand, and the rest dressed by the rules of dressMap. Purely visual; the shared course owns every collision.
 export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOptions = {}): ArrivalScene {
   const group = new THREE.Group();
@@ -181,7 +190,6 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
     if (flag) group.add(flag);
   }
   const palms = ['airport.palmTall', 'airport.palmSlim', 'airport.palmPair'] as const;
-  const outOfTheTerminal = (p: { x: number; y?: number; z: number }) => zoneAt(p.x, (p.y ?? 0) + 1, p.z) === 'outside';
   palmAvenue(course).forEach((p, i) => {
     if (!outOfTheTerminal(p)) return;
     const palm = modelAt(palms[i % palms.length]!, p.x, groundYAt(course, p.x, p.z) ?? 0, p.z, {}, i * 2.1);
@@ -200,12 +208,8 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
   // The models that only stand there, drawn as few meshes.
   mergeStatic(group, group.children.filter((child) => (child as THREE.Group).isGroup && !roofParts.includes(child)));
 
-  // The rest: clutter, roadside props, wall signs and the crowd, dressed by the rules.
   const budget = phone ? PROP_BUDGET.phone : PROP_BUDGET.desktop;
-  const groups = groupPlacements(course, phone);
-  const dressed = dressMap(course, 'airport', ARRIVAL_SEED, { phone, avoid: [...landmarkAvoids(course), ...groupAvoids()], dense: nearTerminal, reserve: groupItemsFor(phone).length });
-  // The terminal and its apron are furnished by hand: the district's rules leave them alone.
-  const placements = [...dressed, ...groups].filter(outOfTheTerminal);
+  const placements = placementsOf(course, phone);
   const props = createPropLayer(group, placements, MODEL_MANIFEST, { drawDistance: budget.drawDistance, shadows });
 
   // The glass roof is hundreds of parts in one look: few meshes too, hidden with the roof.
