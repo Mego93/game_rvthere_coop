@@ -132,6 +132,8 @@ describe('the terminal over the shared layout', () => {
     expect([shown('terminal-hall'), shown('terminal-passport'), shown('terminal-apron')]).toEqual([true, false, false]);
     terminal.update({ x: 0, y: 2, z: TERMINAL.z1 - 3 });
     expect([shown('terminal-hall'), shown('terminal-passport')]).toEqual([true, true]);
+    terminal.update({ x: 93, y: 9, z: -30 });
+    expect([shown('terminal-hall'), shown('terminal-duty-free'), shown('terminal-lounge')]).toEqual([true, false, false]);
     terminal.update({ x: 0, y: 2, z: 10 });
     expect(shown('terminal-lounge')).toBe(false);
   });

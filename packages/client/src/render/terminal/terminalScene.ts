@@ -88,10 +88,9 @@ export function createTerminal(options: TerminalOptions): Terminal {
     const zone = zoneAt(camera.x, y, camera.z);
     // A camera above the building (the admin's flight) sees all of it.
     const above = y > TERMINAL.height;
-    // Well out on the forecourt the rooms behind the hall cannot be made out, and nothing of the apron can.
-    const far = zone === 'outside' && camera.z < TERMINAL.z1 - FAR_FRONT;
-    const hidden = (name: GroupName) => far && (name === 'passport' || name === 'baggage' || name === 'duty-free' || name === 'apron');
-    for (const [name, child] of groups) child.visible = name === 'shell' || (name === 'roof' ? y < CEILING : above || (sees(zone, name) && !hidden(name)));
+    // Well away from the building nothing behind the hall can be made out through the glass.
+    const far = zone === 'outside' && (camera.z < TERMINAL.z1 - FAR_FRONT || Math.abs(camera.x) > TERMINAL.x1 + FAR_FRONT);
+    for (const [name, child] of groups) child.visible = name === 'shell' || (name === 'roof' ? y < CEILING : far ? name === 'hall' : above || sees(zone, name));
     beacons.visible = sees(zone, 'baggage');
     amber.color.setHex(Math.floor(performance.now() / 500) % 2 ? 0xffa21f : 0x5a3a10);
     if (lamps.length === 0) return;
