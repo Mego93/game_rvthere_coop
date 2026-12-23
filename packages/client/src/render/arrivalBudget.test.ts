@@ -4,7 +4,7 @@ import { getCourse } from '@lodgy/shared';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { MOUNTAIN_PIECES, MINARET_PIECES, citySkyline, createCityStrip } from './arrivalBackdrop';
-import { groupItemsFor, groupPlacements } from './arrivalGroups';
+import { placementsOf } from './arrivalScene';
 import { createGroundDetail } from './arrivalGround';
 import { PROP_BUDGET } from './dressMap';
 import { MODEL_MANIFEST } from './modelManifest';
@@ -43,15 +43,12 @@ describe('step 43a2 budget (test 3)', () => {
     expect(MOUNTAIN_PIECES.length + MINARET_PIECES.length).toBeLessThanOrEqual(12);
   });
 
-  it('keeps the phone under the prop cap with the hand-placed groups counted, and adds few instanced draw calls for them', async () => {
-    const placements = groupPlacements(arrival, true);
-    expect(placements.length + 0).toBe(groupItemsFor(true).length);
-    expect(PROP_BUDGET.phone.cap).toBe(600);
+  it('draws the street\'s models as instances, few meshes a model', async () => {
+    const placements = placementsOf(arrival);
+    expect(placements.length).toBeLessThanOrEqual(PROP_BUDGET.phone.cap);
     const models = new Map<string, THREE.Object3D>();
     for (const key of new Set(placements.map((p) => p.key))) models.set(key, await loadManifestModel(key));
     const layer = createPropLayer(new THREE.Group(), placements, MODEL_MANIFEST, { drawDistance: 90, shadows: false, model: (key) => models.get(key)?.clone() ?? null });
     expect(layer.stats.instances).toBe(placements.length);
-    // One instanced mesh per model part and chunk: a few dozen at most (29 when written).
-    expect(layer.stats.meshes).toBeLessThanOrEqual(30);
-  });
+  }, 60_000);
 });

@@ -2,6 +2,7 @@ import { ARRIVAL_ROUTES, getCourse, type Box } from '@lodgy/shared';
 import { describe, expect, it } from 'vitest';
 import { DECK_TOP, buildingOf, terminalDoors, terminalFront } from './arrivalLayout';
 import { KERB_HEIGHT, arrivalKerbs, arrivalMarkings, contactShadows, markingCorners, type Marking } from './arrivalMarkings';
+import { placementsOf } from './arrivalScene';
 import { dressMap, groundYAt } from './dressMap';
 
 const arrival = getCourse('arrival');
@@ -88,12 +89,12 @@ describe('arrival ground markings', () => {
       expect(stripes.length).toBeGreaterThanOrEqual(4);
       for (const s of stripes) {
         expect(s.z).toBeLessThan(frontZ);
-        expect(s.z).toBeGreaterThan(frontZ - 8);
+        expect(s.z).toBeGreaterThan(frontZ - 12);
         expect(s.x - s.w / 2).toBeGreaterThanOrEqual(from);
         expect(s.x + s.w / 2).toBeLessThanOrEqual(to);
       }
     }
-    expect(markings.filter((m) => m.kind === 'zebra')).toHaveLength(doors.length * 4);
+    expect(markings.filter((m) => m.kind === 'zebra')).toHaveLength(doors.length * 6);
   });
 
   it('paints at least 16 parking bays on the deck and some at the rental stop, four lines to a bay, all on the deck or the ground they belong to', () => {
@@ -174,14 +175,14 @@ describe('arrival kerbs', () => {
 
   it('line the front of the terminal except at the exits', () => {
     const doors = terminalDoors(arrival);
-    const front = kerbs.filter((k) => Math.abs(k.center.z - -25.2) < 0.3);
+    const front = kerbs.filter((k) => Math.abs(k.center.z - -28.8) < 0.3);
     expect(front.length).toBeGreaterThanOrEqual(2);
     for (const k of front) for (const [from, to] of doors) expect(k.center.x + k.halfExtents.x <= from + 0.01 || k.center.x - k.halfExtents.x >= to - 0.01).toBe(true);
   });
 });
 
 describe('contact shadows', () => {
-  const placements = dressMap(arrival, 'airport', 4301, { phone: true });
+  const placements = placementsOf(arrival);
   const blobs = contactShadows(arrival, placements);
 
   it('go under every cover box, the buildings\' feet and the dressing, on the ground', () => {

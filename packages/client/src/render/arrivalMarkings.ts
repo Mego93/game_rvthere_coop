@@ -1,5 +1,5 @@
 import { mulberry32, terrainHeightAt, type Box, type BuiltCourse } from '@lodgy/shared';
-import { FLAGS, FOUNTAIN, buildingOf, composedAt, coverPieces, palmAvenue, terminalDoors, terminalFront } from './arrivalLayout';
+import { FLAGS, FOUNTAIN, buildingOf, composedAt, coverPieces, palms, terminalDoors, terminalFront } from './arrivalLayout';
 import { groundYAt, walkLines, type PropPlacement } from './dressMap';
 import { PROP_THEMES } from './propLibrary';
 
@@ -135,17 +135,24 @@ const DECK_BAY_ROWS = [-36, -42, -58, -64];
 const DECK_BAY_COLUMNS = [64, 72, 80, 88];
 const DECK_BAYS: readonly (readonly [number, number])[] = [...DECK_BAY_ROWS.flatMap((z) => DECK_BAY_COLUMNS.map((x) => [x, z] as const)), [72, -47], [82, -55]];
 // At the rental stop the bays are 2.5 x 4.6, their noses to the office: two west of the awning and four east of the office's door.
-const STOP_BAY_Z = -115.4;
+const STOP_BAY_Z = -115;
 const STOP_BAYS_X = [79.75, 82.25, 96.5, 99, 101.5, 104];
-const RANK_X = [-43.5, -36.5, -29.5, -22.5];
+const RANK_X = [-43.5, -36.5, -29.5, -22.5, -15.8];
 
 function fixed(course: BuiltCourse): Candidate[] {
   const out: Candidate[] = [];
   const front = terminalFront(course)[0]!.center.z;
-  // A zebra crossing out of each exit: bars 0.5 m wide along the front, a metre apart.
+  // A zebra crossing out of each exit over the drop-off lane: bars 0.5 m wide along the front, a metre apart.
   for (const [from, to] of terminalDoors(course)) {
-    for (let i = 0; i < 4; i++) out.push(candidate('zebra', 'solid', (from + to) / 2, front - 1.6 - i, to - from - 0.6, 0.5));
+    for (let i = 0; i < 6; i++) out.push(candidate('zebra', 'solid', (from + to) / 2, front - 5.6 - i, to - from - 0.6, 0.5));
   }
+  // The drop-off lane: its edges, in pieces between the crossings, and arrows east.
+  for (const [a, b] of [[-54, -35], [-25, -5], [5, 25], [35, 39.5]] as const) out.push(stroke(a, -29.2, b, -29.2, 0.14, PAINT_YELLOW), stroke(a, -35.2, b, -35.2));
+  for (const x of [-48, -18, 15, 37]) out.push(candidate('arrow', 'arrow', x, -32.2, 1.4, 3.2, -Math.PI / 2));
+  // The rank's box, the edges of the service road and the Lodgy's own bay.
+  out.push(stroke(-43.5, -63.9, -15.8, -63.9, 0.18, PAINT_YELLOW), stroke(-43.5, -68.4, -15.8, -68.4, 0.18, PAINT_YELLOW));
+  out.push(stroke(58, 15.3, 96, 15.3), stroke(58, 24.6, 96, 24.6), stroke(98.6, 15, 98.6, -92), stroke(103.6, 15, 103.6, -92));
+  out.push(...bay(1000, 68, -110, 4, 8).map((l) => ({ ...l, colour: PAINT_YELLOW })));
   // The taxi lane: its edge lines, a yellow stop line at its mouth and arrows down its middle.
   out.push(stroke(-4, -76.6, 44, -76.6), stroke(-4, -83.4, 44, -83.4), candidate('line', 'solid', -4.5, -80, 0.4, 6.6, 0, PAINT_YELLOW));
   for (const x of [10, 22, 34]) out.push(candidate('arrow', 'arrow', x, -80, 1.4, 3.2, -Math.PI / 2));
@@ -157,7 +164,7 @@ function fixed(course: BuiltCourse): Candidate[] {
   // The deck: arrows along the aisle and the bays.
   for (const x of [62, 76, 86]) out.push(candidate('arrow', 'arrow', x, -50, 1.4, 3.2, -Math.PI / 2));
   DECK_BAYS.forEach(([x, z], i) => out.push(...bay(i, x, z, 5.6, 2.5)));
-  STOP_BAYS_X.forEach((x, i) => out.push(...bay(DECK_BAYS.length + i, x, STOP_BAY_Z, 2.5, 4.6)));
+  STOP_BAYS_X.forEach((x, i) => out.push(...bay(DECK_BAYS.length + i, x, STOP_BAY_Z, 2.5, 5)));
   return out;
 }
 
@@ -237,8 +244,12 @@ const distanceToWalkLines = (course: BuiltCourse): ((x: number, z: number) => nu
 // Every plaza and lane edge that carries a kerb: from (x0, z0) to (x1, z1), along x or along z.
 const KERB_EDGES: readonly (readonly [number, number, number, number])[] = [
   // The forecourt plaza, between the gravel mounds.
-  [-17.85, -25.8, -17.85, -62],
-  [15.85, -25.8, 15.85, -62],
+  [-17.85, -35.6, -17.85, -62],
+  [15.85, -35.6, 15.85, -62],
+  // The planted medians and lawns, and the far side of the drop-off lane.
+  [-15.5, -38, -15.5, -54], [-12.5, -38, -12.5, -54], [12, -38, 12, -54], [15, -38, 15, -54],
+  [41.5, -5, 41.5, -29], [55, -5, 55, -29],
+  [-55, -35.6, 39.5, -35.6],
   // The taxi lane, just inside its pen.
   [-5.5, -75.9, 45.5, -75.9],
   [-5.5, -84.1, 45.5, -84.1],
@@ -260,7 +271,7 @@ const KERB_GAP = 1.6;
 export function arrivalKerbs(course: BuiltCourse): Box[] {
   const doors = terminalDoors(course);
   const front = terminalFront(course)[0]!.center.z;
-  const frontKerb: readonly (readonly [number, number, number, number])[] = [[-39.5, front - 1.2, 39.5, front - 1.2]];
+  const frontKerb: readonly (readonly [number, number, number, number])[] = [[-39.5, front - 4.8, 39.5, front - 4.8]];
   const away = distanceToWalkLines(course);
   const boxes: Box[] = [];
   for (const [x0, z0, x1, z1] of [...KERB_EDGES, ...frontKerb]) {
@@ -286,7 +297,7 @@ export function arrivalKerbs(course: BuiltCourse): Box[] {
       const z = z0 + (z1 - z0) * t;
       const base = groundYAt(course, x, z);
       let keep = base !== null && Math.abs(base) < FLAT && away(x, z) >= KERB_GAP;
-      if (keep && z0 === front - 1.2 && doors.some(([from, to]) => x > from - 0.3 && x < to + 0.3)) keep = false;
+      if (keep && (z0 === front - 4.8 || z0 === -35.6) && doors.some(([from, to]) => x > from - 0.3 && x < to + 0.3)) keep = false;
       if (keep) {
         const reach = KERB_STEP / 2;
         for (const [px, pz] of alongX ? [[x - reach, z - KERB_WIDTH / 2], [x + reach, z + KERB_WIDTH / 2]] : [[x - KERB_WIDTH / 2, z - reach], [x + KERB_WIDTH / 2, z + reach]]) {
@@ -317,7 +328,7 @@ export function contactShadows(course: BuiltCourse, placements: readonly PropPla
     add('blob', box.center.x, box.center.z, 2 * h.x + 1.1, 2 * h.z + 1.1, 0, 0.5, box.center.y - h.y);
   }
   add('blob', FOUNTAIN.x, FOUNTAIN.z, FOUNTAIN.size * 1.5, FOUNTAIN.size * 1.5, 0, 0.45);
-  for (const p of palmAvenue(course)) add('blob', p.x, p.z, 3.4, 3.4, 0, 0.4);
+  for (const p of palms()) add('blob', p.x, p.z, 3.4, 3.4, 0, 0.4);
   for (const f of FLAGS) add('blob', f.x, f.z, 1, 1, 0, 0.4);
   const sizes = new Map(PROP_THEMES.airport.map((e) => [e.key, e.size]));
   for (const p of placements) {

@@ -93,14 +93,14 @@ export const ARRIVAL_STREET: readonly StreetItem[] = [
   item('zellige-wall', 20, -50.2),
   item('zellige-wall', 15.8, -46, TURNED),
   item('zellige-wall', 24.2, -46, TURNED),
-  item('zellige-wall', 26.5, -33),
+  item('zellige-wall', 26.5, -39),
   item('zellige-wall', -4.6, -45.5, TURNED, TERRACE),
   item('zellige-wall', 4.6, -40.5, TURNED, TERRACE),
   item('zellige-wall', 4.6, -53.5, TURNED),
   item('zellige-wall', 4.6, -63, -0.5),
   ...many('flag', [[-9.5, -36.5], [9.5, -36.5]]),
-  ...many('bench', [[-12, -43], [11.5, -49]], TURNED),
-  ...many('cafe', [[-36, -50], [-28, -33.5]]),
+  ...many('bench', [[-11.2, -43], [10.8, -49]], TURNED),
+  ...many('cafe', [[-36, -50], [-28, -51]]),
   // The taxi rank: nose to tail with the three of the course, two doors left open.
   item('taxi', -19.4, -66, EAST + QUARTER),
   item('taxi-door', -32.4, -64.4, 1),
@@ -143,6 +143,6 @@ export const ARRIVAL_STREET: readonly StreetItem[] = [
   ...many('pallets', [[104.6, -83], [104.6, -95]]),
   ...many('lamp', [[99, -2], [99, -26], [99, -78]]),
   // The car rental: the row of hire cars and the flags at its front.
-  ...[79.75, 82.25, 96.5, 99, 101.5, 104].map((x, i) => item(i % 3 === 2 ? 'hatch' : 'sedan', x, -115.4, QUARTER)),
+  ...[79.75, 82.25, 96.5, 99, 101.5, 104].map((x, i) => item(i % 3 === 2 ? 'hatch' : 'sedan', x, -115, QUARTER)),
   ...many('flag', [[77, -103], [77, -108], [77, -113]]),
 ];

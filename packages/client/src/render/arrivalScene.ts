@@ -1,13 +1,14 @@
 import { ARRIVAL_WALL_BOXES, type Box, type BuiltCourse, type TimeOfDay } from '@lodgy/shared';
 import * as THREE from 'three';
-import { DECK_TOP, BACKDROPS, BACKDROP_SINK, FLAGS, FOUNTAIN, GARAGE_BAND, GARAGE_PARTS, PARAPET_COLOUR, PODIUM_COLOUR, RENTAL_SIGN, buildingOf, coverPieces, garageFit, landmarkAvoids, officeContainers, palmAvenue, terminalRoof, roofBlocks, HALL_WALL_COLOUR, type CoverKind } from './arrivalLayout';
+import { DECK_TOP, BACKDROPS, BACKDROP_SINK, GARAGE_BAND, GARAGE_PARTS, PARAPET_COLOUR, PODIUM_COLOUR, RENTAL_SIGN, buildingOf, coverPieces, garageFit, officeContainers, terminalRoof, roofBlocks, HALL_WALL_COLOUR, type CoverKind } from './arrivalLayout';
 import { createBackdrop } from './arrivalBackdrop';
 import { createFaceMeshes } from './arrivalFacesMesh';
-import { groupAvoids, groupItemsFor, groupPlacements, nearTerminal } from './arrivalGroups';
+import { groupPlacements } from './arrivalGroups';
+import { OCHRE, createStreet, streetBoxes, streetPlacements } from './arrivalStreet';
 import { createGroundDetail } from './arrivalGround';
 import { signsLit } from './arrivalLighting';
 import { atlasPictures, flattenPictures, mergeStatic } from './mergeStatic';
-import { PROP_BUDGET, dressMap, groundYAt } from './dressMap';
+import { PROP_BUDGET } from './dressMap';
 import { mergeBoxes, toGeometry } from './groundMerge';
 import type { SceneOptions } from './groundTextures';
 import { MODEL_MANIFEST } from './modelManifest';
@@ -93,11 +94,20 @@ const COVER_FIT: Record<CoverKind, { key: keyof typeof MODEL_MANIFEST; yaw: numb
 
 const outOfTheTerminal = (p: { x: number; y?: number; z: number }) => zoneAt(p.x, (p.y ?? 0) + 1, p.z) === 'outside';
 
-// The clutter, roadside props, wall signs and crowd of the district, dressed by the rules. The terminal and its apron are furnished by hand: the rules leave them alone.
-export function placementsOf(course: BuiltCourse, phone: boolean) {
-  const groups = groupPlacements(course, phone);
-  const dressed = dressMap(course, 'airport', ARRIVAL_SEED, { phone, avoid: [...landmarkAvoids(course), ...groupAvoids()], dense: nearTerminal, reserve: groupItemsFor(phone).length });
-  return [...dressed, ...groups].filter(outOfTheTerminal);
+// What stands outside, all placed by hand: the street's solid things and the small goods between them.
+export function placementsOf(course: BuiltCourse) {
+  return [...streetPlacements(course), ...groupPlacements(course)].filter(outOfTheTerminal);
+}
+
+// The taxis of Marrakech are ochre: the model's paint is turned once, for every copy.
+function paintOchre(): void {
+  const probe = hasModel('airport.taxiYellow') ? instantiate('airport.taxiYellow') : null;
+  probe?.traverse((object) => {
+    const material = (object as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+    if (!material?.color || material.userData.ochre) return;
+    material.userData.ochre = true;
+    material.color.lerp(new THREE.Color(OCHRE), 0.45);
+  });
 }
 
 // The airport district the friends arrive at, drawn over the shared course's boxes: the plain walls inside, the painted ground and the building faces, the terminal, the car park and the rental office as models, a real model on every cover box, the fountain, flags and palms by hand, and the rest dressed by the rules of dressMap. Purely visual; the shared course owns every collision.
@@ -113,7 +123,8 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
   const covered = new Set<Box>(cover.map((p) => p.box));
   const office = buildingOf('rentalOffice');
   const isOffice = (box: Box) => box.center.x === office.center.x && box.center.z === office.center.z;
-  const plain = course.walls.filter((box) => !covered.has(box) && !isOffice(box) && !inTerminal.has(box));
+  const street = streetBoxes(course);
+  const plain = course.walls.filter((box) => !covered.has(box) && !isOffice(box) && !inTerminal.has(box) && !street.has(box));
   const onDeck = (box: Box) => box.center.y - box.halfExtents.y > 1;
   const hall = wallMesh(plain.filter((box) => box.halfExtents.y > 1), HALL_WALL_COLOUR);
   if (hall) (hall.material as THREE.MeshStandardMaterial).emissive.set(0x2c2c2c);
@@ -184,20 +195,6 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
     }
   }
 
-  // The landmarks by hand: the fountain on the forecourt, flags at the exit and the stop, the palm avenue.
-  const fountain = modelAt('airport.fountain', FOUNTAIN.x, groundYAt(course, FOUNTAIN.x, FOUNTAIN.z) ?? 0, FOUNTAIN.z, {});
-  if (fountain) group.add(fountain);
-  for (const f of FLAGS) {
-    const flag = modelAt('airport.flagPole', f.x, groundYAt(course, f.x, f.z) ?? 0, f.z, {});
-    if (flag) group.add(flag);
-  }
-  const palms = ['airport.palmTall', 'airport.palmSlim', 'airport.palmPair'] as const;
-  palmAvenue(course).forEach((p, i) => {
-    if (!outOfTheTerminal(p)) return;
-    const palm = modelAt(palms[i % palms.length]!, p.x, groundYAt(course, p.x, p.z) ?? 0, p.z, {}, i * 2.1);
-    if (palm) group.add(palm);
-  });
-
   // Two big buildings beyond the boundary walls.
   for (const b of BACKDROPS) {
     const backdrop = modelAt(b.key, b.x, -BACKDROP_SINK, b.z, b.size);
@@ -208,7 +205,9 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
   }
 
   const budget = phone ? PROP_BUDGET.phone : PROP_BUDGET.desktop;
-  const placements = placementsOf(course, phone);
+  paintOchre();
+  const placements = placementsOf(course);
+  group.add(createStreet(course, { shadows }));
   const props = createPropLayer(group, placements, MODEL_MANIFEST, { drawDistance: budget.drawDistance, shadows });
 
   // The district's models put their pictures on one sheet, so that different models are drawn together.
