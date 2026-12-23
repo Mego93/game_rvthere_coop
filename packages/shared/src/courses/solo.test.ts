@@ -109,7 +109,7 @@ const rightOf = (id: string) => {
 // The solo player drives to a row, gets out, pushes the middle barrier of each row out of the way, and gets back in.
 function openRows(world: World, rows: string[][]): void {
   const first = rows[0]![1]!;
-  const driven = driveWorld(world, PLAYER, alongOfProp(first) - STOP_BEFORE, { timeoutTicks: 120 * TICK_RATE });
+  const driven = driveWorld(world, PLAYER, alongOfProp(first) - STOP_BEFORE, { timeoutTicks: 120 * TICK_RATE, cruise: 25 });
   expect(driven.reached, `drive to the row, at ${driven.along.toFixed(0)} m`).toBe(true);
   // At 33 m/s the Lodgy would coast into the row, so the driver brakes to a stop first.
   for (let i = 0; i < 20 * TICK_RATE && Math.hypot(world.snapshot().vehicle.linvel.x, world.snapshot().vehicle.linvel.z) > 0.2; i++) {

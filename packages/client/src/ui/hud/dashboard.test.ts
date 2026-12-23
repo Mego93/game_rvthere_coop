@@ -37,6 +37,11 @@ describe('gearbox', () => {
     }
   });
 
+  it('has a sixth gear for the faster vehicles, under the redline at 150 km/h', () => {
+    expect(gearbox(41.5, 1).gear).toBe(6);
+    expect(gearbox(41.5, 1).rpm).toBeLessThan(REDLINE_RPM);
+  });
+
   it('shows reverse as gear -1', () => {
     expect(gearbox(-4, 1).gear).toBe(-1);
   });

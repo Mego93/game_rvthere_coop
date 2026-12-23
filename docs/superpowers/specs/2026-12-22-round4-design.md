@@ -8,6 +8,7 @@ Owner: "the vehicle should be faster, less wobbly (can be disabled in options)".
 
 - Two causes of the wobble: soft suspension in the shared physics, and a visual body bob and camera shake on the client.
 - Physics, for everyone: stiffer, better damped suspension and less body roll. Jumps and bumps must still be felt, and nothing may become easier to roll over.
+- The RV keeps its old speed and springs on steep ground and around deep pits and broken bridges, so that they still need the winch.
 - Speed targets (starting values, feel is the owner's call): Lodgy about 150 km/h (was about 119), 0-100 km/h in about 6 s; RV about 80 km/h (was 54); buggy about 140 km/h (was 117).
 - Visual sway: halved by default. A new option "Vehicle sway" in the menu, on or off, remembered per device; off means no body bob and no camera shake from the vehicle.
 - Medal and gold times are rescaled by the change in the scripted lap times, so that they stay as hard as they were.

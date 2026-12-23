@@ -70,8 +70,10 @@ describe.each(['lodgy', 'rv'] as const)('%s', (id) => {
   });
 
   test('approaches but never exceeds its top speed', () => {
-    const rig = settled(id);
-    rig.run(20, { throttle: 1 });
+    const long = withBoxes(testGround, { ground: [{ center: vec3(0, 0.02, -900), halfExtents: vec3(8, 0.02, 1000), rot: IDENTITY, surface: 'road' }] });
+    const rig = createRig(RAPIER, id, { pos: vec3(0, 0.04, 0), rot: IDENTITY }, long);
+    rig.run(1);
+    rig.run(40, { throttle: 1 });
     expect(rig.vehicle.forwardSpeed()).toBeLessThanOrEqual(config.maxSpeed);
     expect(rig.vehicle.forwardSpeed()).toBeGreaterThan(config.maxSpeed * 0.8);
   });
@@ -364,18 +366,18 @@ describe('T6: vehicle.damage(amount, floor)', () => {
 });
 
 describe('lodgy acceleration', () => {
-  test('flat asphalt full throttle reaches 100 km/h in 10 s +- 1 s', () => {
+  test('flat asphalt full throttle reaches 100 km/h in 6 s +- 0.5 s', () => {
     const rig = settled('lodgy');
     let reached = -1;
     for (let t = 0; t < 20 && reached < 0; t += 1 / TICK_RATE) {
       rig.run(1 / TICK_RATE, { throttle: 1 });
       if (rig.vehicle.forwardSpeed() >= 27.78) reached = t + 1 / TICK_RATE;
     }
-    expect(reached).toBeGreaterThanOrEqual(9);
-    expect(reached).toBeLessThanOrEqual(11);
+    expect(reached).toBeGreaterThanOrEqual(5.5);
+    expect(reached).toBeLessThanOrEqual(6.5);
   });
 
-  test('top speed is 33 m/s', () => {
-    expect(VEHICLES.lodgy.maxSpeed).toBe(33);
+  test('top speed config is 42 m/s', () => {
+    expect(VEHICLES.lodgy.maxSpeed).toBe(42);
   });
 });

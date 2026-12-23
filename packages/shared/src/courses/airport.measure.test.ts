@@ -23,13 +23,11 @@ const LAST = course.checkpoints.length - 1;
 
 type Leg = [from: number, to: number | 'finish'];
 
-// Fuel burned over one leg started with a full tank; the trace is sampled twice a second, so the tail is added from the burn rate (throttle is always full).
+// Fuel burned over one leg started with a full tank, counted as at full throttle all the way, although the driver lifts off above the Lodgy's old top speed.
 function burn(vehicleId: string, [from, to]: Leg): number {
-  const result = driveRun(RAPIER, vehicleId, course, from, to);
-  const last = result.trace[result.trace.length - 1]!;
-  const end = last.fuel - getVehicleConfig(vehicleId as VehicleId).fuelBurn * (result.seconds - last.t);
+  const result = driveRun(RAPIER, vehicleId, course, from, to, { cruise: 33 });
   expect(result.reached, `${vehicleId} leg ${from}->${to} reached`).toBe(true);
-  return 1 - end;
+  return getVehicleConfig(vehicleId as VehicleId).fuelBurn * result.seconds;
 }
 
 // Legs are driven separately and their burns summed; skipped segments (bank for the RV, roadworks for both) are teleported over and burn nothing.

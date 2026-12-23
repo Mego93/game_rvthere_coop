@@ -52,7 +52,7 @@ test('T2: the Lodgy keeps its look, with names', () => {
   expect(parts[1].position.x).toBe(0);
   expect(parts[1].position.y).toBeCloseTo(0.275);
   expect(parts[1].position.z).toBeCloseTo(-2.28);
-  const wheelPositions = [[-0.78, -0.7, -1.4], [-0.78, -0.7, 1.4], [0.78, -0.7, -1.4], [0.78, -0.7, 1.4]];
+  const wheelPositions = [[-0.78, -0.667, -1.4], [-0.78, -0.667, 1.4], [0.78, -0.667, -1.4], [0.78, -0.667, 1.4]];
   parts.slice(2).forEach((w, i) => {
     expect(sizeOf(w).map((n) => +n.toFixed(4))).toEqual([0.25, 0.66, 0.66]);
     w.position.toArray().forEach((v, k) => expect(v).toBeCloseTo(wheelPositions[i]![k]!));

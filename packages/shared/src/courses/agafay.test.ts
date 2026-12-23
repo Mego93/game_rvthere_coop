@@ -52,11 +52,11 @@ describe('agafay', () => {
       expect(run.minY).toBeGreaterThan(course.killPlaneY);
     });
 
-    test('has a target time of the measured time x 1.3, rounded to 5 s, within 150 to 210 s', () => {
+    test('has a target time of the measured time x 1.3, rounded to 5 s, within 130 to 185 s', () => {
       expect(AGAFAY_TARGET_TIME).toBe(Math.round((run.seconds * 1.3) / 5) * 5);
       expect(course.targetTime).toBe(AGAFAY_TARGET_TIME);
-      expect(AGAFAY_TARGET_TIME).toBeGreaterThanOrEqual(150);
-      expect(AGAFAY_TARGET_TIME).toBeLessThanOrEqual(210);
+      expect(AGAFAY_TARGET_TIME).toBeGreaterThanOrEqual(130);
+      expect(AGAFAY_TARGET_TIME).toBeLessThanOrEqual(185);
     });
 
     test('has at least three crests where the buggy leaves the ground for over 0.2 s', () => {
@@ -76,7 +76,7 @@ describe('agafay', () => {
     for (let i = 0; i < 30; i++) world.step(new Map());
     expect(boardVehicle(world, 'p1')).toBe(true);
     const length = course.route.slice(1).reduce((sum, [x, z], i) => sum + Math.hypot(x - course.route[i]![0], z - course.route[i]![1]), 0);
-    driveWorld(world, 'p1', length, { timeoutTicks: 200 * TICK_RATE });
+    driveWorld(world, 'p1', length, { timeoutTicks: 200 * TICK_RATE, cruise: 33 });
     expect(world.status().state).toBe('won');
     expect(world.status().restarts).toBe(0);
     expect(world.status().respawns).toBe(0);

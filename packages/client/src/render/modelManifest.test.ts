@@ -141,8 +141,8 @@ describe('model triangle budgets', () => {
     return total;
   };
 
-  // The models drawn once or a few times in the story's own worlds: the arrival terminal (9948), the buggy (8782), the tent (18190) and the camel (9262).
-  const STORY_LIMITS: Record<string, number> = { 'arrival.terminal': 10_500, 'vehicle.buggy': 9_000, 'decor.tent': 18_500, 'decor.camel': 9_500 };
+  // The models drawn once or a few times: the first-person arms (7240, one pair on screen) and, in the story's own worlds, the arrival terminal (9948), the buggy (24986 drawn; 8308 on phones), the tent (18190) and the camel (9262).
+  const STORY_LIMITS: Record<string, number> = { 'view.arms': 7_500, 'arrival.terminal': 10_500, 'vehicle.buggy': 25_000, 'vehicle.buggy.phone': 9_000, 'decor.tent': 18_500, 'decor.camel': 9_500 };
 
   it('A5: palms stay at most 1000 triangles, everything else at most 2500, the Sketchfab models at most 6500 (the mosque has 6110; a few story models have their own limit), the real vehicles at most 20000', () => {
     for (const key of MODEL_KEYS) {
@@ -205,7 +205,7 @@ describe('credits', () => {
 
 describe('step 41c models', () => {
   it('the buggy, the tent, the camel, the table and the cushion are manifest keys in the sketchfab pack', () => {
-    const files = { 'vehicle.buggy': 'dune-buggy', 'decor.tent': 'desert-tent', 'decor.camel': 'camel', 'camp.table': 'low-table', 'camp.cushion': 'floor-cushion' } as const;
+    const files = { 'vehicle.buggy': 'buggy', 'vehicle.buggy.phone': 'buggy-phone', 'decor.tent': 'desert-tent', 'decor.camel': 'camel', 'camp.table': 'low-table', 'camp.cushion': 'floor-cushion' } as const;
     for (const [key, name] of Object.entries(files)) {
       const entry = MODEL_MANIFEST[key as keyof typeof files];
       expect(entry.file, key).toBe(`sketchfab/${name}.glb`);

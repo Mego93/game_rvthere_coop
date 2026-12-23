@@ -20,7 +20,7 @@ export function createRig(rapier: Rapier, vehicleId: VehicleId, spawn: Pose, cou
   const world = new rapier.World({ x: 0, y: -GRAVITY, z: 0 });
   world.timestep = TICK_DT;
   const statics = buildStatics(rapier, world, course);
-  const vehicle = createVehicle(rapier, world, getVehicleConfig(vehicleId), spawn, statics.surfaceOf);
+  const vehicle = createVehicle(rapier, world, getVehicleConfig(vehicleId), spawn, statics.surfaceOf, { lowGear: course.lowGear });
   return {
     world,
     vehicle,
