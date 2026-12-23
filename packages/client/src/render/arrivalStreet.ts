@@ -179,9 +179,10 @@ function bedParts(course: BuiltCourse): Part[] {
 }
 
 // The canopy along the front: its roof of glass, the fascia and the beams; over heads, nothing to walk into.
-export const CANOPY = { x0: -39.5, x1: 39.5, z0: -24.1, z1: -28.6, y: 4 };
+// It stops at each exit, so that the signs over the doors stay readable from the forecourt.
+export const CANOPY = { z0: -24.1, z1: -28.6, y: 4, spans: [[-39.5, -35], [-25, -5], [5, 25], [35, 39.5]] as const };
 // The blade signs over the road signs' posts, and the welcome sign on the canopy's fascia.
-export const WELCOME = { text: 'Marhaba · Bienvenue à Marrakech', x: 0, y: 4.55, z: CANOPY.z1 - 0.12, w: 11, h: 1.05 };
+export const WELCOME = { text: 'Marhaba · Bienvenue à Marrakech', x: 15, y: 4.55, z: CANOPY.z1 - 0.12, w: 11, h: 1.05 };
 export const ROAD_SIGNS: Readonly<Record<string, string>> = {
   '-30': '↑ Taxis · Bus',
   '7.5': '← Taxis   Car rental →',
@@ -209,13 +210,17 @@ export function createStreet(course: BuiltCourse, options: { shadows: boolean })
     matrix.compose(new THREE.Vector3(s.x, floorOf(course, i), s.z), turn.setFromAxisAngle(up, s.yaw), one);
     halves[s.x < 40 ? 0 : 1]!.push(...coloured(build(s, i), matrix));
   });
-  const canopyWidth = CANOPY.x1 - CANOPY.x0;
-  const beams: Part[] = [
-    block(METAL, canopyWidth, 0.36, 0.18, 0, CANOPY.y - 0.06, CANOPY.z1),
-    block(0xd9a441, canopyWidth, 0.05, 0.2, 0, CANOPY.y - 0.1, CANOPY.z1),
-    block(METAL, canopyWidth, 0.12, 0.12, 0, CANOPY.y + 0.18, CANOPY.z0),
-  ];
-  for (let x = CANOPY.x0; x <= CANOPY.x1 + 0.01; x += canopyWidth / 16) beams.push(block(METAL, 0.08, 0.1, CANOPY.z0 - CANOPY.z1, x, CANOPY.y + 0.2, (CANOPY.z0 + CANOPY.z1) / 2));
+  const beams: Part[] = CANOPY.spans.flatMap(([x0, x1]) => {
+    const w = x1 - x0;
+    const cx = (x0 + x1) / 2;
+    const count = Math.ceil(w / 5);
+    return [
+      block(METAL, w, 0.36, 0.18, cx, CANOPY.y - 0.06, CANOPY.z1),
+      block(0xd9a441, w, 0.05, 0.2, cx, CANOPY.y - 0.1, CANOPY.z1),
+      block(METAL, w, 0.12, 0.12, cx, CANOPY.y + 0.18, CANOPY.z0),
+      ...Array.from({ length: count + 1 }, (_, i) => block(METAL, 0.08, 0.1, CANOPY.z0 - CANOPY.z1, x0 + (i * w) / count, CANOPY.y + 0.2, (CANOPY.z0 + CANOPY.z1) / 2)),
+    ];
+  });
   halves[0]!.push(...coloured(beams, matrix.identity()));
   halves[0]!.push(...coloured(bedParts(course), matrix));
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.05 });
@@ -228,16 +233,19 @@ export function createStreet(course: BuiltCourse, options: { shadows: boolean })
     mesh.receiveShadow = options.shadows;
     group.add(mesh);
   }
+  const panes = CANOPY.spans.map(([x0, x1]) => new THREE.PlaneGeometry(x1 - x0, CANOPY.z0 - CANOPY.z1).rotateX(-QUARTER).translate((x0 + x1) / 2, CANOPY.y + 0.27, (CANOPY.z0 + CANOPY.z1) / 2));
   const glass = new THREE.Mesh(
-    new THREE.PlaneGeometry(canopyWidth, CANOPY.z0 - CANOPY.z1).rotateX(-QUARTER).translate(0, CANOPY.y + 0.27, (CANOPY.z0 + CANOPY.z1) / 2),
+    mergeGeometries(panes),
     new THREE.MeshStandardMaterial({ color: 0xbfe3ea, transparent: true, opacity: 0.28, roughness: 0.2, metalness: 0, depthWrite: false, side: THREE.DoubleSide }),
   );
+  for (const pane of panes) pane.dispose();
   glass.name = 'street-glass';
   group.add(glass);
   const welcome = signMesh(WELCOME.text, WELCOME.w, WELCOME.h);
   if (welcome) {
     welcome.position.set(WELCOME.x, WELCOME.y, WELCOME.z);
-    // Read by a friend coming out, who looks south.
+    // Turned north, to be read from the forecourt.
+    welcome.rotation.y = Math.PI;
     group.add(welcome);
   }
   ARRIVAL_STREET.forEach((s, i) => {
