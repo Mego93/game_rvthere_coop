@@ -180,10 +180,8 @@ describe('the terminal over the shared layout', () => {
 
   it('keeps the district rules out of the building, the bridge, the plane and the apron', () => {
     const course = getCourse('arrival');
-    for (const phone of [false, true]) {
-      const inside = placementsOf(course, phone).filter((p) => zoneAt(p.x, p.y + 1, p.z) !== 'outside');
-      expect(inside).toEqual([]);
-    }
+    const inside = placementsOf(course).filter((p) => zoneAt(p.x, p.y + 1, p.z) !== 'outside');
+    expect(inside).toEqual([]);
   });
 
   it('keeps the third-person camera under the roof and within the walls', () => {

@@ -11,6 +11,10 @@ export interface PropPlacement {
   z: number;
   yaw: number;
   scale: number;
+  // The body colour of a car.
+  paint?: number;
+  // A further stretch of the model's own axes.
+  stretch?: readonly [number, number, number];
 }
 
 export interface Avoid {

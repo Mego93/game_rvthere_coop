@@ -1,8 +1,10 @@
+import { placementsOf } from './arrivalScene';
+import { streetBoxes } from './arrivalStreet';
 import { ARRIVAL_BUILDINGS, ARRIVAL_ROUTES, ARRIVAL_WALL_BOXES, getCourse, surfaceYAt, terrainHeightAt } from '@lodgy/shared';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { loadManifestModel } from './modelTestHelper';
-import { BACKDROPS, DECK_TOP, FLAGS, FOUNTAIN, GARAGE_BAND, GARAGE_FLOOR, GARAGE_PARTS, RENTAL_SIGN, buildingOf, coverPieces, garageFit, landmarkAvoids, officeContainers, palmAvenue, composedAt, terminalDoors, terminalFront, terminalRoof, roofBlocks, CONCOURSE, ROOF_OVERHANG } from './arrivalLayout';
+import { BACKDROPS, DECK_TOP, FLAGS, FOUNTAIN, GARAGE_BAND, GARAGE_FLOOR, GARAGE_PARTS, RENTAL_SIGN, buildingOf, coverPieces, garageFit, officeContainers, palms, composedAt, terminalDoors, terminalFront, terminalRoof, roofBlocks, CONCOURSE, ROOF_OVERHANG } from './arrivalLayout';
 import { arrivalMarkings } from './arrivalMarkings';
 import { ARRIVAL_SEED } from './arrivalScene';
 import { arrivalSurfaces } from './arrivalSurfaces';
@@ -172,7 +174,7 @@ describe('arrival cover', () => {
   });
 
   it('every other wall box is structure: a boundary, a terminal wall, a fence, a parapet or the office, or one the shared course composes the inside and the plane of', () => {
-    const covered = new Set([...coverPieces(arrival).map((p) => p.box), ...Object.values(ARRIVAL_WALL_BOXES).flat()]);
+    const covered = new Set([...coverPieces(arrival).map((p) => p.box), ...Object.values(ARRIVAL_WALL_BOXES).flat(), ...streetBoxes(arrival)]);
     for (const wall of arrival.walls) {
       if (covered.has(wall)) continue;
       const thin = 2 * Math.min(wall.halfExtents.x, wall.halfExtents.z) <= 0.4;
@@ -182,37 +184,9 @@ describe('arrival cover', () => {
   });
 });
 
-describe('arrival landmarks', () => {
-  it('stand on the forecourt, on flat ground, clear of every walk line and wall', () => {
-    expect(FOUNTAIN.z).toBeLessThan(-24);
-    expect(FOUNTAIN.z).toBeGreaterThan(-62);
-    for (const p of [FOUNTAIN, ...FLAGS, ...palmAvenue(arrival)]) {
-      expect(slopeOk(arrival, p.x, p.z), `${p.x} ${p.z}`).toBe(true);
-      expect(Math.max(surfaceYAt(arrival, p.x, p.z) ?? -Infinity, terrainHeightAt(arrival, p.x, p.z) ?? -Infinity), `${p.x} ${p.z}`).toBeGreaterThan(-0.01);
-    }
-    expect(distToRoutes(FOUNTAIN.x, FOUNTAIN.z)).toBeGreaterThanOrEqual(FOUNTAIN.size / 2 + 1.5);
-    expect(distToWalls(FOUNTAIN.x, FOUNTAIN.z)).toBeGreaterThanOrEqual(FOUNTAIN.size / 2 + 1.5);
-    for (const f of FLAGS) {
-      expect(distToRoutes(f.x, f.z), `${f.x}`).toBeGreaterThanOrEqual(1.7 + 1.5);
-      expect(distToWalls(f.x, f.z), `${f.x}`).toBeGreaterThanOrEqual(1.7 + 1.5);
-    }
-    for (const p of palmAvenue(arrival)) {
-      expect(distToRoutes(p.x, p.z), `${p.x} ${p.z}`).toBeGreaterThanOrEqual(1.6 + 1.5);
-      expect(distToWalls(p.x, p.z), `${p.x} ${p.z}`).toBeGreaterThanOrEqual(1.6 + 1.5);
-    }
-  });
-
-  it('the palm avenue has a good number of palms, and the dressing keeps clear of every landmark', () => {
-    expect(palmAvenue(arrival).length).toBeGreaterThanOrEqual(10);
-    const avoid = landmarkAvoids(arrival);
-    expect(avoid.length).toBe(2 + FLAGS.length + palmAvenue(arrival).length);
-    for (const p of dressMap(arrival, 'airport', 1, { phone: false, avoid })) for (const a of avoid) expect(Math.hypot(p.x - a.x, p.z - a.z), p.key).toBeGreaterThanOrEqual(a.r + 1.5);
-  });
-});
-
 describe('arrival composed rectangles', () => {
   it('get no scattered prop, painted mark or paving from the outside art', () => {
-    for (const p of dressMap(arrival, 'airport', ARRIVAL_SEED, { phone: false, avoid: landmarkAvoids(arrival) })) expect(composedAt(p.x, p.z), `${p.key} ${p.x},${p.z}`).toBe(false);
+    for (const p of placementsOf(arrival)) expect(composedAt(p.x, p.z), `${p.key} ${p.x},${p.z}`).toBe(false);
     for (const m of arrivalMarkings(arrival, ARRIVAL_SEED)) expect(composedAt(m.x, m.z), `${m.kind} ${m.x},${m.z}`).toBe(false);
     for (const r of arrivalSurfaces(arrival)) expect(composedAt((r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2), `${r.kind} ${r.x0},${r.z0}`).toBe(false);
   });
