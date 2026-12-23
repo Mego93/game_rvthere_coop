@@ -144,7 +144,7 @@ describe('model triangle budgets', () => {
   };
 
   // The models drawn once or a few times: the first-person arms (7240, one pair on screen) and, in the story's own worlds, the arrival terminal (9948), the buggy (24986 drawn; 8308 on phones), the tent (18190) and the camel (9262).
-  const STORY_LIMITS: Record<string, number> = { 'view.arms': 7_500, 'arrival.terminal': 10_500, 'vehicle.buggy': 25_000, 'vehicle.buggy.phone': 9_000, 'decor.tent': 18_500, 'decor.camel': 9_500 };
+  const STORY_LIMITS: Record<string, number> = { 'view.arms': 7_500, 'arrival.terminal': 10_500, 'vehicle.buggy': 25_000, 'vehicle.buggy.phone': 9_000, 'decor.golf.bar': 2_600, 'decor.tent': 18_500, 'decor.camel': 9_500 };
 
   // Step 43c's table, per group of the race set; the young palm is 12 over its 1500.
   const RACE_LIMITS: [RegExp, number][] = [[/^(stop\.|decor\.stop\.)/, 3000], [/^decor\.(building|house|street)\./, 2000], [/^(anchor\.palm|decor\.palm\.young)$/, 1520], [/^decor\.(palm|tree|cliff)\./, 1500], [/^decor\.works\./, 800], [/^(decor\.(rock|stone)\.|anchor\.milestone)/, 600], [/^anchor\./, 1500], [/./, 500]];

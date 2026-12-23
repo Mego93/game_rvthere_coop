@@ -10,6 +10,7 @@ export const isCourseModel = (key: ModelKey): boolean => key.startsWith('decor.'
 const SCENE_KEYS: Record<string, ModelKey[]> = {
   camp: ['decor.tent', 'decor.camel', ...OUTSIDE.map((item) => item.key as ModelKey)],
   villa: ['decor.broadleaf', ...PALMS.map((palm) => palm.key)],
+  primegolf: ['decor.golf.sofa', 'decor.golf.bar', 'decor.golf.stool', 'decor.golf.highTable', 'decor.golf.lamp', 'decor.house.ochreA', 'decor.house.ochreC', 'decor.house.mountainB', 'decor.tree.olive', 'decor.tree.poplarA'],
 };
 
 export function courseModelKeys(courseId: string, placements: readonly DecorPlacement[]): ModelKey[] {

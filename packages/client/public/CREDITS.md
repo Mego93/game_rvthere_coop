@@ -245,3 +245,10 @@ Poly Haven `leafy_grass` (Leafy Grass). https://polyhaven.com/a/leafy_grass. CC0
 ## sounds
 
 See `sounds/LICENSE.md` for the source page, author and licence of every sound file.
+
+## models/golf
+
+- "Pub counter" by chris_models (https://sketchfab.com/chris_models). Source: https://sketchfab.com/3d-models/e3fe5390541649a0bb4dee299e3b07e7 . Licence: CC BY 4.0. Used as `bar-counter.glb` (desktop and phone versions). Modified: the counter only, its stools dropped; simplified; textures resized.
+- "Bar stool" by zhmyhers (https://sketchfab.com/zhmyhers). Source: https://sketchfab.com/3d-models/e319d61521a64d1c91d77552ce5f5047 . Licence: CC BY 4.0. Used as `bar-stool.glb` (desktop and phone versions). Modified: simplified; textures resized.
+- "Bar Stool High Table" by MelaSoliToll (https://sketchfab.com/MelaSoliToll). Source: https://sketchfab.com/3d-models/0baa106db71c488795d86f70b2febf5f . Licence: CC BY 4.0. Used as `high-table.glb` (desktop and phone versions). Modified: simplified; textures resized.
+- "floor lamp" by li82545683 (https://sketchfab.com/li82545683). Source: https://sketchfab.com/3d-models/3e2a60cb3d2c42e5bdfab33d396f85e2 . Licence: CC BY 4.0. Used as `floor-lamp-modern.glb` (desktop and phone versions). Modified: simplified; textures resized.
