@@ -14,6 +14,8 @@ export interface SceneOptions {
   tint?: number;
   // The colour of the sides of the ground boxes, drawn apart from the tops; left out, the sides take their surface like the tops. The road's asphalt is nearly black where no sun falls on it.
   kerb?: number;
+  // Draws the asphalt stretches as loose gravel; the surface the car drives on is the course's.
+  looseRoad?: boolean;
   // The land around the course as one mesh, for a course played close enough to its middle that the parts of it are all in view.
   wholeTerrain?: boolean;
 }

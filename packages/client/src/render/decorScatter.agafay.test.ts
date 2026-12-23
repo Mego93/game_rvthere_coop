@@ -36,3 +36,11 @@ describe('Agafay camps (step 41c)', () => {
     expect(other.some((p) => p.model === 'decor.tent' || p.model === 'decor.camel')).toBe(false);
   });
 });
+
+describe('Agafay is bare (step 46, the owner\'s photo)', () => {
+  it('has no palms, trees or cliff blocks, few plants and many stones', () => {
+    const count = (pattern: RegExp) => placements.filter((p) => pattern.test(p.model)).length;
+    expect(count(/^decor\.(palm|tree|cliff|cactus)/)).toBe(0);
+    expect(count(/^decor\.(bush|grass)/)).toBeLessThan(count(/^decor\.(stone|rock)/));
+  });
+});

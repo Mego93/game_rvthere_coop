@@ -141,3 +141,19 @@ test.each(['segment-demo', 'airport', 'desert', 'mountain'])('%s: the finish is 
   }
   expect(reach).toBeCloseTo(Math.max(finished.finish.halfExtents.x, finished.finish.halfExtents.z), 1);
 });
+
+test('step 46: a course with loose road draws its asphalt stretches as gravel, and leaves the course as it is', () => {
+  const desert = getCourse('agafay');
+  const surfaces = desert.ground.map((box) => box.surface);
+  const colours = (looseRoad: boolean) => {
+    const found = new Set<number>();
+    createScene(desert, { flat: true, looseRoad }).traverse((object) => {
+      const material = (object as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (material?.color) found.add(material.color.getHex());
+    });
+    return found;
+  };
+  expect(colours(false).has(0x8a7f72)).toBe(true);
+  expect(colours(true).has(0x8a7f72)).toBe(false);
+  expect(desert.ground.map((box) => box.surface)).toEqual(surfaces);
+});
