@@ -1,6 +1,9 @@
-import { ROAD_WIDTH, getCourse } from '@lodgy/shared';
+import { ROAD_WIDTH, getCourse, getCourseDef } from '@lodgy/shared';
 import { describe, expect, it } from 'vitest';
-import { ARCH, archPoses, tangentYaw } from './agafayLayout';
+import { ARCH, archPoses, landmarkPoses, RUIN_RADIUS, tangentYaw } from './agafayLayout';
+import { scatterDecor, seedFromId } from './decorScatter';
+import { SOLID_FROM } from './dressing';
+import { routeDistance } from './terrain';
 
 const course = getCourse('agafay');
 
@@ -38,5 +41,27 @@ describe('the start and finish arches', () => {
   it('stands both on the ground', () => {
     for (const pose of [start, finish]) expect(Number.isFinite(pose.y)).toBe(true);
     expect(start.y).toBeCloseTo(0, 0);
+  });
+});
+
+describe('the landmarks beside the track', () => {
+  const { ruins, poles, palm } = landmarkPoses(course);
+  const off = (p: { x: number; z: number }) => routeDistance(course, p.x, p.z).distance;
+
+  it('are one or two ruins, a line of poles and a lone palm', () => {
+    expect(ruins.length).toBeGreaterThanOrEqual(1);
+    expect(ruins.length).toBeLessThanOrEqual(2);
+    expect(poles.length).toBeGreaterThanOrEqual(5);
+    expect(Number.isFinite(palm.y)).toBe(true);
+  });
+
+  it('all stand off the drivable strip, ruins with their whole footprint', () => {
+    for (const ruin of ruins) expect(off(ruin)).toBeGreaterThan(SOLID_FROM + RUIN_RADIUS);
+    for (const pole of [...poles, palm]) expect(off(pole)).toBeGreaterThan(SOLID_FROM);
+  });
+
+  it('keep the scattered scenery out of the ruins', () => {
+    const placed = scatterDecor(course, getCourseDef('agafay'), seedFromId('agafay'));
+    for (const ruin of ruins) expect(placed.filter((p) => Math.hypot(p.x - ruin.x, p.z - ruin.z) < RUIN_RADIUS)).toEqual([]);
   });
 });
