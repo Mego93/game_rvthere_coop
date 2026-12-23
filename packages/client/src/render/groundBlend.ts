@@ -17,11 +17,11 @@ export interface GroundPalette {
 }
 
 export const GROUND_PALETTES: Record<Theme, GroundPalette> = {
-  desert: { far: 0xd9ad72, earth: 0xb98552, shoulder: 0xa8957d, patch: 0xc99763, ripples: 1 },
-  valley: { far: 0x8d8a4a, earth: 0x8c6a42, shoulder: 0x9d9279, patch: 0xb7a05c, ripples: 0 },
-  mountain: { far: 0x9a7a5e, earth: 0x7d5b45, shoulder: 0x9c8872, patch: 0x6f6a58, ripples: 0 },
-  city: { far: 0xc59a72, earth: 0xa98668, shoulder: 0xb3a594, patch: 0x9d7d60, ripples: 0, paving: 1 },
-  airport: { far: 0xcfae7e, earth: 0xa78b69, shoulder: 0xaea493, patch: 0x9a9155, ripples: 0.4 },
+  desert: { far: 0xd9ad72, earth: 0xb98552, shoulder: 0xb08c66, patch: 0xc99763, ripples: 1 },
+  valley: { far: 0x8d8a4a, earth: 0x8c6a42, shoulder: 0x8d7c59, patch: 0xb7a05c, ripples: 0 },
+  mountain: { far: 0x9a7a5e, earth: 0x7d5b45, shoulder: 0x8a6e58, patch: 0x6f6a58, ripples: 0 },
+  city: { far: 0xc59a72, earth: 0xa98668, shoulder: 0xab9379, patch: 0x9d7d60, ripples: 0, paving: 1 },
+  airport: { far: 0xcfae7e, earth: 0xa78b69, shoulder: 0xaf9672, patch: 0x9a9155, ripples: 0.4 },
 };
 
 export interface RoadField {
@@ -124,7 +124,7 @@ const FRAGMENT = `
   // Patch edges are broken up by the finer noise so they do not read as soft blobs.
   colour = mix( colour, uPatch, smoothstep( 0.6, 0.64, mid * 0.5 + broad * 0.3 + fine * 0.14 + groundNoise( p / 1.6 ) * 0.06 ) * 0.7 );
   colour = mix( colour, uEarth, ( 1.0 - smoothstep( 13.0, 24.0, road + ( mid - 0.5 ) * 22.0 ) ) * 0.85 );
-  float shoulder = 1.0 - smoothstep( 6.0, 9.5, road + ( fine - 0.5 ) * 5.0 );
+  float shoulder = 1.0 - smoothstep( 5.0, 6.6, road + ( fine - 0.5 ) * 4.0 + ( grit - 0.5 ) * 2.5 );
   colour = mix( colour, uShoulder, shoulder );
   #ifdef GROUND_TEXTURES
     // Two turned samples at unrelated scales, mixed by noise, hide the tile.

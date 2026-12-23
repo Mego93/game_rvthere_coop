@@ -1,6 +1,7 @@
 import { ROAD_WIDTH, routeFrame, segmentRanges, type BuiltCourse, type CourseDef } from '@lodgy/shared';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { GROUND_PALETTES } from './groundBlend';
 import { canvasTexture } from './signTexture';
 import { surfaceYAt } from './terrain';
 
@@ -73,7 +74,7 @@ export function roadDecals(course: BuiltCourse, def: CourseDef): DecalQuad[] {
       const step = Math.round(from / STEP);
       for (const side of [-1, 1]) {
         // The spill lies across the road's edge; its ragged side is to the outside.
-        quad('spill', from, to, side * (HALF - 0.7), side * (HALF + 1.1), v, 0.004);
+        quad('spill', from, to, side * (HALF - 0.5), side * (HALF + 0.55 + random() * 0.7), v, 0.004);
         quad('edge', from, to, side * (HALF - 0.55), side * (HALF - 0.4), v, 0.008);
         if (city) {
           quad('pavement', from, to, side * PAVEMENT[0], side * PAVEMENT[1], v, 0.02);
@@ -104,7 +105,7 @@ export function roadDecals(course: BuiltCourse, def: CourseDef): DecalQuad[] {
 
 const CELL = 128;
 
-function paint(context: CanvasRenderingContext2D, sandColour: string): void {
+function paint(context: CanvasRenderingContext2D, sandColour: string, gravel: number): void {
   const random = seeded(77);
   const cell = (kind: DecalKind, draw: (x: number) => void) => draw(DECAL_CELLS.indexOf(kind) * CELL);
   const dots = (x: number, count: number, size: number, colours: string[], where: () => [number, number]) => {
@@ -122,7 +123,9 @@ function paint(context: CanvasRenderingContext2D, sandColour: string): void {
     context.globalCompositeOperation = 'source-over';
   };
   // Left edge of the cell lies on the road, right edge in the verge.
-  cell('spill', (x) => dots(x, 700, 2.6, ['#8d8172', '#a89a86', '#6f665a', '#b9a98d'], () => [Math.min(0.96, Math.max(0.04, 0.45 + (random() - 0.5) * (random() + 0.4))), random()]));
+  // The ground's own colour in a few shades, thinning out unevenly.
+  const shades = [0.82, 0.94, 1.05].map((k) => `#${[16, 8, 0].map((shift) => Math.min(255, Math.round(((gravel >> shift) & 0xff) * k)).toString(16).padStart(2, '0')).join('')}`);
+  cell('spill', (x) => dots(x, 420, 2.6, shades, () => [Math.min(0.96, Math.max(0.04, 0.42 + (random() - 0.5) * (random() + 0.4))), random()]));
   cell('edge', (x) => {
     context.fillStyle = 'rgba(232,228,214,0.8)';
     context.fillRect(x + 8, 0, CELL - 16, CELL);
@@ -165,7 +168,7 @@ function paint(context: CanvasRenderingContext2D, sandColour: string): void {
       context.fillRect(x + 24, v, CELL - 48, 2);
     }
   });
-  cell('drift', (x) => dots(x, 1500, 2.2, [sandColour], () => [Math.min(0.92, Math.max(0.08, 0.72 + (random() - 0.5) * random() * 1.4)), 0.5 + (random() - 0.5) * random() * 1.8]));
+  cell('drift', (x) => dots(x, 1500, 1.5, [sandColour], () => [Math.min(0.92, Math.max(0.08, 0.72 + (random() - 0.5) * random() * 1.4)), 0.5 + (random() - 0.5) * random() * 1.8]));
   cell('pavement', (x) => {
     context.fillStyle = '#b7a18c';
     context.fillRect(x, 0, CELL, CELL);
@@ -189,7 +192,7 @@ function paint(context: CanvasRenderingContext2D, sandColour: string): void {
 // One mesh for the whole road: a few thousand flat quads cost less than a draw call per stretch.
 export function createRoadDecals(course: BuiltCourse, def: CourseDef): { group: THREE.Group; dispose(): void } {
   const group = new THREE.Group();
-  const texture = canvasTexture(CELL * DECAL_CELLS.length, CELL, (context) => paint(context, def.theme === 'airport' ? '#d8bd8e' : '#dcb47a'));
+  const texture = canvasTexture(CELL * DECAL_CELLS.length, CELL, (context) => paint(context, def.theme === 'airport' ? '#bfa57c' : '#c99f68', GROUND_PALETTES[def.theme ?? 'desert'].shoulder));
   if (!texture) return { group, dispose() {} };
   const material = new THREE.MeshStandardMaterial({ map: texture, transparent: true, depthWrite: false, roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const list: THREE.BufferGeometry[] = [];

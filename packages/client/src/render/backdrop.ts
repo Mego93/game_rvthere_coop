@@ -44,19 +44,43 @@ function paint(context: CanvasRenderingContext2D, layers: readonly Layer[], tall
       context.lineTo(WIDTH, HEIGHT);
       context.closePath();
     };
+    // A farther, paler range stands behind the near one.
+    context.beginPath();
+    context.moveTo(0, HEIGHT);
+    for (let x = 0; x <= WIDTH; x += 4) {
+      const a = (x / WIDTH) * Math.PI * 2;
+      context.lineTo(x, HEIGHT - tall * (0.68 + 0.16 * Math.sin(a * 5 + 2) + 0.1 * Math.sin(a * 11 + 5) + 0.04 * Math.sin(a * 29)));
+    }
+    context.lineTo(WIDTH, HEIGHT);
+    context.fillStyle = 'rgba(168,186,214,0.5)';
+    context.fill();
     trace();
-    context.fillStyle = 'rgba(128,146,178,0.85)';
+    context.fillStyle = 'rgba(132,150,182,0.72)';
     context.fill();
     context.save();
     trace();
     context.clip();
     // Snow above a ragged line, with tongues down the gullies.
-    context.fillStyle = 'rgba(242,244,250,0.9)';
-    context.beginPath();
-    context.moveTo(0, 0);
-    for (let x = 0; x <= WIDTH; x += 6) context.lineTo(x, Math.max(ridge(x), HEIGHT - tall * 0.7) + 5 + random() * 12 * (x % 24 === 0 ? 2 : 1));
-    context.lineTo(WIDTH, 0);
-    context.fill();
+    // Three thin coats, each reaching a little lower, so the snow has no hard edge.
+    const edge: number[] = [];
+    for (let x = 0; x <= WIDTH; x += 6) edge.push(Math.max(ridge(x), HEIGHT - tall * 0.72) + 2 + random() * 9 * (x % 24 === 0 ? 2 : 1));
+    for (const drop of [0, 5, 11]) {
+      context.fillStyle = 'rgba(238,242,250,0.34)';
+      context.beginPath();
+      context.moveTo(0, 0);
+      edge.forEach((y, i) => context.lineTo(i * 6, y + drop + (drop ? random() * 5 : 0)));
+      context.lineTo(WIDTH, 0);
+      context.fill();
+    }
+    context.restore();
+    // Haze lies thickest at the foot.
+    const haze = context.createLinearGradient(0, HEIGHT - tall * 0.8, 0, HEIGHT);
+    haze.addColorStop(0, 'rgba(206,216,232,0)');
+    haze.addColorStop(1, 'rgba(214,220,230,0.75)');
+    context.save();
+    context.globalCompositeOperation = 'source-atop';
+    context.fillStyle = haze;
+    context.fillRect(0, 0, WIDTH, HEIGHT);
     context.restore();
   }
   if (layers.includes('town')) {

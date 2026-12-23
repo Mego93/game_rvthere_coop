@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { buildCells, DESKTOP_DECOR, SOFTWARE_DECOR, TOUCH_DECOR, visibleCells, type DecorCell, type DecorLimits } from './decorChunks';
 import type { DecorPlacement } from './decorScatter';
-import { decorKind, decorTint, FADE_HALF_WIDTH, fadeDistance, swayReach } from './decorLook';
+import { CROP_TINT, decorKind, decorTint, FADE_HALF_WIDTH, fadeDistance, swayReach } from './decorLook';
 import { decorMaterial, needsPlace, type DecorShading } from './decorMaterial';
 import { hasModel, instantiate, instantiateFar } from './models';
 
@@ -78,6 +78,7 @@ export function createDecorRenderer(placements: readonly DecorPlacement[], route
   const shadows = !touch && !softwareGl;
   const distance = fadeDistance({ touch, softwareGl });
   const tint = decorTint(theme);
+  const crop = new THREE.Color().setRGB(...CROP_TINT);
   const time = { value: 0 };
   const group = new THREE.Group();
   const primitives: Primitive[] = [];
@@ -99,7 +100,7 @@ export function createDecorRenderer(placements: readonly DecorPlacement[], route
     // Pines and mopeds are by far the heaviest of the small things: they give way sooner.
     const heavy = key === 'decor.pine' || key === 'decor.moped';
     const switchAt = heavy ? distance * HEAVY_REACH : slight ? distance * SLIGHT_REACH : distance;
-    const tinted = decorKind(key) === null ? null : tint;
+    const tinted = decorKind(key) === null ? null : key.startsWith('decor.crop') ? crop : tint;
     const sway = shadows ? swayReach(key) : 0;
     const parts: ModelParts['parts'] = [];
     let height = 0;
@@ -111,7 +112,7 @@ export function createDecorRenderer(placements: readonly DecorPlacement[], route
       object.traverse((node) => {
         const mesh = node as THREE.Mesh;
         if (!mesh.isMesh) return;
-        const id = `${mesh.geometry.uuid}|${materialId(mesh.material)}|${side}|${tinted}|${sway}|${switchAt}`;
+        const id = `${mesh.geometry.uuid}|${materialId(mesh.material)}|${side}|${typeof tinted === 'object' && tinted ? 'crop' : tinted}|${sway}|${switchAt}`;
         let index = byId.get(id);
         if (index === undefined) {
           index = primitives.length;

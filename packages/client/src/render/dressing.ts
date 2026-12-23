@@ -105,6 +105,8 @@ interface StageLook {
   // Stands of trees behind the strip, per 100 m per side.
   woods?: readonly ModelKey[];
   stands?: number;
+  // Banks of tall shrubs in the middle distance, per 100 m per side.
+  thickets?: number;
 }
 
 export const STAGE_LOOKS: Readonly<Record<string, StageLook>> = {
@@ -112,6 +114,7 @@ export const STAGE_LOOKS: Readonly<Record<string, StageLook>> = {
     // The camp is a landmark only: a tent and its camels are far the heaviest models.
     groups: [DESERT.acacia, DESERT.acacias, DESERT.palms, DESERT.rocks, DESERT.acacias, DESERT.palms, DESERT.well], every: 34,
     spots: [DESERT.tyres, DESERT.ruin, DESERT.camp, DESERT.tyres, DESERT.ruin], spotEvery: 250, drifts: 1.5,
+    woods: ['decor.tree.acaciaA', 'decor.palm.young'], stands: 0.9, thickets: 1.6,
     landmarks: [[0.12, 1, DESERT.camp], [0.38, -1, [...DESERT.ruin, ['decor.ruin', 14, 8, 1.2, 'across']]], [0.64, 1, [...DESERT.well, ['decor.palm.young', 8, 5, 1.3], ['decor.palm.young', -8, 8, 1.2], ['decor.grass.reeds', 2, -3]]], [0.86, -1, [['decor.kasbah', 0, 18], ...DESERT.acacias]]],
     soft: ['decor.grass.dry', 'decor.grass.dry', 'decor.grass.dry', 'decor.grass.dry', 'decor.grass.tall', 'decor.bush.thorn', 'decor.agave'], clumps: 3.5, fields: 0,
   },
@@ -123,7 +126,7 @@ export const STAGE_LOOKS: Readonly<Record<string, StageLook>> = {
   mountain: {
     groups: [MOUNTAIN.pines, MOUNTAIN.scree, MOUNTAIN.walls, MOUNTAIN.village, MOUNTAIN.scree, MOUNTAIN.walls, MOUNTAIN.stall], every: 40,
     spots: [MOUNTAIN.village], spotEvery: 220, spotLateral: 46,
-    woods: ['decor.pine'], stands: 1.1,
+    woods: ['decor.pine'], stands: 1.6, thickets: 1.6,
     landmarks: [[0.15, 1, [...MOUNTAIN.village, ['decor.house.mountainA', 24, 14, 1, 'road']]], [0.4, -1, MOUNTAIN.stall], [0.58, -1, [...MOUNTAIN.village, ['decor.house.mountainC', -22, 18, 1, 'road']]], [0.75, 1, [['decor.cliff.a', 0, 14, 1, 'road'], ['decor.cliff.b', 22, 15, 1, 'road'], ['decor.cliff.c', -22, 15, 1, 'road'], ...MOUNTAIN.scree]]],
     soft: ['decor.grass.dry', 'decor.grass.dry', 'decor.grass.dry', 'decor.bush.sage'], clumps: 2.5, fields: 0,
   },
@@ -135,6 +138,7 @@ export const STAGE_LOOKS: Readonly<Record<string, StageLook>> = {
   'airport-road': {
     groups: [AIRPORT.garden, AIRPORT.hotel, AIRPORT.taxis, AIRPORT.works, AIRPORT.garage], every: 45,
     spots: [AIRPORT.hotel, ROUNDABOUT, AIRPORT.hotel, AIRPORT.taxis], spotEvery: 130,
+    woods: ['decor.palm.slim'], stands: 0.9, thickets: 1.4,
     landmarks: [[0.2, 1, AIRPORT.garage], [0.48, -1, AIRPORT.works], [0.68, 1, [...AIRPORT.garden, ['decor.palm.pair', 12, 8], ['decor.palm.pair', -12, 8]]], [0.88, -1, AIRPORT.hotel]],
     soft: ['decor.bush.sage', 'decor.grass.dry', 'decor.grass.green', 'decor.grass.poppy'], clumps: 2, fields: 0,
   },
@@ -177,7 +181,8 @@ export function* dressStage(id: string, site: DressingSite): Generator<void> {
     const z = f.z + f.tx * lateral * side;
     const yaw = turn === 'road' ? Math.atan2(f.tz * side, -f.tx * side) : turn === 'along' ? Math.atan2(-f.tz, f.tx) : turn === 'across' ? Math.atan2(f.tx, f.tz) + Math.PI / 2 * side : random() * Math.PI * 2;
     const soft = SOFT_HEIGHT[key] !== undefined;
-    const reach: [number, number] = soft ? [SOFT_FROM, Infinity] : [SOLID_FROM, Infinity];
+    // A shrub grown past the strip's height stays out of it.
+    const reach: [number, number] = soft && SOFT_HEIGHT[key]! * scale <= SOFT_MAX_HEIGHT ? [SOFT_FROM, Infinity] : [SOLID_FROM, Infinity];
     return site.place(key, x, z, yaw, scale, reach, radius ?? Math.min(1.6, site.sizeOf(key) * scale * 0.2), tint);
   };
 
@@ -190,7 +195,8 @@ export function* dressStage(id: string, site: DressingSite): Generator<void> {
       const [first] = items;
       const [key, dAlong, dOut, scale = 1, turn = 'any'] = first!;
       if (!put(key, at + dAlong, lateral + dOut, where, turn, scale)) continue;
-      for (const [k, da, dd, s = 1, t = 'any'] of items.slice(1)) put(k, at + da, lateral + dd, where, t, s * (t === 'any' ? between(0.9, 1.1) : 1));
+      // Crops never stand level.
+      for (const [k, da, dd, s = 1, t = 'any'] of items.slice(1)) put(k, at + da, lateral + dd, where, t, s * (k.startsWith('decor.crop') ? between(0.65, 1.25) : t === 'any' ? between(0.9, 1.1) : 1));
       return true;
     }
     return false;
@@ -312,9 +318,22 @@ export function* dressStage(id: string, site: DressingSite): Generator<void> {
           yield;
           const along = from + between(0, 100);
           // Past the far-version switch as seen from the road.
-          const lateral = between(88, 115);
-          for (let i = 6 + Math.floor(random() * 9); i > 0; i--) put(pick(look.woods), along + between(-12, 12), lateral + between(-9, 9), side, 'any', between(0.45, 1.15), undefined, 0.9);
+          const lateral = between(72, 100);
+          for (let i = 10 + Math.floor(random() * 10); i > 0; i--) put(pick(look.woods), along + between(-12, 12), lateral + between(-9, 9), side, 'any', between(0.45, 1.15), undefined, 0.9);
         }
+      }
+    }
+  }
+
+  // Shrubs are a dozen triangles each: the cheap way to fill what lies between the verge and the woods.
+  for (const side of [-1, 1]) {
+    for (let from = 0; from < site.total && look.thickets; from += 100) {
+      for (let k = Math.floor(look.thickets + random()); k > 0; k--) {
+        yield;
+        const along = from + between(0, 100);
+        const lateral = between(36, 62);
+        const key = pick(['decor.bush.sage', 'decor.bush.thorn'] as const);
+        for (let i = 14 + Math.floor(random() * 14); i > 0; i--) put(key, along + (random() + random() - 1) * 14, lateral + (random() + random() - 1) * 8, side, 'any', between(1.5, 2.8), undefined, 0.4);
       }
     }
   }

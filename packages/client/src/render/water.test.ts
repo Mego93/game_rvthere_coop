@@ -62,3 +62,11 @@ test('V4: the valley scene holds the water planes and the desert scene none', ()
   };
   expect(planes(createScene(valley, { lite: true }))).toBe(3);
 });
+
+test('the river shader declares the shore before it uses it', () => {
+  const material = (createWaterMeshes(valley).children[0] as THREE.Mesh).material as THREE.MeshStandardMaterial;
+  const shader = { uniforms: {}, vertexShader: '#include <begin_vertex>', fragmentShader: '#include <color_fragment>\n#include <normal_fragment_maps>' };
+  material.onBeforeCompile(shader as never, null as never);
+  expect(shader.fragmentShader.indexOf('float shore')).toBeGreaterThan(0);
+  expect(shader.fragmentShader.indexOf('float shore')).toBeLessThan(shader.fragmentShader.indexOf('- shore'));
+});

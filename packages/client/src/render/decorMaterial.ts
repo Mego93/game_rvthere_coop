@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { FADE_HALF_WIDTH } from './decorLook';
 
 export interface DecorShading {
-  tint: number | null;
+  tint: number | THREE.Color | null;
   // The furthest a plant's top moves, m; 0 stands still.
   sway: number;
   // Which side of the switch this is, when the model has a far version.
@@ -17,7 +17,7 @@ export function decorMaterial(source: THREE.Material, shading: DecorShading): TH
   const material = source.clone();
   material.userData = {};
   const colour = (material as THREE.MeshStandardMaterial).color;
-  if (shading.tint !== null && colour) colour.multiply(new THREE.Color(shading.tint));
+  if (shading.tint !== null && colour) colour.multiply(new THREE.Color(shading.tint as THREE.ColorRepresentation));
   const { sway, fade, time } = shading;
   if (!needsPlace(shading)) return material;
   material.onBeforeCompile = (shader) => {

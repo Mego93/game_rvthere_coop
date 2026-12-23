@@ -53,7 +53,7 @@ Added after the Task 1 pictures (the maps were still plain):
 8. Road: worn verges with spilling gravel, patches, faded centre and edge lines, sand drifts (desert), kerbs and pavements (city), tyre marks before bends.
 9. River: colour from depth, moving ripples, foam at the banks, wet pebble banks, reeds; no tree in the water. Valley green towards olive and dry grass.
 10. A far background per stage: snow on the Atlas in the haze, a line of palms, the city with its minaret.
-11. Stop zones are a ring on the ground, not a see-through box.
+11. Stop zones and the finish are a ring with a low glow on the ground, not a see-through box.
 
 ## Task 0: baseline, before anything changes
 
@@ -96,3 +96,28 @@ Rerun with `CHROMIUM=<path> node scripts/perf/raceBaseline.mjs`. Each row builds
 | segment-demo | phone | 137 / 135 / 129 / 114 / 100 | 47 / 47 / 47 / 45 / 36 | 1.8 | 17.29 | 1.96 |
 | agafay | desktop | 230 / 248 / 195 / 193 / 220 | 274 / 417 / 346 / 303 / 322 | 2.1 | 17.56 | 3.90 |
 | agafay | phone | 185 / 179 / 149 / 144 / 170 | 180 / 163 / 178 / 192 / 183 | 2.2 | 17.29 | 1.96 |
+
+## After Tasks 1 to 3
+
+The same script and points, after the new models, the drawing changes and the dressing. It now also draws the flags, horizons and airport sights.
+
+| Course | Profile | Draw calls at 10/30/50/70/90 % | Triangles (thousands) at the same points | Load (s) | Models (MB) | Textures (MB) |
+|---|---|---|---|---|---|---|
+| desert | desktop | 222 / 222 / 215 / 238 / 217 | 269 / 248 / 231 / 258 / 237 | 3.5 | 15.89 | 3.90 |
+| desert | phone | 137 / 156 / 146 / 140 / 122 | 118 / 122 / 99 / 93 / 88 | 2.7 | 14.33 | 1.96 |
+| valley | desktop | 265 / 251 / 251 / 197 / 198 | 284 / 276 / 259 / 257 / 245 | 2.7 | 16.12 | 3.90 |
+| valley | phone | 189 / 179 / 176 / 117 / 128 | 109 / 130 / 121 / 92 / 90 | 2.4 | 14.26 | 1.96 |
+| mountain | desktop | 193 / 179 / 259 / 232 / 401 | 171 / 198 / 221 / 188 / 251 | 2.7 | 15.72 | 3.90 |
+| mountain | phone | 145 / 119 / 209 / 170 / 283 | 102 / 100 / 117 / 107 / 132 | 1.9 | 14.39 | 1.96 |
+| city | desktop | 278 / 273 / 210 / 248 / 206 | 302 / 348 / 342 / 335 / 328 | 2.1 | 17.15 | 3.90 |
+| city | phone | 204 / 227 / 142 / 171 / 138 | 150 / 161 / 161 / 166 / 147 | 1.9 | 14.75 | 1.96 |
+| airport-road | desktop | 265 / 267 / 236 / 219 / 204 | 250 / 255 / 293 / 258 / 240 | 2.5 | 17.03 | 3.90 |
+| airport-road | phone | 181 / 186 / 137 / 162 / 137 | 128 / 128 / 107 / 113 / 113 | 1.9 | 14.94 | 1.96 |
+| marrakech | desktop | 189 / 227 / 230 / 246 / 206 | 309 / 449 / 441 / 366 / 319 | 3.1 | 16.94 | 3.90 |
+| marrakech | phone | 134 / 139 / 149 / 180 / 141 | 198 / 270 / 254 / 238 / 193 | 2.6 | 14.61 | 1.96 |
+| airport | desktop | 130 / 165 / 154 / 139 / 130 | 90 / 98 / 89 / 104 / 93 | 1.5 | 15.94 | 3.90 |
+| airport | phone | 87 / 120 / 108 / 84 / 74 | 57 / 62 / 54 / 55 / 39 | 1.1 | 13.61 | 1.96 |
+| segment-demo | desktop | 147 / 141 / 146 / 150 / 114 | 54 / 52 / 59 / 52 / 46 | 1.4 | 13.61 | 3.90 |
+| segment-demo | phone | 105 / 103 / 99 / 82 / 68 | 33 / 32 / 33 / 31 / 25 | 1.1 | 12.65 | 1.96 |
+| agafay | desktop | 197 / 223 / 158 / 161 / 155 | 238 / 363 / 280 / 234 / 219 | 2.0 | 15.09 | 3.90 |
+| agafay | phone | 156 / 151 / 120 / 114 / 120 | 160 / 130 / 122 / 144 / 131 | 1.7 | 13.99 | 1.96 |
