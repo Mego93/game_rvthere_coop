@@ -908,7 +908,7 @@ export function createGame(
       const feet = local ? local.pos : null;
       const state = story.state();
       story.setPlace(feet, course.spots ?? []);
-      villa?.update({ feet, absent: buffer.latestAbsent(), now: now / 1000, night: state?.night === true });
+      villa?.update({ feet, absent: buffer.latestAbsent(), now: now / 1000, night: state?.night === true, rain: rainOn(weatherTracker.weather()) });
       camp?.update({ feet, now: now / 1000 });
       for (const text of story.takeToasts()) eventToast.showText(text, now / 1000);
       const friend = story.friend();

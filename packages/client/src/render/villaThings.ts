@@ -1,5 +1,6 @@
 import type { VillaSolid } from '@lodgy/shared';
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { Kit, blade, seeded } from './villaKit';
 import type { VillaMaterials } from './villaMaterials';
 
@@ -76,6 +77,24 @@ function fruitBowl(kit: Kit, m: VillaMaterials, x: number, y: number, z: number)
     kit.ball(m.get(fruit), 0.048, x + dx, y + 0.085, z + dz);
   }
   kit.ball(m.get('orange'), 0.05, x + 0.02, y + 0.14, z);
+}
+
+// A thick cushion with broad stripes across it, `long` along x and tipped by `lean` about z.
+function cushion(kit: Kit, m: VillaMaterials, long: number, thick: number, wide: number, x: number, y: number, lean: number): void {
+  const geometry = new RoundedBoxGeometry(long, thick, wide, 1, 0.05);
+  const position = geometry.getAttribute('position');
+  const uv = geometry.getAttribute('uv');
+  for (let i = 0; i < position.count; i++) uv.setXY(i, position.getX(i) / 0.8 + 0.5, position.getZ(i) / 0.8);
+  kit.add(m.get('stripes'), geometry, x, y, 0, tilt(0, 0, lean));
+}
+
+// A thick band of ivy along the top of a wall `long` metres along x.
+function ivy(kit: Kit, m: VillaMaterials, long: number, height: number, seed: number): void {
+  const random = seeded(Math.round(seed * 7) + 300);
+  for (let x = -long / 2 + 0.2; x < long / 2 - 0.1; x += 0.3) {
+    leaves(kit, m.get('leaf'), x, height + 0.08, 0, 0.36, 44, 0.16, random, 0.7);
+    for (const side of [-1, 1]) leaves(kit, m.get('leaf'), x + (random() - 0.5) * 0.2, height - 0.2 - random() * 0.25, side * 0.17, 0.22, 14, 0.12, random);
+  }
 }
 
 function legs(kit: Kit, material: THREE.Material, w: number, d: number, h: number, r: number, inset: number): void {
@@ -372,31 +391,140 @@ export const THINGS: Record<string, Draw> = {
     kit.box(m.get('plinth'), s.w, 0.18, s.d, 0, 0, 0, 0.01);
     kit.box(m.get('beam'), s.w - 0.05, s.h - 0.18, s.d - 0.05, 0, 0.18, 0, 0.012);
   },
+  // A black slatted frame on two wheels, its striped cushion leaving the slats at the foot bare.
+  'proc.lounger': (kit, m, s) => kit.with(0, 0, 0, s.w > s.d ? 0 : -Math.PI / 2, () => {
+    const [long, wide] = [Math.max(s.w, s.d), Math.min(s.w, s.d)];
+    for (const z of [-1, 1]) {
+      const side = z * (wide / 2 - 0.035);
+      kit.box(m.get('black'), long, 0.06, 0.05, 0, 0.24, side, 0.012);
+      for (const x of [-long / 2 + 0.3, long / 2 - 0.05]) kit.box(m.get('black'), 0.05, 0.25, 0.05, x, 0, side);
+      kit.add(m.get('black'), new THREE.CylinderGeometry(0.1, 0.1, 0.05, 12), -long / 2 + 0.11, 0.1, side, tilt(Math.PI / 2));
+      kit.rod(m.get('black'), 0.022, [-0.38, 0.28, side], [-long / 2 + 0.1, 0.72, side]);
+    }
+    for (let x = -0.45; x < long / 2 - 0.05; x += 0.13) kit.box(m.get('black'), 0.07, 0.025, wide - 0.06, x, 0.28, 0);
+    cushion(kit, m, 1.05, 0.12, wide - 0.1, 0.02, 0.37, 0);
+    cushion(kit, m, 0.66, 0.11, wide - 0.1, -0.62, 0.57, -0.75);
+  }),
+  'proc.drumTable': (kit, m, s) => {
+    kit.cyl(m.get('black'), s.w / 2 - 0.04, s.w / 2 - 0.04, s.h - 0.04, 0, 0, 0, 20);
+    kit.cyl(m.get('black'), s.w / 2, s.w / 2, 0.04, 0, s.h - 0.04, 0, 20);
+  },
+  // A high table on a wooden frame with a white marble top, long along z.
+  'proc.barTable': (kit, m, s) => {
+    for (const x of [-1, 1]) for (const z of [-1, 1]) kit.box(m.get('woodLight'), 0.08, s.h - 0.05, 0.08, x * (s.w / 2 - 0.06), 0, z * (s.d / 2 - 0.06), 0.01);
+    for (const y of [0.22, s.h - 0.13]) {
+      for (const x of [-1, 1]) kit.box(m.get('woodLight'), 0.05, 0.08, s.d - 0.1, x * (s.w / 2 - 0.06), y, 0, 0.01);
+      for (const z of [-1, 1]) kit.box(m.get('woodLight'), s.w - 0.1, 0.08, 0.05, 0, y, z * (s.d / 2 - 0.06), 0.01);
+    }
+    kit.box(m.get('white'), s.w, 0.05, s.d, 0, s.h - 0.05, 0, 0.012);
+    for (const [z, x] of [[-0.3, 0.08], [0.15, -0.1], [0.35, 0.1]] as const) cup(kit, m, x, s.h, z);
+  },
+  'proc.gazeboPost': (kit, m, s) => kit.box(m.get('terracotta'), s.w, s.h, s.d, 0, 0, 0, 0.02),
+  'proc.gazeboTable': (kit, m, s) => {
+    legs(kit, m.get('cabinet'), s.w, s.d, s.h - 0.06, 0.035, 0.1);
+    kit.box(m.get('cabinet'), s.w, 0.06, s.d, 0, s.h - 0.06, 0, 0.012);
+    for (const [x, z] of [[-0.4, 0.15], [0.1, -0.2], [0.45, 0.1]] as const) cup(kit, m, x, s.h, z);
+  },
+  'proc.wickerChair': (kit, m, s) => {
+    // Its back is on the side away from the table.
+    const back = s.z < -2.8 ? -1 : 1;
+    kit.box(m.get('cabinet'), s.w - 0.02, 0.3, s.d - 0.02, 0, 0.16, 0, 0.04);
+    legs(kit, m.get('cabinet'), s.w - 0.04, s.d - 0.04, 0.18, 0.02, 0.04);
+    kit.box(m.get('cabinet'), s.w - 0.02, s.h - 0.46, 0.07, 0, 0.46, back * (s.d / 2 - 0.05), 0.03);
+    kit.box(m.get('linen'), s.w - 0.1, 0.05, s.d - 0.14, 0, 0.46, -back * 0.03, 0.02);
+  },
+  'proc.stripedCover': (kit, m, s) => {
+    const cloth = new THREE.BoxGeometry(s.w, s.h - 0.15, 0.1);
+    const uv = cloth.getAttribute('uv');
+    for (let i = 0; i < uv.count; i++) uv.setX(i, (uv.getX(i) * s.w) / 0.7);
+    kit.add(m.get('stripes'), cloth, 0, 0.15 + (s.h - 0.15) / 2, 0);
+    for (const x of [-1, 1]) kit.box(m.get('black'), 0.07, 0.15, s.d, x * (s.w / 2 - 0.1), 0, 0);
+  },
+  'proc.gymPost': (kit, m, s) => kit.box(m.get('black'), s.w, s.h, s.d, 0, 0, 0),
+  'proc.speaker': (kit, m, s) => {
+    kit.box(m.get('black'), s.w, s.h, s.d, 0, 0, 0, 0.04);
+    for (const [y, r] of [[0.32, 0.17], [0.74, 0.11]] as const) kit.add(m.get('chrome'), new THREE.TorusGeometry(r, 0.012, 5, 20), 0, y, -s.d / 2 - 0.008);
+  },
+  'proc.blueReturn': (kit, m, s) => {
+    kit.box(m.get('cobalt'), s.w, s.h - 0.06, s.d, 0, 0, 0);
+    kit.box(m.get('white'), s.w + 0.06, 0.06, s.d + 0.04, 0, s.h - 0.06, 0, 0.02);
+  },
+  'proc.gardenWall': (kit, m, s) => {
+    kit.box(m.get('ochre'), s.w, s.h, s.d, 0, 0, 0);
+    ivy(kit, m, s.w, s.h, s.x);
+  },
+  'proc.blueWall': (kit, m, s) => {
+    kit.box(m.get('cobalt'), s.w, s.h - 0.08, s.d, 0, 0, 0);
+    kit.box(m.get('white'), s.w + 0.08, 0.08, s.d + 0.08, 0, s.h - 0.08, 0, 0.02);
+    // The shower's rose and tap on the mosaic.
+    for (const side of [-1, 1]) {
+      const z = side * (s.d / 2 + 0.02);
+      kit.rod(m.get('black'), 0.02, [0.5, 0.9, z], [0.5, 2.15, z], 8);
+      kit.rod(m.get('black'), 0.02, [0.5, 2.15, z], [0.5, 2.15, z + side * 0.3], 8);
+      kit.cyl(m.get('black'), 0.04, 0.12, 0.05, 0.5, 2.09, z + side * 0.3, 14);
+      kit.box(m.get('black'), 0.14, 0.08, 0.05, 0.5, 1.05, z, 0.015);
+    }
+  },
+  // A fan palm with the stubs of cut fronds up its trunk.
+  'proc.fanPalm': (kit, m, s) => {
+    const top = s.h + 1.1;
+    kit.cyl(m.get('woodDark'), 0.15, s.w / 2, top, 0, 0, 0, 10);
+    for (let k = 0; k < 70; k++) {
+      const a = k * 2.4;
+      const y = 0.15 + (k / 70) * (top - 0.3);
+      const r = s.w / 2 - 0.06 - (y / top) * 0.08;
+      kit.box(m.get(k % 3 ? 'woodDark' : 'woodLight'), 0.07, 0.16, 0.05, Math.sin(a) * r, y, Math.cos(a) * r, 0, tilt(0.5, a, 0));
+    }
+    for (let k = 0; k < 11; k++) {
+      const a = (k / 11) * Math.PI * 2 + 0.3;
+      const rise = 0.25 + (k % 3) * 0.35;
+      const hub: [number, number, number] = [Math.sin(a) * 0.75, top + rise, Math.cos(a) * 0.75];
+      kit.rod(m.get('leafGrey'), 0.025, [0, top, 0], hub, 4);
+      for (let i = -5; i <= 5; i++) {
+        const b = a + i * 0.19;
+        const long = 1.05 - Math.abs(i) * 0.07;
+        const tip: [number, number, number] = [hub[0] + Math.sin(b) * long, hub[1] + 0.25 - Math.abs(i) * 0.03 - 0.45, hub[2] + Math.cos(b) * long];
+        const leaf = new THREE.ConeGeometry(0.075, long, 3).scale(1, 1, 0.15);
+        const along = new THREE.Vector3(...tip).sub(new THREE.Vector3(...hub));
+        const length = along.length();
+        leaf.scale(1, length / long, 1).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), along.normalize()));
+        kit.add(m.get('leaf'), leaf, (hub[0] + tip[0]) / 2, (hub[1] + tip[1]) / 2, (hub[2] + tip[2]) / 2);
+      }
+    }
+  },
+  // A domed cream canopy with a knotted fringe and long tassels.
   'proc.parasol': (kit, m, s) => {
     kit.cyl(m.get('iron'), 0.22, 0.26, 0.06, 0, 0, 0, 16);
     kit.cyl(m.get('woodLight'), 0.025, 0.03, s.h - 0.1, 0, 0, 0, 8);
-    const r = 1.35;
-    const canopy = new THREE.ConeGeometry(r, 0.55, 12, 1, true);
-    kit.add(m.get('white'), canopy, 0, s.h - 0.28, 0);
+    const [r, open] = [1.3, 0.95];
+    const sphere = r / Math.sin(open);
+    const rim = s.h - sphere * (1 - Math.cos(open));
+    const dome = () => new THREE.SphereGeometry(sphere, 16, 5, 0, Math.PI * 2, 0, open);
+    kit.add(m.get('linen'), dome(), 0, s.h - sphere, 0);
     // The underside, so that the canopy is seen from below too.
-    kit.add(m.get('white'), new THREE.ConeGeometry(r * 0.99, 0.54, 12, 1, true).scale(-1, 1, 1), 0, s.h - 0.29, 0);
+    kit.add(m.get('linen'), dome().scale(-1, 1, 1), 0, s.h - sphere - 0.012, 0);
     kit.ball(m.get('brass'), 0.04, 0, s.h + 0.02, 0);
-    for (let k = 0; k < 12; k++) {
-      const a = (k / 12) * Math.PI * 2;
-      kit.rod(m.get('woodLight'), 0.008, [0, s.h - 0.02, 0], [Math.sin(a) * r, s.h - 0.56, Math.cos(a) * r]);
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      kit.rod(m.get('woodLight'), 0.008, [0, s.h - 0.25, 0], [Math.sin(a) * r, rim, Math.cos(a) * r]);
     }
-    for (let k = 0; k < 96; k++) {
-      const a = (k / 96) * Math.PI * 2;
-      kit.box(m.get('white'), 0.035, 0.13, 0.006, Math.sin(a) * r * 0.985, s.h - 0.685, Math.cos(a) * r * 0.985, 0, tilt(0, a, 0));
+    const count = 44;
+    const on = (k: number, y: number): [number, number, number] => [Math.sin((k / count) * Math.PI * 2) * r, y, Math.cos((k / count) * Math.PI * 2) * r];
+    for (let k = 0; k < count; k++) {
+      kit.rod(m.get('linen'), 0.007, on(k, rim), on(k + 1, rim - 0.2), 3);
+      kit.rod(m.get('linen'), 0.007, on(k + 1, rim), on(k, rim - 0.2), 3);
+      const [x, , z] = on(k, 0);
+      kit.ball(m.get('linen'), 0.028, x, rim - 0.21, z);
+      kit.cyl(m.get('linen'), 0.012, 0.035, k % 2 ? 0.34 : 0.26, x, rim - 0.21 - (k % 2 ? 0.34 : 0.26), z, 4);
     }
   },
   'proc.shower': (kit, m, s) => {
     kit.box(m.get('woodDark'), 0.9, 0.02, 0.9, 0, 0, 0);
     for (let k = 0; k < 8; k++) kit.box(m.get('woodLight'), 0.9, 0.015, 0.085, 0, 0.02, -0.4 + k * 0.115, 0.004);
-    kit.cyl(m.get('chrome'), 0.03, 0.04, s.h, 0, 0, 0, 10);
-    kit.rod(m.get('chrome'), 0.022, [0, s.h - 0.03, 0], [-0.35, s.h - 0.03, 0], 8);
-    kit.cyl(m.get('chrome'), 0.05, 0.13, 0.05, -0.35, s.h - 0.11, 0, 14);
-    kit.box(m.get('chrome'), 0.12, 0.09, 0.09, 0, 1.05, 0, 0.02);
+    kit.cyl(m.get('black'), 0.03, 0.04, s.h, 0, 0, 0, 10);
+    kit.rod(m.get('black'), 0.022, [0, s.h - 0.03, 0], [-0.35, s.h - 0.03, 0], 8);
+    kit.cyl(m.get('black'), 0.05, 0.13, 0.05, -0.35, s.h - 0.11, 0, 14);
+    kit.box(m.get('black'), 0.12, 0.09, 0.09, 0, 1.05, 0, 0.02);
   },
   'proc.net': (kit, m, s) => {
     for (const x of [-1, 1]) kit.cyl(m.get('iron'), 0.04, 0.05, s.h + 0.06, x * (s.w / 2 - 0.05), 0, 0, 10);
@@ -422,19 +550,12 @@ export const THINGS: Record<string, Draw> = {
     }
     for (const [x, y, z] of [[0, 0.52, 0.4], [0.05, 0.52, 0.52], [-0.45, 0.045, 0.8], [-0.7, 0.045, -0.9]] as const) kit.ball(m.get('lemon'), 0.037, x, y, z);
   },
+  // A round ice bath: a black tub with a white rim.
   'proc.plunge': (kit, m, s) => {
-    const rim = 0.22;
-    for (const [x, z, w, d] of [[0, -s.d / 2 + rim / 2, s.w, rim], [0, s.d / 2 - rim / 2, s.w, rim], [-s.w / 2 + rim / 2, 0, rim, s.d - rim * 2], [s.w / 2 - rim / 2, 0, rim, s.d - rim * 2]] as const) {
-      kit.box(m.get('zellige'), w, s.h - 0.06, d, x, 0, z);
-      kit.box(m.get('coping'), w + 0.02, 0.07, d + 0.02, x, s.h - 0.07, z, 0.025);
-    }
-    kit.box(m.get('poolTile'), s.w - rim * 2, 0.1, s.d - rim * 2, 0, 0, 0);
-    kit.box(m.get('glass'), s.w - rim * 2, 0.01, s.d - rim * 2, 0, s.h - 0.16, 0);
-    for (const x of [-0.2, 0.2]) {
-      kit.rod(m.get('chrome'), 0.022, [-s.w / 2 - 0.05, 0.1, x], [-s.w / 2 - 0.05, s.h + 0.45, x], 8);
-      kit.rod(m.get('chrome'), 0.022, [-s.w / 2 - 0.05, s.h + 0.45, x], [-s.w / 2 + 0.3, s.h + 0.3, x], 8);
-    }
-    for (const y of [0.3, 0.6]) kit.rod(m.get('chrome'), 0.018, [-s.w / 2 - 0.05, y, -0.2], [-s.w / 2 - 0.05, y, 0.2], 8);
+    const r = s.w / 2;
+    kit.cyl(m.get('black'), r - 0.03, r - 0.06, s.h - 0.04, 0, 0, 0, 24);
+    kit.add(m.get('white'), new THREE.TorusGeometry(r - 0.05, 0.05, 8, 28), 0, s.h - 0.05, 0, tilt(Math.PI / 2));
+    kit.add(m.get('glass'), new THREE.CircleGeometry(r - 0.08, 24), 0, s.h - 0.035, 0, tilt(-Math.PI / 2));
   },
   'proc.gateLeaf': (kit, m, box) => kit.with(0, 0, 0, box.d > box.w ? Math.PI / 2 : 0, () => {
     const s = { ...box, w: Math.max(box.w, box.d) };

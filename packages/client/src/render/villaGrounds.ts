@@ -1,4 +1,4 @@
-import { VILLA_COURT_RECT, VILLA_FLOOR, VILLA_GATE, VILLA_HALF_X, VILLA_NORTH, VILLA_PERIMETER, VILLA_POOL_RECT, VILLA_SOUTH, VILLA_WALL_HALF, terrainHeightAt, type Box, type BuiltCourse } from '@lodgy/shared';
+import { VILLA_COURT_RECT, VILLA_FLOOR, VILLA_GARDEN_WALL, VILLA_GATE, VILLA_HALF_X, VILLA_NORTH, VILLA_PERIMETER, VILLA_POOL_RECT, VILLA_SOLIDS, VILLA_SOUTH, VILLA_WALL_HALF, terrainHeightAt, type Box, type BuiltCourse } from '@lodgy/shared';
 import * as THREE from 'three';
 import { Kit, seeded } from './villaKit';
 import type { MaterialName, VillaMaterials } from './villaMaterials';
@@ -65,10 +65,13 @@ function pool(kit: Kit, m: VillaMaterials): void {
   // The tiled sides, the coping round the lip, the lights under water and the ladder.
   for (const [x, z, sw, sd] of [[cx, P.z0 + 0.012, w, 0.02], [cx, P.z1 - 0.012, w, 0.02], [P.x0 + 0.012, cz, 0.02, d], [P.x1 - 0.012, cz, 0.02, d]] as const) {
     kit.box(m.get('poolTile'), sw, P.depth - 0.14, sd, x, -P.depth, z);
-    kit.box(m.get('zellige'), sw + 0.004, 0.14, sd + 0.004, x, -0.14, z);
+    kit.box(m.get('poolTile'), sw, 0.14, sd, x, -0.14, z);
   }
-  for (let x = P.x0 - 0.25; x < P.x1 + 0.2; x += 0.5) for (const z of [P.z0 - 0.17, P.z1 + 0.17]) kit.box(m.get('coping'), 0.49, 0.06, 0.38, x + 0.25, 0, z, 0.022);
-  for (let z = P.z0; z < P.z1 - 0.1; z += 0.5) for (const x of [P.x0 - 0.17, P.x1 + 0.17]) kit.box(m.get('coping'), 0.38, 0.06, 0.49, x, 0, z + 0.25, 0.022);
+  // A broad band of warm brown stone round the water.
+  for (let x = P.x0 - 0.5; x < P.x1 + 0.4; x += 1) for (const z of [P.z0 - 0.23, P.z1 + 0.23]) kit.box(m.get('poolStone'), 0.99, 0.06, 0.52, x + 0.5, 0, z, 0.02);
+  for (let z = P.z0; z < P.z1 - 0.1; z += 1) for (const x of [P.x0 - 0.23, P.x1 + 0.23]) kit.box(m.get('poolStone'), 0.52, 0.06, 0.99, x, 0, z + 0.5, 0.02);
+  // A pale strip of stone between the brown edge and the slabs.
+  for (const [x0, x1, z0, z1] of [[P.x0 - 0.86, P.x1 + 0.86, P.z0 - 0.86, P.z0 - 0.5], [P.x0 - 0.86, P.x1 + 0.86, P.z1 + 0.5, P.z1 + 0.86], [P.x0 - 0.86, P.x0 - 0.5, P.z0 - 0.5, P.z1 + 0.5], [P.x1 + 0.5, P.x1 + 0.86, P.z0 - 0.5, P.z1 + 0.5]] as const) flat(kit, m, 'coping', x0, x1, z0, z1, 0.02);
   for (let x = P.x0 + 2; x < P.x1; x += 2.6) for (const [z, face] of [[P.z0 + 0.03, 1], [P.z1 - 0.03, -1]] as const) {
     kit.add(m.get('poolLamp'), new THREE.CircleGeometry(0.09, 14), x, -0.55, z, tilt(0, face > 0 ? 0 : Math.PI));
     kit.add(m.get('chrome'), new THREE.TorusGeometry(0.1, 0.014, 5, 16), x, -0.55, z);
@@ -87,12 +90,10 @@ function pool(kit: Kit, m: VillaMaterials): void {
   flat(kit, m, 'paving', P.x0, P.x1, -3.6, P.z0, 0.012);
   flat(kit, m, 'paving', P.x0, P.x1, P.z1, 8, 0.012);
   flat(kit, m, 'paving', P.x1, P.x1 + 2.6, -3.6, 8, 0.012);
-  // Towels on the stones and on the loungers, rolled ones in a basket.
+  // Towels on the stones, rolled ones in a basket.
   for (const [x, z, a] of [[13, 7.2, 0.2], [20.4, 7.1, -0.4]] as const) kit.box(m.get('towelBlue'), 1.7, 0.025, 0.8, x, 0.012, z, 0.01, tilt(0, a));
-  for (const [x, z] of [[15, -1.45], [21, -1.45]] as const) kit.box(m.get('towelBlue'), 0.55, 0.05, 1.1, x, 0.42, z, 0.022);
-  for (const [x, z] of [[2, 5], [7.5, 3]] as const) kit.box(m.get('towelBlue'), 1.05, 0.05, 0.55, x, VILLA_FLOOR.terrace + 0.42, z, 0.022);
-  kit.cyl(m.get('woodLight'), 0.32, 0.26, 0.4, 23.6, 0.012, -2.6, 14);
-  for (let k = 0; k < 4; k++) kit.add(m.get(k % 2 ? 'towelBlue' : 'white'), new THREE.CylinderGeometry(0.09, 0.09, 0.55, 10), 23.6 + (k - 1.5) * 0.13, 0.47 + (k % 2) * 0.07, -2.6, tilt(Math.PI / 2));
+  kit.cyl(m.get('woodLight'), 0.32, 0.26, 0.4, 24.4, 0.012, -0.4, 14);
+  for (let k = 0; k < 4; k++) kit.add(m.get(k % 2 ? 'towelBlue' : 'white'), new THREE.CylinderGeometry(0.09, 0.09, 0.55, 10), 24.4 + (k - 1.5) * 0.13, 0.47 + (k % 2) * 0.07, -0.4, tilt(Math.PI / 2));
 }
 
 // The court's surround, its posts' wires and the balls about.
@@ -115,18 +116,31 @@ function courtTrim(kit: Kit, m: VillaMaterials): void {
 
 // The perimeter wall in render with tiles along its top.
 function perimeter(kit: Kit, m: VillaMaterials, lite: boolean): void {
+  const random = seeded(63);
   for (const box of VILLA_PERIMETER) {
     const along = box.halfExtents.x > box.halfExtents.z;
     const length = 2 * (along ? box.halfExtents.x : box.halfExtents.z);
     const height = box.halfExtents.y * 2;
     kit.with(box.center.x, 0, box.center.z, along ? 0 : Math.PI / 2, () => {
-      kit.box(m.get('render'), length, height - 0.02, VILLA_WALL_HALF * 2, 0, 0, 0);
+      kit.box(m.get('ochre'), length, height - 0.02, VILLA_WALL_HALF * 2, 0, 0, 0);
       kit.box(m.get('plinth'), length, 0.4, VILLA_WALL_HALF * 2 + 0.06, 0, 0, 0);
-      kit.box(m.get('coping'), length, 0.06, VILLA_WALL_HALF * 2 + 0.14, 0, height - 0.05, 0);
-      for (let x = -length / 2 + 0.11; x < length / 2; x += lite ? 0.55 : 0.3) {
-        for (const side of [-1, 1]) kit.add(m.get('roofTile'), new THREE.CylinderGeometry(0.11, 0.13, 0.26, 3, 1, true, -Math.PI / 2, Math.PI), x, height + 0.05, side * 0.08, tilt(Math.PI / 2 + side * 0.35, 0, 0));
+      // The ivy that tops the garden wall, hanging a little down both faces.
+      for (let x = -length / 2 + 0.2; x < length / 2; x += lite ? 0.95 : 0.55) {
+        leaves(kit, m.get('leaf'), x, height + 0.04, 0, 0.45, lite ? 18 : 36, lite ? 0.21 : 0.17, random, 0.6);
+        leaves(kit, m.get('leaf'), x + 0.2, height - 0.25 - random() * 0.3, random() < 0.5 ? -0.2 : 0.2, 0.26, lite ? 6 : 10, 0.11, random);
       }
-      for (let x = -length / 2 + 6; x < length / 2; x += 12) kit.box(m.get('render'), 0.5, height + 0.05, VILLA_WALL_HALF * 2 + 0.12, x, 0, 0, 0.02);
+      // Creepers climbing the plaster.
+      for (let x = -length / 2 + 1.5; x < length / 2 - 1; x += lite ? 5 : 2.6) {
+        const face = (random() < 0.5 ? -1 : 1) * (VILLA_WALL_HALF + 0.03);
+        let [u, y] = [x + random(), 0];
+        while (y < height - 0.5) {
+          const [nu, ny] = [u + (random() - 0.5) * 0.7, y + 0.35 + random() * 0.25];
+          kit.rod(m.get('woodDark'), 0.012, [u, y, face], [nu, ny, face], 3);
+          leaves(kit, m.get('leaf'), nu, ny, face, 0.16, lite ? 5 : 8, 0.09, random);
+          [u, y] = [nu, ny];
+        }
+      }
+      for (let x = -length / 2 + 6; x < length / 2; x += 12) kit.box(m.get('ochre'), 0.5, height + 0.05, VILLA_WALL_HALF * 2 + 0.12, x, 0, 0, 0.02);
     });
   }
   // The name plate beside the gate, facing the road.
@@ -160,6 +174,41 @@ function gateAndStreet(kit: Kit, m: VillaMaterials): void {
   }
 }
 
+// The curved cloth roof over the gazebo's four posts.
+function gazebo(kit: Kit, m: VillaMaterials): void {
+  const posts = VILLA_SOLIDS.filter((s) => s.key === 'proc.gazeboPost');
+  const x = posts.reduce((sum, p) => sum + p.x, 0) / posts.length;
+  const z = posts.reduce((sum, p) => sum + p.z, 0) / posts.length;
+  const top = posts[0]!.h;
+  for (const dz of [-1.2, 1.2]) kit.box(m.get('terracotta'), 2.6, 0.08, 0.1, x, top, z + dz, 0.012);
+  const arch = (dx: number) => {
+    for (let k = 0; k < 10; k++) {
+      const at = (i: number): [number, number, number] => [x + dx, top + 0.06 + Math.sin((i / 10) * Math.PI) * 0.55, z - 1.3 + (i / 10) * 2.6];
+      kit.rod(m.get('terracotta'), 0.03, at(k), at(k + 1), 5);
+    }
+  };
+  for (const dx of [-1.2, 1.2]) arch(dx);
+  const cloth = new THREE.PlaneGeometry(2.7, 2.6, 1, 12);
+  const position = cloth.getAttribute('position');
+  for (let i = 0; i < position.count; i++) {
+    const v = position.getY(i);
+    position.setXYZ(i, position.getX(i), Math.sin((v / 2.6 + 0.5) * Math.PI) * 0.55, -v);
+  }
+  cloth.computeVertexNormals();
+  kit.add(m.get('cloth'), cloth, x, top + 0.11, z);
+}
+
+// The mosaic floor of the blue corner, the white pebbles round the two palms, and flags over the lawn to the gym.
+function corner(kit: Kit, m: VillaMaterials): void {
+  flat(kit, m, 'cobalt', 16.5, 19.8, 6.9, VILLA_GARDEN_WALL.z, 0.022);
+  const random = seeded(29);
+  for (const [x, z] of [[15.7, 8.4], [21.5, 9.6]] as const) for (let k = 0; k < 46; k++) {
+    const [a, r] = [random() * Math.PI * 2, 0.3 + random() * 0.28];
+    kit.ball(m.get('white'), 0.045 + random() * 0.025, x + Math.cos(a) * r, 0.02, z + Math.sin(a) * r, 1, 0.55, 1);
+  }
+  for (let z = 6.6; z < 9.8; z += 0.75) kit.box(m.get('coping'), 1.1, 0.03, 0.55, 26, 0, z, 0.012);
+}
+
 // Low garden lamps along the paths.
 export const PATH_LAMPS: readonly (readonly [number, number])[] = [
   [-3, 1.5], [3, 10], [-3, 12.5], [3, 22], [-3, 23.5], [8, 16.6], [14, 16.6], [8, -6.2], [17, -9], [-12, 11.5], [-24, 11], [10.6, 9], [25, 8.6],
@@ -182,9 +231,8 @@ function planting(kit: Kit, m: VillaMaterials, course: BuiltCourse, lite: boolea
     }
   };
   lavender(-4.3, -3.2, 2.6, 8, 16);
-  lavender(3.2, 4.3, 0, 5, 13);
+  lavender(3.2, 4.3, 10, 14, 10);
   lavender(-4.3, -3.2, 10, 15, 14);
-  lavender(9.5, 17, 8.6, 9.5, 18);
   lavender(-33, -23, 8.6, 9.5, 24);
   // Bougainvillea spilling over the outer wall, thicker low down and trailing off.
   const inner = VILLA_HALF_X - VILLA_WALL_HALF - 0.1;
@@ -235,6 +283,18 @@ function neighbourhood(kit: Kit, m: VillaMaterials, lite: boolean): void {
     if (Math.abs(cx) < 66 && Math.abs(cz - 5) < 56) continue;
     const [w, d] = [13 + random() * 6, 13 + random() * 6];
     const [hx, hz] = [cx + (random() - 0.5) * 3, cz + (random() - 0.5) * 3];
+    // East of the grounds the land is bare red earth, dry shrubs and then olive groves.
+    if (cx > 40 && cz > -20) {
+      for (let a = -8; a <= 8; a += lite ? 8 : 5.3) for (let b = -8; b <= 8; b += lite ? 8 : 5.3) {
+        const [x, z] = [hx + a + random() * 2, hz + b + random() * 2];
+        if (cx < 60) kit.ball(m.get('soil'), 0.35 + random() * 0.3, x, 0.2, z, 1, 0.7, 1);
+        else {
+          kit.cyl(m.get('woodDark'), 0.12, 0.2, 1.3, x, 0, z, 5);
+          kit.ball(m.get('leafGrey'), 1.3 + random() * 0.6, x, 2.1, z, 1, 0.75, 1);
+        }
+      }
+      continue;
+    }
     flat(kit, m, random() < 0.45 ? 'lawn' : 'gravel', hx - w / 2, hx + w / 2, hz - d / 2, hz + d / 2, 0);
     for (const [x, z, a, b] of [[hx, hz - d / 2, w, 0.3], [hx, hz + d / 2, w, 0.3], [hx - w / 2, hz, 0.3, d], [hx + w / 2, hz, 0.3, d]] as const) kit.box(m.get('render'), a, 2.2, b, x, 0, z, 0);
     const [bw, bd, bh] = [w * (0.45 + random() * 0.25), d * (0.4 + random() * 0.2), random() < 0.35 ? 6.2 : 3.4];
@@ -275,6 +335,8 @@ export function buildGrounds(kit: Kit, m: VillaMaterials, course: BuiltCourse, l
   path(kit, m, [-7.5, 14], [-7.5, 8.1], 1.4, random);
   path(kit, m, [-7.5, 14], [-2.4, 14], 1.4, random);
   pool(kit, m);
+  gazebo(kit, m);
+  corner(kit, m);
   courtTrim(kit, m);
   neighbourhood(kit, m, lite);
   perimeter(kit, m, lite);

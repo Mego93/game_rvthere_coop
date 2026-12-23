@@ -1,6 +1,6 @@
 import { deepFreeze } from '../math';
 
-export type GolfSolidKind = 'sofa' | 'bar' | 'stool' | 'highTable' | 'lamp' | 'dispenser' | 'rack' | 'bag' | 'bench' | 'shelf' | 'column' | 'divider' | 'facade' | 'deck' | 'planter' | 'lampPost';
+export type GolfSolidKind = 'sofa' | 'bar' | 'stool' | 'highTable' | 'lamp' | 'dispenser' | 'rack' | 'bag' | 'bench' | 'shelf' | 'column' | 'divider' | 'facade' | 'deck' | 'planter' | 'lampPost' | 'desk' | 'chair' | 'plant';
 
 // Everything on the range a player can bump into: `w` by `h` by `d` in world axes, standing on `y`; `yaw` turns the drawn front from +z.
 export interface GolfSolid {
@@ -49,8 +49,13 @@ export const GOLF_SOLIDS: readonly GolfSolid[] = deepFreeze([
   at('shelf', 5.8, 16.6, 4.4, 2.6, 0.4, Math.PI),
   ...sides.map((s) => at('lamp', s * 8.45, 11.2, 0.34, 1.6, 0.59, QUARTER)),
   at('lamp', 8.45, 7.2, 0.34, 1.6, 0.59, QUARTER),
-  // The car park.
-  ...sides.map((s) => at('planter', s * 4.2, 18.1, 3, 0.6, 0.8)),
+  // Reception, just inside the door and seen through the glass beside it.
+  at('desk', -3.2, 15.3, 1.7, 1.05, 0.7),
+  at('chair', -3.2, 16.2, 0.5, 0.95, 0.5),
+  at('chair', -3.7, 14.2, 0.5, 0.95, 0.5, Math.PI),
+  at('plant', -4.4, 16.4, 0.5, 1.4, 0.5),
+  // The car park; the planters by the door stand on the walkway, clear of the glass.
+  ...sides.map((s) => at('planter', s * 13, 18, 3, 0.6, 0.8, 0, 0.16)),
   ...sides.map((s) => at('planter', s * 14, 28.9, 6, 0.6, 0.8)),
   ...sides.map((s) => at('lampPost', s * 9, 23.5, 0.3, 5, 0.3)),
 ]);

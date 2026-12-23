@@ -19,7 +19,7 @@ import { createPoolWater } from './water';
 export interface VillaScene {
   group: THREE.Group;
   // Moves the markers' visibility, bobs them, and seats the absent friends on the couch.
-  update(args: { feet: Vec3 | null; absent: readonly CharacterId[]; now: number; night: boolean }): void;
+  update(args: { feet: Vec3 | null; absent: readonly CharacterId[]; now: number; night: boolean; rain?: boolean }): void;
   dispose(): void;
 }
 
@@ -95,7 +95,9 @@ function nightGlows(course: BuiltCourse): { group: THREE.Group } {
   // Light falling out of the doors and windows.
   for (const [x, z, w, d] of [
     ...[-32, -27.5, -23.2, -16.5, -12, -7.5, -2.2, 2.5, 6.6].map((x) => [x, -0.7, 2.6, 2.4] as const),
-    [11.2, -7.5, 2.4, 3], [11.2, -18, 2.2, 2], [11.2, -13, 2.2, 2], [21, 8.8, 4, 2.4], [26, 8.8, 4.6, 2.4], [31, 8.8, 4, 2.4],
+    [11.2, -7.5, 2.4, 3], [11.2, -18, 2.2, 2], [11.2, -13, 2.2, 2], [26, 8.8, 4.6, 2.4], [31, 8.8, 4, 2.4],
+    // The pavilion's own light on its floor.
+    [25, 17, 11, 12], [30.5, 17, 8, 12], [20.5, 18, 6, 9],
   ] as const) {
     const spill = new THREE.PlaneGeometry(w, d, 4, 4);
     const at = spill.getAttribute('position');
@@ -139,8 +141,8 @@ const caustics = () =>
   painted(128, 5, (c, size, random) => {
     c.fillStyle = '#000000';
     c.fillRect(0, 0, size, size);
-    c.strokeStyle = 'rgba(150, 230, 255, 0.55)';
-    c.lineWidth = 2;
+    c.strokeStyle = 'rgba(190, 245, 255, 0.5)';
+    c.lineWidth = 1;
     for (let i = 0; i < 38; i++) {
       const x = 8 + random() * (size - 16);
       const y = 8 + random() * (size - 16);
@@ -183,11 +185,18 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
     const tile = materials.get('poolTile');
     tile.emissive.setHex(0x6fb4c8);
     tile.emissiveMap = ripples;
-    tile.emissiveIntensity = 0.7;
+    tile.emissiveIntensity = 0.16;
   }
 
   // The pool's water, a little under the lip.
-  group.add(createPoolWater({ x0: VILLA_POOL.x0, x1: VILLA_POOL.x1, z0: VILLA_POOL.z0, z1: VILLA_POOL.z1, y: VILLA_WATER_Y }, options));
+  const poolWater = createPoolWater({ x0: VILLA_POOL.x0, x1: VILLA_POOL.x1, z0: VILLA_POOL.z0, z1: VILLA_POOL.z1, y: VILLA_WATER_Y }, options);
+  // Clear and calm over the light mosaic, unlike the rivers.
+  const surface = poolWater.material as THREE.MeshStandardMaterial;
+  surface.color.setHex(0x2fc9c4);
+  surface.opacity = 0.42;
+  surface.roughness = lite ? 0.6 : 0.08;
+  surface.normalScale.setScalar(0.18);
+  group.add(poolWater);
 
   // The models, then drawn together where they share a material.
   const still = new THREE.Group();
@@ -269,16 +278,30 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
     return figure;
   };
 
+  // The stone outdoors, which rain darkens and makes shine.
+  const stone = (['paving', 'poolStone', 'coping', 'flag'] as const).map((name) => {
+    const material = materials.get(name);
+    return { material, colour: material.color.clone(), roughness: material.roughness };
+  });
+  let wet = false;
   let last: number | null = null;
   let lit: boolean | null = null;
   return {
     group,
-    update({ feet, absent, now, night }) {
+    update({ feet, absent, now, night, rain = false }) {
+      if (rain !== wet) {
+        wet = rain;
+        for (const { material, colour, roughness } of stone) {
+          material.color.copy(colour).multiplyScalar(rain ? 0.28 : 1);
+          material.roughness = rain ? 0.22 : roughness;
+          material.envMapIntensity = rain ? 0.7 : 1;
+        }
+      }
       if (night !== lit) {
         lit = night;
         glows.group.visible = night;
         // The underwater lamps light the basin from inside.
-        materials.get('poolTile').emissiveIntensity = night ? 2.4 : 0.7;
+        materials.get('poolTile').emissiveIntensity = night ? 1.5 : 0.16;
         materials.setNight(night);
         for (const material of furnishings) material.emissiveIntensity = night ? 0.3 : 0;
         materials.lamps.forEach((lamp, i) => (lamp.emissiveIntensity = (night ? NIGHT_GLOW : DAY_GLOW)[i]!));

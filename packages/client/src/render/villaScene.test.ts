@@ -61,3 +61,23 @@ test('every surface that is lit at night is still drawn with its own material af
   }
   villa.dispose();
 }, 30_000);
+
+test('rain darkens the stone round the pool and makes it glossy, and dry weather brings it back', () => {
+  const villa = createVillaScene(getCourse('villa'));
+  const paving = () => {
+    let found: THREE.MeshStandardMaterial | null = null;
+    villa.group.traverse((object) => {
+      if (object.name === 'villa-paving') found = (object as THREE.Mesh).material as THREE.MeshStandardMaterial;
+    });
+    return found! as THREE.MeshStandardMaterial;
+  };
+  const args = { feet: null, absent: [], night: false };
+  villa.update({ ...args, now: 1 });
+  const dry = { colour: paving().color.getHex(), roughness: paving().roughness };
+  villa.update({ ...args, now: 2, rain: true });
+  expect(paving().roughness).toBeLessThan(0.3);
+  expect(paving().color.r).toBeLessThan(new THREE.Color(dry.colour).r);
+  villa.update({ ...args, now: 3, rain: false });
+  expect({ colour: paving().color.getHex(), roughness: paving().roughness }).toEqual(dry);
+  villa.dispose();
+}, 30_000);

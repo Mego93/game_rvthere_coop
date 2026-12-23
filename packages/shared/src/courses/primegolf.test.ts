@@ -1,9 +1,14 @@
+import RAPIER from '@dimforge/rapier3d-compat';
 import { describe, expect, test } from 'vitest';
+import { PLAYER_STEP_HEIGHT, TICK_DT } from '../constants';
 import { groundHeightAt } from '../groundProbe';
+import { vec3 } from '../math';
+import { NEUTRAL_INPUT } from '../protocol';
 import { GOLF_FIELD, GOLF_RINGS } from '../story/primegolf';
 import { terrainHeightAt } from '../terrain';
+import { createWorld } from '../world';
 import { courseIds, getCourse } from './index';
-import { GOLF_MOUNDS, primegolf } from './primegolf';
+import { GOLF_MOUNDS, GOLF_WALKWAY, primegolf } from './primegolf';
 import { GOLF_BUILDING, GOLF_SOLIDS } from './primegolfSolids';
 
 describe('the primegolf course', () => {
@@ -100,5 +105,28 @@ describe('the dressed range (step 43d)', () => {
       if (s.z - s.d / 2 > 9 || Math.abs(s.x) - s.w / 2 > 7) continue;
       expect(s.y + s.h, s.kind).toBeLessThanOrEqual(1.4);
     }
+  });
+});
+
+describe('the front of the range', () => {
+  const height = (x: number, z: number) => groundHeightAt(primegolf.ground, x, z)!;
+
+  test('has a raised walkway along the whole front, one step up from the forecourt', () => {
+    for (const x of [-18, -6, 0, 6, 18]) {
+      expect(height(x, 17.6), `${x}`).toBeCloseTo(GOLF_WALKWAY.top, 6);
+      expect(height(x, 18.75), `${x}`).toBeCloseTo(GOLF_WALKWAY.top / 2, 6);
+      expect(height(x, 19.5), `${x}`).toBeLessThan(0.02);
+    }
+    for (let z = 22; z > 14; z -= 0.05) expect(Math.abs(height(0, z - 0.05) - height(0, z))).toBeLessThanOrEqual(PLAYER_STEP_HEIGHT);
+  });
+
+  test('a player walks from the forecourt over the walkway and through the door', async () => {
+    await RAPIER.init();
+    const world = createWorld(RAPIER, { courseId: 'primegolf', vehicleId: 'lodgy', story: true });
+    world.addPlayer('p1');
+    world.teleportPlayer('p1', vec3(0.6, 0.02, 21));
+    world.step(new Map());
+    for (let i = 0; i < 3 / TICK_DT; i++) world.step(new Map([['p1', { ...NEUTRAL_INPUT, seq: 0, moveY: 1, yaw: 0 }]]));
+    expect(world.snapshot().players[0]!.pos.z).toBeLessThan(15);
   });
 });
