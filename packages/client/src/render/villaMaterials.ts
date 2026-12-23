@@ -217,7 +217,7 @@ export interface VillaMaterials {
 const WARM = 0xffae5c;
 export const NIGHT_LIT: readonly (readonly [MaterialName, number, number])[] = [
   ['ceiling', 0xffe8cc, 0.55], ['renderInside', 0xffe2c0, 0.68], ['floorLiving', 0xffe0bc, 0.55],
-  ['rugs', WARM, 0.32], ['rubber', 0xffa43c, 1.1], ['linen', 0xffe2c0, 0.5], ['velvet', 0xffd4a8, 0.6], ['curtain', 0xffdcb8, 0.5], ['cabinet', 0xb8c0d0, 0.06],
+  ['rugs', WARM, 0.32], ['rubber', 0xffa43c, 1.7], ['linen', 0xffe2c0, 0.5], ['velvet', 0xffd4a8, 0.6], ['curtain', 0xffdcb8, 0.5], ['cabinet', 0xb8c0d0, 0.06],
   ['woodDark', WARM, 0.35], ['woodLight', WARM, 0.3], ['paving', 0xffc084, 0.5], ['flag', 0xffc084, 0.55], ['coping', 0xffc084, 0.45],
   ['gravel', 0xd9b48c, 0.45], ['poolStone', 0xffc084, 0.45], ['ochre', 0xd9a878, 0.36], ['cobalt', 0x9ec4ff, 0.5], ['stripes', WARM, 0.3], ['awning', WARM, 0.3], ['cloth', WARM, 0.3], ['render', 0xd9a878, 0.28], ['lawn', 0x93abd8, 0.46], ['court', 0xa8c8e8, 0.45], ['courtBlue', 0xa8c8e8, 0.45],
   ['plinth', 0xd9a878, 0.28], ['soil', 0x93abd8, 0.25], ['street', 0x93abd8, 0.3], ['leaf', 0x5f7aa0, 0.14],

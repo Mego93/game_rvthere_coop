@@ -206,8 +206,8 @@ function gymInside(kit: Kit, m: VillaMaterials): void {
   const y = VILLA_FLOOR.gym;
   const mirror = (along: 'x' | 'z', at: number, mid: number, width: number) => kit.with(along === 'x' ? mid : at, 0, along === 'x' ? at : mid, along === 'x' ? 0 : Math.PI / 2, () => {
     kit.box(m.get('mirror'), width, 2.05, 0.02, 0, 0.35, 0);
-    for (const side of [-1, 1]) kit.box(m.get('lamp'), 0.1, 2.17, 0.04, (side * (width + 0.1)) / 2, 0.29, 0);
-    for (const h of [0.29, 2.36]) kit.box(m.get('lamp'), width + 0.2, 0.1, 0.04, 0, h, 0);
+    for (const side of [-1, 1]) kit.box(m.get('lamp'), 0.17, 2.3, 0.05, (side * (width + 0.14)) / 2, 0.25, 0);
+    for (const h of [0.25, 2.38]) kit.box(m.get('lamp'), width + 0.3, 0.17, 0.05, 0, h, 0);
   });
   for (let x = 20; x < 33; x += 3.1) mirror('x', G.z1 - VILLA_WALL_HALF - 0.03, x, 2.2);
   mirror('z', G.x1 - VILLA_WALL_HALF - 0.03, 17, 2.2);

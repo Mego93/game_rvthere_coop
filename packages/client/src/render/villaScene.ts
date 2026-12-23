@@ -299,10 +299,10 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
       if (rain !== wet) {
         wet = rain;
         for (const { material, colour, roughness, metalness } of stone) {
-          material.color.copy(colour).multiplyScalar(rain ? 0.4 : 1);
+          material.color.copy(colour).multiplyScalar(rain ? 0.16 : 1);
           // A film of water: smooth enough to mirror the sky.
-          material.roughness = rain ? 0.07 : roughness;
-          material.metalness = rain ? 0.45 : metalness;
+          material.roughness = rain ? 0.05 : roughness;
+          material.metalness = rain ? 0.2 : metalness;
         }
       }
       if (night !== lit) {
