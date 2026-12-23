@@ -1,6 +1,6 @@
 import { terrainHeightAt, type BuiltCourse } from '@lodgy/shared';
 import * as THREE from 'three';
-import { box, hash, lump, noise, type Part } from './campGeometry';
+import { box, hash, lump, noise, rope, type Part } from './campGeometry';
 import { CAMP } from './campLayout';
 
 // The stony desert: the clearing with its dunes, the land beyond the fence, loose stones, and where the fence's walls and woven screens stand.
@@ -77,6 +77,21 @@ export function stones(course: BuiltCourse): Part[] {
     if (inTent || onWay) continue;
     const r = 0.05 + 0.11 * hash(i, 3) ** 2;
     out.push(lump([0x8d7358, 0xa88a66, 0x75604d][i % 3]!, r, r * 0.6, r * (0.7 + hash(i, 4) * 0.6), x, campHeight(course, x, z) + r * 0.2, z));
+  }
+  return out;
+}
+
+// An umbrella acacia: a leaning trunk, a few boughs and flat crowns of leaves.
+export function acacia(course: BuiltCourse, x: number, z: number, height: number): Part[] {
+  const y = campHeight(course, x, z) - 0.1;
+  const fork = new THREE.Vector3(x + 0.2, y + height * 0.5, z);
+  const out: Part[] = [rope(0x6e5138, new THREE.Vector3(x, y, z), fork, height * 0.04)];
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 + hash(x, z) * 3;
+    const reach = height * (0.22 + 0.22 * hash(i, x));
+    const tip = new THREE.Vector3(fork.x + Math.cos(a) * reach, y + height * (0.82 + 0.14 * hash(i, z)), fork.z + Math.sin(a) * reach);
+    out.push(rope(0x6e5138, fork, tip, height * 0.018));
+    out.push(lump([0x6f8244, 0x5f7a3c, 0x82904c][i % 3]!, height * 0.27, height * 0.07, height * 0.27, tip.x, tip.y + height * 0.02, tip.z, 1));
   }
   return out;
 }

@@ -60,6 +60,11 @@ export const POUFS: readonly { x: number; z: number; colour: number }[] = [
 export const HANGING: readonly (readonly [number, number])[] = [[-2, -8], [2, -8], [-6, -6], [6, -9.6], [0, -11.4]];
 export const STANDING: readonly (readonly [number, number])[] = [[-7.5, -3.5], [7.5, -3.5], [-7.5, -12.5], [7.5, -12.5], [-2.6, -3.5], [2.6, -3.5]];
 
+// Umbrella acacias in the middle distance: place and height.
+export const ACACIAS: readonly { x: number; z: number; height: number }[] = [
+  { x: -31, z: -20, height: 5 }, { x: 33, z: 15, height: 4.5 }, { x: -34, z: 24, height: 6 }, { x: 30, z: -24, height: 5.5 }, { x: -2, z: -34, height: 5 }, { x: -27, z: 14, height: 4 },
+];
+
 // Palms and rocks outside the fence, so the clearing has a horizon.
 export const OUTSIDE: readonly { key: string; x: number; z: number; size: number }[] = [
   { key: 'decor.palm.young', x: -25, z: -10, size: 9 },
@@ -70,12 +75,7 @@ export const OUTSIDE: readonly { key: string; x: number; z: number; size: number
   { key: 'decor.palm.young', x: 12, z: -22, size: 7 },
   { key: 'decor.rock.boulderA', x: -22, z: 20, size: 4 },
   { key: 'decor.rock.boulderB', x: 20, z: 21, size: 4.5 },
-  { key: 'decor.rock.groupA', x: 4, z: 23, size: 5 },
+  { key: 'decor.rock.groupA', x: 11, z: 31, size: 3.5 },
   { key: 'decor.cactus.tall', x: -26, z: -2, size: 2.8 },
   { key: 'decor.cactus.pear', x: 23, z: 1, size: 1.2 },
-  { key: 'decor.tree.acaciaA', x: -31, z: -20, size: 5 },
-  { key: 'decor.tree.acaciaA', x: 33, z: 15, size: 4.5 },
-  { key: 'decor.tree.acaciaA', x: -34, z: 24, size: 6 },
-  { key: 'decor.tree.acaciaA', x: 30, z: -24, size: 5.5 },
-  { key: 'decor.tree.acaciaA', x: -2, z: -34, size: 5 },
 ];

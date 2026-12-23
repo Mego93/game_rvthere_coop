@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { SPOT_LABELS, markerShown } from '../ui/story/spots';
 import { CAMP_BUILDERS, CAMP_MODELS, fireLogs, flames, pouf, postGlow, shadeCloth, teaSet } from './campFurniture';
 import { box, cylinder, hash, lump, merged, moved, rope, type Part } from './campGeometry';
-import { campHeight, fence, groundGeometry, stones } from './campGround';
-import { CAMP, CUSHION, HANGING, OUTSIDE, PILLOWS, POUFS, RUGS, STANDING, TABLE, cushions } from './campLayout';
+import { acacia, campHeight, fence, groundGeometry, stones } from './campGround';
+import { ACACIAS, CAMP, CUSHION, HANGING, OUTSIDE, PILLOWS, POUFS, RUGS, STANDING, TABLE, cushions } from './campLayout';
 import { drawLining } from './campPatterns';
 import { roofY, tent } from './campTent';
 import { groundTexture, type SceneOptions } from './groundTextures';
@@ -29,7 +29,9 @@ function modelAt(key: string, x: number, y: number, z: number, size: FitSize, ya
   if (!hasModel(key)) return null;
   const model = instantiate(key);
   if (!model) return null;
-  const root = fitted(model, size, yaw);
+  // The sizes are along the model's own axes: it is turned after it is fitted.
+  const root = fitted(model, size);
+  root.rotation.y = yaw;
   root.position.set(x, y, z);
   return shadowed(root);
 }
@@ -58,10 +60,12 @@ export function createCampScene(course: BuiltCourse, options: SceneOptions = {})
   const lite = options.lite === true || options.flat === true;
   const great = tent();
   const { walls, screens } = fence(course);
-  const solid: Part[] = [...great.solid, ...screens, ...stones(course)];
+  const solid: Part[] = [...great.solid, ...screens, ...stones(course), ...ACACIAS.flatMap((a) => acacia(course, a.x, a.z, a.height))];
   const cloth: Part[] = [...great.cloth, ...shadeCloth(SHADE.x, SHADE.z, SHADE.halfX, SHADE.halfZ, SHADE.height)];
   const glow: Part[] = [];
   const models = new THREE.Group();
+  // Leaves keep their own pictures: they are cut out by them.
+  const plants = new THREE.Group();
   const add3 = (model: THREE.Object3D | null) => {
     if (model) models.add(model);
     return model;
@@ -136,7 +140,10 @@ export function createCampScene(course: BuiltCourse, options: SceneOptions = {})
   }
 
   for (const piece of walls) add3(modelAt('decor.camp.stoneWall', piece.x, piece.y, piece.z, { x: piece.w, y: piece.h, z: piece.d }, piece.yaw));
-  for (const item of OUTSIDE) add3(modelAt(item.key, item.x, campHeight(course, item.x, item.z) - 0.05, item.z, { y: item.size }, (item.x * 7 + item.z * 3) % 6));
+  for (const item of OUTSIDE) {
+    const made = modelAt(item.key, item.x, campHeight(course, item.x, item.z) - 0.05, item.z, { y: item.size }, (item.x * 7 + item.z * 3) % 6);
+    if (made) (/palm|cactus/.test(item.key) ? plants : models).add(made);
+  }
   // Rock hills beyond the fence.
   for (let i = 0; i < 26; i++) {
     const angle = (i / 26) * Math.PI * 2 + hash(i, 8) * 0.2;
@@ -148,12 +155,13 @@ export function createCampScene(course: BuiltCourse, options: SceneOptions = {})
   for (const [x, z, yaw] of [[-33, -6, 1.2], [-37, 3, 0.7], [35, -14, -1.1], [14, -36, 0.2], [-18, 34, 2.8]] as const) add3(modelAt('decor.camp.tent', x, campHeight(course, x, z) - 0.1, z, { x: 5, y: 2.6, z: 5 }, yaw));
   // The Atlas in the haze, north.
   const atlas: Part[] = [];
-  for (let i = 0; i < 24; i++) {
-    const x = -300 + i * 26 + hash(i, 11) * 14;
-    const h = 30 + 38 * hash(i, 12);
-    const w = 34 + 20 * hash(i, 13);
-    const z = -250 - 30 * hash(i, 14);
-    atlas.push({ geometry: new THREE.ConeGeometry(w, h, 7).translate(x, h / 2 - 3, z), colour: 0x8d93ad }, { geometry: new THREE.ConeGeometry(w * 0.3, h * 0.3, 7).translate(x, h * 0.85 - 2.7, z), colour: 0xf2f1f4 });
+  for (let i = 0; i < 30; i++) {
+    const x = -330 + i * 22 + hash(i, 11) * 16;
+    const h = 20 + 32 * hash(i, 12) * hash(i, 15) + 8 * hash(i, 16);
+    const w = 48 + 30 * hash(i, 13);
+    const z = -250 - 40 * hash(i, 14);
+    atlas.push({ geometry: new THREE.ConeGeometry(w, h, 9).translate(x, h / 2 - 3, z), colour: [0xaab2c8, 0xb6bbcd, 0x9fa9c2][i % 3]! });
+    if (h > 30) atlas.push({ geometry: new THREE.ConeGeometry(w * 0.28, h * 0.28, 9).translate(x, h * 0.86 - 2.8, z), colour: 0xeeedf2 });
   }
 
   const add = (mesh: THREE.Mesh, name: string, shadows = true) => {
@@ -178,15 +186,15 @@ export function createCampScene(course: BuiltCourse, options: SceneOptions = {})
   add(new THREE.Mesh(merged(glow), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })), 'camp-glow', false);
   add(new THREE.Mesh(merged(atlas), new THREE.MeshLambertMaterial({ vertexColors: true, fog: false })), 'camp-atlas', false).receiveShadow = false;
 
-  group.add(models);
+  group.add(models, plants);
   atlasPictures([models], lite ? 256 : 512);
-  mergeStatic(group, [models]);
+  mergeStatic(group, [models, plants]);
 
   // The lanterns' and the fire's light; a phone does without, the cloth's own glow standing for it.
   const lights: THREE.PointLight[] = [];
   if (!lite) {
     const fire = CAMP_SOLIDS.find((s) => s.kind === 'fire-pit')!;
-    for (const [x, y, z, strength, reach] of [[-3, 2.6, -8, 9, 11], [3.5, 2.6, -8, 9, 11], [fire.x, 1.1, fire.z, 7, 9]] as const) {
+    for (const [x, y, z, strength, reach] of [[-3, 2.6, -8, 10, 12], [3.5, 2.6, -8, 10, 12], [0, 2.4, -2.4, 9, 11], [0, 1.6, 2.5, 5, 8], [fire.x, 1.1, fire.z, 12, 13]] as const) {
       const light = new THREE.PointLight(0xffa552, strength, reach, 1.6);
       light.position.set(x, y, z);
       group.add(light);
@@ -215,8 +223,8 @@ export function createCampScene(course: BuiltCourse, options: SceneOptions = {})
         sprite.visible = markerShown(spot, feet);
         if (sprite.visible) sprite.position.y = spot.pos.y + 1.4 + Math.sin(now * 3 + spot.pos.x) * 0.05;
       }
-      const fire = lights[2];
-      if (fire) fire.intensity = 7 + Math.sin(now * 11) * 0.8 + Math.sin(now * 23) * 0.5;
+      const fire = lights[lights.length - 1];
+      if (fire) fire.intensity = 12 + Math.sin(now * 11) * 1.4 + Math.sin(now * 23) * 0.8;
     },
     dispose() {},
   };
