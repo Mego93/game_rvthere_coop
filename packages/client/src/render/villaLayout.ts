@@ -121,9 +121,10 @@ export const OUTSIDE_PALMS: readonly { key: ModelKey; x: number; z: number }[] =
   { key: 'decor.palm.pair', x: 66, z: 30 }, { key: 'decor.palm.slim', x: 76, z: -6 }, { key: 'decor.palm.tall', x: -34, z: -66 }, { key: 'decor.palm.pair', x: 42, z: 68 },
 ];
 
-// What the third-person camera stops at besides the walls and the ground: the two roofs and the wall over each doorway.
+// What the third-person camera stops at besides the walls and the ground: the two roofs, the wall over each doorway and the big sofa.
 const solidBox = (x: number, y: number, z: number, hx: number, hy: number, hz: number): Box => ({ center: vec3(x, y, z), halfExtents: vec3(hx, hy, hz), rot: IDENTITY });
 export const VILLA_CAMERA_BOXES: readonly Box[] = [
+  ...VILLA_SOLIDS.filter((s) => s.key === 'proc.sofa').map((s) => solidBox(s.x, s.floor + s.h / 2, s.z, s.w / 2, s.h / 2, s.d / 2)),
   // The living room's and kitchen's dropped ceiling.
   solidBox(-8.5, VILLA_WALL_HEIGHT - 0.125, -10, 4.35, 0.125, 7.85),
   ...[VILLA_HOUSE, VILLA_GYM].map((r) => solidBox((r.x0 + r.x1) / 2, VILLA_WALL_HEIGHT + 0.15, (r.z0 + r.z1) / 2, (r.x1 - r.x0) / 2 + VILLA_WALL_HALF, 0.15, (r.z1 - r.z0) / 2 + VILLA_WALL_HALF)),

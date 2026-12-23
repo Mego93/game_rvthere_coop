@@ -1,6 +1,7 @@
-import { CHARACTER_IDS, VILLA_SOLIDS, VILLA_WALLS, getCourse, type Box } from '@lodgy/shared';
+import { CHARACTER_IDS, PLAYER_EYE_HEIGHT, PLAYER_RADIUS, VILLA_FLOOR, VILLA_SOLIDS, VILLA_WALLS, getCourse, solidBox, vec3, type Box } from '@lodgy/shared';
 import { describe, expect, it } from 'vitest';
-import { OLIVES, PALMS, PLACEMENTS, SHADE_TREES, SOFA_SEATS, VILLA_COURT, VILLA_POOL, seatFor } from './villaLayout';
+import { cameraPlacement } from './shoulderCamera';
+import { VILLA_CAMERA_BOXES, OLIVES, PALMS, PLACEMENTS, SHADE_TREES, SOFA_SEATS, VILLA_COURT, VILLA_POOL, seatFor } from './villaLayout';
 import { THINGS } from './villaThings';
 
 const villa = getCourse('villa');
@@ -86,5 +87,25 @@ describe('villa layout', () => {
 
   it('draws a hand-made thing for every other solid', () => {
     for (const solid of VILLA_SOLIDS.filter((s) => s.key.startsWith('proc.'))) expect(THINGS[solid.key], solid.key).toBeTypeOf('function');
+  });
+});
+
+describe('the third-person camera in the living room and kitchen', () => {
+  const boxes = [...villa.ground, ...walls, ...VILLA_CAMERA_BOXES];
+  const solidThings = VILLA_SOLIDS.filter((s) => s.key === 'proc.sofa').map(solidBox);
+  const within = (box: Box, p: { x: number; y: number; z: number }) => inside(box, p.x, p.z) && Math.abs(p.y - box.center.y) < box.halfExtents.y;
+
+  it('never sits in a wall, the ceiling or the sofa, wherever a player stands and however he looks', () => {
+    const blocked = VILLA_SOLIDS.map(solidBox);
+    const bad: string[] = [];
+    for (let x = -12.4; x <= -4.4; x += 0.4) for (let z = -17; z <= -2.6; z += 0.4) {
+      if ([...blocked, ...walls].some((b) => b.center.y - b.halfExtents.y < 1.5 && inside(b, x, z, PLAYER_RADIUS - 0.01))) continue;
+      const head = vec3(x, VILLA_FLOOR.house + PLAYER_EYE_HEIGHT, z);
+      for (let yaw = 0; yaw < 6.2; yaw += Math.PI / 6) for (const pitch of [-1.5, -0.9, -0.3, 0, 0.3, 0.7, 1.1, 1.5]) {
+        const { position } = cameraPlacement(head, yaw, pitch, boxes);
+        if ([...walls, ...VILLA_CAMERA_BOXES, ...solidThings].some((b) => within(b, position))) bad.push(`${x.toFixed(1)},${z.toFixed(1)} yaw ${yaw.toFixed(1)} pitch ${pitch}`);
+      }
+    }
+    expect(bad.length, bad.slice(0, 5).join(' | ')).toBe(0);
   });
 });
