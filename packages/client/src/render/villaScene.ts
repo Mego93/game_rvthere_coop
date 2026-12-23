@@ -1,17 +1,25 @@
-import { CHARACTER_IDS, CHARACTER_NAMES, PLAYER_COLOURS, defaultAppearance, type Box, type BuiltCourse, type CharacterId, type Spot, type Vec3 } from '@lodgy/shared';
+import { CHARACTER_IDS, CHARACTER_NAMES, PLAYER_COLOURS, VILLA_SOLIDS, defaultAppearance, type BuiltCourse, type CharacterId, type Spot, type Vec3 } from '@lodgy/shared';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SPOT_LABELS, markerShown } from '../ui/story/spots';
-import { mergeBoxes, toGeometry } from './groundMerge';
+import { createBackdrop } from './arrivalBackdrop';
+import { createGroundPatchMeshes } from './groundPatchMesh';
 import type { SceneOptions } from './groundTextures';
-import { fitted, hasModel, instantiate, shadowed, type FitSize } from './models';
+import { atlasPictures, mergeStatic } from './mergeStatic';
+import { fitted, hasModel, instantiate, instantiateFar, shadowed, type FitSize } from './models';
 import { createPlayerMesh, disposePlayerMesh, seatPlayerMesh } from './playerMesh';
-import { DESK, OLIVES, OLIVE_TINT, PALMS, PLACEMENTS, VILLA_COURT, VILLA_GYM, VILLA_HOUSE, VILLA_POOL, VILLA_WATER_Y, seatFor } from './villaLayout';
+import { PATH_LAMPS, buildGrounds, groundAt } from './villaGrounds';
+import { buildHouse } from './villaHouse';
+import { Kit, painted } from './villaKit';
+import { NEIGHBOURS, OLIVES, OUTSIDE_PALMS, PALMS, PHONE_SKIPS, PLACEMENTS, SHADE_TREES, SHRUBS, TABLE_LAPTOPS, VILLA_POOL, VILLA_WATER_Y, seatFor } from './villaLayout';
+import { NIGHT_LIT, createVillaMaterials } from './villaMaterials';
+import { THINGS } from './villaThings';
 import { createPoolWater } from './water';
 
 export interface VillaScene {
   group: THREE.Group;
   // Moves the markers' visibility, bobs them, and seats the absent friends on the couch.
-  update(args: { feet: Vec3 | null; absent: readonly CharacterId[]; now: number; night: boolean }): void;
+  update(args: { feet: Vec3 | null; absent: readonly CharacterId[]; now: number; night: boolean; rain?: boolean }): void;
   dispose(): void;
 }
 
@@ -19,32 +27,9 @@ export interface VillaScene {
 export const SEAT_DROP = 0.08;
 // The laptop on a seated figure's thighs, in the figure's frame (front -Z), at its hands.
 const LAP = { y: 0.47, z: -0.09 };
-
-const solid = (colour: number, roughness = 0.9) => new THREE.MeshStandardMaterial({ color: colour, roughness, metalness: 0 });
-
-const LAWN = 0x6f9b4b;
-const POOL_TILE = 0x5fc0d2;
-const HOUSE_FLOOR = 0xe9dcc3;
-const TERRACE_STONE = 0xd2bb92;
-const COURT_BASE = 0x3f7c8f;
-const GYM_FLOOR = 0x8a8c92;
-const GATE_PATH = 0xcdb999;
-const WALL = 0xf0e6d2;
-const FENCE = 0xd8b890;
-
-type Region = { x0: number; x1: number; z0: number; z1: number };
-const within = (box: Box, region: Region) => box.center.x >= region.x0 && box.center.x <= region.x1 && box.center.z >= region.z0 && box.center.z <= region.z1;
-
-// The colour of a ground box by where it is.
-export function groundColour(box: Box): number {
-  const top = box.center.y + box.halfExtents.y;
-  if (top < -0.01) return POOL_TILE;
-  if (within(box, VILLA_COURT)) return COURT_BASE;
-  if (within(box, VILLA_GYM)) return GYM_FLOOR;
-  if (Math.abs(top - 0.1) < 0.01) return TERRACE_STONE;
-  if (Math.abs(top - 0.05) < 0.01 && within(box, VILLA_HOUSE)) return HOUSE_FLOOR;
-  return LAWN;
-}
+// The glow of the lamps by day and by night, in the order of the materials' `lamps`.
+const DAY_GLOW = [0.45, 0.45, 0];
+const NIGHT_GLOW = [1.8, 2.2, 1.0];
 
 function modelAt(key: string, x: number, y: number, z: number, size: FitSize, yaw: number): THREE.Group | null {
   if (!hasModel(key)) return null;
@@ -53,37 +38,6 @@ function modelAt(key: string, x: number, y: number, z: number, size: FitSize, ya
   const root = fitted(model, size, yaw);
   root.position.set(x, y, z);
   return shadowed(root);
-}
-
-// The parasol file holds a pair; one is kept.
-function singleParasol(x: number, y: number, z: number, size: FitSize): THREE.Group | null {
-  if (!hasModel('villa.parasol')) return null;
-  const model = instantiate('villa.parasol');
-  if (!model) return null;
-  for (const name of ['Sphere.002', 'Sphere.003']) model.getObjectByName(name)?.removeFromParent();
-  const root = fitted(model, size);
-  root.position.set(x, y, z);
-  return shadowed(root);
-}
-
-const tintedMaterials = new Map<THREE.Material, THREE.Material>();
-// The broadleaf's materials, grey-green; each is copied once and the copy shared by every olive.
-function oliveTinted(root: THREE.Object3D): void {
-  root.traverse((object) => {
-    const mesh = object as THREE.Mesh;
-    if (!mesh.isMesh) return;
-    const swap = (material: THREE.Material): THREE.Material => {
-      let next = tintedMaterials.get(material);
-      if (!next) {
-        next = material.clone();
-        (next as THREE.MeshStandardMaterial).color?.multiply(new THREE.Color(OLIVE_TINT));
-        next.userData.shared = true;
-        tintedMaterials.set(material, next);
-      }
-      return next;
-    };
-    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(swap) : swap(mesh.material);
-  });
 }
 
 const markerTextures = new Map<string, THREE.CanvasTexture>();
@@ -121,67 +75,179 @@ export function markerTexture(label: string): THREE.CanvasTexture {
   return texture;
 }
 
+// Pools of light under the lamps and a halo round each, one mesh and one set of points, shown at night.
+function nightGlows(course: BuiltCourse): { group: THREE.Group } {
+  const group = new THREE.Group();
+  group.name = 'night-glows';
+  group.visible = false;
+  const lamps: [number, number, number][] = [...PATH_LAMPS.map(([x, z]) => [x, groundAt(course, x, z) + 0.45, z] as [number, number, number]), [-4.3, 3.45, 30], [4.3, 3.45, 30], [-18.5, 2.2, 3], [-13.5, 2.2, 3]];
+  for (const x of [-29.6, -25.4, -9.6, -5.4, 0.4, 4.6, 8.6, -33]) lamps.push([x, 2.1, -1.7]);
+  for (const z of [13.2, 17.8]) lamps.push([17.7, 2.1, z]);
+  const pools: THREE.BufferGeometry[] = lamps.map(([x, y, z]) => {
+    const pool = new THREE.CircleGeometry(y < 1 ? 1.5 : 2, 20);
+    const shade = new Float32Array(pool.getAttribute('position').count * 3);
+    shade.set([1, 0.72, 0.38], 0);
+    pool.setAttribute('color', new THREE.BufferAttribute(shade, 3));
+    pool.rotateX(-Math.PI / 2);
+    pool.translate(x, groundAt(course, x, z) + 0.13, z + (y > 1.8 && y < 2.15 ? 0.6 : 0));
+    return pool;
+  });
+  // Light falling out of the doors and windows.
+  for (const [x, z, w, d] of [
+    ...[-32, -27.5, -23.2, -16.5, -12, -7.5, -2.2, 2.5, 6.6].map((x) => [x, -0.7, 2.6, 2.4] as const),
+    [11.2, -7.5, 2.4, 3], [11.2, -18, 2.2, 2], [11.2, -13, 2.2, 2], [26, 8.8, 4.6, 2.4], [31, 8.8, 4, 2.4],
+    // The pavilion's own light on its floor.
+    [25, 17, 11, 12], [30.5, 17, 8, 12], [20.5, 18, 6, 9],
+  ] as const) {
+    const spill = new THREE.PlaneGeometry(w, d, 4, 4);
+    const at = spill.getAttribute('position');
+    const shade = new Float32Array(at.count * 3);
+    for (let i = 0; i < at.count; i++) {
+      const fade = Math.max(0, 1 - Math.hypot((at.getX(i) / w) * 2, (at.getY(i) / d) * 2));
+      shade.set([fade, 0.66 * fade, 0.3 * fade], i * 3);
+    }
+    spill.setAttribute('color', new THREE.BufferAttribute(shade, 3));
+    spill.rotateX(-Math.PI / 2);
+    spill.translate(x, groundAt(course, x, z) + 0.14, z);
+    pools.push(spill);
+  }
+  const floor = mergeGeometries(pools)!;
+  for (const pool of pools) pool.dispose();
+  group.add(new THREE.Mesh(floor, new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.5, depthWrite: false })));
+  // The pool glows from within.
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(VILLA_POOL.x1 - VILLA_POOL.x0, VILLA_POOL.z1 - VILLA_POOL.z0), new THREE.MeshBasicMaterial({ color: 0x20c4f4, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.6, depthWrite: false }));
+  water.rotation.x = -Math.PI / 2;
+  // After the water, which would otherwise dull it.
+  water.renderOrder = 2;
+  water.position.set((VILLA_POOL.x0 + VILLA_POOL.x1) / 2, VILLA_WATER_Y + 0.03, (VILLA_POOL.z0 + VILLA_POOL.z1) / 2);
+  group.add(water);
+  const dot = painted(64, 3, (c, size) => {
+    for (let r = size / 2; r > 0; r -= 2) {
+      c.fillStyle = 'rgba(255, 205, 130, 0.07)';
+      c.beginPath();
+      c.arc(size / 2, size / 2, r, 0, Math.PI * 2);
+      c.fill();
+    }
+  }, false);
+  if (dot) {
+    const halos = new THREE.BufferGeometry().setFromPoints(lamps.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+    group.add(new THREE.Points(halos, new THREE.PointsMaterial({ map: dot, size: 1.1, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })));
+  }
+  return { group };
+}
+
+// Light dancing on the pool floor.
+const caustics = () =>
+  painted(128, 5, (c, size, random) => {
+    c.fillStyle = '#000000';
+    c.fillRect(0, 0, size, size);
+    c.strokeStyle = 'rgba(190, 245, 255, 0.5)';
+    c.lineWidth = 1;
+    for (let i = 0; i < 38; i++) {
+      const x = 8 + random() * (size - 16);
+      const y = 8 + random() * (size - 16);
+      c.beginPath();
+      for (let k = 0; k <= 6; k++) {
+        const a = (k / 6) * Math.PI * 2;
+        const r = 7 + random() * 8;
+        c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+      }
+      c.stroke();
+    }
+  });
+
 export function createVillaScene(course: BuiltCourse, options: SceneOptions & { weekday?: boolean } = {}): VillaScene {
   const group = new THREE.Group();
+  const lite = options.lite === true;
+  const materials = createVillaMaterials(lite);
 
-  // The ground in a few flat colours by place; the pool floor is tiled aqua.
-  const byColour = new Map<number, Box[]>();
-  for (const box of course.ground) {
-    const colour = groundColour(box);
-    byColour.set(colour, [...(byColour.get(colour) ?? []), box]);
+  // Everything the villa makes itself: the house, the grounds and the furniture, one mesh per material.
+  const kit = new Kit(lite);
+  buildHouse(kit, materials);
+  buildGrounds(kit, materials, course, lite);
+  for (const patch of createGroundPatchMeshes(course, () => materials.get('lawn'))) kit.add(materials.get('lawn'), patch.geometry);
+  for (const solid of VILLA_SOLIDS) {
+    const draw = THINGS[solid.key];
+    if (draw) kit.with(solid.x, solid.floor, solid.z, 0, () => draw(kit, materials, solid));
   }
-  for (const [colour, boxes] of byColour) {
-    const merged = mergeBoxes(boxes, undefined, false);
-    if (!merged) continue;
-    const mesh = new THREE.Mesh(toGeometry(merged), solid(colour));
-    mesh.receiveShadow = true;
-    group.add(mesh);
+  const built = new THREE.Group();
+  kit.flush(built);
+  group.add(built);
+  // The plain-coloured things are drawn together, but for those whose glow the night turns up.
+  const stillBuilt = new THREE.Group();
+  // What changes at night keeps its own material, which the merge of plain colours would swap for another.
+  const ownMaterial = new Set(['lamp', 'poolLamp', 'window', ...NIGHT_LIT.map(([name]) => name)].map((name) => `villa-${name}`));
+  for (const mesh of [...built.children]) if (!ownMaterial.has(mesh.name)) stillBuilt.add(mesh);
+  group.add(stillBuilt);
+  mergeStatic(group, [stillBuilt]);
+  const ripples = caustics();
+  if (ripples) {
+    const tile = materials.get('poolTile');
+    tile.emissive.setHex(0x6fb4c8);
+    tile.emissiveMap = ripples;
+    tile.emissiveIntensity = 0.16;
   }
-  // The gate path: the road from the Lodgy to the front door.
-  const path = new THREE.Mesh(new THREE.BoxGeometry(5, 0.04, 34), solid(GATE_PATH));
-  path.position.set(0, 0.02, 14);
-  path.receiveShadow = true;
-  group.add(path);
-
-  // Walls: the house and gym walls whitewashed, the perimeter in warm clay.
-  const perimeter = course.walls.filter((box) => Math.abs(box.center.x) >= 39.8 || box.center.z <= -29.8 || box.center.z >= 39.8 || Math.abs(box.center.z - 30) < 0.01);
-  const houseWalls = course.walls.filter((box) => !perimeter.includes(box));
-  for (const [boxes, colour] of [[houseWalls, WALL], [perimeter, FENCE]] as const) {
-    const merged = mergeBoxes(boxes, undefined, true);
-    if (!merged) continue;
-    const mesh = new THREE.Mesh(toGeometry(merged), solid(colour));
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    group.add(mesh);
-  }
-
-  // The desk the laptops stand on.
-  const desk = new THREE.Mesh(new THREE.BoxGeometry(DESK.halfX * 2, 0.06, DESK.halfZ * 2), solid(0x8a6240));
-  desk.position.set(DESK.x, DESK.y + DESK.top - 0.03, DESK.z);
-  desk.castShadow = true;
-  group.add(desk);
-  // The cold plunge in the gym pavilion.
-  const plunge = new THREE.Mesh(new THREE.BoxGeometry(3, 0.8, 2), solid(0x6fc9dc, 0.3));
-  plunge.position.set(31, 0.4 + 0.05, 20);
-  group.add(plunge);
 
   // The pool's water, a little under the lip.
-  group.add(createPoolWater({ x0: VILLA_POOL.x0, x1: VILLA_POOL.x1, z0: VILLA_POOL.z0, z1: VILLA_POOL.z1, y: VILLA_WATER_Y }, options));
+  const poolWater = createPoolWater({ x0: VILLA_POOL.x0, x1: VILLA_POOL.x1, z0: VILLA_POOL.z0, z1: VILLA_POOL.z1, y: VILLA_WATER_Y }, options);
+  // Clear and calm over the light mosaic, unlike the rivers.
+  const surface = poolWater.material as THREE.MeshStandardMaterial;
+  surface.color.setHex(0x2fc9c4);
+  surface.opacity = 0.42;
+  surface.roughness = lite ? 0.6 : 0.08;
+  surface.normalScale.setScalar(0.18);
+  group.add(poolWater);
 
-  for (const placement of PLACEMENTS) {
-    const model = placement.key === 'villa.parasol' ? singleParasol(placement.x, placement.y, placement.z, placement.size) : modelAt(placement.key, placement.x, placement.y, placement.z, placement.size, placement.yaw);
-    if (model) group.add(model);
+  // The models, then drawn together where they share a material.
+  const still = new THREE.Group();
+  // Furniture has no cut-out leaves, so its pictures can share one sheet; the plants keep their own.
+  const furniture = new THREE.Group();
+  const lamps = PATH_LAMPS.map(([x, z]) => ({ key: 'villa.gardenLight' as const, x, y: groundAt(course, x, z), z, yaw: 0, size: { y: 0.6 } }));
+  for (const placement of [...PLACEMENTS, ...TABLE_LAPTOPS, ...lamps]) {
+    if (lite && PHONE_SKIPS.has(placement.key)) continue;
+    const model = modelAt(placement.key, placement.x, placement.y, placement.z, placement.size, placement.yaw);
+    if (!model) continue;
+    (placement.key === 'airport.hedge' ? still : furniture).add(model);
   }
-  for (const olive of OLIVES) {
-    const tree = modelAt('decor.broadleaf', olive.x, 0, olive.z, { y: olive.size }, (olive.x * 7 + olive.z * 3) % 6);
-    if (!tree) continue;
-    oliveTinted(tree);
-    group.add(tree);
-  }
-  for (const palm of PALMS) {
-    const tree = modelAt(palm.key, palm.x, 0, palm.z, {}, palm.x + palm.z);
-    if (tree) group.add(tree);
-  }
+  const stand = (key: string, x: number, z: number, size: FitSize, yaw: number, shadow = true) => {
+    // Phones take a tree's or a house's far version where it has one.
+    const far = lite ? instantiateFar(key) : null;
+    const tree = far ? fitted(far, size, yaw) : modelAt(key, x, groundAt(course, x, z), z, size, yaw);
+    if (far) tree!.position.set(x, groundAt(course, x, z), z);
+    if (!tree) return;
+    if (!shadow) tree.traverse((object) => (object.castShadow = false));
+    still.add(tree);
+  };
+  for (const olive of OLIVES) stand('decor.tree.olive', olive.x, olive.z, { y: olive.size }, (olive.x * 7 + olive.z * 3) % 6);
+  for (const tree of SHADE_TREES) stand('decor.broadleaf', tree.x, tree.z, { y: tree.size }, tree.x % 6);
+  for (const palm of PALMS) stand(palm.key, palm.x, palm.z, {}, palm.x + palm.z);
+  for (const shrub of SHRUBS) stand(shrub.key, shrub.x, shrub.z, { y: shrub.height }, shrub.x * 3 + shrub.z, false);
+  for (const house of NEIGHBOURS) stand(house.key, house.x, house.z, {}, house.yaw, false);
+  for (const palm of OUTSIDE_PALMS) stand(palm.key, palm.x, palm.z, {}, palm.x, false);
+  group.add(still, furniture);
+  atlasPictures([furniture], lite ? 128 : 256);
+  // The furniture gives a little of its own colour back after dark, on its own copies of the materials.
+  const copies = new Map<THREE.Material, THREE.MeshStandardMaterial>();
+  furniture.traverse((object) => {
+    if (!(object instanceof THREE.Mesh) || !(object.material instanceof THREE.MeshStandardMaterial)) return;
+    let copy = copies.get(object.material);
+    if (!copy) {
+      copy = object.material.clone();
+      copy.userData = {};
+      copy.emissive.setHex(0xffb878);
+      copy.emissiveMap = copy.map;
+      copy.emissiveIntensity = 0;
+      copies.set(object.material, copy);
+    }
+    object.material = copy;
+  });
+  const furnishings = [...copies.values()];
+  mergeStatic(group, [still, furniture]);
+  // The town and the Atlas beyond the wall.
+  group.add(createBackdrop(17, lite).group);
+
+  const glows = nightGlows(course);
+  group.add(glows.group);
 
   // Spot markers: a pill with the spot's job above it, shown within range.
   const markers: { spot: Spot; sprite: THREE.Sprite }[] = [];
@@ -212,10 +278,35 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
     return figure;
   };
 
+  // The stone outdoors, which rain darkens and makes shine.
+  const stone = (['paving', 'poolStone', 'coping', 'flag'] as const).map((name) => {
+    const material = materials.get(name);
+    return { material, colour: material.color.clone(), roughness: material.roughness };
+  });
+  let wet = false;
   let last: number | null = null;
+  let lit: boolean | null = null;
   return {
     group,
-    update({ feet, absent, now }) {
+    update({ feet, absent, now, night, rain = false }) {
+      if (rain !== wet) {
+        wet = rain;
+        for (const { material, colour, roughness } of stone) {
+          material.color.copy(colour).multiplyScalar(rain ? 0.28 : 1);
+          material.roughness = rain ? 0.22 : roughness;
+          material.envMapIntensity = rain ? 0.7 : 1;
+        }
+      }
+      if (night !== lit) {
+        lit = night;
+        glows.group.visible = night;
+        // The underwater lamps light the basin from inside.
+        materials.get('poolTile').emissiveIntensity = night ? 1.5 : 0.16;
+        materials.setNight(night);
+        for (const material of furnishings) material.emissiveIntensity = night ? 0.3 : 0;
+        materials.lamps.forEach((lamp, i) => (lamp.emissiveIntensity = (night ? NIGHT_GLOW : DAY_GLOW)[i]!));
+      }
+      ripples?.offset.set((now * 0.031) % 1, (now * 0.019) % 1);
       const seconds = last === null ? 0 : Math.max(0, now - last);
       last = now;
       for (const { spot, sprite } of markers) {

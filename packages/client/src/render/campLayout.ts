@@ -30,31 +30,47 @@ export function cushions(): Cushion[] {
   });
 }
 
-export interface CamelPlace {
-  x: number;
-  z: number;
-  yaw: number;
-  height: number;
-}
+// The great tent's two poles and the posts beside its door.
+export const TENT_POLES: readonly { x: number; z: number; height: number }[] = [{ x: -4.2, z: -8, height: 4.9 }, { x: 4.2, z: -8, height: 4.9 }];
+export const DOOR_POSTS: readonly number[] = [CAMP.door.x0 - 0.12, CAMP.door.x1 + 0.12];
 
-// Three camels outside the tent, in the corners of the clearing and away from the walking lane between the buggy and the door.
-export const CAMELS: readonly CamelPlace[] = [
-  { x: -14.5, z: 9, yaw: 0.6, height: 2.3 },
-  { x: 14, z: 10.5, yaw: -2.4, height: 2.2 },
-  { x: 14.5, z: -7, yaw: 3.4, height: 2.35 },
+// Rugs laid over each other on the tent's floor, the last on top: middle, size, turn and which of the two weaves.
+export const RUGS: readonly { x: number; z: number; w: number; d: number; yaw: number; weave: 'A' | 'B' }[] = [
+  { x: -4.6, z: -9.6, w: 3, d: 4.8, yaw: 1.7, weave: 'B' },
+  { x: 4.7, z: -9.2, w: 3, d: 4.8, yaw: -1.65, weave: 'B' },
+  { x: -5.2, z: -5.6, w: 2.4, d: 3.8, yaw: 1.4, weave: 'A' },
+  { x: 5, z: -5.4, w: 2.3, d: 3.6, yaw: 1.8, weave: 'A' },
+  { x: 0, z: -4.5, w: 1.6, d: 2.6, yaw: 1.58, weave: 'B' },
+  { x: RUG.x, z: RUG.z, w: 4.6, d: RUG.depth, yaw: 0, weave: 'A' },
 ];
 
-// Palms and rocks outside the fence, so the clearing has a horizon.
-export const OUTSIDE: readonly { key: string; x: number; z: number; size: number }[] = [
-  { key: 'decor.palm.tall', x: -25, z: -10, size: 9 },
-  { key: 'decor.palm.young', x: -24, z: 6, size: 7 },
-  { key: 'decor.palm.pair', x: 26, z: -6, size: 9 },
-  { key: 'decor.palm.slim', x: 25, z: 9, size: 7 },
-  { key: 'decor.palm.young', x: -8, z: -21, size: 5.5 },
-  { key: 'decor.palm.young', x: 12, z: -22, size: 7 },
-  { key: 'decor.rock.boulderA', x: -22, z: 20, size: 4 },
-  { key: 'decor.rock.boulderB', x: 20, z: 21, size: 4.5 },
-  { key: 'decor.rock.groupA', x: 4, z: 23, size: 5 },
-  { key: 'decor.cactus.tall', x: -26, z: -2, size: 2.8 },
-  { key: 'decor.cactus.pear', x: 23, z: 1, size: 1.2 },
+// Patterned pillows along the walls, for leaning on: middle and turn.
+export const PILLOWS: readonly { x: number; z: number; yaw: number }[] = [
+  ...[-4.6, -3.4, -1.9, -0.7, 0.7, 1.9, 3.4, 4.6].map((x) => ({ x, z: -12.45, yaw: 0 })),
+  ...[-10.6, -9.4, -7.6, -6.4].flatMap((z) => [{ x: -7.45, z, yaw: Math.PI / 2 }, { x: 7.45, z: z - 0.5, yaw: -Math.PI / 2 }]),
+];
+
+// Lanterns hung from the roof.
+export const HANGING: readonly (readonly [number, number])[] = [[-2, -8], [2, -8], [-6, -6], [6, -9.6], [0, -11.4]];
+
+export type RugKind = 'kilim' | 'ochre' | 'stars' | 'runner' | 'paving';
+export interface Rug {
+  kind: RugKind;
+  x: number;
+  z: number;
+  w: number;
+  d: number;
+  yaw: number;
+}
+const rug = (kind: RugKind, x: number, z: number, w: number, d: number, yaw = 0): Rug => ({ kind, x, z, w, d, yaw });
+
+// What covers the terrace's gravel, the last on top: patches of block paving first, then rugs laid over one another.
+export const FLOOR_PIECES: readonly Rug[] = [
+  rug('paving', 3.6, 4.2, 2.6, 5.2), rug('paving', 4, -0.9, 2.8, 3.4, 0.08), rug('paving', 7, 3.4, 2.2, 4.4, -0.05), rug('paving', -1.2, -1.2, 2.4, 2.4, 0.5), rug('paving', -9.8, 8, 2.4, 4.8, 0.3), rug('paving', 10, -3.6, 2.2, 3.5, 1.5),
+  rug('stars', 0, 8.4, 4.6, 6.4, 0.06),
+  rug('kilim', -4.6, 7.6, 2.8, 5.6, 0.5), rug('ochre', -3.2, 11.4, 2.6, 5.2, 1.65), rug('kilim', 3.6, 11, 2.6, 5.2, 1.4), rug('ochre', 5, 7.4, 2.4, 4.8, -0.35),
+  rug('ochre', -4.4, 0.4, 2.8, 4.6, 1.7), rug('kilim', -8.4, 1.4, 2.4, 4.8, -0.2), rug('runner', -2.6, 2.6, 0.9, 4.6, 0.12),
+  rug('kilim', 0.1, -0.9, 2.6, 3.6, -0.06), rug('runner', 2.4, 2.6, 0.9, 5.4, -0.1), rug('stars', 4.6, 1.6, 2.6, 3.4, 1.5),
+  rug('ochre', -9.6, -1.2, 2.4, 4, 1.35), rug('kilim', 9.6, 4.4, 2.4, 3.8, 0), rug('runner', 6.6, -2.3, 0.9, 4, 1.5), rug('runner', -6.4, -1.9, 0.9, 4.4, 1.62),
+  rug('kilim', -9, 10.4, 2.2, 4.4, 1.2), rug('ochre', 9.6, 9.4, 2.4, 4.6, -0.5), rug('stars', -6.6, 12.4, 3, 3.6, 0.25),
 ];
