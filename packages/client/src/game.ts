@@ -982,6 +982,7 @@ export function createGame(
     arrivalScene?.update(camera.position, local?.pos);
     const shownLook = conditions.setLook(lookFor(weatherTracker.weather()), weatherTracker.blend(now / 1000));
     renderer.toneMappingExposure = shownLook.exposure;
+    backdrop?.update(shownLook, frameSeconds);
     const newSky = weatherTracker.takeSky(now / 1000);
     if (newSky) {
       const lighting = imageLight && hasSky(skyTime, newSky) && hasSky(firstLobby.timeOfDay, newSky);
