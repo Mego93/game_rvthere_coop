@@ -63,6 +63,7 @@ export type ClientMessage =
   | { type: 'buy'; item: ShopItem }
   | { type: 'pong' }
   | { type: 'loading' }
+  | { type: 'loaded' }
   | { type: 'ready'; ready: boolean }
   | ({ type: 'appearance' } & Appearance)
   | ({ type: 'configure' } & RoomSettings)
@@ -482,6 +483,8 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return { type: 'pong' };
     case 'loading':
       return { type: 'loading' };
+    case 'loaded':
+      return { type: 'loaded' };
     case 'ready':
       return typeof fields.ready === 'boolean' ? { type: 'ready', ready: fields.ready } : null;
     case 'appearance':

@@ -36,6 +36,10 @@ test('accepts a join message and lower-cases the room', () => {
   });
 });
 
+test('accepts loaded', () => {
+  expect(parseClientMessage('{"type":"loaded","seconds":999}')).toEqual({ type: 'loaded' });
+});
+
 test('accepts loading', () => {
   expect(parseClientMessage('{"type":"loading","seconds":999}')).toEqual({ type: 'loading' });
 });

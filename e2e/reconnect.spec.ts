@@ -3,7 +3,8 @@ import { expect, test, type Browser, type BrowserContext, type Page, type WebSoc
 test.beforeEach(({}, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'Reconnecting is checked on the desktop project only.');
 });
-test.setTimeout(45_000);
+// Two software-rendered pages start in 11 s or more, and giving up takes 30 s by design.
+test.setTimeout(90_000);
 
 const pageErrors: string[] = [];
 const contexts: BrowserContext[] = [];
@@ -47,7 +48,12 @@ async function startRun(amal: Page, badr: Page): Promise<void> {
 test('a silent drop shows the overlay, and Badr rejoins with his place', async ({ browser }) => {
   const { page: amal } = await newPlayer(browser);
   const { context, page: badr } = await newPlayer(browser);
+  // Until the page says it has loaded, the server allows it a longer silence.
+  const loaded = new Promise<void>((resolve) => {
+    badr.on('websocket', (socket) => socket.on('framesent', ({ payload }) => String(payload) === '{"type":"loaded"}' && resolve()));
+  });
   await startRun(amal, badr);
+  await loaded;
 
   await context.setOffline(true);
   await expect(badr.locator('#reconnect')).toBeVisible({ timeout: 15_000 });

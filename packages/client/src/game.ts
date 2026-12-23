@@ -721,6 +721,8 @@ export function createGame(
 
   const frameClock = createFrameClock(MAX_FRAME_SECONDS);
   let fps = 60;
+  // The first frames compile the shaders, so the load ends after them.
+  let framesToLoaded = 3;
   let frameRequest = requestAnimationFrame(function frame(now: number) {
     const frameSeconds = frameClock(now);
     stepper.advance(frameSeconds);
@@ -962,6 +964,7 @@ export function createGame(
     conditions.update(camera.position, frameSeconds, local && onFoot ? local.pos : vehicle ? vehicle.pos : camera.position);
     conditions.setLights(vehicle, players);
     renderer.render(scene, camera);
+    if (framesToLoaded > 0 && --framesToLoaded === 0) send({ type: 'loaded' });
     frameRequest = requestAnimationFrame(frame);
   });
 
