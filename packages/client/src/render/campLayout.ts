@@ -66,11 +66,11 @@ const rug = (kind: RugKind, x: number, z: number, w: number, d: number, yaw = 0)
 
 // What covers the terrace's gravel, the last on top: patches of block paving first, then rugs laid over one another.
 export const FLOOR_PIECES: readonly Rug[] = [
-  rug('paving', 3.6, 4.2, 2.6, 5.2), rug('paving', 4, -0.9, 2.8, 3.4, 0.08), rug('paving', 7, 3.4, 2.2, 4.4, -0.05), rug('paving', -1.2, -1.6, 2.4, 2.4, 0.5), rug('paving', -9.8, 8, 2.4, 4.8, 0.3), rug('paving', 9, -3.6, 2.2, 4.4, 1.5),
+  rug('paving', 3.6, 4.2, 2.6, 5.2), rug('paving', 4, -0.9, 2.8, 3.4, 0.08), rug('paving', 7, 3.4, 2.2, 4.4, -0.05), rug('paving', -1.2, -1.2, 2.4, 2.4, 0.5), rug('paving', -9.8, 8, 2.4, 4.8, 0.3), rug('paving', 10, -3.6, 2.2, 3.5, 1.5),
   rug('stars', 0, 8.4, 4.6, 6.4, 0.06),
   rug('kilim', -4.6, 7.6, 2.8, 5.6, 0.5), rug('ochre', -3.2, 11.4, 2.6, 5.2, 1.65), rug('kilim', 3.6, 11, 2.6, 5.2, 1.4), rug('ochre', 5, 7.4, 2.4, 4.8, -0.35),
   rug('ochre', -4.4, 0.4, 2.8, 4.6, 1.7), rug('kilim', -8.4, 1.4, 2.4, 4.8, -0.2), rug('runner', -2.6, 2.6, 0.9, 4.6, 0.12),
   rug('kilim', 0.1, -0.9, 2.6, 3.6, -0.06), rug('runner', 2.4, 2.6, 0.9, 5.4, -0.1), rug('stars', 4.6, 1.6, 2.6, 3.4, 1.5),
-  rug('ochre', -8.8, -3, 2.4, 4, 1.35), rug('kilim', 9.6, 4.4, 2.4, 3.8, 0), rug('runner', 6.6, -3.4, 0.9, 4, 1.5), rug('runner', -6.4, -1.9, 0.9, 4.4, 1.62),
+  rug('ochre', -9.6, -1.2, 2.4, 4, 1.35), rug('kilim', 9.6, 4.4, 2.4, 3.8, 0), rug('runner', 6.6, -2.3, 0.9, 4, 1.5), rug('runner', -6.4, -1.9, 0.9, 4.4, 1.62),
   rug('kilim', -9, 10.4, 2.2, 4.4, 1.2), rug('ochre', 9.6, 9.4, 2.4, 4.6, -0.5), rug('stars', -6.6, 12.4, 3, 3.6, 0.25),
 ];

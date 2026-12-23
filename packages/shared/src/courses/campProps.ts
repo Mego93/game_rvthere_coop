@@ -54,7 +54,7 @@ export const CAMP_SOLIDS: readonly CampSolid[] = [
   solid('log', -8.1, 3.8, 1.9, 0.4, 0.45, QUARTER),
   solid('log', -3.9, 3.8, 1.9, 0.4, 0.45, QUARTER),
   // Water by the kitchen side of the camp, the wood for the fire beside it.
-  solid('well', -11, 0.4, 1.35, 2.4, 1.5),
+  solid('well', -11, 0.4, 1.1, 2.4, 1.1),
   solid('firewood', -10.4, 5.4, 1.1, 0.75, 1.1),
   // Stores against the great tent's front, clear of its door.
   solid('jar', -6.7, -2.4, 0.55, 0.92, 0.55),
@@ -66,7 +66,7 @@ export const CAMP_SOLIDS: readonly CampSolid[] = [
   ...camel(-10.6, 9.4, 0.5),
   ...camel(10.6, 10.8, -2.5),
   ...camel(10.9, -3.4, 2.1),
-  ...[4.6, 1.6, -1.4].flatMap((z) => [lantern(-1.8, z), lantern(1.8, z)]),
+  ...[1.6, -1.4].flatMap((z) => [lantern(-2.3, z), lantern(2.3, z)]),
   // Inside, along the back and the sides.
   solid('side-table', -6.5, -11.9, 1.3, 0.5, 0.8),
   solid('side-table', 6.5, -11.9, 1.3, 0.5, 0.8),

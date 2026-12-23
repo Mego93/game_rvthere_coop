@@ -1,5 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { afterEach, beforeAll, describe, expect, test } from 'vitest';
+import { NEUTRAL_INPUT } from '../protocol';
+import { vec3 } from '../math';
 import { GRAVITY, PLAYER_HEIGHT, PLAYER_RADIUS, PLAYER_STEP_HEIGHT } from '../constants';
 import { groundHeightAt } from '../groundProbe';
 import { buildStatics } from '../statics';
@@ -157,5 +159,54 @@ describe('the camp: what stands and where', () => {
       for (let z = -5; z <= 6; z += 0.2) expect(toBox(i, 0, z), `${s.kind} on the way`).toBeGreaterThan(1.2);
       for (let x = -2; x <= 2; x += 0.2) expect(toBox(i, x, -3), `${s.kind} at the door`).toBeGreaterThan(0.05);
     });
+  });
+});
+
+describe('the camp: nobody gets out and the buggy can turn', () => {
+  const start = () => {
+    const world = createWorld(RAPIER, { courseId: 'camp', vehicleId: 'buggy', story: true });
+    worlds.push(world);
+    world.addPlayer('p1');
+    for (let i = 0; i < 30; i++) world.step(new Map());
+    return world;
+  };
+  // Walks from a point towards (dx, dz), jumping again and again from the given tick on, and returns the places passed.
+  const run = (world: World, x: number, z: number, y: number, dx: number, dz: number, delay: number) => {
+    world.teleportPlayer('p1', vec3(x, y, z));
+    for (let i = 0; i < 10; i++) world.step(new Map());
+    const yaw = Math.atan2(-dx, -dz);
+    return Array.from({ length: 90 }, (_, i) => {
+      world.step(new Map([['p1', { ...NEUTRAL_INPUT, yaw, moveY: 1, jump: i >= delay && (i - delay) % 3 < 2 }]]));
+      return world.snapshot().players[0]!.pos;
+    });
+  };
+
+  test('no jump from the dunes carries over the fence', () => {
+    const world = start();
+    for (const side of [-1, 1]) for (const z of [-12, -11, -10, 1, 3, 12]) for (let delay = 0; delay < 24; delay += 4) {
+      const x = side * 17.5;
+      const path = run(world, x, z, terrainHeightAt(camp, x, z)! + 0.03, side, 0, delay);
+      expect(Math.max(...path.map((p) => Math.abs(p.x))), `${side} z ${z} delay ${delay}`).toBeLessThan(20);
+    }
+  }, 60_000);
+
+  test('nobody climbs from a small tent onto the great tent\'s walls', () => {
+    const world = start();
+    for (const side of [-1, 1]) for (let delay = 0; delay < 16; delay++) {
+      const path = run(world, side * 10.4, -9.4, 1.6, -side, 0, delay);
+      const inside = path.filter((p) => Math.abs(p.x) < 8.4 && p.y > 1);
+      expect(inside, `${side} delay ${delay}`).toEqual([]);
+    }
+  }, 60_000);
+
+  test('the parked buggy can pull away to either side', () => {
+    for (const moveX of [-1, 1]) {
+      const world = start();
+      world.debugSeat('p1', 'driver');
+      const from = world.snapshot().vehicle.pos;
+      for (let i = 0; i < 150; i++) world.step(new Map([['p1', { ...NEUTRAL_INPUT, moveY: 1, moveX }]]));
+      const to = world.snapshot().vehicle.pos;
+      expect(Math.hypot(to.x - from.x, to.z - from.z), `${moveX}`).toBeGreaterThan(3);
+    }
   });
 });

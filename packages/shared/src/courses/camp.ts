@@ -8,7 +8,8 @@ import { CAMP_SOLIDS } from './campProps';
 const HALF_X = 20;
 const NORTH = -15;
 const SOUTH = 15;
-const WALL_HEIGHT = 3;
+// Far above the cloth and the low wall drawn: a player on a dune or a small tent must not jump over.
+const WALL_HEIGHT = 7;
 const WALL_HALF_THICKNESS = 0.15;
 const TENT = { x0: -8, x1: 8, z0: -13, z1: -3 };
 const DOOR = { x0: -2, x1: 2 };

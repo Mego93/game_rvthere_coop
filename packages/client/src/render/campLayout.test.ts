@@ -15,7 +15,7 @@ describe('camp layout', () => {
     // The tent's four walls are in the course at the tent's edges.
     const north = walls.find((box) => Math.abs(box.center.z - CAMP.tent.z0) < 0.01 && box.halfExtents.x > 7);
     expect(north).toBeDefined();
-    expect(north!.center.y + north!.halfExtents.y).toBeCloseTo(CAMP.wall);
+    expect(north!.center.y + north!.halfExtents.y).toBeGreaterThan(CAMP.wall);
     // The door gap is where the course leaves it open.
     for (const x of [CAMP.door.x0 + 0.1, CAMP.door.x1 - 0.1]) expect(walls.some((box) => inside(box, x, CAMP.tent.z1, 0)), `door at ${x}`).toBe(false);
   });
@@ -43,6 +43,17 @@ describe('camp layout', () => {
       const reach = Math.hypot(piece.w, piece.d) / 2;
       expect(Math.abs(piece.x) + Math.min(piece.w, piece.d) / 2, `${piece.kind} ${piece.x},${piece.z}`).toBeLessThanOrEqual(12);
       expect(Math.abs(piece.z) + reach * 0.5).toBeLessThan(CAMP.half.z);
+    }
+  });
+
+  it('lays nothing of the terrace through the great tent\'s walls', () => {
+    for (const piece of FLOOR_PIECES) {
+      for (const u of [-0.5, -0.25, 0, 0.25, 0.5]) for (const v of [-0.5, -0.25, 0, 0.25, 0.5]) {
+        const x = piece.x + u * piece.w * Math.cos(piece.yaw) + v * piece.d * Math.sin(piece.yaw);
+        const z = piece.z - u * piece.w * Math.sin(piece.yaw) + v * piece.d * Math.cos(piece.yaw);
+        const inTent = x > CAMP.tent.x0 && x < CAMP.tent.x1 && z > CAMP.tent.z0 && z < CAMP.tent.z1;
+        expect(inTent, `${piece.kind} ${piece.x},${piece.z}`).toBe(false);
+      }
     }
   });
 });
