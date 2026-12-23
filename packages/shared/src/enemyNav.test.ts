@@ -68,7 +68,7 @@ function walk(nav: EnemyNav, from: Vec3, to: Vec3, max = 200): Vec3[] | null {
 }
 
 function make(course: BuiltCourse, plan: EnemyEvent[], seed = 1): World {
-  const world = createWorld(RAPIER, { courseId: course.id, vehicleId: 'lodgy', enemies: true, enemyPlan: plan, enemySeed: seed }, course);
+  const world = createWorld(RAPIER, { courseId: course.id, vehicleId: 'lodgy', enemies: true, enemyPlan: plan, enemySeed: seed, enemyPacing: false }, course);
   worlds.push(world);
   return world;
 }
@@ -211,6 +211,16 @@ describe('enemies on a course with a walk grid', () => {
     stand(world, 'open', vec3(0, 0, -58));
     const { last } = run(world, 1);
     expect(last.z).toBeLessThan(-47);
+  });
+
+  test('a friend who steps a few metres aside and stops is still found by a far enemy', () => {
+    const world = make(level(acrossWithDoor(1, 3)), [at(0, 0, -68)]);
+    stand(world, 'p', vec3(0, 0, -36));
+    run(world, 1);
+    stand(world, 'p', vec3(-3, 0, -36));
+    const { stabs, last } = run(world, 12);
+    expect(stabs).toBeGreaterThan(0);
+    expect(Math.hypot(last.x + 3, last.z + 36)).toBeLessThanOrEqual(ENEMY_KNIFE_RANGE + 0.1);
   });
 
   test('a friend hugging a wall is still reached and stabbed', () => {

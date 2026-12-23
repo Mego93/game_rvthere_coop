@@ -18,7 +18,7 @@ The front of the terminal (z -24, exits at x -30, 0, 30) and everything in front
 | Apron | -110..110 | 26..100 | 0 | Baggage carts, fuel truck, cones, floodlights, wing and engines over it |
 
 - `TERMINAL` becomes z -24..26, height 8. `NORTH` becomes 100. The slab of the lounge is 0.3 m thick (ceiling of the rooms 3.7 m).
-- **Openings.** Wall z 4: gaps x -29..-23, -4..4, 23..29. Wall x -12: gap z 17..21. Wall x 12: gap z 17..21. Back wall z 26: ground door x -31..-29; upstairs door x 6..9.
+- **Openings.** Wall z 4: gaps x -29..-23, -4..4, 23..29. Wall x -12: gap z 17..21. Wall x 12: gap z 17..21. Back wall z 26: ground door x -31..-29; upstairs door x 6..9. Every way through is closed above by a lintel (`ARRIVAL_WALL_BOXES.lintels`, `EXIT_HEAD`, `DOOR_HEAD`): front exits from 3.6 to 8 m; the five inner gaps from 3.0 to 3.7 m (a jumping player's head reaches 2.71 m); staff door from 2.6 to 8 m; upstairs door from 6.5 to 8 m. The plane's doors reach its ceiling.
 - **Stairs**, rise 0.25, tread 0.5, 4 m wide:
   - baggage hall to lounge: x -38..-34, foot z 22, top z 14, slab open over it;
   - lounge to main hall, west: x -38..-34, top z 4, foot z -4;
@@ -43,6 +43,7 @@ Extra links: duty-free joins passport hall and main hall; the staff door joins b
 3. `dressMap` stays out of the building, the bridge and the plane. The inside is composed by hand in `terminalLayout.ts`.
 4. Pickups: ammo in the duty-free and in the cabin besides the two outside; a health kit behind the café counter, if story courses allow pickups of that kind.
 5. Enemy events: 6 per route on its walk line (18), never within 25 m (straight line, so also walked) of the start, none in the cabin's aisle ends. `EnemyEvent.at` gains an optional `y` for the upper floor.
+   - Pacing, on courses with `enemyNav` only (others as before). An event fires by straight distance to the friends on foot, never by `along`: one is within `ENEMY_PACE_RANGE` 35 m, none closer than `ENEMY_PACE_MIN` 14 m, none under `ENEMY_PACE_SIGHT` 20 m with a clear line from the spot. At most one new enemy per `ENEMY_PACE_GAP_SECONDS` 1 s, the one by the friend with the fewest enemies within 35 m, then the nearest. At most `ENEMY_PACE_CALM_ALIVE` 3 alive in the first `ENEMY_PACE_CALM_SECONDS` 20 s of a run (a restart counts), then `ENEMY_MAX_ALIVE`. A live enemy over `ENEMY_PACE_REMOVE` 60 m from every friend is taken away and its event may fire again; a knocked-out one never does.
 6. The camera (third person) stays inside: it stops at walls and at the slab. The roof is hidden only from above, as now.
 7. Rendering is split in zones (`hall`, `passport`, `baggage`, `duty-free`, `lounge`, `bridge+cabin`, `apron`, `outside`): a zone that cannot be seen from the player's zone is not drawn. The table of which sees which is hand-written and tested against the openings.
 8. Light: warm lamps and lanterns inside; on desktop at most 4 real lights near the player, on phones only baked or unlit glow.
@@ -57,9 +58,17 @@ Enemies run straight at a friend today, through walls. That cannot stay indoors.
 - Only a course with `enemyNav: true` uses it (the arrival; other maps may later). All others behave exactly as now.
 - An enemy targets the friend with the shortest walking distance within `ENEMY_SIGHT` (40 m walked). With a clear straight line on the same floor it runs straight; else it follows the field, and turns smoothly. With no way to a friend it stands idle.
 - It stabs only with a clear line between the two, never through a wall or a floor.
-- Fields: at most one friend's field is rebuilt per tick, each at most every 0.5 s, or when that friend has moved 1 m.
+- Fields: at most one friend's field is rebuilt per tick, each at most every 0.5 s, or when that friend has moved 1 m, but a move under a tenth (`ENEMY_NAV_FIELD_MOVE_SHARE`) of the straight distance to the nearest enemy that needs the field waits.
 - Cost: grid build at most 300 ms at course load, a field at most 3 ms, the average enemy step at most 0.5 ms with 8 enemies and 6 friends, measured on this machine without other load.
 - Deterministic: the same inputs give the same moves.
+
+## Also as built (task 2)
+
+- The three stairs inside have 16 steps, the top one flush with the slab.
+- The crate stacks stand at z 33; the roadblock stays at x 60.
+- The check-in desks are at x -18, z -8 and -16.
+- Pickups added: ammo-3, ammo-4 and health-1.
+- 148 more solid pieces fill the big rooms and serve as cover (from the look, task 3), with new kinds kiosk, planter, ad-pillar, rug-display, exchange-counter, hire-counter, info-board, partition, pastry-case, column, lost-desk, case-pile, charge-bar and belt-loader. No two pieces, and no piece and wall, stand 0.5 to 0.9 m apart; the plane's seat rows are the one exception.
 
 ## Tests
 

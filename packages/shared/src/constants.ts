@@ -494,6 +494,17 @@ export const ENEMY_NAV_FIELD_SECONDS = 0.5;
 export const ENEMY_NAV_FIELD_MOVE = 1;
 // rad/s
 export const ENEMY_NAV_TURN_RATE = 12;
+// A friend's field is also kept while they moved less than this share of the distance to the nearest enemy that needs it.
+export const ENEMY_NAV_FIELD_MOVE_SHARE = 0.1;
+// On a walk grid an event fires for a friend within RANGE m, not under MIN m, nor under SIGHT m in plain view; an enemy REMOVE m from every friend is taken away.
+export const ENEMY_PACE_RANGE = 35;
+export const ENEMY_PACE_MIN = 14;
+export const ENEMY_PACE_SIGHT = 20;
+export const ENEMY_PACE_REMOVE = 60;
+// s of a run with at most CALM_ALIVE enemies, and between two new ones.
+export const ENEMY_PACE_CALM_SECONDS = 20;
+export const ENEMY_PACE_CALM_ALIVE = 3;
+export const ENEMY_PACE_GAP_SECONDS = 1;
 // Items eaten, drunk or loaded by the player himself on foot, with the self hold.
 export const SELF_ITEMS = Object.freeze(['tajine', 'treedent', 'fromageBlanc', 'kokeZero', 'ammo'] as const satisfies readonly ItemKind[]);
 export const DEFAULT_TIME_OF_DAY: TimeOfDay = 'midday';

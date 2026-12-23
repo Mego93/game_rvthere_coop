@@ -9,6 +9,9 @@ export const SLAB_THICKNESS = 0.3;
 // The ceiling of the three rooms under the lounge.
 export const ROOM_HEIGHT = LOUNGE_FLOOR - SLAB_THICKNESS;
 export const RAIL_HEIGHT = 1.1;
+// The heads of the front exits and of the ways between the ground floor's rooms: a jumping player passes under.
+export const EXIT_HEAD = 3.6;
+export const DOOR_HEAD = 3;
 export const EXITS: readonly (readonly [number, number])[] = [[-34, -26], [-4, 4], [26, 34]];
 
 export type ZoneName = 'hall' | 'passport' | 'baggage' | 'duty-free' | 'lounge' | 'bridge+cabin' | 'apron' | 'outside';
@@ -56,12 +59,12 @@ export interface ArrivalOpening {
 const opening = (id: string, axis: 'x' | 'z', at: number, from: number, to: number, y0: number, y1: number, a: ZoneName, b: ZoneName): ArrivalOpening => ({ id, axis, at, from, to, y0, y1, between: [a, b] });
 
 export const ARRIVAL_OPENINGS: readonly ArrivalOpening[] = deepFreeze([
-  ...EXITS.map(([a, b], i) => opening(`exit-${['west', 'centre', 'east'][i]}`, 'x', TERMINAL.z1, a, b, 0, TERMINAL.height, 'hall', 'outside')),
-  opening('hall-baggage', 'x', 4, -29, -23, 0, ROOM_HEIGHT, 'hall', 'baggage'),
-  opening('hall-passport', 'x', 4, -4, 4, 0, ROOM_HEIGHT, 'hall', 'passport'),
-  opening('hall-duty-free', 'x', 4, 23, 29, 0, ROOM_HEIGHT, 'hall', 'duty-free'),
-  opening('passport-baggage', 'z', -12, 17, 21, 0, ROOM_HEIGHT, 'passport', 'baggage'),
-  opening('passport-duty-free', 'z', 12, 17, 21, 0, ROOM_HEIGHT, 'passport', 'duty-free'),
+  ...EXITS.map(([a, b], i) => opening(`exit-${['west', 'centre', 'east'][i]}`, 'x', TERMINAL.z1, a, b, 0, EXIT_HEAD, 'hall', 'outside')),
+  opening('hall-baggage', 'x', 4, -29, -23, 0, DOOR_HEAD, 'hall', 'baggage'),
+  opening('hall-passport', 'x', 4, -4, 4, 0, DOOR_HEAD, 'hall', 'passport'),
+  opening('hall-duty-free', 'x', 4, 23, 29, 0, DOOR_HEAD, 'hall', 'duty-free'),
+  opening('passport-baggage', 'z', -12, 17, 21, 0, DOOR_HEAD, 'passport', 'baggage'),
+  opening('passport-duty-free', 'z', 12, 17, 21, 0, DOOR_HEAD, 'passport', 'duty-free'),
   opening('staff-door', 'x', TERMINAL.z0, -31, -29, 0, 2.6, 'baggage', 'apron'),
   opening('gate-door', 'x', TERMINAL.z0, BRIDGE.x0, BRIDGE.x1, LOUNGE_FLOOR, BRIDGE.ceiling, 'lounge', 'bridge+cabin'),
   opening('cabin-door', 'x', CABIN.z0 - 0.15, BRIDGE.x0, BRIDGE.x1, CABIN.floor, CABIN.ceiling, 'bridge+cabin', 'bridge+cabin'),
@@ -141,6 +144,9 @@ const HALF = 0.15;
 const alongX = (z: number, x0: number, x1: number, bottom: number, top: number): Box => box(x0, x1, z - HALF, z + HALF, bottom, top);
 const alongZ = (x: number, z0: number, z1: number, bottom: number, top: number): Box => box(x - HALF, x + HALF, z0, z1, bottom, top);
 
+// What closes each way through above its head.
+const lintels: Box[] = [];
+
 // A wall from `from` to `to`, from `bottom` to `top`, with the openings of the data cut out of it: solid under and over each.
 function cut(axis: 'x' | 'z', at: number, from: number, to: number, bottom: number, top: number): Box[] {
   const piece = axis === 'x' ? alongX : alongZ;
@@ -150,7 +156,7 @@ function cut(axis: 'x' | 'z', at: number, from: number, to: number, bottom: numb
   for (const gap of gaps) {
     if (gap.from > last) out.push(piece(at, last, gap.from, bottom, top));
     if (gap.y0 > bottom) out.push(piece(at, gap.from, gap.to, bottom, gap.y0));
-    if (gap.y1 < top) out.push(piece(at, gap.from, gap.to, gap.y1, top));
+    if (gap.y1 < top) lintels.push(piece(at, gap.from, gap.to, gap.y1, top));
     last = gap.to;
   }
   if (to > last) out.push(piece(at, last, to, bottom, top));
@@ -227,6 +233,8 @@ const plane: Box[] = [
 
 export type FurnitureKind =
   | 'info-desk' | 'check-in-desk' | 'cafe-counter' | 'cafe-table' | 'flight-board' | 'seats-row' | 'potted-palm' | 'vending-machine'
+  | 'kiosk' | 'planter' | 'ad-pillar' | 'rug-display' | 'exchange-counter' | 'hire-counter' | 'info-board'
+  | 'partition' | 'pastry-case' | 'column' | 'lost-desk' | 'case-pile' | 'charge-bar' | 'belt-loader'
   | 'passport-booth' | 'queue-belt' | 'xray-belt' | 'scanner-post'
   | 'baggage-belt' | 'luggage-trolley'
   | 'shelf-goods' | 'shelf-bottles' | 'dutyfree-display' | 'till' | 'book-rack' | 'sweets-stand'
@@ -275,6 +283,20 @@ const SIZES: Record<FurnitureKind, readonly [number, number, number]> = {
   'baggage-cart': [2.6, 1.5, 1.5],
   'fuel-truck': [2.74, 2.75, 7.09],
   floodlight: [0.6, 7.9, 0.6],
+  kiosk: [0.6, 1.6, 0.6],
+  planter: [2.4, 0.8, 1],
+  'ad-pillar': [0.9, 3, 0.9],
+  'rug-display': [4, 2.2, 1.6],
+  'exchange-counter': [3, 2.4, 1.2],
+  'hire-counter': [3.6, 2.4, 1.2],
+  'info-board': [1.4, 2.1, 0.3],
+  partition: [3, 1.15, 0.3],
+  'pastry-case': [1.8, 1.3, 0.8],
+  column: [0.6, 3.7, 0.6],
+  'lost-desk': [3, 1.1, 1],
+  'case-pile': [1.4, 1.1, 1],
+  'charge-bar': [4, 1.1, 0.6],
+  'belt-loader': [2.2, 2, 7],
 };
 
 const EAST_YAW = Math.PI / 2;
@@ -314,12 +336,12 @@ export const ARRIVAL_FURNITURE: readonly Furniture[] = deepFreeze([
   ...each('scanner-post', 0, 0, [[-10.3, 8], [-9, 8]]),
   // Baggage hall.
   ...each('baggage-belt', 0, 0, [[-21, 10], [-21, 15.5]]),
-  ...each('luggage-trolley', 0, 0, [[-14.5, 6], [-16, 6], [-31.5, 8], [-39, 6]]),
+  ...each('luggage-trolley', 0, 0, [[-14.5, 6], [-16.1, 6], [-31.5, 8], [-39.5, 6]]),
   // Duty-free: shelves, the round displays, the till, the books and the sweets.
   ...SHELF_X.flatMap((x, i) => SHELF_Z.map((z) => piece(i % 2 === 0 ? 'shelf-goods' : 'shelf-bottles', x, z, 0, EAST_YAW))),
   ...each('dutyfree-display', 0, 0, [[26, 11], [26, 22.5]]),
   piece('till', 32, 6.5),
-  ...each('book-rack', 0, BACK, [[35.5, 25.5], [37.5, 25.5]]),
+  ...each('book-rack', 0, BACK, [[35.35, 25.5], [37.5, 25.5]]),
   ...each('sweets-stand', 0, BACK, [[15, 25.2], [18, 25.2]]),
   // Lounge: seating, the bar, the toilets, the gate and palms.
   ...[-27, -15, 17].flatMap((x) => [up('lounge-sofa', x, 12), up('lounge-chesterfield', x, 16, BACK), up('lounge-armchair', x - 2.2, 14, EAST_YAW), up('lounge-armchair', x + 2.2, 14, WEST_YAW)]),
@@ -335,9 +357,49 @@ export const ARRIVAL_FURNITURE: readonly Furniture[] = deepFreeze([
   piece('galley', CABIN.x1 - 0.34, CABIN.z1 - 0.55, CABIN.floor, WEST_YAW),
   // Apron: a baggage train, the fuel truck and the floodlights.
   piece('baggage-tug', 25, 38, 0, EAST_YAW),
-  ...each('baggage-cart', 0, 0, [[21.5, 38], [18.3, 38], [-27, 31]]),
+  ...each('baggage-cart', 0, 0, [[21.25, 38], [17.75, 38], [-27, 31]]),
   piece('fuel-truck', -22, 44),
   ...each('floodlight', 0, 0, [[-45, 36], [45, 62], [-45, 90], [45, 90]]),
+  // What fills the big rooms and gives cover.
+  ...each('queue-belt', 0, 0, [[-18, -5.6], [-18, -13.4], [-22.5, -5.6]]),
+  ...each('kiosk', 0, EAST_YAW, [[-11.5, -6.5], [-11.5, -8.5], [-11.5, -14.5], [-11.5, -16.5], [-25, -17.5], [-25, -15.5], [-11.55, 11.4]]),
+  ...each('luggage-trolley', 0, 0, [[-24.4, -21.6], [-23.6, -21.6], [-22.8, -21.6], [-22, -21.6], [-21.2, -21.6], [-18.4, 5], [-17.6, 5], [-16.8, 5], [-20, 5]]),
+  ...each('seats-row', 0, 0, [[-16, -20.5], [-13.8, -20.5], [-28, -8], [-28, -19], [16, -20], [18.2, -20], [-8, -18.5], [8, -18.5], [21.5, -20], [-22, -1], [-19.8, -1], [20, -1.2], [22.2, -1.2], [-23, 6.75], [-20.8, 6.75]]),
+  ...each('seats-row', 0, BACK, [[-16, -21.25], [-13.8, -21.25], [-28, -8.75], [-28, -19.75], [16, -20.75], [18.2, -20.75], [-8, -19.25], [8, -19.25], [21.5, -20.75], [-22, -1.75], [-19.8, -1.75], [20, -1.95], [22.2, -1.95], [-23, 6], [-20.8, 6]]),
+  ...each('planter', 0, 0, [[-13, -10], [12.2, -5], [-25.15, -2.5], [12, -18], [-33, -10.5], [-6, -2.5], [6, -2.5], [-8.5, 25.35], [8.5, 25.35], [-31.8, 11]]),
+  ...each('ad-pillar', 0, 0, [[-8, -7], [8, -7], [-33, -18], [16, -1.5], [-16, -1], [11, -10], [14, 8], [38.5, 19]]),
+  ...each('rug-display', 0, EAST_YAW, [[-33, -5.6]]),
+  ...each('rug-display', 0, 0, [[12.5, -22]]),
+  ...each('exchange-counter', 0, 0, [[10, 3.1]]),
+  ...each('hire-counter', 0, 0, [[-19, 3.1], [17.5, 3.1]]),
+  ...each('info-board', 0, 0, [[-5, -20.5], [5.8, -20.5], [-20, -19], [-11.15, 15.6], [11.15, 15.6]]),
+  ...each('vending-machine', 0, EAST_YAW, [[-39.4, -14], [-39.4, 10]]),
+  ...each('vending-machine', 0, WEST_YAW, [[39.4, -14], [-12.65, 6]]),
+  ...each('cafe-table', 0, 0, [[16.5, -7.4], [20, -7.4], [23.5, -7.4], [27, -7.4], [15.8, -13.5], [28.8, -13.5], [17, -16.4], [22, -16.4], [27, -16.4]]),
+  ...each('partition', 0, 0, [[16.5, -17.9], [21, -17.9], [25.5, -17.9]]),
+  ...each('partition', 0, EAST_YAW, [[13.6, -8], [13.6, -12.4]]),
+  ...each('pastry-case', 0, BACK, [[26.6, -5]]),
+  ...each('seats-row', 0, EAST_YAW, [[-11.3, 23.2]]),
+  ...each('seats-row', 0, WEST_YAW, [[11.3, 23.2]]),
+  ...each('kiosk', 0, WEST_YAW, [[11.3, 8], [11.3, 10]]),
+  ...each('column', 0, 0, [[-28, 12.7], [-15, 12.7], [-28, 20], [-15, 23.2]]),
+  ...each('lost-desk', 0, BACK, [[-22, 24.9]]),
+  ...each('case-pile', 0, 0, [[-18, 25.35], [-26, 25.35], [-13, 9], [-13, 14.5], [-31, 4.65], [39, 8]]),
+  ...each('dutyfree-display', 0, 0, [[26, 16.5]]),
+  ...each('belt-loader', 0, 0, [[2.5, 49]]),
+  ...each('lounge-sofa', LOUNGE_FLOOR, 0, [[-7, 9], [25, 11], [35, 11]]),
+  ...each('lounge-chesterfield', LOUNGE_FLOOR, BACK, [[-7, 13], [25, 15], [35, 15]]),
+  ...each('lounge-armchair', LOUNGE_FLOOR, EAST_YAW, [[-9.2, 11], [22.8, 13], [32.8, 13]]),
+  ...each('lounge-armchair', LOUNGE_FLOOR, WEST_YAW, [[-4.8, 11], [27.2, 13], [37.2, 13]]),
+  ...each('partition', LOUNGE_FLOOR, EAST_YAW, [[-21, 14], [-10.8, 14], [21, 14], [30, 14]]),
+  ...each('charge-bar', LOUNGE_FLOOR, 0, [[-31.8, 11.5], [-13, 8.6], [17, 8.6]]),
+  ...each('charge-bar', LOUNGE_FLOOR, EAST_YAW, [[-10, 21]]),
+  ...each('potted-palm', LOUNGE_FLOOR, 0, [[-31.1, 14], [-21, 9], [-2, 9], [13, 9], [39, 9], [-12, 24.5], [16, 24.5], [36, 19]]),
+  ...each('seats-row', LOUNGE_FLOOR, 0, [[15, 21.2], [17.2, 21.2]]),
+  ...each('seats-row', LOUNGE_FLOOR, BACK, [[15, 20.45], [17.2, 20.45]]),
+  ...each('queue-belt', LOUNGE_FLOOR, EAST_YAW, [[3.6, 23.2]]),
+  ...each('vending-machine', LOUNGE_FLOOR, EAST_YAW, [[-39.4, 9]]),
+  ...each('vending-machine', LOUNGE_FLOOR, WEST_YAW, [[39.4, 21]]),
 ]);
 
 export interface ArrivalPlacement {
@@ -375,11 +437,12 @@ export const ARRIVAL_DECOR: readonly ArrivalPlacement[] = deepFreeze([
 const solidOf = (f: Furniture): Box => ({ center: f.center, halfExtents: vec3(f.size.x / 2, f.size.y / 2, f.size.z / 2), rot: f.yaw === 0 ? IDENTITY : quatFromAxisAngle(AXIS_Y, f.yaw) });
 
 // The terminal's collision boxes by what they are, the same objects as in the course's walls.
-export const ARRIVAL_WALL_BOXES: Readonly<Record<'terminal' | 'interior' | 'rails' | 'bridge' | 'plane' | 'furniture', readonly Box[]>> = deepFreeze({
+export const ARRIVAL_WALL_BOXES: Readonly<Record<'terminal' | 'interior' | 'rails' | 'bridge' | 'plane' | 'furniture' | 'lintels', readonly Box[]>> = deepFreeze({
   terminal: terminalWalls,
   interior: interiorWalls,
   rails,
   bridge,
   plane,
   furniture: ARRIVAL_FURNITURE.map(solidOf),
+  lintels,
 });
