@@ -1,6 +1,7 @@
 import { CORRIDOR_CELL, CORRIDOR_RELIEF, CORRIDOR_RIDGE_HEIGHT, CORRIDOR_TILE_CELLS, corridorHeightAt, corridorOf, corridorReliefAt, routeFrame, routeHeights, surfaceYAt, type BuiltCourse, type Corridor } from '@lodgy/shared';
 import * as THREE from 'three';
 import { nearestSegment } from './routeIndex';
+import { STONY_COURSE, stonyFarHills } from './stonyHills';
 import { groundTexture, tinted, type SceneOptions } from './groundTextures';
 
 export { surfaceYAt };
@@ -124,7 +125,9 @@ export function terrainHeight(course: BuiltCourse, x: number, z: number): number
   const corridor = corridorOf(course);
   if (!corridor) return y - drop(distance);
   const tile = corridorHeightAt(corridor, x, z);
-  return tile !== null ? sunkHeight(corridor, x, z, tile) : farLandHeight(course, corridor, x, z, smooth);
+  if (tile !== null) return sunkHeight(corridor, x, z, tile);
+  const hills = course.id === STONY_COURSE ? stonyFarHills(x, z, tileGap(corridor, x, z)) : 0;
+  return farLandHeight(course, corridor, x, z, smooth) + hills;
 }
 
 interface GridShape {
