@@ -40,6 +40,7 @@ const DESERT = {
   tyres: [['decor.tyres', 0, -2, 1.4], ['decor.tyres', 0.2, -2, 1.3], ['decor.tyres', 1.3, -2.2, 1.4], ['decor.tyres', 2.6, -2, 1.4], ['decor.sign.bend', -2.5, -2, 1, 'along'], ['decor.works.barrier', 5, -1, 1, 'along']],
   well: [['decor.street.well', 0, -1], ['decor.street.hay', 3, 1], ['decor.palm.young', -3, 2], ['decor.grass.dry', 1, -3], ['decor.fence.wall', 0, 4, 1]],
   camp: [['decor.tent', 0, 4, 1, 'along'], ['decor.camel', 6, -1], ['decor.street.hay', 4, -3], ['decor.palm.young', -8, 5]],
+  palms: [['decor.palm.young', 0, 0, 1.3], ['decor.palm.young', 5, 3], ['decor.palm.young', -4, 4, 1.15], ['decor.palm.young', 9, 1, 0.8], ['decor.grass.tall', 2, -3], ['decor.grass.tall', -3, -2], ['decor.bush.thorn', 6, -3]],
 } satisfies Record<string, Group>;
 
 const CITY = {
@@ -87,12 +88,17 @@ interface StageLook {
   clumps: number;
   // Fields of crop rows in the strip per 100 m per side.
   fields: number;
+  // Places a traveller remembers, one every `spotEvery` m on alternate sides, and dense drifts of plants per 100 m per side.
+  spots?: readonly Group[];
+  spotEvery?: number;
+  drifts?: number;
 }
 
 export const STAGE_LOOKS: Readonly<Record<string, StageLook>> = {
   desert: {
     // The camp is a landmark only: a tent and its camels are far the heaviest models.
-    groups: [DESERT.acacia, DESERT.acacias, DESERT.rocks, DESERT.ruin, DESERT.tyres, DESERT.well], every: 42,
+    groups: [DESERT.acacia, DESERT.acacias, DESERT.palms, DESERT.rocks, DESERT.acacias, DESERT.palms, DESERT.well], every: 34,
+    spots: [DESERT.tyres, DESERT.ruin, DESERT.camp, DESERT.tyres, DESERT.ruin], spotEvery: 250, drifts: 1.5,
     landmarks: [[0.12, 1, DESERT.camp], [0.38, -1, [...DESERT.ruin, ['decor.ruin', 14, 8, 1.2, 'across']]], [0.64, 1, [...DESERT.well, ['decor.palm.young', 8, 5, 1.3], ['decor.palm.young', -8, 8, 1.2], ['decor.grass.reeds', 2, -3]]], [0.86, -1, [['decor.kasbah', 0, 18], ...DESERT.acacias]]],
     soft: ['decor.grass.dry', 'decor.grass.dry', 'decor.grass.dry', 'decor.grass.dry', 'decor.grass.tall', 'decor.bush.thorn', 'decor.agave'], clumps: 3.5, fields: 0,
   },
@@ -124,6 +130,10 @@ const BLOCK_TINTS = [0xffffff, 0xf2c9a8, 0xe9e2c4, 0xd9a58c, 0xcfdbe0];
 const HOUSES: readonly ModelKey[] = ['decor.house.ochreA', 'decor.house.ochreB', 'decor.house.ochreC', 'decor.house.ochreD', 'decor.house.ochreE'];
 const SHOPS: readonly ModelKey[] = ['decor.building.shopA', 'decor.building.shopB', 'decor.building.shopC'];
 const BLOCKS: readonly ModelKey[] = ['decor.building.modernA', 'decor.building.modernB'];
+const DOORSTEP: readonly (readonly [ModelKey, Turn, number])[] = [
+  ['decor.moped', 'across', 1], ['decor.moped', 'along', 1], ['decor.street.crates', 'along', 1], ['decor.street.crates', 'any', 0.8],
+  ['decor.stall', 'road', 0.9], ['decor.street.bin', 'road', 1], ['decor.street.cart', 'along', 0.9], ['decor.agave', 'any', 0.9],
+];
 // The share of the airport road that is a built street.
 const AIRPORT_STREET = 0.4;
 
@@ -189,9 +199,31 @@ export function* dressStage(id: string, site: DressingSite): Generator<void> {
     group(items, share * site.total, side);
   }
 
+  // The last building of each side, so that a gap on the outside of a bend can be walled off.
+  let last: { x: number; z: number; half: number } | null = null;
+  const frontage = (side: number, along: number, lateral: number, half: number) => {
+    const f = site.frameAt(along);
+    const here = { x: f.x - f.tz * lateral * side, z: f.z + f.tx * lateral * side, half };
+    if (last) {
+      const dx = here.x - last.x;
+      const dz = here.z - last.z;
+      const length = Math.hypot(dx, dz);
+      const gap = length - last.half - half;
+      if (gap > 2.5 && gap < 30) {
+        const count = Math.ceil(gap / 4.5);
+        for (let i = 0; i < count; i++) {
+          const t = (last.half + ((i + 0.5) * gap) / count) / length;
+          site.place('decor.fence.wall', last.x + dx * t, last.z + dz * t, Math.atan2(-dz, dx), 1, [SOLID_FROM, Infinity], 0.3);
+        }
+      }
+    }
+    last = here;
+  };
+
   // The street rows: houses and shops shoulder to shoulder, set at the edge of the drivable strip.
   const street = id === 'city' ? site.total : id === 'airport-road' ? site.total * AIRPORT_STREET : 0;
   for (const side of [-1, 1]) {
+    last = null;
     for (let along = between(4, 12); along < street; ) {
       yield;
       const modern = id === 'airport-road';
@@ -199,20 +231,30 @@ export function* dressStage(id: string, site: DressingSite): Generator<void> {
       if (roll < (modern ? 0.35 : 0.22)) {
         const key = pick(SHOPS);
         const width = site.sizeOf(key);
-        put(key, along + width / 2, SOLID_FROM + 6.6, side, 'road', 1, undefined, width * 0.45);
+        if (put(key, along + width / 2, SOLID_FROM + 6.6, side, 'road', 1, undefined, width * 0.45)) frontage(side, along + width / 2, SOLID_FROM + 6.6, width / 2);
         along += width + between(0.4, 1.4);
       } else if (modern) {
         const key = pick(BLOCKS);
         const scale = pick(BLOCK_SCALES);
         const width = site.sizeOf(key) * scale * (key === 'decor.building.modernB' ? 0.42 : 1);
-        put(key, along + width / 2, SOLID_FROM + site.sizeOf(key) * scale * 0.5 + 3, side, 'road', scale, pick(BLOCK_TINTS), width * 0.45);
+        const set = SOLID_FROM + site.sizeOf(key) * scale * 0.5 + 3;
+        if (put(key, along + width / 2, set, side, 'road', scale, pick(BLOCK_TINTS), width * 0.45)) frontage(side, along + width / 2, set, width / 2);
         along += width + between(1, 3);
       } else {
         const key = pick(HOUSES);
         const width = site.sizeOf(key);
-        put(key, along + width / 2, SOLID_FROM + 7.8, side, 'road', between(0.92, 1.06), undefined, width * 0.4);
+        if (put(key, along + width / 2, SOLID_FROM + 7.8, side, 'road', between(0.92, 1.06), undefined, width * 0.4)) frontage(side, along + width / 2, SOLID_FROM + 7.8, width / 2);
         along += width + (roll > 0.88 ? between(6, 10) : between(0.3, 1.2));
       }
+    }
+  }
+
+  // What stands on the doorsteps, between the fronts and the edge of the drivable strip.
+  for (const side of [-1, 1]) {
+    for (let along = between(3, 9); along < street; along += between(4, 8)) {
+      yield;
+      const [key, turn, scale] = pick(DOORSTEP);
+      put(key, along, SOLID_FROM + between(0.3, 1.8), side, turn, scale, undefined, 0.5);
     }
   }
 
@@ -238,10 +280,18 @@ export function* dressStage(id: string, site: DressingSite): Generator<void> {
     }
   }
 
+  if (look.spots) {
+    let n = 0;
+    for (let along = look.spotEvery! / 2; along < site.total; along += look.spotEvery!, n++) {
+      yield;
+      group(look.spots[n % look.spots.length]!, along + between(-30, 30), n % 2 === 0 ? 1 : -1);
+    }
+  }
+
   // Soft plants in the strip: clumps, and in the fields rows of one crop.
-  const soft = (key: ModelKey, along: number, lateral: number, side: number, turn: Turn, radius: number) => {
+  const soft = (key: ModelKey, along: number, lateral: number, side: number, turn: Turn, radius: number, grow = 1) => {
     const height = SOFT_HEIGHT[key]!;
-    put(key, along, lateral, side, turn, Math.min(SOFT_MAX_HEIGHT / height, between(0.85, 1.25)), undefined, radius);
+    put(key, along, lateral, side, turn, Math.min(SOFT_MAX_HEIGHT / height, between(0.85, 1.25) * grow), undefined, radius);
   };
   for (const side of [-1, 1]) {
     for (let from = 0; from < site.total; from += 100) {
@@ -251,6 +301,18 @@ export function* dressStage(id: string, site: DressingSite): Generator<void> {
         const start = from + between(0, 60);
         const near = between(10.5, 16);
         for (let line = 0; line < 8; line++) for (let c = 0; c < 8; c++) soft(crop, start + c * 4, near + line * 1.4, side, 'along', 0.6);
+      }
+      for (let k = Math.floor((look.drifts ?? 0) + random()); k > 0; k--) {
+        yield;
+        // A long narrow tongue of tufts, thickest in its middle, lying at a slant to the road.
+        const along = from + between(0, 100);
+        const lateral = between(SOFT_FROM + 1.5, 26);
+        const slant = between(-0.25, 0.25);
+        const key = pick(look.soft);
+        for (let i = Math.floor(between(30, 55)); i > 0; i--) {
+          const u = (random() + random() - 1) * 16;
+          soft(random() < 0.7 ? 'decor.grass.dry' : key, along + u, lateral + u * slant + (random() + random() - 1) * 3.5, side, 'any', 0.25, 1.8);
+        }
       }
       for (let k = Math.floor(look.clumps + random()); k > 0; k--) {
         yield;

@@ -58,6 +58,7 @@ import { createGroundLook } from './render/groundBlend';
 import { createRoadDecals } from './render/roadDecals';
 import { DESKTOP_DECOR, SOFTWARE_DECOR, TOUCH_DECOR } from './render/decorChunks';
 import { courseModelKeys, forDevice } from './render/courseModels';
+import { createFlags } from './render/flags';
 import { createDecorRenderer, type DecorRenderer } from './render/decorRenderer';
 import { withModels } from './render/models';
 import { decorFor } from './render/warm';
@@ -250,6 +251,8 @@ export function createGame(
   const withScenery = (build: () => void) => withModels(sceneryKeys, () => stopped, build);
   const decals = theme && !isArrival ? createRoadDecals(course, getCourseDef(course.id)!) : null;
   if (decals) scene.add(decals.group);
+  const flags = createFlags(placements);
+  scene.add(flags.group);
   let decor: DecorRenderer | null = null;
   withScenery(() => {
     decor = createDecorRenderer(placements, course.route, { touch: view.touchUi !== null, softwareGl: view.softwareGl === true, theme: getCourseDef(course.id)?.theme });
@@ -1129,6 +1132,7 @@ export function createGame(
       decor?.dispose();
       ground?.dispose();
       decals?.dispose();
+      flags.dispose();
       corridorTerrain?.dispose();
       arrivalScene?.props?.dispose();
       if (arrivalScene) renderer.localClippingEnabled = false;

@@ -12,13 +12,15 @@ export interface GroundPalette {
   patch: number;
   // Strength of the wind ripples in sand, 0 to 1.
   ripples: number;
+  // Strength of the slabs and trodden earth between a town's road and its house fronts, 0 to 1.
+  paving?: number;
 }
 
 export const GROUND_PALETTES: Record<Theme, GroundPalette> = {
-  desert: { far: 0xd9ad72, earth: 0xb98552, shoulder: 0xa8957d, patch: 0xc4703f, ripples: 1 },
+  desert: { far: 0xd9ad72, earth: 0xb98552, shoulder: 0xa8957d, patch: 0xc99763, ripples: 1 },
   valley: { far: 0x8d8a4a, earth: 0x8c6a42, shoulder: 0x9d9279, patch: 0xb7a05c, ripples: 0 },
   mountain: { far: 0x9a7a5e, earth: 0x7d5b45, shoulder: 0x8f877c, patch: 0x6f6a58, ripples: 0 },
-  city: { far: 0xc59a72, earth: 0xa98668, shoulder: 0xb3a594, patch: 0x9d7d60, ripples: 0 },
+  city: { far: 0xc59a72, earth: 0xa98668, shoulder: 0xb3a594, patch: 0x9d7d60, ripples: 0, paving: 1 },
   airport: { far: 0xcfae7e, earth: 0xa78b69, shoulder: 0xaea493, patch: 0x9a9155, ripples: 0.4 },
 };
 
@@ -119,7 +121,8 @@ const FRAGMENT = `
   float fine = groundNoise( p / 5.0 + 11.3 );
   float grit = groundNoise( p / 0.7 );
   vec3 colour = uFar;
-  colour = mix( colour, uPatch, smoothstep( 0.56, 0.7, mid * 0.6 + broad * 0.4 ) );
+  // Patch edges are broken up by the finer noise so they do not read as soft blobs.
+  colour = mix( colour, uPatch, smoothstep( 0.6, 0.64, mid * 0.5 + broad * 0.3 + fine * 0.14 + groundNoise( p / 1.6 ) * 0.06 ) * 0.7 );
   colour = mix( colour, uEarth, ( 1.0 - smoothstep( 13.0, 24.0, road + ( mid - 0.5 ) * 22.0 ) ) * 0.85 );
   float shoulder = 1.0 - smoothstep( 6.0, 9.5, road + ( fine - 0.5 ) * 5.0 );
   colour = mix( colour, uShoulder, shoulder );
@@ -147,6 +150,15 @@ const FRAGMENT = `
   colour *= 1.0 - 0.2 * ruts * smoothstep( 0.42, 0.55, groundNoise( p / 90.0 + 3.0 ) );
   float ripple = sin( dot( p, vec2( 1.7, 0.9 ) ) + ( mid + fine ) * 9.0 );
   colour *= 1.0 + ripple * 0.055 * uRipples * smoothstep( 14.0, 28.0, road );
+  // Slabs up to the house fronts, broken into patches of trodden earth.
+  float street = ( 1.0 - smoothstep( 32.0, 37.0, road + ( fine - 0.5 ) * 4.0 ) ) * smoothstep( 6.5, 8.0, road ) * uPaving;
+  if ( street > 0.0 ) {
+    vec2 slab = abs( fract( p / 1.6 + vec2( step( 0.5, fract( p.y / 3.2 ) ) * 0.5, 0.0 ) ) - 0.5 );
+    float joint = smoothstep( 0.45, 0.49, max( slab.x, slab.y ) ) * ( 1.0 - smoothstep( 60.0, 120.0, length( vViewPosition ) ) );
+    float laid = smoothstep( 0.4, 0.46, groundNoise( p / 8.0 + 83.0 ) * 0.8 + grit * 0.2 );
+    vec3 stone = mix( uEarth, uShoulder * ( 0.82 - 0.2 * joint ), laid );
+    colour = mix( colour, stone, street * 0.9 );
+  }
   // Soft colour variation over 20 to 80 m.
   colour *= 0.82 + broad * 0.22 + mid * 0.14;
   colour.r *= 0.96 + groundNoise( p / 37.0 + 57.0 ) * 0.08;
@@ -168,6 +180,7 @@ uniform vec3 uEarth;
 uniform vec3 uShoulder;
 uniform vec3 uPatch;
 uniform float uRipples;
+uniform float uPaving;
 varying vec2 vGroundAt;
 float groundNoise( vec2 p ) { return texture2D( uNoise, p / 256.0 ).r; }
 `;
@@ -214,6 +227,7 @@ export function createGroundLook(route: readonly (readonly [number, number])[], 
     uShoulder: { value: new THREE.Color(palette.shoulder) },
     uPatch: { value: new THREE.Color(palette.patch) },
     uRipples: { value: palette.ripples },
+    uPaving: { value: palette.paving ?? 0 },
   };
   const textured = detail !== null && stones !== null;
   return {
