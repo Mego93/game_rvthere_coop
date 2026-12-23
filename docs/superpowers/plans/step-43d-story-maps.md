@@ -59,3 +59,16 @@ Task 0, then the villa (picture sheet for the main session before the next task)
 7. Existing tests to change: `villaLayout.test.ts`, `villaScene.test.ts`, `campLayout.test.ts`, `golfLayout.test.ts` (new placements), and the ground checks in `villa.test.ts`, `camp.test.ts` and `primegolf.test.ts` (patches as well as boxes). They are updated, not loosened.
 
 Rendering is for the owner to judge.
+
+## Baseline (Task 0)
+
+`node scripts/perf/storyBaseline.mjs` (software GL, midday, clear; desktop 1280x720, phone 844x390). Views in `scripts/perf/storyViews.js`. Downloads include what comes with the page.
+
+| Map | Profile | Draw calls (gate/terrace/living/kitchen/above; arrive/tent/inside/edge/above; park/bay/field/side/above) | Triangles (thousands) | Load (s) | Models (MB) | Textures (MB) |
+|---|---|---|---|---|---|---|
+| villa | desktop | 446 / 387 / 305 / 185 / 497 | 200 / 166 / 116 / 83 / 215 | 2.8 | 13.18 | 3.90 |
+| villa | phone | 245 / 158 / 84 / 39 / 265 | 107 / 69 / 17 / 11 / 110 | 2.1 | 12.54 | 1.96 |
+| primegolf | desktop | 88 / 87 / 80 / 68 / 79 | 10 / 10 / 5 / 5 / 5 | 1.8 | 12.96 | 3.90 |
+| primegolf | phone | 75 / 73 / 73 / 67 / 74 | 5 / 5 / 5 / 5 / 5 | 1.7 | 12.32 | 1.96 |
+| camp | desktop | 229 / 191 / 177 / 228 / 233 | 198 / 165 / 152 / 198 / 201 | 2.2 | 13.73 | 3.90 |
+| camp | phone | 126 / 94 / 71 / 126 / 127 | 101 / 67 / 52 / 99 / 102 | 1.9 | 13.09 | 1.96 |
