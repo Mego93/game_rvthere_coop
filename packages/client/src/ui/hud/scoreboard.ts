@@ -17,6 +17,7 @@ export function createScoreboard(parent: HTMLElement, touch: boolean) {
   const goals = el('ul', root);
   const note = el('div', root, undefined, 'note');
   let drawn = '';
+  let last: ScoreboardData | null = null;
 
   // Player names go in as text, never as markup.
   const line = (className: string, [first, ...cells]: string[], picture?: string | null) => {
@@ -33,7 +34,9 @@ export function createScoreboard(parent: HTMLElement, touch: boolean) {
   return {
     update(data: ScoreboardData | null, face: (playerId: string) => string | null): void {
       root.hidden = data === null;
-      if (!data) return;
+      // The same object is the same board; a picture that arrives late comes with the next one.
+      if (!data || data === last) return;
+      last = data;
       const faces = data.rows.map((row) => face(row.id));
       const key = JSON.stringify([data, faces.map((url) => url?.length ?? 0)]);
       if (key === drawn) return;

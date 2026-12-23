@@ -29,6 +29,8 @@ Design: [round 4](../specs/2026-12-22-round4-design.md), step 46. Mockups: shown
 | Hold Tab | Scoreboard | `scoreboard` (new) |
 
 - The compass arrow to the goal moves onto the radar's ring as a saffron notch.
+- Fuel and condition also show on foot (without the seat label) within 15 m of the vehicle, with a jerrycan or toolbox selected or in the hands, or when either is under 25 %. Venues that hide the car keep them hidden.
+- On a story outing the line under the clock is the day and hour and the distance left, and the crew's coins stand beside the dirhams where the course has coins or a shop counter.
 - Story needs (hunger, mood, energy) become three small icons with thin bars above the cash; the goal panel goes into the scoreboard, and its phone buttons stay.
 - Golf and the race timer keep their own views, restyled; the race clock is the centre clock.
 - Phone: radar 96 px, faces 34 px without names, numbers 26 px, the feed at most 2 lines, clear of the safe areas and of every touch button; tapping the faces opens and closes the scoreboard.

@@ -82,6 +82,10 @@ test.describe('HUD layout (V8)', () => {
           expect(await page.locator('#hud-feed .line:visible').count()).toBeLessThanOrEqual(2);
           expect(await page.locator('#hud-team .name:visible').count()).toBe(1);
           expect(by('hud-team').h, 'the faces are a touch target').toBeGreaterThanOrEqual(44);
+          const faces = page.locator('#hud-team');
+          await expect(faces).toHaveAttribute('role', 'button');
+          await expect(faces).toHaveAttribute('aria-label', 'Scoreboard');
+          await expect(faces).toHaveAttribute('aria-expanded', 'false');
           // Three chat toasts fit their box without clipping, and every touch slot is a real target.
           expect(await page.evaluate(() => { const box = document.getElementById('chat-toasts')!; return box.scrollHeight <= box.clientHeight; })).toBe(true);
           const slotSizes = await page.evaluate(() => [...document.querySelectorAll('#touch-slots button')].map((b) => { const r = b.getBoundingClientRect(); return [r.width, r.height]; }));

@@ -40,6 +40,7 @@ const ROUTE: [number, number][] = [[0, 0], [40, -20], [80, -10], [120, -60], [15
 
 // On foot with the handgun out, or in the driver's seat: the two layouts share places at the bottom.
 export const sampleModel = (touch: boolean, driving = false): HudModel => ({
+  vehicleShown: driving,
   heading: 0,
   goal: { bearing: -0.6, distance: 1240 },
   vehicle: { fuel: 0.15, health: 0.62, fuelLow: true, healthLow: false },

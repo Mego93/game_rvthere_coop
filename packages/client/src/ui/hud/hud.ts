@@ -70,6 +70,13 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
   const radar = createRadar(root, write, opts.route, opts.finish ?? lastPoint(opts.route));
   const place = el('div', root, 'hud-place');
   const team = createTeamPanel(root, write, opts.portrait ?? (() => null));
+  if (opts.touch) {
+    team.root.setAttribute('role', 'button');
+    team.root.setAttribute('aria-label', 'Scoreboard');
+    team.root.setAttribute('aria-expanded', 'false');
+    // A finger's click is swallowed below; this is for assistive technology.
+    team.root.addEventListener('click', () => opts.onFaces?.());
+  }
   team.root.addEventListener('touchstart', (event) => event.preventDefault(), { passive: false });
   team.root.addEventListener('touchend', (event) => {
     event.preventDefault();
@@ -191,7 +198,7 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
       }
       toggle(dash, model.dashboard === null);
       if (model.dashboard) text(speed, String(model.dashboard.kmh));
-      const car = riding ? model.vehicle : null;
+      const car = model.vehicleShown ? model.vehicle : null;
       toggle(vehicle, car === null);
       if (car) {
         // Whole percent, without the sign: the label says what it is.
@@ -201,6 +208,7 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
         flag(hull.row, 'low', car.healthLow);
         text(seat, model.ownSeat?.label ?? '');
       }
+      toggle(seat, !riding);
 
       items?.update(model.slots, model.gun);
 
@@ -218,11 +226,11 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
       if (model.downedSelf !== null) text(downed, `DOWNED ${model.downedSelf}s`);
 
       flag(root, 'board', extras.board !== null);
-      const members = extras.team ? [...extras.team.left, ...extras.team.right] : [];
+      if (opts.touch && write.changed(team.root, 'expanded', String(extras.board !== null))) team.root.setAttribute('aria-expanded', String(extras.board !== null));
       // Chat lines and the view button sit above the HUD; they make way for the scoreboard.
       flag(document.body, 'board-open', extras.board !== null);
       board.update(extras.board, (id) => {
-        const member = members.find((entry) => entry.id === id);
+        const member = extras.team?.left.find((entry) => entry.id === id) ?? extras.team?.right.find((entry) => entry.id === id);
         return member ? (opts.portrait?.(member.appearance) ?? null) : null;
       });
 

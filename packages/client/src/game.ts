@@ -98,7 +98,7 @@ import { createFeed } from './ui/hud/feed';
 import { centreText, walletText } from './ui/hud/hudExtras';
 import { createGoalNotice } from './ui/hud/messageBar';
 import { placeName } from './ui/hud/placeName';
-import { scoreboardView } from './ui/hud/scoreboardView';
+import { boardOpen, createBoardCache, scoreboardView } from './ui/hud/scoreboardView';
 import { teamView } from './ui/hud/teamView';
 import { buildHudModel } from './ui/hud/hudModel';
 import { projectMarker } from './ui/hud/downedMarkers';
@@ -403,6 +403,31 @@ export function createGame(
   let lastFeet: Vec3 | null = null;
   const feed = createFeed();
   const goalNotice = createGoalNotice();
+  const placeHere = () => {
+    const at = lastPlayers.find((player) => player.playerId === playerId)?.pos ?? null;
+    return placeName(course.id, courseLabel(course.id).replace(/^\d+\s+/, ''), course.spots ?? [], at);
+  };
+  const boardData = createBoardCache(() => {
+    const storyState = story?.state() ?? null;
+    return {
+      title: placeHere(),
+      note: storyState ? `Bank ${cashText(story?.friend()?.bank ?? 0)}${view.touchUi ? '' : '   P phone   Z complain (Luiz)'}` : '',
+      ...scoreboardView({
+        players: lobby.players,
+        snapshot: lastPlayers,
+        tally,
+        localId: playerId,
+        goals: story && storyState ? storyHudModel(storyState, story.character()).goals : [],
+        cashOf: storyState
+          ? (id) => {
+              const who = lobby.players.find((entry) => entry.playerId === id)?.appearance.characterId;
+              const friend = who ? storyState.friends[who] : undefined;
+              return friend ? cashText(friend.cash) : null;
+            }
+          : undefined,
+      }),
+    };
+  });
   // Story mode: the villa's dressing and absent friends, and the needs HUD.
   const story = lobby.mode === 'story' ? view.story : undefined;
   let villa: VillaScene | null = null;
@@ -866,8 +891,13 @@ export function createGame(
     const cash = story ? (story.friend()?.cash ?? 0) : null;
     const speed = lastFeet && local && frameSeconds > 0 ? Math.hypot(local.pos.x - lastFeet.x, local.pos.z - lastFeet.z) / frameSeconds : 0;
     lastFeet = local?.pos ?? null;
-    const centre = centreText({ timer: hudModel.timer, goal: hudModel.goal, story: storyModel, race: raceHud !== null });
-    const place = placeName(course.id, courseLabel(course.id).replace(/^\d+\s+/, ''), course.spots ?? [], local?.pos ?? null);
+    const outing = story !== undefined && course.id !== 'villa' && course.id !== 'camp';
+    const sharedCoins = outing && (course.coins.length > 0 || course.stops.some((stop) => stop.shopCounter));
+    const centre = centreText({ timer: hudModel.timer, goal: hudModel.goal, story: storyModel, race: raceHud !== null, outing });
+    const place = placeHere();
+    const board = boardOpen({ held: boardHeld, tapped: boardTapped }, lobby.phase === 'playing' && !anyOpen());
+    boardHeld = board.held;
+    boardTapped = board.tapped;
     hud.update(hudModel, markers, announced.toast ?? eventToast.current(seconds), {
       team: teamView(lobby.players, players, playerId, story ? CHARACTER_IDS : []),
       feed: feed.lines(seconds),
@@ -875,33 +905,14 @@ export function createGame(
       clock: centre.clock,
       sub: centre.sub,
       subWarn: centre.warn,
-      cash: walletText(hudModel.wallet, cash),
+      cash: walletText(hudModel.wallet, cash, sharedCoins),
       shopKey: !view.touchUi && (hudModel.shopInReach || spotAt?.kind === 'shop') ? 'E' : null,
       goal: goalNotice.update(storyModel?.goals.find((goal) => goal.status === 'pending')?.label ?? null, seconds),
       crosshair: {
         shown: golfScene === null && crosshairShown({ onFoot: onFoot && local.downed === null, firstPerson, armed: hudModel.gun.drawn }),
         open: crosshairOpen(speed, seconds - lastShot),
       },
-      board: boardHeld || boardTapped
-        ? {
-            title: place,
-            note: storyState ? `Bank ${cashText(story?.friend()?.bank ?? 0)}${view.touchUi ? '' : '   P phone   Z complain (Luiz)'}` : '',
-            ...scoreboardView({
-              players: lobby.players,
-              snapshot: players,
-              tally,
-              localId: playerId,
-              goals: storyModel?.goals ?? [],
-              cashOf: storyState
-                ? (id) => {
-                    const who = lobby.players.find((entry) => entry.playerId === id)?.appearance.characterId;
-                    const friend = who ? storyState.friends[who] : undefined;
-                    return friend ? cashText(friend.cash) : null;
-                  }
-                : undefined,
-            }),
-          }
-        : null,
+      board: boardData(board.open, seconds),
     });
     hud.setVisible(lobby.phase === 'playing' && !anyOpen());
     storyHud?.setVisible(lobby.phase === 'playing' && !anyOpen() && golfScene === null);

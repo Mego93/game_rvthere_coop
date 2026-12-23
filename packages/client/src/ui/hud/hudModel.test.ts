@@ -333,3 +333,31 @@ describe('step 46: enemies on the radar, the belt gun and the shop', () => {
     expect(build().gun).toEqual({ owned: false, drawn: false });
   });
 });
+
+describe('step 46: fuel and condition show when they matter', () => {
+  const car = { ...vehicle, pos: vec3(0, 1, 0), fuel: 0.9, health: 0.9 };
+  const at = (x: number, over: Parameters<typeof player>[3] = {}) => player('p1', x, 0, over);
+  const shown = (over: Partial<OverlayData>) => build({ vehicle: car, ...over }).vehicleShown;
+  test('within 15 m of the vehicle on foot, not beyond', () => {
+    expect(shown({ players: [at(15)] })).toBe(true);
+    expect(shown({ players: [at(15.1)] })).toBe(false);
+  });
+  test('always in a seat', () => {
+    expect(shown({ players: [at(40, { seat: 'driver' })] })).toBe(true);
+  });
+  test('with a jerrycan or toolbox selected or in the hands', () => {
+    expect(shown({ players: [at(40, { inventory: ['jerrycan', null, null] })] })).toBe(true);
+    expect(shown({ players: [at(40, { inventory: ['toolbox', 'healthKit', null], slot: 1 })] })).toBe(false);
+    const prop = { id: 'can', kind: 'jerrycan', pos: vec3(0, 0, 0), rot: IDENTITY };
+    expect(shown({ players: [at(40, { hands: 'can' })], propPoses: [prop] as OverlayData['propPoses'] })).toBe(true);
+  });
+  test('when fuel or condition is under a quarter', () => {
+    expect(shown({ players: [at(40)], vehicle: { ...car, fuel: 0.249 } })).toBe(true);
+    expect(shown({ players: [at(40)], vehicle: { ...car, health: 0.249 } })).toBe(true);
+    expect(shown({ players: [at(40)], vehicle: { ...car, fuel: 0.25, health: 0.25 } })).toBe(false);
+  });
+  test('never without a vehicle or a local player', () => {
+    expect(build({ vehicle: null }).vehicleShown).toBe(false);
+    expect(shown({ players: [] })).toBe(false);
+  });
+});

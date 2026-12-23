@@ -10,6 +10,8 @@ const FRAME_HEIGHT = 0.3;
 const FOV = 24;
 
 const cache = new Map<string, string | null>();
+// Asked every frame for the same appearance objects, which spares working out the look again.
+const byAppearance = new WeakMap<Appearance, string>();
 
 // One temporary renderer draws every picture asked for in the same task, then its context is given back.
 let studio: THREE.WebGLRenderer | null = null;
@@ -64,6 +66,14 @@ function draw(look: HumanLook): string | null {
 
 // A friend's own human from the shoulders up, drawn once per look; null while the files are not in, or without WebGL.
 export function facePortrait(appearance: Appearance): string | null {
+  const known = byAppearance.get(appearance);
+  if (known !== undefined) return known;
+  const url = lookPortrait(appearance);
+  if (url !== null) byAppearance.set(appearance, url);
+  return url;
+}
+
+function lookPortrait(appearance: Appearance): string | null {
   const look = lookFor(appearance);
   const key = JSON.stringify(look);
   const found = cache.get(key);

@@ -19,4 +19,11 @@ describe('step 46: the clock, the line under it and the money', () => {
     expect(walletText(7, null)).toBe('$7');
     expect(walletText(7, 1450)).toBe('1,450 dh');
   });
+  it('on a story outing also shows the distance, and the shared coins beside the dirhams', () => {
+    const story = { day: 1, clock: '14:20', night: false };
+    expect(centreText({ ...base, story, outing: true }).sub).toBe('Day 1 14:20 · 340 m');
+    expect(centreText({ ...base, story, outing: true, goal: null }).sub).toBe('Day 1 14:20');
+    expect(walletText(7, 1450, true)).toBe('1,450 dh · $7');
+    expect(walletText(7, null, true)).toBe('$7');
+  });
 });

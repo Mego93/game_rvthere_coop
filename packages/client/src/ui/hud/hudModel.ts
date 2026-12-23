@@ -13,6 +13,8 @@ export interface HudModel {
   // The next checkpoint or the finish: its world bearing (yaw convention) and distance in metres.
   goal: { bearing: number; distance: number } | null;
   vehicle: { fuel: number; health: number; fuelLow: boolean; healthLow: boolean } | null;
+  // Fuel and condition are worth a place on screen now.
+  vehicleShown: boolean;
   timer: string;
   // The race HUD shows the big timer, so the vehicle panel's small one is hidden.
   timerHidden?: boolean;
@@ -58,6 +60,11 @@ export const ownHealthPoints = (health: number): number => {
 export const gaugePercent = (fraction: number): string => `${Number.isFinite(fraction) ? Math.floor(clamp(fraction, 0, 1) * 100 + 1e-9) : 0}%`;
 
 const RESET_HINT = `Hold X to reset (${FINAL_RESTART_PENALTY} s penalty)`;
+
+// Metres on foot, and the fraction of fuel or condition, at which the two gauges show.
+const VEHICLE_NEAR = 15;
+const VEHICLE_WORN = 0.25;
+const REPAIR_ITEMS: readonly (string | null | undefined)[] = ['jerrycan', 'toolbox'];
 
 const seconds = (left: number) => Math.ceil(left - 1e-9);
 
@@ -110,6 +117,14 @@ export function buildHudModel(data: OverlayData, course: { checkpoints: readonly
     });
   }
 
+  const carried = local ? [local.inventory[local.slot], propPoses.find((prop) => prop.id === local.hands)?.kind] : [];
+  const vehicleShown = !!vehicle && !!local && !!ownPos && (
+    seated
+    || Math.hypot(vehicle.pos.x - ownPos.x, vehicle.pos.z - ownPos.z) <= VEHICLE_NEAR
+    || carried.some((kind) => REPAIR_ITEMS.includes(kind))
+    || vehicle.fuel < VEHICLE_WORN || vehicle.health < VEHICLE_WORN
+  );
+
   const downedOthers: HudModel['downedOthers'] = [];
   for (const player of players) {
     if (player.playerId === localId || player.downed === null) continue;
@@ -129,6 +144,7 @@ export function buildHudModel(data: OverlayData, course: { checkpoints: readonly
     vehicle: vehicle
       ? { fuel: vehicle.fuel, health: vehicle.health, fuelLow: vehicle.fuel < LOW_FRACTION, healthLow: vehicle.health < LOW_FRACTION }
       : null,
+    vehicleShown,
     timer: clock(status?.elapsed ?? 0),
     wallet: status?.wallet ?? 0,
     ownHealth: local?.health ?? 0,

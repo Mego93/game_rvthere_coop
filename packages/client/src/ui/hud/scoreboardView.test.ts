@@ -1,6 +1,6 @@
 import type { PlayerSnapshot, TallyMessage } from '@lodgy/shared';
 import { describe, expect, it } from 'vitest';
-import { scoreboardView } from './scoreboardView';
+import { boardOpen, createBoardCache, scoreboardView } from './scoreboardView';
 
 const players = [{ playerId: 'p1', name: 'Zed' }, { playerId: 'p2', name: 'Amal' }, { playerId: 'p3', name: 'Badr' }];
 const snap = (playerId: string, health: number, downed: number | null = null) => ({ playerId, health, downed }) as PlayerSnapshot;
@@ -31,5 +31,23 @@ describe('step 46: the scoreboard', () => {
     const goals = [{ id: 'a', label: 'Eat', status: 'done' as const, mark: '✓' }];
     expect(scoreboardView({ players, snapshot: [], tally: {}, localId: 'p1', goals }).goals).toEqual(goals);
     expect(scoreboardView({ players, snapshot: [], tally: {}, localId: 'p1' }).goals).toEqual([]);
+  });
+});
+
+describe('step 46: when the scoreboard is open and rebuilt', () => {
+  it('is open while held or tapped, and shut by a menu or the end of the run, which forget both', () => {
+    expect(boardOpen({ held: true, tapped: false }, true)).toEqual({ held: true, tapped: false, open: true });
+    expect(boardOpen({ held: false, tapped: true }, true)).toEqual({ held: false, tapped: true, open: true });
+    expect(boardOpen({ held: false, tapped: false }, true).open).toBe(false);
+    expect(boardOpen({ held: true, tapped: true }, false)).toEqual({ held: false, tapped: false, open: false });
+  });
+  it('is rebuilt at most four times a second, and at once when opened again', () => {
+    let built = 0;
+    const cache = createBoardCache(() => ({ n: ++built }));
+    const first = cache(true, 10);
+    expect(cache(true, 10.2)).toBe(first);
+    expect(cache(true, 10.25)).toEqual({ n: 2 });
+    expect(cache(false, 10.3)).toBeNull();
+    expect(cache(true, 10.3)).toEqual({ n: 3 });
   });
 });
