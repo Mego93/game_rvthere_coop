@@ -271,7 +271,7 @@ function lounge(p: Pour): void {
   };
   [[-27, 14], [-15, 14], [17, 14], [-7, 11], [25, 13], [35, 13]].forEach(([x, z], i) => table(x!, z!, i));
   // Before the gate and the windows.
-  for (const [x, z, n] of [[-3.6, 11, 1], [1.6, 10.6, 2], [13.4, 10.4, 0]] as const) {
+  for (const [x, z, n] of [[-3.6, 11, 1], [1.6, 10.6, 2], [13.4, 10.4, 0], [-6.2, 17.4, 2], [-5.8, 21.6, 0], [4.4, 15.4, 1], [15, 16.2, 2]] as const) {
     rug(x, z, 3, 3.8, Math.PI / 2);
     table(x, z, n);
     pouf(x - 0.95, z + 0.5, 0xa8432f);

@@ -6,7 +6,7 @@ import { createFaceMeshes } from './arrivalFacesMesh';
 import { groupAvoids, groupItemsFor, groupPlacements, nearTerminal } from './arrivalGroups';
 import { createGroundDetail } from './arrivalGround';
 import { signsLit } from './arrivalLighting';
-import { mergeStatic } from './mergeStatic';
+import { flattenPictures, mergeStatic } from './mergeStatic';
 import { PROP_BUDGET, dressMap, groundYAt } from './dressMap';
 import { mergeBoxes, toGeometry } from './groundMerge';
 import type { SceneOptions } from './groundTextures';
@@ -28,7 +28,7 @@ export interface ArrivalScene {
 }
 
 export const ARRIVAL_SEED = 4301;
-const PROP_SQUARE = 64;
+const PROP_SQUARE = 128;
 
 export interface ArrivalSceneOptions extends SceneOptions {
   // The room's time of day: the signs and the lamps are lit at dusk and at night on a desktop.
@@ -191,7 +191,10 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
   // Two big buildings beyond the boundary walls.
   for (const b of BACKDROPS) {
     const backdrop = modelAt(b.key, b.x, -BACKDROP_SINK, b.z, b.size);
-    if (backdrop) group.add(backdrop);
+    if (!backdrop) continue;
+    // Far off, and a hundred little pictures otherwise.
+    flattenPictures([backdrop]);
+    group.add(backdrop);
   }
 
   // The models that only stand there, drawn as few meshes.
@@ -205,9 +208,17 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
   const placements = [...dressed, ...groups].filter(outOfTheTerminal);
   const props = createPropLayer(group, placements, MODEL_MANIFEST, { drawDistance: budget.drawDistance, shadows });
 
+  // The glass roof is hundreds of parts in one look: few meshes too, hidden with the roof.
+  flattenPictures(roofParts);
+  roofParts.push(...mergeStatic(group, [...roofParts]));
+
   // The clutter's flat-coloured parts put together by square of the map; each square is left out past the draw distance.
   const squares = mergeStatic(props.group, [props.group], PROP_SQUARE);
-  for (const mesh of squares) mesh.geometry.computeBoundingSphere();
+  for (const mesh of squares) {
+    mesh.geometry.computeBoundingSphere();
+    // Clutter's shadows would draw every square a second time for very little.
+    mesh.castShadow = false;
+  }
 
   // The distant mountains, skyline and minarets.
   group.add(createBackdrop(ARRIVAL_SEED, phone).group);

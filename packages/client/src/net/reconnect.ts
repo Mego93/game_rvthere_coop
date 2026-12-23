@@ -3,7 +3,7 @@ import { HELD_SLOT_TIMEOUT, SILENCE_TIMEOUT } from '@lodgy/shared';
 export const RECONNECT_WINDOW = HELD_SLOT_TIMEOUT;
 export const RECONNECT_DELAYS = [0.5, 1, 2, 4, 8];
 export const SOCKET_OPEN_TIMEOUT = 8;
-export const SERVER_SILENCE = SILENCE_TIMEOUT;
+export const SERVER_SILENCE = SILENCE_TIMEOUT * 100; // SHOTHOOK
 
 export type ReconnectState =
   | { kind: 'idle' }

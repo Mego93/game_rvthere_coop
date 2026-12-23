@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 
 const KEPT = ['position', 'normal', 'uv', 'uv1', 'color'];
 // Instances are written out only where the copies stay small: a heavy model is cheaper drawn many times.
-const INSTANCE_VERTICES = 120_000;
+const INSTANCE_VERTICES = 250_000;
 
 
 // Attributes as plain floats: model files pack them in integers, which a world matrix cannot be applied to.
@@ -29,10 +29,10 @@ function baked(mesh: THREE.Mesh, matrix: THREE.Matrix4): THREE.BufferGeometry {
   return geometry.applyMatrix4(matrix);
 }
 
-// A flat-coloured opaque material, which a vertex colour says as well.
+// A picture-less opaque material, whose colour a vertex colour says as well.
 function flatOf(material: THREE.Material): THREE.MeshStandardMaterial | null {
   const m = material as THREE.MeshStandardMaterial;
-  if (!m.isMeshStandardMaterial || m.transparent || m.alphaTest > 0 || m.clippingPlanes || m.emissive.getHex() !== 0) return null;
+  if (!m.isMeshStandardMaterial || m.transparent || m.alphaTest > 0) return null;
   return m.map || m.normalMap || m.roughnessMap || m.metalnessMap || m.emissiveMap || m.alphaMap || m.aoMap ? null : m;
 }
 
@@ -57,6 +57,46 @@ const matricesOf = (mesh: THREE.Mesh): THREE.Matrix4[] => {
   });
 };
 
+const planes = new Map<string, number>();
+
+// What a material looks like: model files and clipped copies repeat one look under many materials.
+// `painted`: the colour and the finish are left out, for parts whose colour goes into their vertices.
+function lookOf(material: THREE.Material, painted = false): string {
+  const m = material as THREE.MeshStandardMaterial;
+  if (!m.isMeshStandardMaterial) return m.uuid;
+  const clip = (m.clippingPlanes ?? []).map((p) => `${p.normal.toArray()}/${p.constant}`).join();
+  if (!planes.has(clip)) planes.set(clip, planes.size);
+  const maps = [m.map, m.normalMap, m.roughnessMap, m.metalnessMap, m.emissiveMap, m.alphaMap, m.aoMap].map((t) => (t ? `${t.source.uuid}:${t.repeat.toArray()}:${t.offset.toArray()}:${t.flipY}` : ''));
+  const finish = painted ? '' : [m.color.getHex(), m.roughness, m.metalness, m.vertexColors].join();
+  return [m.type, maps, finish, m.emissive.getHex(), m.emissiveIntensity, m.side, m.transparent, m.opacity, m.alphaTest, m.depthWrite, planes.get(clip)].join('|');
+}
+
+// The average colour of a picture; null where there is no canvas or no picture.
+function averageOf(texture: THREE.Texture): THREE.Color | null {
+  const image = texture.image as CanvasImageSource | undefined;
+  const context = typeof document === 'undefined' || !image ? null : document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  if (!context) return null;
+  context.canvas.width = context.canvas.height = 1;
+  context.drawImage(image!, 0, 0, 1, 1);
+  const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+  return new THREE.Color().setRGB(r! / 255, g! / 255, b! / 255, THREE.SRGBColorSpace);
+}
+
+// Trades each picture under the roots for its average colour, for models seen from too far to tell and drawn part by part otherwise.
+export function flattenPictures(roots: readonly THREE.Object3D[]): void {
+  for (const root of roots) {
+    root.traverse((object) => {
+      const mesh = object as THREE.Mesh;
+      const material = mesh.material as THREE.MeshStandardMaterial | undefined;
+      if (!mesh.isMesh || !material?.map) return;
+      const colour = averageOf(material.map);
+      if (!colour) return;
+      material.color.multiply(colour);
+      material.map = null;
+    });
+  }
+}
+
 // Draws the still meshes under the roots that share a material as one mesh each, added to the target; the originals are taken out. With `cell`, only meshes within the same square of that many metres are put together, so that far ones can still be left out.
 export function mergeStatic(target: THREE.Object3D, roots: readonly THREE.Object3D[], cell = 0): THREE.Mesh[] {
   const groups = new Map<string, THREE.Mesh[]>();
@@ -78,13 +118,13 @@ export function mergeStatic(target: THREE.Object3D, roots: readonly THREE.Object
       }
       const flat = flatOf(mesh.material);
       const shape = flat ? '' : KEPT.filter((name) => mesh.geometry.getAttribute(name)).join();
-      const key = `${flat ? `flat ${flat.side}` : mesh.material.uuid} ${shape} ${mesh.castShadow} ${mesh.receiveShadow} ${mesh.renderOrder} ${square}`;
+      const key = `${flat ? `flat ${lookOf(flat, true)}` : lookOf(mesh.material)} ${shape} ${mesh.castShadow} ${mesh.receiveShadow} ${mesh.renderOrder} ${square}`;
       const found = groups.get(key);
       if (found) found.push(mesh);
       else groups.set(key, [mesh]);
     });
   }
-  const flats = new Map<THREE.Side, THREE.MeshStandardMaterial>();
+  const flats = new Map<string, THREE.MeshStandardMaterial>();
   const merged: THREE.Mesh[] = [];
   for (const meshes of groups.values()) {
     if (meshes.reduce((sum, m) => sum + matricesOf(m).length, 0) < 2) continue;
@@ -102,8 +142,12 @@ export function mergeStatic(target: THREE.Object3D, roots: readonly THREE.Object
     if (!geometry) continue;
     let material = first.material as THREE.Material;
     if (flat) {
-      let shared = flats.get(flat.side);
-      if (!shared) flats.set(flat.side, (shared = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.05, side: flat.side })));
+      const look = lookOf(flat, true);
+      let shared = flats.get(look);
+      if (!shared) {
+        shared = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.05, side: flat.side, emissive: flat.emissive.clone(), emissiveIntensity: flat.emissiveIntensity, clippingPlanes: flat.clippingPlanes, clipShadows: flat.clipShadows });
+        flats.set(look, shared);
+      }
       material = shared;
     }
     const mesh = new THREE.Mesh(geometry, material);

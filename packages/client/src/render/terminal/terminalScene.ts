@@ -35,6 +35,7 @@ export interface Terminal {
 
 // The real lamps follow the camera from lantern to lantern and light only the characters: the building carries its light in its colours.
 const REAL_LAMPS = 4;
+const FAR_FRONT = 8;
 const LAMP_INTENSITY = 5;
 
 export function createTerminal(options: TerminalOptions): Terminal {
@@ -87,7 +88,10 @@ export function createTerminal(options: TerminalOptions): Terminal {
     const zone = zoneAt(camera.x, y, camera.z);
     // A camera above the building (the admin's flight) sees all of it.
     const above = y > TERMINAL.height;
-    for (const [name, child] of groups) child.visible = name === 'shell' || (name === 'roof' ? y < CEILING : above || sees(zone, name));
+    // Well out on the forecourt the rooms behind the hall cannot be made out, and nothing of the apron can.
+    const far = zone === 'outside' && camera.z < TERMINAL.z1 - FAR_FRONT;
+    const hidden = (name: GroupName) => far && (name === 'passport' || name === 'baggage' || name === 'duty-free' || name === 'apron');
+    for (const [name, child] of groups) child.visible = name === 'shell' || (name === 'roof' ? y < CEILING : above || (sees(zone, name) && !hidden(name)));
     beacons.visible = sees(zone, 'baggage');
     amber.color.setHex(Math.floor(performance.now() / 500) % 2 ? 0xffa21f : 0x5a3a10);
     if (lamps.length === 0) return;
