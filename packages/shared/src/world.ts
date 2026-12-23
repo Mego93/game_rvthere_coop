@@ -61,6 +61,8 @@ export interface WorldOptions {
   enemySeed?: number;
   // Tests only: replaces the plan the enemy director follows.
   enemyPlan?: readonly EnemyEvent[];
+  // Tests only: false fires a nav course's events by the route, as on any other course.
+  enemyPacing?: boolean;
   // The story villa: no race win, no fuel use, no coins, and `use` at a course spot emits a spot event.
   story?: boolean;
   // A downed player is not auto-respawned: he stays down until revived (story worlds and outings).
@@ -265,7 +267,7 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
   const enemySeed = mixSeed(options.enemySeed ?? options.itemSeed ?? mixSeed(hashSeed(course.id), 1), ENEMY_SEED_SALT);
   const enemyPlan: readonly EnemyEvent[] | undefined =
     options.enemies === true ? (options.enemyPlan ?? course.enemySpawns ?? planEnemies(enemySeed, routeIndex!.length, course.enemyCityShare !== undefined ? routeIndex!.length * (1 - course.enemyCityShare) : null, course.enemyDensity)) : undefined;
-  const enemies: Enemies | null = enemyPlan ? createEnemies(rapier, physics, course.route, enemyPlan, enemySeed, statics.surfaceOf, course.enemyNav ? enemyNavOf(course) : null) : null;
+  const enemies: Enemies | null = enemyPlan ? createEnemies(rapier, physics, course.route, enemyPlan, enemySeed, statics.surfaceOf, course.enemyNav ? enemyNavOf(course) : null, course.enemyNav === true && options.enemyPacing !== false) : null;
   const enemyField = (): { enemies?: EnemySnapshot[] } => {
     const list = enemies?.snapshot();
     return list ? { enemies: list } : {};

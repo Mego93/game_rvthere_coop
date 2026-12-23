@@ -15,8 +15,16 @@ import {
   ENEMY_KNOCK_SPEED,
   ENEMY_MAX_ALIVE,
   ENEMY_NAV_FIELD_MOVE,
+  ENEMY_NAV_FIELD_MOVE_SHARE,
   ENEMY_NAV_FIELD_SECONDS,
   ENEMY_NAV_TURN_RATE,
+  ENEMY_PACE_CALM_ALIVE,
+  ENEMY_PACE_CALM_SECONDS,
+  ENEMY_PACE_GAP_SECONDS,
+  ENEMY_PACE_MIN,
+  ENEMY_PACE_RANGE,
+  ENEMY_PACE_REMOVE,
+  ENEMY_PACE_SIGHT,
   ENEMY_REMOVE_AFTER,
   ENEMY_RUN_SPEED,
   ENEMY_SIGHT,
@@ -24,6 +32,7 @@ import {
   ENEMY_SLIP_SECONDS,
   ENEMY_SPACING,
   ENEMY_SPAWN_AHEAD,
+  PLAYER_EYE_HEIGHT,
   PLAYER_HEIGHT,
   PLAYER_STEP_HEIGHT,
   ROAD_WIDTH,
@@ -144,6 +153,8 @@ export function createEnemies(
   seed: number,
   surfaceOf: (colliderHandle: number) => Surface | null,
   nav: EnemyNav | null = null,
+  // Events fire by where the friends are and not by the route; only with a walk grid.
+  paced = false,
 ): Enemies {
   const index: RouteIndex = createRouteIndex(route);
   const rand = mulberry32(seed);
@@ -270,12 +281,16 @@ export function createEnemies(
   const friends = new Map<string, Friend>();
   let tick = 0;
 
-  const needed = (t: EnemyTarget): boolean => {
+  // m to the nearest live enemy that has no straight way to this friend, or Infinity.
+  const needed = (t: EnemyTarget): number => {
+    let nearest = Infinity;
     for (const e of entries.values()) {
-      if (e.state === 'down' || e.state === 'dead' || Math.hypot(t.feet.x - e.x, t.feet.z - e.z) > ENEMY_SIGHT) continue;
-      if (!nav!.clearLine({ x: e.x, y: e.y - ENEMY_HALF.y, z: e.z }, t.feet)) return true;
+      if (e.state === 'down' || e.state === 'dead') continue;
+      const d = Math.hypot(t.feet.x - e.x, t.feet.z - e.z);
+      if (d > ENEMY_SIGHT || d >= nearest) continue;
+      if (!nav!.clearLine({ x: e.x, y: e.y - ENEMY_HALF.y, z: e.z }, t.feet)) nearest = d;
     }
-    return false;
+    return nearest;
   };
 
   // At most one friend's field is rebuilt per tick: a new friend first, else the longest stale one that moved.
@@ -287,16 +302,18 @@ export function createEnemies(
     for (const t of targets) {
       const known = friends.get(t.id);
       let builtAt = -1;
+      let moved = Infinity;
       if (known) {
-        const moved = Math.hypot(t.feet.x - known.x, t.feet.y - known.y, t.feet.z - known.z);
+        moved = Math.hypot(t.feet.x - known.x, t.feet.y - known.y, t.feet.z - known.z);
         if (moved < ENEMY_NAV_FIELD_MOVE && (moved < 1e-3 || tick - known.tick < ENEMY_NAV_FIELD_SECONDS * TICK_RATE)) continue;
         builtAt = known.tick;
       }
-      // No field is needed while every enemy that sees the friend has a straight line to them.
-      if (builtAt < pickTick && needed(t)) {
-        pick = t;
-        pickTick = builtAt;
-      }
+      if (builtAt >= pickTick) continue;
+      // No field is needed while every enemy that sees the friend has a straight line to them, and a far enemy can wait for the friend to move further.
+      const nearest = needed(t);
+      if (nearest === Infinity || (moved >= ENEMY_NAV_FIELD_MOVE && moved < nearest * ENEMY_NAV_FIELD_MOVE_SHARE)) continue;
+      pick = t;
+      pickTick = builtAt;
     }
     if (!pick) return;
     const known = friends.get(pick.id);
@@ -432,6 +449,77 @@ export function createEnemies(
     entry.body.setNextKinematicTranslation({ x: entry.x, y: entry.y, z: entry.z });
   };
 
+  // The ticks of this run, and the tick of its latest new enemy.
+  let clock = 0;
+  let latest = -Infinity;
+
+  const apart = (a: { x: number; y: number; z: number }, b: Vec3): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+
+  // Whether a friend's eyes see the spot: nothing solid between them.
+  const seen = (spot: Vec3, t: EnemyTarget): boolean => {
+    const dx = t.feet.x - spot.x;
+    const dy = t.feet.y - spot.y;
+    const dz = t.feet.z - spot.z;
+    const length = Math.hypot(dx, dy, dz);
+    const ray = new rapier.Ray({ x: spot.x, y: spot.y + PLAYER_EYE_HEIGHT, z: spot.z }, { x: dx / length, y: dy / length, z: dz / length });
+    return physics.castRay(ray, length, true, undefined, groups(GROUP_WORLD, GROUP_STATIC)) === null;
+  };
+
+  const spotOf = (event: EnemyEvent, aroundY: number): Vec3 => {
+    const at = index.pointAt(event.along);
+    const lateral = event.side * (ROAD_WIDTH / 2 + ENEMY_EDGE_OFFSET);
+    const x = event.at?.x ?? at.x - at.tz * lateral;
+    const z = event.at?.z ?? at.z + at.tx * lateral;
+    return { x, y: event.at?.y ?? groundAt(x, z, aroundY, aroundY).y, z };
+  };
+
+  // Takes away what every friend has left far behind, then fires at most one event: the one by the friend with the fewest enemies about them.
+  const pace = (targets: readonly EnemyTarget[]) => {
+    clock += 1;
+    if (targets.length === 0) return;
+    for (const entry of [...entries.values()]) {
+      if (entry.state === 'down' || entry.state === 'dead') continue;
+      const feet = { x: entry.x, y: entry.y - ENEMY_HALF.y, z: entry.z };
+      if (targets.every((t) => apart(feet, t.feet) > ENEMY_PACE_REMOVE)) {
+        remove(entry);
+        fired[entry.eventId] = false;
+      }
+    }
+    if (clock - latest < ENEMY_PACE_GAP_SECONDS * TICK_RATE || entries.size >= ENEMY_MAX_ALIVE) return;
+    const alive = [...entries.values()].filter((e) => e.state !== 'down' && e.state !== 'dead');
+    if (clock <= ENEMY_PACE_CALM_SECONDS * TICK_RATE && alive.length >= ENEMY_PACE_CALM_ALIVE) return;
+    let pick: EnemyEvent | null = null;
+    let pickCrowd = Infinity;
+    let pickDistance = Infinity;
+    for (const event of plan) {
+      if (fired[event.id]) continue;
+      // Most of the plan is far from everyone: seen off before anything costs.
+      if (event.at && targets.every((t) => Math.hypot(t.feet.x - event.at!.x, t.feet.z - event.at!.z) > ENEMY_PACE_RANGE)) continue;
+      const spot = spotOf(event, targets[0]!.feet.y);
+      let near: EnemyTarget | null = null;
+      let distance = Infinity;
+      for (const t of targets) {
+        const d = apart(spot, t.feet);
+        if (d < distance) {
+          near = t;
+          distance = d;
+        }
+      }
+      if (distance > ENEMY_PACE_RANGE || distance < ENEMY_PACE_MIN) continue;
+      if (targets.some((t) => apart(spot, t.feet) < ENEMY_PACE_SIGHT && seen(spot, t))) continue;
+      const crowd = alive.filter((e) => apart({ x: e.x, y: e.y - ENEMY_HALF.y, z: e.z }, near!.feet) <= ENEMY_PACE_RANGE).length;
+      if (crowd < pickCrowd || (crowd === pickCrowd && distance < pickDistance)) {
+        pick = event;
+        pickCrowd = crowd;
+        pickDistance = distance;
+      }
+    }
+    if (!pick) return;
+    fired[pick.id] = true;
+    latest = clock;
+    spawn(pick, targets[0]!.feet.y);
+  };
+
   return {
     step(vehiclePos, targets) {
       const projected = index.project(vehiclePos.x, vehiclePos.z, vehicleHint);
@@ -441,7 +529,7 @@ export function createEnemies(
       for (const entry of [...entries.values()]) {
         const where = index.project(entry.x, entry.z, entry.hint);
         entry.hint = where.segment;
-        if (projected.along - where.along > ENEMY_DESPAWN_BEHIND) {
+        if (!paced && projected.along - where.along > ENEMY_DESPAWN_BEHIND) {
           remove(entry);
           continue;
         }
@@ -457,6 +545,10 @@ export function createEnemies(
         }
         if (nav) thinkNav(nav, entry, targets, stabs);
         else think(entry, targets, stabs);
+      }
+      if (paced) {
+        pace(targets);
+        return stabs;
       }
       for (const event of plan) {
         if (fired[event.id] || event.along < projected.along) continue;
@@ -506,7 +598,9 @@ export function createEnemies(
       friends.clear();
       for (const entry of [...entries.values()]) remove(entry);
       const along = index.project(vehiclePos.x, vehiclePos.z).along;
-      for (const event of plan) fired[event.id] = event.along <= along + AMBIENT_REARM_CLEAR;
+      clock = 0;
+      latest = -Infinity;
+      for (const event of plan) fired[event.id] = !paced && event.along <= along + AMBIENT_REARM_CLEAR;
     },
     snapshot() {
       if (entries.size === 0) return undefined;
