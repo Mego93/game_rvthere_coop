@@ -32,12 +32,7 @@ function dressWall(kit: Kit, m: VillaMaterials, box: Box): void {
   const mid = along === 'x' ? box.center.x : box.center.z;
   const length = 2 * (along === 'x' ? box.halfExtents.x : box.halfExtents.z);
   const out = outside(along, at);
-  // The gym looks at the villa through glass: only a plinth and a head beam are drawn here.
-  if (along === 'x' && at === G.z0 && mid > G.x0 && mid < G.x1) {
-    kit.box(m.get('plinth'), length, 0.12, VILLA_WALL_HALF * 2, mid, 0, at);
-    kit.box(m.get('render'), length, TOP - 2.55, VILLA_WALL_HALF * 2, mid, 2.55, at);
-    return;
-  }
+  if (isGym(along, at, mid)) return gymSide(kit, m, along, at, mid, length);
   if (along === 'x') kit.box(m.get('render'), length, TOP, VILLA_WALL_HALF * 2, mid, 0, at);
   else kit.box(m.get('render'), VILLA_WALL_HALF * 2 - 0.004, TOP, length - 0.004, at, 0, mid);
   for (const side of [-1, 1]) {
@@ -59,9 +54,10 @@ function dressDoor(kit: Kit, m: VillaMaterials, door: VillaDoor): void {
     if (along === 'x') kit.box(m.get(material), length, height, deep, mid, y, at + off);
     else kit.box(m.get(material), deep, height, length, at + off, y, mid);
   };
-  put('render', centre, width, VILLA_DOOR_HEIGHT, above, VILLA_WALL_HALF * 2 - 0.004);
-  for (const side of [-1, 1]) if (side !== out) facing(kit, m, 'renderInside', along, at, side, centre, width, VILLA_DOOR_HEIGHT, above - 0.01);
-  const frame: MaterialName = door.leaf === 'none' ? 'beam' : 'black';
+  const gym = isGym(along, at, centre);
+  put(gym ? 'black' : 'render', centre, width, VILLA_DOOR_HEIGHT, above, VILLA_WALL_HALF * 2 - 0.004);
+  for (const side of [-1, 1]) if (side !== out && !gym) facing(kit, m, 'renderInside', along, at, side, centre, width, VILLA_DOOR_HEIGHT, above - 0.01);
+  const frame: MaterialName = door.leaf === 'none' && !gym ? 'beam' : 'black';
   for (const end of [-1, 1]) put(frame, centre + (end * (width - 0.07)) / 2, 0.07, 0, VILLA_DOOR_HEIGHT, VILLA_WALL_HALF * 2 + 0.06);
   put(frame, centre, width, VILLA_DOOR_HEIGHT - 0.07, 0.07, VILLA_WALL_HALF * 2 + 0.06);
   if (door.leaf === 'none') return;
@@ -164,28 +160,44 @@ function pergola(kit: Kit, m: VillaMaterials): void {
   }
 }
 
-// The gym's front to the villa: a glazed wall in black frames with a lit edge.
-function gymFront(kit: Kit, m: VillaMaterials): void {
-  const z = G.z0;
-  const from = G.x0 + 0.15;
-  const span = G.x1 - G.x0 - 0.3;
-  const panes = Math.round(span / 1.9);
-  for (let i = 0; i <= panes; i++) kit.box(m.get('black'), 0.09, 2.45, 0.1, from + (i * span) / panes, 0.1, z);
-  for (let i = 0; i < panes; i++) {
-    const x = from + ((i + 0.5) * span) / panes;
-    kit.box(m.get('glass'), span / panes - 0.09, 2.35, 0.012, x, 0.16, z);
-    kit.box(m.get('chrome'), 0.03, 0.5, 0.05, x + 0.7, 0.95, z);
-  }
-  for (const y of [0.1, 2.47]) kit.box(m.get('black'), span, 0.09, 0.11, (G.x0 + G.x1) / 2, y, z);
-  for (const side of [-1, 1]) {
-    kit.box(m.get('strip'), span, 0.06, 0.03, (G.x0 + G.x1) / 2, 2.6, z + side * (VILLA_WALL_HALF + 0.02));
-    kit.box(m.get('strip'), span, 0.04, 0.03, (G.x0 + G.x1) / 2, 0.06, z + side * (VILLA_WALL_HALF + 0.02));
-  }
+const isGym = (along: 'x' | 'z', at: number, mid: number): boolean =>
+  along === 'x' ? (at === G.z0 || at === G.z1) && mid > G.x0 && mid < G.x1 : (at === G.x0 || at === G.x1) && mid > G.z0 && mid < G.z1;
+
+// The gym is an open pavilion: black steel posts and beams with clear glass between, so the machines show from outside.
+function gymSide(kit: Kit, m: VillaMaterials, along: 'x' | 'z', at: number, mid: number, length: number): void {
+  const put = (material: MaterialName, from: number, long: number, y: number, height: number, deep: number) => {
+    if (along === 'x') kit.box(m.get(material), long, height, deep, from, y, at);
+    else kit.box(m.get(material), deep, height, long, at, y, from);
+  };
+  const panes = Math.max(1, Math.round(length / 2.4));
+  for (let i = 0; i <= panes; i++) put('black', mid - length / 2 + (i * length) / panes, 0.1, 0, TOP, 0.14);
+  put('black', mid, length, 0, 0.1, 0.16);
+  for (const y of [2.5, TOP - 0.14]) put('black', mid, length, y, 0.14, 0.14);
+  for (let i = 0; i < panes; i++) put('glass', mid - length / 2 + ((i + 0.5) * length) / panes, length / panes - 0.1, 0.1, 2.4, 0.012);
 }
 
-// The inside of the glazed wall, the mirror, the mats and the things on the walls of the gym.
+// Red and white striped awnings over the pavilion's two sides toward the pool, and a lit edge under them.
+function gymAwnings(kit: Kit, m: VillaMaterials): void {
+  const out = 1.5;
+  const slope = Math.atan2(0.45, out);
+  const sheet = (long: number, deep: number, x: number, y: number, z: number, yaw: number) => kit.with(x, y, z, yaw, () => {
+    const cloth = new THREE.PlaneGeometry(long, Math.hypot(deep, 0.45), 1, 1);
+    const uv = cloth.getAttribute('uv');
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * long) / 1.2, uv.getY(i));
+    kit.add(m.get('awning'), cloth, 0, -0.225, -deep / 2, tilt(Math.PI / 2 - slope));
+    for (let u = -long / 2 + 0.15; u < long / 2; u += 0.3) kit.box(m.get(Math.floor((u + long / 2) / 0.3) % 2 ? 'white' : 'fabricRed'), 0.3, 0.2, 0.015, u, -0.65, -deep);
+    for (let u = -long / 2 + 0.05; u <= long / 2; u += long / 4 - 0.02) kit.rod(m.get('black'), 0.025, [u, -0.45, -deep + 0.03], [u, -0.45, -0.05]);
+  });
+  const [cx, cz] = [(G.x0 + G.x1) / 2, (G.z0 + G.z1) / 2];
+  sheet(G.x1 - G.x0, out, cx, TOP + 0.05, G.z0 - VILLA_WALL_HALF, 0);
+  sheet(G.z1 - G.z0, out, G.x0 - VILLA_WALL_HALF, TOP + 0.05, cz, Math.PI / 2);
+  kit.box(m.get('strip'), G.x1 - G.x0 - 0.3, 0.05, 0.03, cx, 2.62, G.z0 - VILLA_WALL_HALF - 0.02);
+}
+
+// Inside the glazed pavilion: the mirror, the mats and the things on the walls of the gym.
 function gymInside(kit: Kit, m: VillaMaterials): void {
   const y = VILLA_FLOOR.gym;
+  for (const x of [21, 26, 31]) kit.box(m.get('strip'), 2.6, 0.06, 0.18, x, TOP - 0.12, (G.z0 + G.z1) / 2);
   kit.box(m.get('mirror'), 8, 2, 0.02, 25, 0.35, G.z1 - VILLA_WALL_HALF - 0.025);
   for (let x = 21; x <= 29; x += 2) kit.box(m.get('black'), 0.04, 2.04, 0.04, x, 0.33, G.z1 - VILLA_WALL_HALF - 0.04);
   for (const [x, z, material] of [[22.5, 17.5, 'towelBlue'], [23.8, 17.8, 'velvet'], [21, 19.8, 'fabricMustard']] as const) kit.box(m.get(material), 0.7, 0.025, 1.8, x, y, z, 0.012, tilt(0, 0.12));
@@ -265,17 +277,19 @@ function roomTrim(kit: Kit, m: VillaMaterials): void {
     for (let k = 0; k < uv.count; k++) uv.setXY(k, (uv.getX(k) + (weave % 2)) / 2, (uv.getY(k) + 1 - Math.floor(weave / 2)) / 2);
     kit.add(m.get('rugs'), carpet, x, y + 0.008 + (i % 3) * 0.001, z, tilt(-Math.PI / 2));
   }
-  // Curtains in folds either side of the south doors, on a rod.
+  // Heavy curtains to the floor either side of the south doors, on a rod.
   for (const door of VILLA_DOORS.filter((d) => d.along === 'x')) {
     const z = H.z1 - VILLA_WALL_HALF - 0.11;
     for (const end of [-1, 1]) {
-      const cloth = new THREE.PlaneGeometry(0.8, 2.45, 24, 1);
+      const cloth = new THREE.PlaneGeometry(1.05, 2.5, 30, 1);
       const at = cloth.getAttribute('position');
-      for (let i = 0; i < at.count; i++) at.setZ(i, Math.sin(at.getX(i) * 28) * 0.045);
+      for (let i = 0; i < at.count; i++) at.setZ(i, Math.sin(at.getX(i) * 24) * 0.07);
       cloth.computeVertexNormals();
-      kit.add(m.get('curtain'), cloth, door.centre + end * (door.width / 2 + 0.25), 1.28, z);
+      kit.add(m.get('curtain'), cloth, door.centre + end * (door.width / 2 + 0.3), 1.29, z);
     }
-    kit.rod(m.get('brass'), 0.018, [door.centre - 2.3, 2.54, z], [door.centre + 2.3, 2.54, z], 8);
+    kit.rod(m.get('black'), 0.022, [door.centre - 2.4, 2.56, z], [door.centre + 2.4, 2.56, z], 8);
+    // A black mat just inside the sill.
+    kit.box(m.get('black'), 1.7, 0.018, 0.75, door.centre, VILLA_FLOOR.house, z - 0.45, 0.008);
   }
   chandelier(kit, m, -12, -10.2);
   // Pendant lamps low over the places people gather.
@@ -315,7 +329,7 @@ export function buildHouse(kit: Kit, m: VillaMaterials): void {
   roof(kit, m, G, false);
   solarPanels(kit, m);
   pergola(kit, m);
-  gymFront(kit, m);
+  gymAwnings(kit, m);
   gymRoof(kit, m);
   gymInside(kit, m);
   roomTrim(kit, m);
@@ -324,7 +338,6 @@ export function buildHouse(kit: Kit, m: VillaMaterials): void {
   for (const mid of [-30, -23, -16, -10, -2, 5]) window_(kit, m, 'x', H.z0, mid, 1.8, false);
   for (const mid of [-18.5, -8]) window_(kit, m, 'z', H.x0, mid, 1.8, false);
   for (const mid of [-18, -13]) window_(kit, m, 'z', H.x1, mid, 1.8, true);
-  window_(kit, m, 'z', G.x1, 16, 2.4, true);
   // Outdoor wall lights beside the doors, on the corners and round the gym.
   for (const x of [-29.6, -25.4, -9.6, -5.4, 0.4, 4.6, 8.6, -33]) wallLamp(kit, m, x, H.z1 + VILLA_WALL_HALF, 0, 1);
   for (const z of [-9.7, -5.3]) wallLamp(kit, m, H.x1 + VILLA_WALL_HALF, z, 1, 0);

@@ -21,6 +21,7 @@ export const VILLA_GYM_RECT = { x0: 18, x1: 34, z0: 10, z1: 22 };
 export const VILLA_POOL_RECT = { x0: 12, x1: 22, z0: 0, z1: 6, depth: 1 };
 export const VILLA_COURT_RECT = { x0: 20, x1: 32, z0: -24, z1: -6 };
 export const VILLA_GATE = { z: 30, halfWidth: 4 };
+export const VILLA_GARDEN_WALL = { z: 8.85, thick: 0.3 };
 export const VILLA_HALF_X = 40;
 export const VILLA_NORTH = -30;
 export const VILLA_SOUTH = 40;
@@ -202,10 +203,16 @@ const wing: VillaSolid[] = [
 ];
 
 const terrace: VillaSolid[] = [
-  at('villa.lounger', 2, 5, 1.9, 0.75, 0.8, T),
-  at('villa.lounger', 4.5, 5, 1.9, 0.75, 0.8, T),
-  at('villa.lounger', 7.5, 3, 1.9, 0.75, 0.8, T),
-  ...row(3, (i) => at('villa.lounger', 15 + 3 * i, -1.6, 0.75, 1.9, 0.8, L)),
+  at('proc.lounger', 2, 5, 1.9, 0.75, 0.8, T),
+  at('proc.lounger', 4.5, 5, 1.9, 0.75, 0.8, T),
+  at('proc.lounger', 9.4, -0.4, 1.9, 0.75, 0.8, T),
+  // The row along the pool, a drum of a side table between each two.
+  ...row(4, (i) => at('proc.lounger', 12.4 + 2.2 * i, -1.6, 0.75, 1.9, 0.8, L)),
+  ...row(3, (i) => at('proc.drumTable', 13.5 + 2.2 * i, -1.6, 0.45, 0.45, 0.45, L)),
+  at('proc.drumTable', 3.25, 5, 0.45, 0.45, 0.45, T),
+  // The tall bar table by the living-room door, and the cloth-roofed gazebo beyond the pool.
+  at('proc.barTable', 10.3, 2.1, 0.7, 1.4, 1.1, T),
+  ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([u, v]) => at('proc.gazeboPost', 22.6 + u! * 1.2, -2.8 + v! * 1.2, 0.14, 0.14, 2.4, L)),
   at('villa.deckChair', 24.6, 1.2, 1.3, 0.85, 1.15, L),
   at('villa.deckChair', 24.6, 3.4, 1.3, 0.85, 1.15, L),
   at('proc.parasol', 3.25, 3.4, 0.2, 0.2, 2.6, T),
@@ -217,7 +224,11 @@ const terrace: VillaSolid[] = [
   at('villa.cafeTable', -13.6, 2.8, 2.0, 1.75, 1.0, T),
   at('villa.barbecue', -21.2, 4.6, 1.15, 0.65, 1.15, T),
   ...[-21.6, -16, -10.4].map((x) => at('proc.pergolaPost', x, 5.8, 0.18, 0.18, 2.7, T)),
-  at('proc.shower', 23.2, 5.4, 0.2, 0.2, 2.2, L),
+  // The garden wall south of the pool, its higher stretch of blue mosaic with the shower, and the fan palm beside it.
+  at('proc.gardenWall', 13.5, VILLA_GARDEN_WALL.z, 6, VILLA_GARDEN_WALL.thick, 2.2, L),
+  at('proc.blueWall', 18, VILLA_GARDEN_WALL.z, 3, VILLA_GARDEN_WALL.thick, 2.8, L),
+  at('proc.shower', 18.4, 8.45, 0.2, 0.2, 2.2, L),
+  at('proc.fanPalm', 15.7, 8.4, 0.45, 0.45, 2.8, L),
   at('proc.pot', -33.3, -1.3, 0.7, 0.7, 0.7, T),
   at('proc.pot', -23.8, -1.4, 0.7, 0.7, 0.7, T),
   at('proc.pot', -3.8, -1.4, 0.7, 0.7, 0.7, T),
@@ -271,6 +282,8 @@ const trunks: VillaSolid[] = [
   [-18.21, 24.24, 0.5, 0.6], [37.14, 8.28, 0.55, 0.55], [33.93, 26.75, 0.36, 0.36],
   [-38.01, -28.03, 0.33, 0.33], [38.07, -28.14, 0.7, 0.7], [38.18, 25.94, 0.45, 0.58], [-38.32, 28.36, 0.2, 0.2], [11.02, -3.02, 0.33, 0.33], [25.13, 7.87, 0.36, 0.62],
   [25.13, -3.09, 0.7, 0.7], [11.13, 10.91, 0.7, 0.7], [-10.93, 27.48, 0.2, 0.2], [11.02, 27.02, 0.32, 0.32],
+  // The two palms behind the garden wall.
+  [12.5, 9.6, 0.33, 0.33], [21.5, 9.6, 0.33, 0.33],
 ].map(([x, z, w, d]) => at('tree.trunk', x!, z!, w!, d!, 2.6, L));
 
 export const VILLA_SOLIDS: readonly VillaSolid[] = deepFreeze([...trunks,...paneDoors, ...kitchen, ...living, ...wing, ...terrace, ...court, ...gym, ...gate, ...garden]);

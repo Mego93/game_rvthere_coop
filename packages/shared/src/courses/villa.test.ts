@@ -273,3 +273,23 @@ describe('43d: the dressed villa', () => {
     for (const patch of villa.terrain ?? []) expect(groundHeightAt(villa.ground, patch.x0 + (patch.cols * patch.cell) / 2, patch.z0 + (patch.rows * patch.cell) / 2)).toBeNull();
   });
 });
+
+describe('the pool side of the photos', () => {
+  const things = (key: string) => VILLA_SOLIDS.filter((s) => s.key === key);
+
+  test('stands a row of loungers with drum tables between, a bar table and a gazebo', () => {
+    const row = things('proc.lounger').filter((s) => s.z === -1.6);
+    expect(row).toHaveLength(4);
+    expect(things('proc.drumTable').filter((t) => t.z === -1.6)).toHaveLength(3);
+    expect(things('proc.barTable')).toHaveLength(1);
+    expect(things('proc.gazeboPost')).toHaveLength(4);
+  });
+
+  test('has a garden wall with a higher blue stretch south of the pool, walkable round both ends', () => {
+    const [blue] = things('proc.blueWall');
+    expect(blue!.h).toBeGreaterThan(things('proc.gardenWall')[0]!.h);
+    expect(blue!.z).toBeGreaterThan(8);
+    const can = reachable(gateSpot().pos);
+    for (const [x, z] of [[17, 7.5], [10, 9], [23, 9], [26, 16], [22.5, -2.5]] as const) expect([x, z, can(x, z)]).toEqual([x, z, true]);
+  });
+});

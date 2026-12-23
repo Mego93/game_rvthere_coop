@@ -139,8 +139,8 @@ const caustics = () =>
   painted(128, 5, (c, size, random) => {
     c.fillStyle = '#000000';
     c.fillRect(0, 0, size, size);
-    c.strokeStyle = 'rgba(150, 230, 255, 0.55)';
-    c.lineWidth = 2;
+    c.strokeStyle = 'rgba(190, 245, 255, 0.5)';
+    c.lineWidth = 1;
     for (let i = 0; i < 38; i++) {
       const x = 8 + random() * (size - 16);
       const y = 8 + random() * (size - 16);
@@ -183,11 +183,18 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
     const tile = materials.get('poolTile');
     tile.emissive.setHex(0x6fb4c8);
     tile.emissiveMap = ripples;
-    tile.emissiveIntensity = 0.7;
+    tile.emissiveIntensity = 0.16;
   }
 
   // The pool's water, a little under the lip.
-  group.add(createPoolWater({ x0: VILLA_POOL.x0, x1: VILLA_POOL.x1, z0: VILLA_POOL.z0, z1: VILLA_POOL.z1, y: VILLA_WATER_Y }, options));
+  const poolWater = createPoolWater({ x0: VILLA_POOL.x0, x1: VILLA_POOL.x1, z0: VILLA_POOL.z0, z1: VILLA_POOL.z1, y: VILLA_WATER_Y }, options);
+  // Clear and calm over the light mosaic, unlike the rivers.
+  const surface = poolWater.material as THREE.MeshStandardMaterial;
+  surface.color.setHex(0x2fc9c4);
+  surface.opacity = 0.42;
+  surface.roughness = lite ? 0.6 : 0.08;
+  surface.normalScale.setScalar(0.18);
+  group.add(poolWater);
 
   // The models, then drawn together where they share a material.
   const still = new THREE.Group();
@@ -278,7 +285,7 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
         lit = night;
         glows.group.visible = night;
         // The underwater lamps light the basin from inside.
-        materials.get('poolTile').emissiveIntensity = night ? 2.4 : 0.7;
+        materials.get('poolTile').emissiveIntensity = night ? 1.5 : 0.16;
         materials.setNight(night);
         for (const material of furnishings) material.emissiveIntensity = night ? 0.3 : 0;
         materials.lamps.forEach((lamp, i) => (lamp.emissiveIntensity = (night ? NIGHT_GLOW : DAY_GLOW)[i]!));

@@ -28,7 +28,7 @@ export const COUCH_Z = -22.1;
 export const COUCH_SEAT_SPACING = 2.4;
 export const COUCH_WIDTH = 6.8;
 
-// How each model is turned: the couch's backrest is on its +z side, a bed's head goes north, a lounger is long along its box.
+// How each model is turned: the couch's backrest is on its +z side, a bed's head goes north, a deck chair looks west.
 // The villa's own models face +z (south) as they come; these turn them where they must look.
 const NORTH = Math.PI;
 const EAST = Math.PI / 2;
@@ -36,7 +36,6 @@ const WEST = -Math.PI / 2;
 const YAW: Partial<Record<ModelKey, (s: VillaSolid) => number>> = {
   // The couch's backrest is on its +z side.
   'villa.couch': () => NORTH,
-  'villa.lounger': (s) => (s.w > s.d ? EAST : 0),
   'villa.treadmill': () => NORTH,
   'villa.atm': () => NORTH,
   'villa.kiosk': () => NORTH,
@@ -113,6 +112,8 @@ export const PALMS: readonly { key: ModelKey; x: number; z: number }[] = [
   { key: 'decor.palm.tall', x: -38, z: -28 }, { key: 'decor.palm.young', x: 38, z: -28 }, { key: 'decor.palm.pair', x: 38, z: 26 }, { key: 'decor.palm.slim', x: -38, z: 28 },
   { key: 'decor.palm.tall', x: 11, z: -3 }, { key: 'decor.palm.pair', x: 25, z: 8 }, { key: 'decor.palm.young', x: 25, z: -3 }, { key: 'decor.palm.young', x: 11, z: 11 },
   { key: 'decor.palm.slim', x: -11, z: 27 }, { key: 'decor.palm.tall', x: 11, z: 27 },
+  // The feathery palms showing over the garden wall.
+  { key: 'decor.palm.tall', x: 12.5, z: 9.6 }, { key: 'decor.palm.tall', x: 21.5, z: 9.6 },
 ];
 
 // Soft plants by the walls and trees: nothing in the way of a walker is in this list.
