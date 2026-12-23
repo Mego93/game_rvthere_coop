@@ -28,8 +28,8 @@ export interface Terminal {
   group: THREE.Group;
   // Draws everything again with the files that loaded; null draws the building alone.
   build(assets: TerminalAssets | null): void;
-  // Hides what cannot be seen from the zone the camera is in.
-  update(camera: { x: number; y?: number; z: number }): void;
+  // Hides what cannot be seen from the zone the camera is in; the zone the player stands in is always drawn.
+  update(camera: { x: number; y?: number; z: number }, player?: { x: number; y: number; z: number }): void;
   dispose(): void;
 }
 
@@ -82,7 +82,7 @@ export function createTerminal(options: TerminalOptions): Terminal {
     meshes.clear();
   };
 
-  const update = (camera: { x: number; y?: number; z: number }) => {
+  const update = (camera: { x: number; y?: number; z: number }, player?: { x: number; y: number; z: number }) => {
     last = camera;
     const y = camera.y ?? 2;
     const zone = zoneAt(camera.x, y, camera.z);
@@ -90,7 +90,8 @@ export function createTerminal(options: TerminalOptions): Terminal {
     const above = y > TERMINAL.height;
     // Well away from the building nothing behind the hall can be made out through the glass.
     const far = zone === 'outside' && (camera.z < TERMINAL.z1 - FAR_FRONT || Math.abs(camera.x) > TERMINAL.x1 + FAR_FRONT);
-    for (const [name, child] of groups) child.visible = name === 'shell' || (name === 'roof' ? y < CEILING : far ? name === 'hall' : above || sees(zone, name));
+    const own = player ? zoneAt(player.x, player.y + 1, player.z) : null;
+    for (const [name, child] of groups) child.visible = name === 'shell' || name === own || (name === 'roof' ? y < CEILING : far ? name === 'hall' : above || sees(zone, name));
     beacons.visible = sees(zone, 'baggage');
     amber.color.setHex(Math.floor(performance.now() / 500) % 2 ? 0xffa21f : 0x5a3a10);
     if (lamps.length === 0) return;

@@ -21,7 +21,7 @@ import { sees, zoneAt } from './terminal/terminalZones';
 export interface ArrivalScene {
   group: THREE.Group;
   // Each frame: hides the dressing beyond the draw distance of the camera, what the camera's zone cannot see, and the hall's roof while the camera is over the hall inside it.
-  update(camera: { x: number; y?: number; z: number }): void;
+  update(camera: { x: number; y?: number; z: number }, player?: { x: number; y: number; z: number }): void;
   props: PropLayer | null;
   terminal: Terminal;
   dispose(): void;
@@ -250,13 +250,13 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
     group,
     props,
     terminal,
-    update: (camera) => {
+    update: (camera, player) => {
       props.update(camera);
       for (const mesh of squares) {
         const sphere = mesh.geometry.boundingSphere!;
         mesh.visible = Math.hypot(sphere.center.x - camera.x, sphere.center.z - camera.z) - sphere.radius <= budget.drawDistance;
       }
-      terminal.update(camera);
+      terminal.update(camera, player);
       const seen = camera.y === undefined || camera.y > 8 || sees(zoneAt(camera.x, camera.y, camera.z), 'outside');
       for (const part of outdoors) part.visible = seen;
       // Under the roof nobody sees the sun's shadows outside, and drawing them costs as much as the models.

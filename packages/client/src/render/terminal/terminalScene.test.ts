@@ -126,6 +126,37 @@ describe('the terminal over the shared layout', () => {
     expect(sees('bridge+cabin', 'passport')).toBe(false);
   });
 
+  it('does not take a camera under the lounge\'s slab for one in the lounge', () => {
+    expect(zoneAt(0, 3.55, 15)).toBe('passport');
+    expect(zoneAt(26, 3.45, 15)).toBe('duty-free');
+    expect(zoneAt(0, 3.9, 15)).toBe('lounge');
+  });
+
+  it('keeps the player\'s room drawn wherever the third-person camera goes', () => {
+    const course = getCourse('arrival');
+    const boxes = [...course.ground, ...course.walls, ARRIVAL_CAMERA_CEILING];
+    const gone: string[] = [];
+    for (const [room, x] of [['passport', 0], ['baggage', -20], ['duty-free', 20]] as const) {
+      for (const z of [6, 15, 24]) {
+        for (const eye of [0.9, 1.6, 2.6, 3.4]) {
+          for (let yaw = 0; yaw < Math.PI * 2; yaw += 0.5) {
+            for (const pitch of [-1.5, -0.9, -0.3, 0.4]) {
+              const { position } = cameraPlacement({ x, y: eye, z }, yaw, pitch, boxes);
+              terminal.update(position, { x, y: 0, z });
+              if (!terminal.group.getObjectByName(`terminal-${room}`)!.visible) gone.push(`${room} ${z} ${eye} ${yaw} ${pitch}`);
+            }
+          }
+        }
+      }
+    }
+    expect(gone).toEqual([]);
+  });
+
+  it('draws the player\'s zone even when the camera\'s cannot see it', () => {
+    terminal.update({ x: 0, y: 5, z: 15 }, { x: 20, y: 0, z: 15 });
+    expect(terminal.group.getObjectByName('terminal-duty-free')!.visible).toBe(true);
+  });
+
   it('leaves the rooms behind the hall and the apron out from far out on the forecourt', () => {
     const shown = (name: string) => terminal.group.getObjectByName(name)!.visible;
     terminal.update({ x: 0, y: 2, z: TERMINAL.z1 - 20 });

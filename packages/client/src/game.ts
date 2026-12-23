@@ -946,7 +946,7 @@ export function createGame(
     else audio.setLoop('winch', false);
     audio.setLoop('rain', rainOn(weatherTracker.weather()), { volume: 0.3 });
     decor.update(camera.position, now / 1000);
-    arrivalScene?.update(camera.position);
+    arrivalScene?.update(camera.position, local?.pos);
     const shownLook = conditions.setLook(lookFor(weatherTracker.weather()), weatherTracker.blend(now / 1000));
     renderer.toneMappingExposure = shownLook.exposure;
     const newSky = weatherTracker.takeSky(now / 1000);

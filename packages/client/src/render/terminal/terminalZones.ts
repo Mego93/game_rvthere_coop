@@ -1,12 +1,16 @@
 import { ARRIVAL_ZONES, type ZoneName } from '@lodgy/shared';
 
+// How far under its floor a point still counts as in a zone: little under an upper floor, where a camera over a ground room reaches the slab.
+const UNDER = 0.6;
+const UNDER_UPPER = 0.2;
+
 // Which zone a point is in: the rectangle with the highest floor at or under it, else 'outside'.
 export function zoneAt(x: number, y: number, z: number): ZoneName {
   let found: ZoneName = 'outside';
   let floor = -Infinity;
   for (const zone of ARRIVAL_ZONES) {
     if (x < zone.x0 || x > zone.x1 || z < zone.z0 || z > zone.z1) continue;
-    if (y < zone.floor - 0.6 || y > zone.ceiling + 0.6 || zone.floor <= floor) continue;
+    if (y < zone.floor - (zone.floor > 0 ? UNDER_UPPER : UNDER) || y > zone.ceiling + 0.6 || zone.floor <= floor) continue;
     found = zone.name;
     floor = zone.floor;
   }
