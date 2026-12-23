@@ -1,19 +1,20 @@
-import { OUTSIDE } from './campLayout';
 import type { DecorPlacement } from './decorScatter';
 import type { ModelKey } from './modelManifest';
-import { PALMS } from './villaLayout';
+import { NEIGHBOURS, OLIVES, OUTSIDE_PALMS, PALMS, PHONE_SKIPS, PLACEMENTS, SHADE_TREES, SHRUBS } from './villaLayout';
 
 // Scenery is fetched for the course that draws it; everything else comes with the page.
-export const isCourseModel = (key: ModelKey): boolean => key.startsWith('decor.');
+export const isCourseModel = (key: ModelKey): boolean => key.startsWith('decor.') || key.startsWith('villa.');
 
 // What the camp and the villa stand outside their walls, beside the scattered decor.
 const SCENE_KEYS: Record<string, ModelKey[]> = {
-  camp: ['decor.tent', 'decor.camel', ...OUTSIDE.map((item) => item.key as ModelKey)],
-  villa: ['decor.broadleaf', ...PALMS.map((palm) => palm.key)],
+  camp: (['camel', 'camp.tent', 'camp.firePit', 'camp.firewood', 'camp.jarTall', 'camp.jarVase', 'camp.sack', 'camp.handcart', 'camp.rugA', 'camp.rugB', 'camp.cushionRed', 'camp.cushionTeal', 'camp.lantern', 'street.well'] as const).map((name): ModelKey => `decor.${name}`),
+  villa: [...PLACEMENTS, { key: 'villa.gardenLight' as const }, ...PALMS, ...OUTSIDE_PALMS, ...SHRUBS, ...NEIGHBOURS].map((item) => item.key).concat(OLIVES.length > 0 ? ['decor.tree.olive'] : [], SHADE_TREES.length > 0 ? ['decor.broadleaf'] : []),
+  primegolf: ['decor.golf.sofa', 'decor.golf.bar', 'decor.golf.stool', 'decor.golf.highTable', 'decor.golf.lamp', 'decor.house.ochreA', 'decor.house.ochreC', 'decor.house.mountainB', 'decor.tree.olive', 'decor.tree.poplarA'],
 };
 
-export function courseModelKeys(courseId: string, placements: readonly DecorPlacement[]): ModelKey[] {
-  return [...new Set([...placements.map((placement) => placement.model), ...(SCENE_KEYS[courseId] ?? [])])];
+export function courseModelKeys(courseId: string, placements: readonly DecorPlacement[], light = false): ModelKey[] {
+  const scene = (SCENE_KEYS[courseId] ?? []).filter((key) => !light || !PHONE_SKIPS.has(key));
+  return [...new Set([...placements.map((placement) => placement.model), ...scene])];
 }
 
 // Phones and software GL draw one kind where the full game has two or three alike: fewer draw calls and fewer files.
