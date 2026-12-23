@@ -43,7 +43,7 @@ describe('arrival surfaces (D1)', () => {
     expect(at(-14.2, -43.3)).toBe('grass');
     expect(at(65.2, -110.3)).toBe('concrete');
     const palm = palms().find((p) => Math.abs(p.x) < 18 && p.z < -50)!;
-    expect(at(palm.x + 0.4, palm.z + 0.4)).toBe('grass');
+    expect(at(palm.x + 1.2, palm.z + 0.7)).toBe('grass');
     const planter = coverPieces(arrival).find((p) => p.kind === 'planter' && p.box.center.z === -56)!;
     expect(at(planter.box.center.x, planter.box.center.z + 1.4)).toBe('grass');
     expect(at(-8, 0)).toBeUndefined();
