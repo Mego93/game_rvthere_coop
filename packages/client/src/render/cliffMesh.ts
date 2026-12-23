@@ -4,7 +4,7 @@ import { mountainRelief, noise2 } from './mountainRelief';
 // The faces of the mountain are shaped sideways, which a grid of heights cannot do: long edges are split and each point is moved in or out of the face, into gullies and ridges with a fan at the foot. Drawing only.
 
 // m, the longest edge left on a face.
-const EDGE = 2.4;
+const EDGE = 3.2;
 // m the face may come out toward the foot, and be cut back into the hill.
 const OUT = 2.4;
 const IN = 4.5;

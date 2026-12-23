@@ -8,6 +8,8 @@ import { routeDistance } from './terrain';
 export const VALLEY_FROM = 80;
 // m over which it falls from there.
 const FALL = 30;
+const NEAR_CELL = 8;
+const NONE = [0, 0] as const;
 // m below the road, the drawn land of the valley side.
 export const VALLEY_DROP = 26;
 
@@ -61,7 +63,18 @@ function buildLand(course: BuiltCourse): MountainLand {
   };
   // How far the valley side pulls the land down at a point, and to what height: asked many times over for the same points as a stage is built.
   const pulls = new Map<number, Map<number, readonly [pull: number, floor: number]>>();
+  // The distance from the road at the middle of each NEAR_CELL m square: most points are settled by it, without a search of their own.
+  const middles = new Map<number, number>();
+  const surelyNear = (x: number, z: number): boolean => {
+    const i = Math.floor(x / NEAR_CELL);
+    const j = Math.floor(z / NEAR_CELL);
+    const key = (i + 32768) * 65536 + (j + 32768);
+    let middle = middles.get(key);
+    if (middle === undefined) middles.set(key, (middle = routeDistance(course, (i + 0.5) * NEAR_CELL, (j + 0.5) * NEAR_CELL).distance));
+    return middle + NEAR_CELL * Math.SQRT1_2 <= VALLEY_FROM;
+  };
   const pullAt = (x: number, z: number): readonly [number, number] => {
+    if (surelyNear(x, z)) return NONE;
     let row = pulls.get(x);
     if (!row) pulls.set(x, (row = new Map()));
     let found = row.get(z);

@@ -18,7 +18,7 @@ const farShape = { geometry: new THREE.BoxGeometry(1, 1, 1), material: new THREE
 vi.mock('./models', () => ({
   // Only the broadleaf has a far version here.
   instantiateFar: (key: string) => {
-    if (key !== 'decor.broadleaf') return null;
+    if (key !== 'decor.broadleaf' && key !== 'decor.tree.olive') return null;
     const root = new THREE.Group();
     root.add(new THREE.Mesh(farShape.geometry, farShape.material));
     return root;
@@ -150,6 +150,17 @@ describe('far versions, sway and tint (43c)', () => {
     const version = near!.instanceMatrix.version;
     decor.update({ x: 31, z: 0 }, 1.02);
     expect(near!.instanceMatrix.version).toBe(version);
+  });
+
+  test('the town people and parked vans are not drawn far off, and the olives turn to cards sooner', () => {
+    const models = ['decor.town.man', 'decor.town.van', 'decor.tree.olive'];
+    const decor = createDecorRenderer(models.flatMap((model) => [30, 120, 200].map((x) => p(model, x, 0))), route, { ...desktop, theme: 'mountain' });
+    decor.update({ x: 0, z: 0 }, 1);
+    const [man, van, near, far] = meshes(decor.group);
+    expect(xs(man!)).toEqual([30]);
+    expect(xs(van!)).toEqual([30, 120]);
+    expect(xs(near!)).toEqual([30]);
+    expect(xs(far!)).toEqual([120, 200]);
   });
 
   test('6: phones switch at 35 m', () => {

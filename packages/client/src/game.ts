@@ -55,7 +55,7 @@ import { createPropMesh, disposePropMesh, placePropMesh } from './render/propMes
 import { applyConditions, conditionsLook, configureRenderer, toneMappedColour, type Look } from './render/conditions';
 import { createWeatherTracker } from './render/weatherTracker';
 import { applySky, hasSky, prewarmEnvironment } from './render/environment';
-import { createCorridorTerrain } from './render/corridorMesh';
+import { createCorridorTerrain, OPENING_RADIUS } from './render/corridorMesh';
 import { createGroundLook, STONY_PALETTE } from './render/groundBlend';
 import { createStonyDesert } from './render/stonyDesert';
 import { createRoadDecals } from './render/roadDecals';
@@ -287,7 +287,7 @@ export function createGame(
   if (corridorTerrain) {
     scene.add(corridorTerrain.group);
     const start = course.route[0]!;
-    corridorTerrain.update({ x: start[0], z: start[1] }, 0, true);
+    corridorTerrain.update({ x: start[0], z: start[1] }, 0, true, getCourseDef(course.id)?.theme === 'mountain' ? OPENING_RADIUS : undefined);
   }
   // The story's race and camp are the buggy's, whatever vehicle the lobby holds.
   const vehicleConfig = getVehicleConfig(worldVehicleId(course.id, lobby.vehicleId, lobby.mode === 'story'));

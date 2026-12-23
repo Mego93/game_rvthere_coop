@@ -17,6 +17,8 @@ const RED_ROCK: readonly [number, number, number] = [0.86, 0.74, 0.68];
 // The stony desert's slopes stay a light beige-brown.
 const STONE_FACE: readonly [number, number, number] = [0.93, 0.86, 0.77];
 const UPDATE_SECONDS = 0.25;
+// m from the start within which the mountain's tiles, the dear ones to shape, are built as it opens; the frames after build the rest.
+export const OPENING_RADIUS = 64;
 // A loaded tile is kept until it is this much farther than the radius.
 const KEEP_MARGIN = 64;
 export const MAX_BUILDS = 3;
@@ -228,8 +230,8 @@ export interface CorridorTerrain {
   readonly group: THREE.Group;
   readonly loaded: number;
   loadedTiles(): CorridorTile[];
-  // Drops the tiles far from the camera and builds up to MAX_BUILDS of those within the radius, nearest first (all of them when `force`); acts at most every UPDATE_SECONDS unless `force`.
-  update(camera: { x: number; z: number }, nowSeconds: number, force?: boolean): void;
+  // Drops the tiles far from the camera and builds up to MAX_BUILDS of those within the radius, nearest first (all of them within `within` when `force`); acts at most every UPDATE_SECONDS unless `force`.
+  update(camera: { x: number; z: number }, nowSeconds: number, force?: boolean, within?: number): void;
   dispose(): void;
 }
 
@@ -276,14 +278,14 @@ export function createCorridorTerrain(course: BuiltCourse, radius: number, optio
       return loaded.size;
     },
     loadedTiles: () => [...loaded.keys()],
-    update(camera, nowSeconds, force = false) {
+    update(camera, nowSeconds, force = false, within = radius) {
       if (!force && nowSeconds - last < UPDATE_SECONDS) return;
       last = nowSeconds;
       for (const tile of [...loaded.keys()]) if (distance(tile, camera.x, camera.z) > radius + KEEP_MARGIN - 1e-6) drop(tile);
       const wanted = corridor.tiles
         .filter((tile) => !loaded.has(tile))
         .map((tile) => ({ tile, d: distance(tile, camera.x, camera.z) }))
-        .filter((entry) => entry.d <= radius)
+        .filter((entry) => entry.d <= (force ? Math.min(radius, within) : radius))
         .sort((p, q) => p.d - q.d);
       for (const { tile } of wanted.slice(0, force ? wanted.length : MAX_BUILDS)) {
         const data = buildTileGeometry(course, corridor, tile, look);

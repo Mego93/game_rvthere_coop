@@ -117,16 +117,22 @@ function build(course: BuiltCourse): Relief {
   // Each cell takes the lowest (cut) or highest (hold) face rising or falling from any other, passed on neighbour to neighbour.
   const spread = (values: Float32Array, source: Int32Array, from: (s: number, run: number) => number, better: (a: number, b: number) => boolean) => {
     const pass = (dj: number) => {
+      // The four neighbours already passed, as steps of column and row.
+      const across = [-dj, -dj, 0, dj];
+      const down = [0, -dj, -dj, -dj];
       for (let j = dj > 0 ? 0 : d - 1; j >= 0 && j < d; j += dj) {
         for (let i = dj > 0 ? 0 : w - 1; i >= 0 && i < w; i += dj) {
           const c = i + j * w;
           if (Number.isNaN(h[c]!)) continue;
-          for (const [a, b] of [[-dj, 0], [-dj, -dj], [0, -dj], [dj, -dj]] as const) {
-            const ni = i + a;
-            const nj = j + b;
+          let tried = -1;
+          for (let k = 0; k < 4; k++) {
+            const ni = i + across[k]!;
+            const nj = j + down[k]!;
             if (ni < 0 || nj < 0 || ni >= w || nj >= d) continue;
             const s = source[ni + nj * w]!;
-            if (s < 0) continue;
+            // The cell's own source can give it nothing better.
+            if (s < 0 || s === source[c] || s === tried) continue;
+            tried = s;
             const value = from(s, Math.sqrt((i - (s % w)) ** 2 + (j - Math.floor(s / w)) ** 2) * CELL);
             if (source[c]! < 0 || better(value, values[c]!)) {
               values[c] = value;
