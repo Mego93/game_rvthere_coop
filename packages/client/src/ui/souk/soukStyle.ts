@@ -3,7 +3,7 @@ export const SOUK_STYLE = `
 #souk-ui { position: fixed; inset: 0; z-index: 12; pointer-events: none; user-select: none; -webkit-user-select: none; color: var(--on-glass); text-shadow: var(--glass-text-shadow); font: 600 13px/1.25 var(--font-text); }
 #souk-ui [hidden] { display: none !important; }
 #souk-ui button { pointer-events: auto; touch-action: manipulation; -webkit-tap-highlight-color: transparent; font: inherit; cursor: pointer; }
-.souk-card { position: absolute; box-sizing: border-box; right: calc(24px + var(--safe-right)); top: 26%; width: 300px; display: grid; gap: 8px; padding: 10px; pointer-events: auto; background: var(--glass-strong); border-top: 3px solid var(--hud); border-radius: 8px; }
+.souk-card { position: absolute; box-sizing: border-box; right: calc(24px + var(--safe-right)); top: 26%; width: 300px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 10px; pointer-events: auto; background: var(--glass-strong); border-top: 3px solid var(--hud); border-radius: 8px; }
 .souk-head { display: flex; align-items: center; gap: 8px; }
 .souk-art { flex: none; width: 46px; height: 46px; color: var(--hud); background: var(--glass-faint); border-radius: 6px; }
 .souk-art svg { width: 100%; height: 100%; }
@@ -17,7 +17,7 @@ export const SOUK_STYLE = `
 .souk-amount input { flex: 1; min-width: 0; margin: 0; height: 24px; accent-color: var(--hud); }
 .souk-steps, .souk-actions { display: flex; gap: 6px; }
 #souk-ui .souk-card button, #souk-ui .souk-chip { min-height: 32px; color: var(--on-glass); background: var(--glass-faint); border: 1px solid var(--glass-line); border-radius: 6px; padding: 4px 6px; }
-.souk-steps button { flex: 1; }
+.souk-steps button { flex: 1; min-width: 0; }
 .souk-actions button { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 5px; }
 #souk-ui .souk-actions button { min-height: 40px; font-size: 15px; }
 #souk-ui .souk-actions .souk-yes { background: var(--hud); border-color: var(--hud); color: var(--hud-ink); text-shadow: none; }
@@ -63,6 +63,11 @@ body.souk-picking #touch-actions, body.souk-picking #touch-slots { visibility: h
 .souk-error { color: var(--danger); }
 .souk-foot { display: flex; gap: 8px; }
 .souk-foot .ui-btn { flex: 1; }
+@media (max-width: 700px) {
+  #souk-ui.touch .souk-card { left: calc(50% + 6px); right: calc(158px + var(--safe-right)); min-width: 0; }
+  #souk-ui.touch .souk-art { display: none; }
+  #souk-ui.touch .souk-card .souk-steps button, #souk-ui.touch .souk-card .souk-actions button { padding: 4px 0; }
+}
 @media (max-height: 440px) {
   .souk-picker { gap: 2px; padding: 6px 10px; }
   .souk-picker h2 { display: none; }
