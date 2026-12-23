@@ -39,6 +39,8 @@ function nameSprite(name: string): THREE.Sprite {
 export const LABEL_RANGE = 40;
 const SPEED_SMOOTHING = 10;
 const EMOTE_CANCEL_DISTANCE = 1;
+// m/s: a player moving faster than this leaves the get-up, so nobody slides on the ground.
+const GET_UP_CANCEL_SPEED = 0.5;
 // The driver in a figure's hand, as a fraction of its real 1.12 m.
 const GOLF_CLUB_SCALE = CHARACTER_SCALE;
 // How far behind the tee the golfer stands, so that the club meets the ball; golfers stand side-on, the target to their left.
@@ -223,6 +225,7 @@ export function placePlayerMesh(mesh: THREE.Group, player: PlayerSnapshot, secon
   figure.human.root.rotation.y = golfing ? Math.PI / 2 : Math.PI;
   figure.human.root.position.x = golfing ? -GOLF_STAND_BACK : 0;
   if (!mesh.visible) return;
+  if (!downed && figure.speed > GET_UP_CANCEL_SPEED) figure.animator.stopOnce('getUp');
   const hold = player.hold;
   const motion = motionFor({
     speed: figure.speed,
@@ -259,7 +262,8 @@ export function playShot(mesh: THREE.Group): void {
 }
 
 export function playGetUp(mesh: THREE.Group): void {
-  figures.get(mesh)?.animator.playOnce('getUp');
+  // A hidden figure would play it whenever it shows again.
+  if (mesh.visible) figures.get(mesh)?.animator.playOnce('getUp');
 }
 
 export function playGolfStroke(mesh: THREE.Group): void {

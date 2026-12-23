@@ -29,6 +29,8 @@ export interface Animator {
   update(motion: AnimatorMotion, seconds: number, now?: number): void;
   // `from` starts the clip that many seconds in.
   playOnce(clip: ClipName, from?: number): void;
+  // Ends a whole-body playOnce early; the motion's clip fades back in.
+  stopOnce(clip: ClipName): void;
   // null stops a running emote.
   emote(emote: Emote | null, now: number): void;
 }
@@ -38,6 +40,15 @@ const AIRBORNE_SECONDS = 0.12;
 const UPPER_ONCE: readonly ClipName[] = ['shoot', 'aim', 'consume'];
 // kneelFix starts standing and ends standing: it kneels once, then loops this part while it is asked for.
 export const KNEEL_LOOP = { from: 1, to: 4.2 } as const;
+
+// Radians about the character's side axis, negative raising, that stand the hunched idle clip up: level eyes and a straighter chest.
+// With the gun up the arms hang from the chest, so only the neck and head move.
+const degrees = (value: number) => (value * Math.PI) / 180;
+const POSTURE = {
+  chest: { idle: degrees(-7), aim: 0 },
+  neck: { idle: degrees(-3), aim: degrees(-7) },
+  head: { idle: degrees(-3), aim: degrees(-11) },
+} as const;
 
 // One clip as it plays: its lower and upper body halves, kept at one time.
 interface Channel {
@@ -110,6 +121,12 @@ export function createAnimator(human: AnimatedHuman): Animator {
     [bones.lowerArmLeft, bones.lowerArmRight].map((bone) => [bone, bone.quaternion.clone()]),
   );
 
+  const chest = bones.neck.parent !== bones.spine ? (bones.neck.parent as THREE.Bone) : null;
+  const posture = ([[chest, POSTURE.chest], [bones.neck, POSTURE.neck], [bones.head, POSTURE.head]] as const).flatMap(([bone, angle]) =>
+    bone ? [{ bone, angle, axis: side.clone().applyQuaternion(inRoot(bone).invert()), saved: new THREE.Quaternion(), applied: false }] : [],
+  );
+  const offset = new THREE.Quaternion();
+
   const channels = new Map<string, Channel | null>();
   const channel = (name: ClipName, once: boolean): Channel | null => {
     const key = once ? `${name}!` : name;
@@ -150,6 +167,21 @@ export function createAnimator(human: AnimatedHuman): Animator {
   const restore = () => {
     for (const [bone, quaternion] of overwritten) bone.quaternion.copy(quaternion);
     overwritten.clear();
+    for (const entry of posture) {
+      if (entry.applied) entry.bone.quaternion.copy(entry.saved);
+      entry.applied = false;
+    }
+  };
+
+  // `idle` and `aim` are how much of the pose is the idle clip, without and with the gun up.
+  const stand = (idle: number, aim: number) => {
+    for (const entry of posture) {
+      const angle = entry.angle.idle * idle + entry.angle.aim * aim;
+      if (angle === 0) continue;
+      entry.saved.copy(entry.bone.quaternion);
+      entry.applied = true;
+      entry.bone.quaternion.multiply(offset.setFromAxisAngle(entry.axis, angle));
+    }
   };
 
   const startOnce = (name: ClipName): Channel | null => {
@@ -185,6 +217,10 @@ export function createAnimator(human: AnimatedHuman): Animator {
       found.time = from;
       if (UPPER_ONCE.includes(name)) upperOnce = found;
       else wholeOnce = { name, channel: found };
+    },
+
+    stopOnce(name) {
+      if (wholeOnce?.name === name) wholeOnce = null;
     },
 
     emote(emote, now) {
@@ -263,6 +299,15 @@ export function createAnimator(human: AnimatedHuman): Animator {
         found.upper.setEffectiveWeight(upper).time = found.time;
       }
       mixer.update(0);
+
+      const idle = channels.get('idle');
+      const standing = idle ? (base.get(idle) ?? 0) * (1 - danceWeight) : 0;
+      if (standing > 0) {
+        const aim = channels.get('aim');
+        const shot = channels.get('shoot!');
+        const armed = (aim ? (over.get(aim) ?? 0) : 0) + (shot ? (over.get(shot) ?? 0) : 0);
+        stand(standing * (1 - overAmount), standing * armed * overAmount);
+      }
 
       if (running && running.emote !== 'dance' && emoteBlend > 0) applyEmote(running.emote, emoteTime, emoteBlend);
 

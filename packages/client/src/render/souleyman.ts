@@ -1,6 +1,7 @@
 import { CHARACTER_SCALE, ROAD_WIDTH, yawOf, type Checkpoint } from '@lodgy/shared';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { createAnimator } from './humanAnimator';
 import { createHuman, disposeHuman, type HatKey, type HumanLook, type HumanPart } from './humanRig';
 import { hasModel, humanSources, instantiate, shadowed } from './models';
 
@@ -124,11 +125,7 @@ function humanFigure(variant: number): THREE.Group | null {
   const human = createHuman(humanLook(variant));
   if (!human) return null;
   const look = LOOKS[variant % SOULEYMAN_LOOKS]!;
-  const idle = human.actions.get('idle');
-  if (idle) {
-    idle.play();
-    human.mixer.update(0);
-  }
+  createAnimator(human).update({ base: 'idle' }, 0);
   const scale = human.root.scale.x;
   human.root.scale.setScalar(1);
   human.root.updateMatrixWorld(true);

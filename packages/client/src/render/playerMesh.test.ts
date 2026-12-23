@@ -421,3 +421,72 @@ test('a seated figure sits, or drives with the hands up, hides its gun and drops
   for (let i = 0; i < 10; i++) seatPlayerMesh(mesh, 'drive', 0.05, 3 + i * 0.05);
   expect(where(mesh, 'hand_r').y).toBeGreaterThan(lap + 0.1);
 });
+
+// Degrees the face looks up (+) or down (-), from the head bone's turn away from the file's rest pose.
+const gaze = (mesh: THREE.Group) => {
+  mesh.updateMatrixWorld(true);
+  const rest = (loaded.human as HumanSources).body;
+  rest.updateMatrixWorld(true);
+  const turned = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI).multiply(rest.getObjectByName('Head')!.getWorldQuaternion(new THREE.Quaternion()));
+  const turn = bone(mesh, 'Head').getWorldQuaternion(new THREE.Quaternion()).multiply(turned.invert());
+  return (Math.asin(new THREE.Vector3(0, 0, -1).applyQuaternion(turn).y) * 180) / Math.PI;
+};
+// Degrees the chest leans forward (-Z), from the upper spine to the neck.
+const chestLean = (mesh: THREE.Group) => {
+  const up = along(mesh, 'spine_03', 'neck_01');
+  return (Math.atan2(-up.z, up.y) * 180) / Math.PI;
+};
+
+test('a standing friend looks level ahead with a straighter upper spine, armed or not', () => {
+  for (const over of [{}, { gun: true }]) {
+    const mesh = createPlayerMesh('Amal', '#e0a030', defaultAppearance('rafael'));
+    for (let t = 0; t < 40; t++) {
+      placePlayerMesh(mesh, at(0, 0, over), 0.1);
+      expect(Math.abs(gaze(mesh)), JSON.stringify(over)).toBeLessThan(5);
+    }
+    // The clips alone lean the chest about 22 degrees.
+    if (!('gun' in over)) expect(chestLean(mesh)).toBeLessThan(18);
+  }
+});
+
+test('the standing posture leaves the other clips alone and comes back without adding up', () => {
+  const mesh = createPlayerMesh('Amal', '#e0a030', defaultAppearance('rafael'));
+  hold(mesh, at(0, 0), 0.5);
+  const standing = bone(mesh, 'Head').quaternion.clone();
+  for (let i = 0; i < 20; i++) placePlayerMesh(mesh, at(0, -i * 0.22), 0.05);
+  // The jog looks down as the clip does.
+  expect(gaze(mesh)).toBeLessThan(-15);
+  hold(mesh, at(0, -19 * 0.22), 1);
+  for (let i = 0; i < 100; i++) placePlayerMesh(mesh, at(0, -19 * 0.22), 0);
+  expect(Math.abs(gaze(mesh))).toBeLessThan(5);
+  expect(bone(mesh, 'Head').quaternion.angleTo(standing)).toBeLessThan(0.15);
+});
+
+test('rule 6: a get-up fades out once the player moves, so nobody slides on the ground', () => {
+  const mesh = createPlayerMesh('Amal', '#e0a030', defaultAppearance('rafael'));
+  hold(mesh, at(0, 0), 0.3);
+  playGetUp(mesh);
+  hold(mesh, at(0, 0), 0.2);
+  expect(where(mesh, 'Head').y).toBeLessThan(0.9);
+  for (let i = 1; i <= 8; i++) placePlayerMesh(mesh, at(0, -i * 0.1), 0.05);
+  expect(where(mesh, 'Head').y).toBeGreaterThan(1);
+});
+
+test('rule 6: a get-up asked of a hidden figure is not kept for later', () => {
+  const mesh = createPlayerMesh('Amal', '#e0a030', defaultAppearance('rafael'));
+  hold(mesh, at(0, 0), 0.3);
+  mesh.visible = false;
+  playGetUp(mesh);
+  mesh.visible = true;
+  hold(mesh, at(0, 0), 0.3);
+  expect(where(mesh, 'Head').y).toBeGreaterThan(1.2);
+});
+
+test('rule 3: a crouching carrier keeps the legs crouched and holds the arms as a carrier does', () => {
+  const carrying = createPlayerMesh('Amal', '#e0a030', defaultAppearance('rafael'));
+  const empty = createPlayerMesh('Bea', '#e0a030', defaultAppearance('rafael'));
+  hold(carrying, at(0, 0, { stance: 'crouch', hands: 'crate-1' }), 0.5);
+  hold(empty, at(0, 0, { stance: 'crouch' }), 0.5);
+  expect(bone(carrying, 'thigh_r').quaternion.angleTo(bone(empty, 'thigh_r').quaternion)).toBeLessThan(1e-3);
+  for (const side of ['l', 'r']) expect(bone(carrying, `lowerarm_${side}`).quaternion.angleTo(bone(empty, `lowerarm_${side}`).quaternion), side).toBeGreaterThan(0.2);
+});

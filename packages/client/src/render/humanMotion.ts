@@ -74,7 +74,8 @@ function baseClip(input: MotionInput): ClipName {
 export function motionFor(input: MotionInput): Motion {
   const base = baseClip(input);
   const free = !input.downed && input.seated === 'none' && !input.golf;
-  const carryArms = input.carrying && input.speed > CARRY_WALK_SPEED && base === gait(input.speed);
+  const crouched = base === 'crouchIdle' || base === 'crouchWalk';
+  const carryArms = input.carrying && (crouched || (input.speed > CARRY_WALK_SPEED && base === gait(input.speed)));
   const upper = !free ? null : input.aiming ? 'aim' : input.holding === 'consume' ? 'consume' : carryArms ? 'carryIdle' : null;
   // The golf swing is held at its first frame until the stroke.
   const rate = base === 'golfSwing' ? 0 : base in STRIDE_SPEEDS ? rateFor(base as MovingClip, input.speed) : 1;
@@ -90,7 +91,7 @@ export function enemyMotion(state: EnemyState, t: number): EnemyMotion {
     case 'idle':
       return loop('idle');
     case 'run':
-      return loop('sprint', rateFor('sprint', ENEMY_RUN_SPEED));
+      return loop('jog', rateFor('jog', ENEMY_RUN_SPEED));
     case 'attack':
       // The server stabs as the state begins and once per cooldown after.
       return { ...loop('melee'), phase: (t / ENEMY_KNIFE_COOLDOWN + MELEE_STRIKE) % 1 };
