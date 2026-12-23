@@ -19,3 +19,22 @@ export function labelWithIcon(element: Element, word: string): void {
   if (icon) element.innerHTML = icon;
   else element.textContent = word;
 }
+
+export interface IconPart {
+  text: string;
+  icon: keyof typeof TOUCH_ICONS | null;
+}
+
+// A sentence cut after each word that names a button drawn as a sign, so the sign can follow the word.
+export function iconParts(sentence: string): IconPart[] {
+  const parts: IconPart[] = [];
+  const words = new RegExp(`\\b(${Object.keys(TOUCH_ICONS).join('|')})\\b`, 'g');
+  let from = 0;
+  for (const match of sentence.matchAll(words)) {
+    const to = match.index + match[0].length;
+    parts.push({ text: sentence.slice(from, to), icon: match[0] as keyof typeof TOUCH_ICONS });
+    from = to;
+  }
+  if (from < sentence.length) parts.push({ text: sentence.slice(from), icon: null });
+  return parts;
+}

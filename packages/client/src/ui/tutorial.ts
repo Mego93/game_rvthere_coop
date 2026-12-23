@@ -1,5 +1,6 @@
 import { WINCH_MAX_LENGTH, WINCH_WARN_LENGTH } from '@lodgy/shared';
 import { CONTROLS, keyLabels } from './controls';
+import { iconParts, TOUCH_ICONS } from './touchIcons';
 
 export const TUTORIAL_FLAG = 'lodgy.tutorial.done';
 
@@ -121,6 +122,7 @@ const STYLE = `
 #tutorial-count { color: var(--ink-soft); font-size: 12px; font-weight: 600; }
 #tutorial-title { margin: 0; font-size: 22px; color: var(--teal); }
 #tutorial-text { margin: 0; }
+#tutorial-text .sign svg { width: 1.15em; height: 1.15em; margin-left: 3px; vertical-align: -0.22em; }
 #tutorial-caps { display: flex; flex-wrap: wrap; gap: 6px; }
 #tutorial-caps[hidden] { display: none; }
 #tutorial-caps kbd { padding: 2px 8px; color: var(--ink); background: var(--paper); border: 1px solid var(--ink-soft); border-bottom-width: 3px; border-radius: 6px; font-size: 13px; }
@@ -176,7 +178,17 @@ export function createTutorial(doc: Document, options: { touch: boolean; store: 
     const step = TUTORIAL_STEPS[index]!;
     count.textContent = `${index + 1} / ${TUTORIAL_STEPS.length}`;
     title.textContent = step.title;
-    text.textContent = tutorialText(step, options.touch);
+    if (options.touch) {
+      text.replaceChildren(
+        ...iconParts(tutorialText(step, true)).flatMap((part) => {
+          if (!part.icon) return [part.text];
+          const sign = doc.createElement('span');
+          sign.className = 'sign';
+          sign.innerHTML = TOUCH_ICONS[part.icon];
+          return [part.text, sign];
+        }),
+      );
+    } else text.textContent = step.text;
     capsBox.replaceChildren(
       ...step.caps.map((label) => {
         const cap = doc.createElement('kbd');
