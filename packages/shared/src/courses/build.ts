@@ -4,6 +4,7 @@ import { add, deepFreeze, quatMul, rotate, vec3, type Pose, type Vec3 } from '..
 import { routeFrame } from '../corridor';
 import { createRouteIndex } from '../routeAlong';
 import { createStretches } from './trimStretches';
+import { mountainTownBoxes } from './mountainTownLayout';
 import { buildSegment, hazardSpan, obstacleSpans, yawPitchQuat, yawQuat, type LocalSegment, type SegmentDef } from '../segments';
 
 export interface CourseDef {
@@ -15,6 +16,8 @@ export interface CourseDef {
   // Gives the course the solid, uneven land beside the road (see corridor.ts).
   corridor?: boolean;
   theme?: 'desert' | 'valley' | 'mountain' | 'city' | 'airport';
+  // A built-up first stretch with solid fronts (see mountainTownLayout.ts).
+  town?: true;
   label?: string;
   // Multiplies how many enemy events the course has (default 1).
   enemyDensity?: number;
@@ -309,6 +312,7 @@ export function buildCourse(def: CourseDef): BuiltCourse {
     course.corridor = { obstacles: mergeSpans(obstacles), wallsFrom: course.walls.length };
     const { runs, caps } = obstacleWalls(course);
     course.walls.push(...runs.flat(), ...caps);
+    if (def.town) course.walls.push(...mountainTownBoxes(course));
   }
 
   let lowest = Infinity;

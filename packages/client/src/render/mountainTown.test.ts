@@ -1,6 +1,6 @@
-import { corridorOf, getCourse, routeFrame } from '@lodgy/shared';
+import { corridorOf, getCourse, routeFrame, TOWN_LENGTH } from '@lodgy/shared';
 import { describe, expect, test } from 'vitest';
-import { mountainTown, TOWN_LENGTH } from './mountainTown';
+import { mountainTown } from './mountainTown';
 
 const course = getCourse('mountain');
 corridorOf(course);

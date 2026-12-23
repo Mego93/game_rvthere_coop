@@ -1,11 +1,11 @@
-import { CORRIDOR_BERM_FADE, CORRIDOR_BERM_MARGIN, CORRIDOR_OUTER, ROAD_WIDTH, STAGE_IDS, corridorHeightAt, corridorOf, rotate, routeFrame, segmentRanges, type BuiltCourse, type Box, type CourseDef, type Placed, type SegmentDef } from '@lodgy/shared';
+import { CORRIDOR_BERM_FADE, CORRIDOR_BERM_MARGIN, CORRIDOR_OUTER, ROAD_WIDTH, STAGE_IDS, corridorHeightAt, corridorOf, rotate, routeFrame, segmentRanges, type BuiltCourse, type Box, type CourseDef, type Placed, type SegmentDef, TOWN_LENGTH } from '@lodgy/shared';
 import { dressStage } from './dressing';
 import { stopBuildingBox } from './stopBuilding';
 import { waterPlanes } from './water';
 import { MODEL_MANIFEST, type ModelKey } from './modelManifest';
 import { mountainLand } from './mountainLand';
 import { mountainPlants } from './mountainPlants';
-import { mountainTown, TOWN_LENGTH } from './mountainTown';
+import { mountainTown } from './mountainTown';
 import { landHeight, routeDistance, surfaceYAt, terrainHeight } from './terrain';
 
 export interface DecorPlacement {

@@ -131,7 +131,7 @@ function groundPad(course: BuiltCourse, zone: Box, colour: number, floor: number
 
 // The walls to draw: the walls beside obstacles on a corridor course (they start at `corridor.wallsFrom`) are invisible, the berms show them; a rock is drawn as its boulder.
 export function visibleWalls(course: BuiltCourse): readonly Box[] {
-  return (course.corridor ? course.walls.slice(0, course.corridor.wallsFrom) : course.walls).filter((box) => !box.rock);
+  return (course.corridor ? course.walls.slice(0, course.corridor.wallsFrom) : course.walls).filter((box) => !box.rock && !box.unseen);
 }
 
 export function createScene(course: BuiltCourse, options: SceneOptions = {}): THREE.Scene {

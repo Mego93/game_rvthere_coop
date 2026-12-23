@@ -1,17 +1,15 @@
-import { routeFrame, type BuiltCourse } from '@lodgy/shared';
+import { routeFrame, type BuiltCourse, TOWN_LENGTH, TOWN_SHELL_AT, TOWN_SHELLS } from '@lodgy/shared';
 import * as THREE from 'three';
 import { instantiateFar } from './models';
 import type { ModelKey } from './modelManifest';
 import { mountainLand, VALLEY_DROP } from './mountainLand';
 import { noise2 } from './mountainRelief';
-import { SHELLS, TOWN_LENGTH } from './mountainTown';
 import { createUnfinished, type Shell } from './unfinished';
 import { Shapes, type V3 } from './sceneryShapes';
 import { landHeight, routeDistance, surfaceYAt } from './terrain';
 
 // What is seen from the mountain road and what stands at its foot. Drawing only: nothing here is solid.
 
-export { TOWN_LENGTH };
 // m from the road, where the far land starts and ends.
 const FAR_FROM = 112;
 const FAR_TO = 540;
@@ -399,9 +397,9 @@ export function createMountainScenery(course: BuiltCourse, { lite = false, model
     before = heads;
   }
   add('town', town);
-  const shells = createUnfinished(SHELLS.map(([along, s, width, storeys, brick]): Shell => {
+  const shells = createUnfinished(TOWN_SHELLS.map(([along, s, width, storeys, brick]): Shell => {
     const p = at(along);
-    const { x, z, y } = roadside(along, s * 15.5);
+    const { x, z, y } = roadside(along, s * TOWN_SHELL_AT);
     return { x, y, z, yaw: Math.atan2(p.tz * s, -p.tx * s), width, storeys, brick };
   }));
   if (shells.group.children.length > 0) group.add(...shells.group.children);

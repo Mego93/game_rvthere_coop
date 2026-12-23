@@ -1,7 +1,7 @@
-import { corridorOf, getCourse, routeFrame } from '@lodgy/shared';
+import { corridorOf, getCourse, routeFrame, TOWN_LENGTH } from '@lodgy/shared';
 import * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
-import { createMountainScenery, TOWN_LENGTH } from './mountainScenery';
+import { createMountainScenery } from './mountainScenery';
 import { routeDistance } from './terrain';
 
 const course = getCourse('mountain');

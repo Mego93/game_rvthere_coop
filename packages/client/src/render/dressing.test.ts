@@ -1,7 +1,6 @@
-import { STAGE_IDS, getCourse, getCourseDef, routeFrame } from '@lodgy/shared';
+import { STAGE_IDS, getCourse, getCourseDef, routeFrame, TOWN_LENGTH } from '@lodgy/shared';
 import { describe, expect, it } from 'vitest';
 import { SHOP_APART, scatterDecor, seedFromId } from './decorScatter';
-import { TOWN_LENGTH } from './mountainTown';
 import { PALM_ROW, SOFT_FROM, SOFT_HEIGHT, SOFT_MAX_HEIGHT, SOLID_FROM, STAGE_LOOKS } from './dressing';
 import { MODEL_MANIFEST } from './modelManifest';
 import { routeDistance } from './terrain';

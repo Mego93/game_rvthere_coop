@@ -1,9 +1,8 @@
-import { routeFrame, type BuiltCourse } from '@lodgy/shared';
+import { routeFrame, TOWN_LENGTH, type BuiltCourse } from '@lodgy/shared';
 import type { DecorPlacement } from './decorScatter';
 import type { ModelKey } from './modelManifest';
 import { mountainLand } from './mountainLand';
 import { noise2 } from './mountainRelief';
-import { TOWN_LENGTH } from './mountainTown';
 import { landHeight, surfaceYAt } from './terrain';
 
 // The growth beside the mountain road, with the race kit's own trees: olive groves on the valley side, pines and junipers in the folds and on the crests of the red earth, and a rosemary hedge at the kasbah end.

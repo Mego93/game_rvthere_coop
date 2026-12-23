@@ -1,8 +1,7 @@
 import { createHash } from 'node:crypto';
-import { getCourse, getCourseDef, ROAD_WIDTH, segmentRanges } from '@lodgy/shared';
+import { getCourse, getCourseDef, ROAD_WIDTH, segmentRanges, TOWN_LENGTH } from '@lodgy/shared';
 import { describe, expect, test } from 'vitest';
 import { AIRPORT_CITY_SHARE, KASBAH_HALF_FOOTPRINT, PARKED_LATERAL, footprintTop, scatterDecor, seedFromId } from './decorScatter';
-import { TOWN_LENGTH } from './mountainTown';
 import { landHeight, routeDistance, terrainHeight } from './terrain';
 import { corridorOf } from '@lodgy/shared';
 
