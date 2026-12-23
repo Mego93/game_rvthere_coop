@@ -194,13 +194,19 @@ function buildFrame(course: BuiltCourse): RouteFrame {
       }
     };
     if (hint !== undefined && hint < segments) consider(hint);
+    // Over the whole route: nothing farther than a route point sampled from each run can be the nearest, so far runs are passed over from the first.
+    let cap = Infinity;
+    if (list === all) {
+      for (let i = 0; i < segments; i += GROUP) cap = Math.min(cap, (x - ax[i]!) ** 2 + (z - az[i]!) ** 2);
+      cap = cap * (1 + 1e-9) + 1e-9;
+    }
     for (let k = 0; k < list.length; k++) {
       // In the whole route the list is every index in order, so a run can be skipped.
       if (list === all && k % GROUP === 0) {
         const g = (k / GROUP) * 4;
         const gx = Math.max(groupBox[g]! - x, x - groupBox[g + 1]!, 0);
         const gz = Math.max(groupBox[g + 2]! - z, z - groupBox[g + 3]!, 0);
-        if (gx * gx + gz * gz > best) {
+        if (gx * gx + gz * gz > Math.min(best, cap)) {
           k += GROUP - 1;
           continue;
         }
@@ -209,7 +215,7 @@ function buildFrame(course: BuiltCourse): RouteFrame {
       // A segment whose bounding box is already farther than the best cannot beat it.
       const bx = Math.max(minX[i]! - x, x - maxX[i]!, 0);
       const bz = Math.max(minZ[i]! - z, z - maxZ[i]!, 0);
-      if (bx * bx + bz * bz > best) continue;
+      if (bx * bx + bz * bz > Math.min(best, cap)) continue;
       consider(i);
     }
     if (segments === 0) return { i: 0, t: 0, d: Math.hypot(x - route[0]![0], z - route[0]![1]), px: route[0]![0], pz: route[0]![1], along: 0 };

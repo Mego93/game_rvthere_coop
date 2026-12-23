@@ -34,23 +34,24 @@ export function routeDistance(course: BuiltCourse, x: number, z: number): { dist
   let y = heights[0] ?? 0;
   let tAt = 0;
   if (route.length === 1) return { distance: Math.hypot(x - route[0]![0], z - route[0]![1]), y, smooth: y };
-  const along = (i: number) => {
+  // How far along segment i the nearest point of it lies, and its squared distance. No objects: this runs millions of times as a stage is built.
+  let t = 0;
+  const squared = (i: number) => {
     const x0 = route[i]![0];
     const z0 = route[i]![1];
     const dx = route[i + 1]![0] - x0;
     const dz = route[i + 1]![1] - z0;
     const lengthSquared = dx * dx + dz * dz;
-    const t = lengthSquared === 0 ? 0 : Math.min(1, Math.max(0, ((x - x0) * dx + (z - z0) * dz) / lengthSquared));
+    t = lengthSquared === 0 ? 0 : Math.min(1, Math.max(0, ((x - x0) * dx + (z - z0) * dz) / lengthSquared));
     const ex = x - (x0 + dx * t);
     const ez = z - (z0 + dz * t);
-    return { squared: ex * ex + ez * ez, t };
+    return ex * ex + ez * ez;
   };
-  const i = nearestSegment(route, x, z, (k) => along(k).squared, true);
+  const i = nearestSegment(route, x, z, squared, true);
   if (i >= 0) {
-    const hit = along(i);
-    best = hit.squared;
-    y = heights[i]! + (heights[i + 1]! - heights[i]!) * hit.t;
-    tAt = hit.t;
+    best = squared(i);
+    y = heights[i]! + (heights[i + 1]! - heights[i]!) * t;
+    tAt = t;
   }
   // The smoothed route height is only needed by corridor courses.
   const smooth = course.corridor && i >= 0 ? routeFrame(course).smoothedAt({ i, t: tAt }) : y;

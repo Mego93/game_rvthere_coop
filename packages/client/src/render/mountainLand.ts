@@ -23,7 +23,16 @@ export interface MountainLand {
   drawn(x: number, z: number, y: number): number;
 }
 
+// Kept per course, so that what one drawer has asked, the next need not work out again.
+const lands = new WeakMap<BuiltCourse, MountainLand>();
+
 export function mountainLand(course: BuiltCourse): MountainLand {
+  let land = lands.get(course);
+  if (!land) lands.set(course, (land = buildLand(course)));
+  return land;
+}
+
+function buildLand(course: BuiltCourse): MountainLand {
   const frame = routeFrame(course);
   const route = course.route;
   const cum = [0];
@@ -50,14 +59,25 @@ export function mountainLand(course: BuiltCourse): MountainLand {
     // Near the foot itself there is no direction yet.
     return smooth((cos + 0.2) / 0.6) * smooth(a / 200);
   };
+  // How far the valley side pulls the land down at a point, and to what height: asked many times over for the same points as a stage is built.
+  const pulls = new Map<number, Map<number, readonly [pull: number, floor: number]>>();
+  const pullAt = (x: number, z: number): readonly [number, number] => {
+    let row = pulls.get(x);
+    if (!row) pulls.set(x, (row = new Map()));
+    let found = row.get(z);
+    if (!found) {
+      const { distance, y: road } = routeDistance(course, x, z);
+      found = distance <= VALLEY_FROM ? [0, 0] : [smooth((distance - VALLEY_FROM) / FALL) * side(x, z), road - VALLEY_DROP];
+      row.set(z, found);
+    }
+    return found;
+  };
   return {
     side,
     drawn(x, z, physics) {
       const y = physics + mountainRelief(course).delta(x, z);
-      const { distance, y: road } = routeDistance(course, x, z);
-      if (distance <= VALLEY_FROM) return y;
-      const low = Math.min(y, road - VALLEY_DROP);
-      return y + (low - y) * smooth((distance - VALLEY_FROM) / FALL) * side(x, z);
+      const [pull, floor] = pullAt(x, z);
+      return pull === 0 ? y : y + (Math.min(y, floor) - y) * pull;
     },
   };
 }
