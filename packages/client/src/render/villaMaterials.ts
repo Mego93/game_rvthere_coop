@@ -199,7 +199,7 @@ export interface VillaMaterials {
 const WARM = 0xffae5c;
 export const NIGHT_LIT: readonly (readonly [MaterialName, number, number])[] = [
   ['ceiling', 0xffc98a, 0.7], ['renderInside', WARM, 0.42], ['floorLiving', WARM, 0.32],
-  ['rugs', WARM, 0.32], ['rubber', 0xbfe4ff, 0.35], ['linen', WARM, 0.3], ['velvet', WARM, 0.45], ['curtain', WARM, 0.3], ['cabinet', WARM, 0.3],
+  ['rugs', WARM, 0.32], ['rubber', WARM, 0.35], ['linen', WARM, 0.3], ['velvet', WARM, 0.45], ['curtain', WARM, 0.3], ['cabinet', WARM, 0.3],
   ['woodDark', WARM, 0.35], ['woodLight', WARM, 0.3], ['zellige', WARM, 0.35], ['paving', 0xffc084, 0.5], ['flag', 0xffc084, 0.55], ['coping', 0xffc084, 0.45],
   ['gravel', 0xd9b48c, 0.45], ['poolStone', 0xffc084, 0.45], ['ochre', 0xd9a878, 0.36], ['cobalt', 0x9ec4ff, 0.5], ['stripes', WARM, 0.3], ['awning', WARM, 0.3], ['cloth', WARM, 0.3], ['render', 0xd9a878, 0.28], ['lawn', 0x93abd8, 0.46], ['court', 0xa8c8e8, 0.45], ['courtBlue', 0xa8c8e8, 0.45],
   ['plinth', 0xd9a878, 0.28], ['soil', 0x93abd8, 0.25], ['street', 0x93abd8, 0.3], ['leaf', 0x5f7aa0, 0.14],
@@ -232,8 +232,8 @@ export function createVillaMaterials(lite: boolean): VillaMaterials {
     floorKitchen: () => textured(0xb5714a, paint(tiles(0xbb744b, 0xd9c3a6, 6, 6, 0.34, 4)), 1.5),
     floorWing: () => textured(0xa97a4e, paint(wood(0xac7c4f, 8)), 1.6),
     paving: () => textured(0xd8c5a2, paint(travertine), 2.4),
-    poolStone: () => textured(0xa9745a, paint(tiles(0xab765a, 0x7d5443, 2, 4, 0.2, 2, 0.5)), 1, { noShadow: true }),
-    ochre: () => textured(0xd69c4e, paint(grain(0xd89e4f, 0.16)), 1.6),
+    poolStone: () => textured(0xae7a68, paint(tiles(0xb17d6a, 0x86594a, 2, 4, 0.16, 2, 0.5)), 1, { noShadow: true }),
+    ochre: () => textured(0xd8a662, paint(grain(0xdca965, 0.16)), 1.6),
     cobalt: () => textured(0x1f46b4, paint(tiles(0x2049ba, 0x6f8fd8, 14, 14, 0.5, 2)), 1.2, { roughness: 0.3, noShadow: true }),
     stripes: () => textured(0x3560b8, paint(bands(0xf4f1e8, 0x2a55ac, 4)), 1),
     awning: () => textured(0xc03a2e, paint(bands(0xf4efe4, 0xc2392c, 4)), 1, { double: true, noShadow: true }),
@@ -253,7 +253,7 @@ export function createVillaMaterials(lite: boolean): VillaMaterials {
     soil: () => textured(0x5c3f2a, paint(grain(0x5e402b, 0.5)), 0.8),
     court: () => textured(0x3f8f6a, paint(grain(0x3f8a68, 0.14)), 2, { noShadow: true }),
     courtBlue: () => textured(0x2f6fa8, paint(grain(0x2e6ea6, 0.14)), 2, { noShadow: true }),
-    rubber: () => textured(0x6b7076, paint(tiles(0x6d7278, 0x3f4246, 4, 4, 0.2, 3)), 2),
+    rubber: () => textured(0x6a4634, paint(tiles(0x6c4836, 0x4a3024, 4, 4, 0.14, 3)), 2),
     woodDark: () => textured(0x4a2f1f, paint(wood(0x4e3120, 5)), 0.8),
     woodLight: () => textured(0xb98a55, paint(wood(0xbd8d57, 5)), 0.8, { noShadow: true }),
     blackWood: () => textured(0x1c1a19, paint(wood(0x22201e, 5)), 0.9, { roughness: 0.35 }),

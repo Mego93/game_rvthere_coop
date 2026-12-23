@@ -19,7 +19,7 @@ import { createPoolWater } from './water';
 export interface VillaScene {
   group: THREE.Group;
   // Moves the markers' visibility, bobs them, and seats the absent friends on the couch.
-  update(args: { feet: Vec3 | null; absent: readonly CharacterId[]; now: number; night: boolean }): void;
+  update(args: { feet: Vec3 | null; absent: readonly CharacterId[]; now: number; night: boolean; rain?: boolean }): void;
   dispose(): void;
 }
 
@@ -95,7 +95,9 @@ function nightGlows(course: BuiltCourse): { group: THREE.Group } {
   // Light falling out of the doors and windows.
   for (const [x, z, w, d] of [
     ...[-32, -27.5, -23.2, -16.5, -12, -7.5, -2.2, 2.5, 6.6].map((x) => [x, -0.7, 2.6, 2.4] as const),
-    [11.2, -7.5, 2.4, 3], [11.2, -18, 2.2, 2], [11.2, -13, 2.2, 2], [21, 8.8, 4, 2.4], [26, 8.8, 4.6, 2.4], [31, 8.8, 4, 2.4],
+    [11.2, -7.5, 2.4, 3], [11.2, -18, 2.2, 2], [11.2, -13, 2.2, 2], [26, 8.8, 4.6, 2.4], [31, 8.8, 4, 2.4],
+    // The pavilion's own light on its floor.
+    [25, 17, 11, 12], [30.5, 17, 8, 12], [20.5, 18, 6, 9],
   ] as const) {
     const spill = new THREE.PlaneGeometry(w, d, 4, 4);
     const at = spill.getAttribute('position');
@@ -276,11 +278,25 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
     return figure;
   };
 
+  // The stone outdoors, which rain darkens and makes shine.
+  const stone = (['paving', 'poolStone', 'coping', 'flag'] as const).map((name) => {
+    const material = materials.get(name);
+    return { material, colour: material.color.clone(), roughness: material.roughness };
+  });
+  let wet = false;
   let last: number | null = null;
   let lit: boolean | null = null;
   return {
     group,
-    update({ feet, absent, now, night }) {
+    update({ feet, absent, now, night, rain = false }) {
+      if (rain !== wet) {
+        wet = rain;
+        for (const { material, colour, roughness } of stone) {
+          material.color.copy(colour).multiplyScalar(rain ? 0.28 : 1);
+          material.roughness = rain ? 0.22 : roughness;
+          material.envMapIntensity = rain ? 0.7 : 1;
+        }
+      }
       if (night !== lit) {
         lit = night;
         glows.group.visible = night;

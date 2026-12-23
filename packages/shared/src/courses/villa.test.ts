@@ -10,7 +10,7 @@ import { createWorld, type World } from '../world';
 import { courseIds, getCourse } from './index';
 import { terrainHeightAt } from '../terrain';
 import { villa } from './villa';
-import { VILLA_DOORS, VILLA_SOLIDS, VILLA_WALLS, solidBox } from './villaSolids';
+import { VILLA_DOORS, VILLA_GYM_RECT, VILLA_SOLIDS, VILLA_WALLS, solidBox } from './villaSolids';
 
 beforeAll(async () => {
   await RAPIER.init();
@@ -290,6 +290,31 @@ describe('the pool side of the photos', () => {
     expect(blue!.h).toBeGreaterThan(things('proc.gardenWall')[0]!.h);
     expect(blue!.z).toBeGreaterThan(8);
     const can = reachable(gateSpot().pos);
-    for (const [x, z] of [[17, 7.5], [10, 9], [23, 9], [26, 16], [22.5, -2.5]] as const) expect([x, z, can(x, z)]).toEqual([x, z, true]);
+    for (const [x, z] of [[14, 7.5], [10, 9], [23, 9], [26, 16], [22.5, -0.9]] as const) expect([x, z, can(x, z)]).toEqual([x, z, true]);
+  });
+});
+
+describe('the open gym', () => {
+  test('is open toward the pool east of the hanging cloth: a player walks in from the lawn', () => {
+    const world = createWorld(RAPIER, { courseId: 'villa', vehicleId: 'lodgy', story: true });
+    worlds.push(world);
+    world.addPlayer('p1');
+    world.teleportPlayer('p1', vec3(26.4, 0.02, 7));
+    world.step(new Map());
+    for (let i = 0; i < 2.5 / TICK_DT; i++) world.step(new Map([['p1', { ...NEUTRAL_INPUT, seq: 0, moveY: 1, yaw: Math.PI }]]));
+    expect(world.snapshot().players[0]!.pos.z).toBeGreaterThan(13);
+  });
+
+  test('can be walked to every corner that holds no machine', () => {
+    const can = reachable(gateSpot().pos);
+    for (const [x, z] of [[20, 11], [30, 11], [32.5, 11], [32.5, 20], [26, 16], [20, 18]] as const) expect([x, z, can(x, z)]).toEqual([x, z, true]);
+  });
+
+  test('has its ice bath in the blue corner, with the mosaic return wall', () => {
+    const things = (key: string) => VILLA_SOLIDS.filter((s) => s.key === key);
+    expect(things('proc.plunge')[0]!.z).toBeLessThan(VILLA_GYM_RECT.z0);
+    expect(things('proc.blueReturn')).toHaveLength(1);
+    expect(things('proc.gazeboTable')).toHaveLength(1);
+    expect(things('proc.wickerChair')).toHaveLength(4);
   });
 });

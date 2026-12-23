@@ -21,6 +21,8 @@ export const VILLA_GYM_RECT = { x0: 18, x1: 34, z0: 10, z1: 22 };
 export const VILLA_POOL_RECT = { x0: 12, x1: 22, z0: 0, z1: 6, depth: 1 };
 export const VILLA_COURT_RECT = { x0: 20, x1: 32, z0: -24, z1: -6 };
 export const VILLA_GATE = { z: 30, halfWidth: 4 };
+// How much of the gym's front, from its west end, the striped cloth closes.
+export const VILLA_GYM_CLOTH = 4;
 export const VILLA_GARDEN_WALL = { z: 8.85, thick: 0.3 };
 export const VILLA_HALF_X = 40;
 export const VILLA_NORTH = -30;
@@ -95,7 +97,8 @@ export const VILLA_BUILDING_WALLS: readonly Box[] = deepFreeze([
   ...holed('z', HX1, HZ0, HZ1),
   ...holed('z', KITCHEN_WALL_X, HZ0, HZ1),
   ...holed('z', WING_WALL_X, HZ0, HZ1),
-  ...wall('x', GZ0, GX0, GX1),
+  // The gym's front is open to the pool but for the end where the striped cloth hangs.
+  ...wall('x', GZ0, GX0, GX0 + VILLA_GYM_CLOTH),
   ...wall('x', GZ1, GX0, GX1),
   ...holed('z', GX0, GZ0, GZ1),
   ...wall('z', GX1, GZ0, GZ1),
@@ -229,6 +232,13 @@ const terrace: VillaSolid[] = [
   at('proc.blueWall', 18, VILLA_GARDEN_WALL.z, 3, VILLA_GARDEN_WALL.thick, 2.8, L),
   at('proc.shower', 18.4, 8.45, 0.2, 0.2, 2.2, L),
   at('proc.fanPalm', 15.7, 8.4, 0.45, 0.45, 2.8, L),
+  // The blue corner: a low return wall on the gym's side and the round ice bath on the mosaic floor.
+  at('proc.blueReturn', 19.65, 8, VILLA_GARDEN_WALL.thick, 1.4, 1.5, L),
+  at('proc.plunge', 17.2, 7.9, 1, 1, 0.95, L),
+  // The dining table under the gazebo, its wicker chairs and the striped screen behind.
+  at('proc.gazeboTable', 22.6, -2.8, 1.4, 0.8, 0.75, L),
+  ...[[-0.4, -0.7], [0.4, -0.7], [-0.4, 0.7], [0.4, 0.7]].map(([u, v]) => at('proc.wickerChair', 22.6 + u!, -2.8 + v!, 0.5, 0.5, 0.9, L)),
+  at('proc.stripedCover', 22.6, -4.35, 2.2, 0.3, 1.5, L),
   at('proc.pot', -33.3, -1.3, 0.7, 0.7, 0.7, T),
   at('proc.pot', -23.8, -1.4, 0.7, 0.7, 0.7, T),
   at('proc.pot', -3.8, -1.4, 0.7, 0.7, 0.7, T),
@@ -250,7 +260,10 @@ const gym: VillaSolid[] = [
   at('part.rack', 27.6, 18.08, 1.6, 0.4, 1.06, G),
   at('proc.gymBall', 20, 20.8, 0.64, 0.64, 0.64, G),
   at('proc.gymBall', 20.8, 21.3, 0.48, 0.48, 0.48, G),
-  at('proc.plunge', 31.8, 19.6, 2.8, 2.4, 0.85, G),
+  // The black speaker by the open front, and the front's slim roof posts.
+  at('proc.speaker', 29.4, 10.5, 0.5, 0.45, 1.0, G),
+  at('proc.gymPost', 28.8, VILLA_GYM_RECT.z0, 0.14, 0.14, 3, L),
+  at('proc.gymPost', 33.9, VILLA_GYM_RECT.z0, 0.14, 0.14, 3, L),
 ];
 
 const gate: VillaSolid[] = [
