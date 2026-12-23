@@ -64,6 +64,18 @@ describe('the crowd on screen', () => {
     expect(scene.children).toEqual([]);
   });
 
+  test('a mark shrinks as the camera comes up to it, so it never fills the screen', () => {
+    const scene = new THREE.Scene();
+    const people = createSoukPeople(scene, { lite: false });
+    const size = (distance: number) => {
+      people.update([at('s0', distance, { to: 'me', state: 'offer' })], 1 / 60, viewer, 'me');
+      return scene.children.find((node): node is THREE.Sprite => (node as THREE.Sprite).isSprite && node.visible)!.scale.x;
+    };
+    expect(size(1)).toBeLessThan(size(8) / 3);
+    expect(size(20)).toBe(size(8));
+    people.dispose();
+  });
+
   test('each figure is one skinned mesh standing on the ground, and leaves when out of range', () => {
     const scene = new THREE.Scene();
     const people = createSoukPeople(scene, { lite: false });

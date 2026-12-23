@@ -13,6 +13,8 @@ const KNIVES = 3;
 // Metres above the feet to the middle of a mark.
 const MARK_HEIGHT = 2;
 const MARK_SIZE = 0.45;
+// Nearer the camera than this a mark shrinks with the distance, so it keeps its size on screen.
+const MARK_NEAR = 6;
 const SHADOW_RADIUS = 0.32;
 // m/s under which a walker stands.
 const STILL = 0.15;
@@ -219,6 +221,7 @@ export function createSoukPeople(scene: THREE.Scene, opts: { lite: boolean }): S
         if (!mark) return;
         const s = picked.find((p) => p.id === mark.id)!;
         sprite.material = materials[mark.kind];
+        sprite.scale.setScalar(MARK_SIZE * Math.min(1, Math.hypot(s.x - viewer.x, s.z - viewer.z) / MARK_NEAR));
         sprite.position.set(s.x, s.y - ENEMY_HALF.y + MARK_HEIGHT, s.z);
       });
     },

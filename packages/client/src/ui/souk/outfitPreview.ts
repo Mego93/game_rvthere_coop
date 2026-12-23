@@ -28,7 +28,7 @@ export function createOutfitPreview(canvas: HTMLCanvasElement): OutfitPreview {
   sun.position.set(1.5, 2, 3);
   scene.add(new THREE.AmbientLight(undefined, 1.6), sun);
   const camera = new THREE.PerspectiveCamera(28, WIDTH / HEIGHT, 0.1, 20);
-  camera.position.set(0, 1, 3.9);
+  camera.position.set(0, 1, 3.3);
   camera.lookAt(0, 0.84, 0);
   const stand = new THREE.Group();
   scene.add(stand);
