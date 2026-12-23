@@ -1,4 +1,5 @@
 import { deepFreeze } from './math';
+import { isOutfitPick, type OutfitPick } from './story/outfit';
 
 export const CHARACTER_IDS = Object.freeze(['sounile', 'rafael', 'nandan', 'alexander', 'luiz', 'huu'] as const);
 export type CharacterId = (typeof CHARACTER_IDS)[number];
@@ -26,6 +27,8 @@ export interface Appearance {
   skin: SkinChoice;
   eyes: EyesChoice;
   smile: SmileChoice;
+  // Bought at the tailor; set by the server from the week, never by the player.
+  outfit?: OutfitPick;
 }
 
 export const CHARACTER_NAMES: Readonly<Record<CharacterId, string>> = deepFreeze({
@@ -44,7 +47,7 @@ export const isCharacterId = (value: unknown): value is CharacterId => isOneOf(C
 export function isAppearance(value: unknown): value is Appearance {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
   const fields = value as Record<string, unknown>;
-  return isCharacterId(fields.characterId) && isOneOf(GLASSES_CHOICES, fields.glasses) && isOneOf(TOP_CHOICES, fields.top) && isOneOf(HAT_CHOICES, fields.hat) && isOneOf(SKIN_CHOICES, fields.skin) && isOneOf(EYES_CHOICES, fields.eyes) && isOneOf(SMILE_CHOICES, fields.smile);
+  return isCharacterId(fields.characterId) && isOneOf(GLASSES_CHOICES, fields.glasses) && isOneOf(TOP_CHOICES, fields.top) && isOneOf(HAT_CHOICES, fields.hat) && isOneOf(SKIN_CHOICES, fields.skin) && isOneOf(EYES_CHOICES, fields.eyes) && isOneOf(SMILE_CHOICES, fields.smile) && (fields.outfit === undefined || isOutfitPick(fields.outfit));
 }
 
 export const defaultAppearance = (characterId: CharacterId): Appearance => ({ characterId, glasses: 'default', top: 'default', hat: 'none', skin: 'default', eyes: 'default', smile: 'default' });

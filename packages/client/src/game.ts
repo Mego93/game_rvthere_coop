@@ -245,6 +245,7 @@ export function createGame(
   // The camp draws its own walls (the fence and the tent); the collision stays the shared course's.
   const isCamp = course.id === 'camp';
   const isRace = course.id === 'agafay';
+  const isSouk = course.id === 'souk';
   const sceneCourse = isGolf ? { ...course, ground: [], walls: [] } : isCamp ? { ...course, walls: [] } : isArrival ? { ...course, walls: [], ...(arrivalStory ? { ground: course.ground.filter((box) => !TERMINAL_GROUND.includes(box)) } : {}) } : course;
   const theme = getCourseDef(course.id)?.theme;
   const ground = theme && !isArrival ? createGroundLook(course.route, theme, { lite: view.touchUi !== null, flat: view.softwareGl === true }) : undefined;
@@ -474,7 +475,7 @@ export function createGame(
       })
     : null;
   // The camp is walked like the villa (its clock and goals, no race gauges); the buggy race has its own timer.
-  storyHud?.setVenue(course.id === 'villa' || isCamp ? 'villa' : isArrival ? 'foot' : isRace ? 'race' : 'outing');
+  storyHud?.setVenue(course.id === 'villa' || isCamp || isSouk ? 'villa' : isArrival ? 'foot' : isRace ? 'race' : 'outing');
   // The terminal's exits and the car park's cut are clipping planes on the models.
   if (story && isArrival) renderer.localClippingEnabled = true;
   const arrivalScene = story && isArrival ? createArrivalScene(course, { lite: view.touchUi !== null, flat: view.softwareGl === true, timeOfDay: firstLobby.timeOfDay }) : null;
@@ -928,7 +929,7 @@ export function createGame(
     const cash = story ? (story.friend()?.cash ?? 0) : null;
     const speed = lastFeet && local && frameSeconds > 0 ? Math.hypot(local.pos.x - lastFeet.x, local.pos.z - lastFeet.z) / frameSeconds : 0;
     lastFeet = local?.pos ?? null;
-    const outing = story !== undefined && course.id !== 'villa' && course.id !== 'camp';
+    const outing = story !== undefined && course.id !== 'villa' && course.id !== 'camp' && !isSouk;
     const sharedCoins = outing && (course.coins.length > 0 || course.stops.some((stop) => stop.shopCounter));
     const centre = centreText({ timer: hudModel.timer, goal: hudModel.goal, story: storyModel, race: raceHud !== null, outing });
     const place = placeHere();

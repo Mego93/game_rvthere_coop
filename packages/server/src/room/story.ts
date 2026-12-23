@@ -4,11 +4,19 @@ import {
   COMPLAINT_COUNT,
   GOLF_SCOREBOARD_SECONDS,
   GUN_DAMAGE,
+  HAGGLE_ROUNDS,
   KITCHEN_WITHDRAW,
   LUNCH_RETURN_SECONDS,
+  OUTFIT_BUYERS,
+  OUTFIT_DECLINE_HAPPINESS,
   PLAYER_HEIGHT,
   PLAYER_RADIUS,
   RAPH_ANGER_MAX,
+  RUDE_REFUSAL_SECONDS,
+  SELLER_REACH,
+  SELLER_RUDE_REACH,
+  SOUK_CAR_RADIUS,
+  SOUK_RETURN_SECONDS,
   STORY_DAYS,
   STORY_DAY_SECONDS,
   STORY_DOWN_LOSE_SECONDS,
@@ -17,30 +25,41 @@ import {
   TICK_RATE,
   VIBECODE_TICK,
   buy,
+  buyOutfit,
   complain,
+  counterOffer,
   eat,
   endDay,
   fakeRepublic,
   freeMeal,
   goalDone,
   golfResults,
+  insideBox,
   loseDay,
   minigameAtGate,
   newWeek,
+  offerFor,
   outingAtGate,
   parseWeek,
   raceResult,
   phoneBuy,
   sayPhrase,
   serialiseWeek,
+  settle,
+  soukItem,
   spotGoalsDone,
   startGoals,
+  startHaggle,
   stepNeeds,
   vibecodeTick,
   withdraw,
   type Activity,
   type CharacterId,
   type DayDef,
+  type Haggle,
+  type HaggleAction,
+  type HaggleResultMessage,
+  type OutfitPick,
   type InputFields,
   type PhoneAction,
   type PlayerSnapshot,
@@ -60,6 +79,10 @@ export const VILLA_ID = 'villa';
 export const CAMP_ID = 'camp';
 export const AGAFAY_ID = 'agafay';
 export const BUGGY_ID = 'buggy';
+export const SOUK_ID = 'souk';
+const LODGY_ID = 'lodgy';
+// m past the tailor's spot from which he still serves.
+const TAILOR_SLACK = 0.5;
 // The buggy's seats in join order, driver first.
 const BUGGY_SEATS = ['driver', 'seat1', 'seat2', 'seat3', 'seat4', 'seat5'];
 // Needs are stepped this often (6 ticks = 0.1 s); the clock still moves every tick.
@@ -112,11 +135,18 @@ export function createStoryDirector(host: StoryHost) {
   let touched = false;
   let running = false;
   // Where the group is when it is not at the villa: an outing's stage, an opening world or PrimeGolf.
-  let away: { kind: 'outing' | 'opening' | 'golf' | 'race' | 'camp'; goalId: string; index: number } | null = null;
+  let away: { kind: 'outing' | 'opening' | 'golf' | 'race' | 'camp' | 'souk'; goalId: string; index: number } | null = null;
   // Seconds of scoreboard left once the golf game is over, null while it is played.
   let golfLeaveIn: number | null = null;
   // Seconds until the group leaves the camp once lunch is done, null before.
   let campLeaveIn: number | null = null;
+  // The souk: seconds until the group leaves once it is back at the car, the areas seen, the offers open and the last refusal of each seller.
+  let soukLeaveIn: number | null = null;
+  const visited = new Set<string>();
+  const offers = new Map<string, { playerId: string; haggle: Haggle }>();
+  const refusals = new Map<string, { playerId: string; at: number }>();
+  // The buyers who said "not today".
+  const declined = new Set<CharacterId>();
   let nightSince: number | null = null;
   const slept = new Set<string>();
   // Clock time each friend was downed, until revived or respawned.
@@ -170,7 +200,7 @@ export function createStoryDirector(host: StoryHost) {
   };
 
   // The venue of the world the group is in: spot goals are done only there.
-  const venue = () => (away?.kind === 'camp' ? CAMP_ID : VILLA_ID);
+  const venue = () => (away?.kind === 'camp' ? CAMP_ID : away?.kind === 'souk' ? SOUK_ID : VILLA_ID);
 
   const completeGoals = (kind: SpotKind, spotPos: { x: number; y: number; z: number }) => {
     const ids = spotGoalsDone(dayOf(week!), week!.goals, kind, spotPos, positions(), present(), venue());
@@ -202,6 +232,10 @@ export function createStoryDirector(host: StoryHost) {
     away = null;
     golfLeaveIn = null;
     campLeaveIn = null;
+    soukLeaveIn = null;
+    visited.clear();
+    offers.clear();
+    refusals.clear();
     nightSince = null;
     slept.clear();
     downedAt.clear();
@@ -232,6 +266,7 @@ export function createStoryDirector(host: StoryHost) {
         caffeine: { fast: f.caffeine.fast, slow: f.caffeine.slow },
         ...(f.anger >= RAPH_ANGRY_SHOWN ? { angry: true as const } : {}),
         ...(f.fakeRepublicDay === week!.day ? { played: true as const } : {}),
+        ...(f.souvenirs.length > 0 ? { souvenirs: [...f.souvenirs] } : {}),
       };
     }
     return {
@@ -242,6 +277,7 @@ export function createStoryDirector(host: StoryHost) {
       night: nightSince !== null,
       goals: week!.goals.map((goal) => ({ id: goal.id, label: day.goals.find((def) => def.id === goal.id)?.label ?? goal.id, status: goal.status })),
       friends,
+      ...(away?.kind === 'souk' ? { areas: [...visited] } : {}),
     };
   };
 
@@ -273,6 +309,100 @@ export function createStoryDirector(host: StoryHost) {
     host.swapWorld(buildStoryWorld(VILLA_ID, true), VILLA_ID);
     newWorldState();
     sendState();
+  };
+
+  const pending = (goalId: string) => week!.goals.some((goal) => goal.id === goalId && goal.status === 'pending');
+  const pendingOfKind = (kind: 'tailor' | 'souk') => dayOf(week!).goals.find((goal) => goal.kind === kind && pending(goal.id));
+
+  const goToSouk = (current: World) => {
+    bringHealthHome(current);
+    host.swapWorld(buildStoryWorld(SOUK_ID, true, LODGY_ID), SOUK_ID);
+    newWorldState();
+    away = { kind: 'souk', goalId: '', index: 0 };
+    sendState();
+  };
+
+  // After the camp: the souk when the day still has something there, else home.
+  const leaveCamp = (current: World) => {
+    const waiting = dayOf(week!).goals.some((goal) => goal.venue === SOUK_ID && pending(goal.id));
+    return waiting ? goToSouk(current) : goToVilla(current);
+  };
+
+  const leaveSouk = (current: World) => {
+    // With no buyer left there was nobody to see the tailor.
+    const tailor = pendingOfKind('tailor');
+    if (tailor && !present().some((id) => OUTFIT_BUYERS.includes(id))) week = { ...week!, goals: week!.goals.map((goal) => (goal.id === tailor.id ? { ...goal, status: 'skipped' } : goal)) };
+    goToVilla(current);
+  };
+
+  const checkTailor = () => {
+    const tailor = pendingOfKind('tailor');
+    if (!tailor) return;
+    const buyers = present().filter((id) => OUTFIT_BUYERS.includes(id));
+    if (buyers.length === 0 || !buyers.every((id) => week!.friends[id].outfit !== null || declined.has(id))) return;
+    week = goalDone(week!, tailor.id, present());
+    dirty = true;
+  };
+
+  const checkSouk = (world: World) => {
+    refreshView(world);
+    const snaps = host.connected().map((player) => view.find((snap) => snap.playerId === player.playerId));
+    for (const snap of snaps) {
+      for (const area of world.course.areas ?? []) {
+        if (snap && !visited.has(area.id) && insideBox(snap.pos, area.box)) {
+          visited.add(area.id);
+          dirty = true;
+        }
+      }
+    }
+    checkTailor();
+    const goal = pendingOfKind('souk');
+    if (!goal || snaps.length === 0 || !(world.course.areas ?? []).every((area) => visited.has(area.id))) return;
+    const car = world.snapshot().vehicle.pos;
+    if (!snaps.every((snap) => snap && snap.downed === null && Math.hypot(snap.pos.x - car.x, snap.pos.z - car.z) <= SOUK_CAR_RADIUS)) return;
+    week = goalDone(week!, goal.id, present());
+    soukLeaveIn = SOUK_RETURN_SECONDS;
+    dirty = true;
+  };
+
+  // m on the ground between a player and a seller; Infinity when either is gone or the player is down.
+  const reach = (world: World, playerId: string, sellerId: string): number => {
+    const snapshot = world.snapshot();
+    const snap = snapshot.players.find((entry) => entry.playerId === playerId);
+    const seller = snapshot.sellers?.find((entry) => entry.id === sellerId);
+    return snap && seller && snap.downed === null ? Math.hypot(snap.pos.x - seller.x, snap.pos.z - seller.z) : Infinity;
+  };
+
+  const tell = (playerId: string, sellerId: string, result: Omit<HaggleResultMessage, 'type' | 'sellerId'>) => host.send(playerId, { type: 'haggleResult', sellerId, ...result });
+
+  // A seller stopped at a friend: what he offers and his first price.
+  const openOffer = (world: World, playerId: string, sellerId: string) => {
+    const id = character(playerId);
+    const post = world.course.market?.posts.find((entry) => entry.id === sellerId);
+    if (!id || !post) return world.dismissSeller(sellerId);
+    const goods = offerFor(id, post.goods, host.random);
+    const haggle = startHaggle(goods.id, host.random);
+    offers.set(sellerId, { playerId, haggle });
+    host.send(playerId, { type: 'offer', sellerId, itemId: goods.id, name: goods.name, kind: goods.kind, price: haggle.price, rounds: HAGGLE_ROUNDS });
+  };
+
+  const closeOffer = (world: World, sellerId: string) => {
+    offers.delete(sellerId);
+    world.dismissSeller(sellerId);
+  };
+
+  const sell = (world: World, playerId: string, id: CharacterId, sellerId: string, itemId: string, price: number): boolean => {
+    const sold = settle(week!, id, itemId, price, host.random);
+    if (!sold.ok) {
+      if (sold.reason !== 'not_enough_cash') return false;
+      tell(playerId, sellerId, { outcome: 'noCash' });
+      return true;
+    }
+    week = sold.week;
+    closeOffer(world, sellerId);
+    tell(playerId, sellerId, { outcome: 'bought', price, itemId, fake: sold.fake, ...(sold.fake ? { fakeText: soukItem(itemId)!.fake } : {}) });
+    dirty = true;
+    return true;
   };
 
   const returnToVilla = (finished: boolean, current: World) => {
@@ -363,6 +493,7 @@ export function createStoryDirector(host: StoryHost) {
   const dayLost = () => {
     week = loseDay(week!);
     host.dayRestarted();
+    declined.clear();
     setGoals();
     save();
     if (dayOf(week).opening) startOpening(0);
@@ -371,6 +502,8 @@ export function createStoryDirector(host: StoryHost) {
       newWorldState();
     }
     host.broadcast({ type: 'toast', text: 'Day lost' });
+    // The morning's clothes are back on.
+    host.changed();
     sendState();
   };
 
@@ -416,7 +549,7 @@ export function createStoryDirector(host: StoryHost) {
 
   const onSpot = (world: World, event: WorldEvent) => {
     if (away?.kind === 'camp') return onCampSpot(world, event);
-    if (away || !event.playerId || !event.spotId || !event.spotKind) return;
+    if ((away && away.kind !== 'souk') || !event.playerId || !event.spotId || !event.spotKind) return;
     const id = character(event.playerId);
     if (!id) return;
     const spot = world.course.spots?.find((entry) => entry.id === event.spotId);
@@ -471,6 +604,9 @@ export function createStoryDirector(host: StoryHost) {
         else if (minigame?.minigame === 'buggyRace') startRace(minigame.id);
         return;
       }
+      case 'tailor':
+        // The client opens the picker; the choice comes back as its own message.
+        return;
       case 'bed':
         if (nightSince === null) return;
         slept.add(event.playerId);
@@ -521,6 +657,7 @@ export function createStoryDirector(host: StoryHost) {
     reset() {
       week = newWeek();
       touched = true;
+      declined.clear();
       loading ??= Promise.resolve();
       save();
       host.changed();
@@ -530,6 +667,7 @@ export function createStoryDirector(host: StoryHost) {
     begin() {
       running = true;
       touched = true;
+      declined.clear();
       setGoals();
       newWorldState();
       if (dayOf(week!).opening) enterOpening(0);
@@ -570,7 +708,76 @@ export function createStoryDirector(host: StoryHost) {
       downedAt.delete(playerId);
       laptops.delete(playerId);
       pendingHurt.delete(playerId);
+      for (const [sellerId, offer] of offers) if (offer.playerId === playerId) closeOffer(host.world(), sellerId);
       dirty = true;
+    },
+
+    // The clothes a friend bought, for everyone's screen.
+    outfitOf: (id: CharacterId): OutfitPick | null => week?.friends[id].outfit ?? null,
+
+    // At the tailor's: an outfit, or null for "not today"; false when refused.
+    outfit(playerId: string, pick: OutfitPick | null): boolean {
+      const id = character(playerId);
+      if (!running || !id || away?.kind !== 'souk' || !OUTFIT_BUYERS.includes(id)) return false;
+      const world = host.world();
+      refreshView(world);
+      const snap = view.find((entry) => entry.playerId === playerId);
+      const tailor = world.course.spots?.find((entry) => entry.kind === 'tailor');
+      if (!snap || snap.downed !== null || !tailor || Math.hypot(snap.pos.x - tailor.pos.x, snap.pos.z - tailor.pos.z) > tailor.radius + TAILOR_SLACK) return false;
+      if (pick === null) {
+        if (declined.has(id) || week!.friends[id].outfit !== null) return false;
+        declined.add(id);
+        week!.friends[id].happiness = Math.max(0, Math.min(100, week!.friends[id].happiness + OUTFIT_DECLINE_HAPPINESS));
+      } else {
+        const bought = buyOutfit(week!, id, pick);
+        if (!bought.ok) return false;
+        week = bought.week;
+        host.changed();
+      }
+      checkTailor();
+      dirty = true;
+      return true;
+    },
+
+    // An answer to a seller; false when refused.
+    haggle(playerId: string, sellerId: string, action: HaggleAction, amount?: number): boolean {
+      const id = character(playerId);
+      if (!running || !id || away?.kind !== 'souk') return false;
+      const world = host.world();
+      const offer = offers.get(sellerId);
+      if (offer?.playerId !== playerId) {
+        // He was already turned down and is walking off: saying it again is the insult.
+        const last = refusals.get(sellerId);
+        if (action !== 'refuse' || last?.playerId !== playerId || week!.clock - last.at > RUDE_REFUSAL_SECONDS || reach(world, playerId, sellerId) > SELLER_RUDE_REACH) return false;
+        refusals.delete(sellerId);
+        if (!world.provokeSeller(sellerId, playerId)) return false;
+        tell(playerId, sellerId, { outcome: 'rude' });
+        return true;
+      }
+      if (action === 'refuse') {
+        refusals.set(sellerId, { playerId, at: week!.clock });
+        closeOffer(world, sellerId);
+        tell(playerId, sellerId, { outcome: 'refused' });
+        return true;
+      }
+      if (reach(world, playerId, sellerId) > SELLER_REACH) return false;
+      if (action === 'accept') return sell(world, playerId, id, sellerId, offer.haggle.itemId, offer.haggle.price);
+      if (amount === undefined) return false;
+      // Money he does not have buys nothing, and no round goes by.
+      if (amount > week!.friends[id].cash) {
+        tell(playerId, sellerId, { outcome: 'noCash' });
+        return true;
+      }
+      const judged = counterOffer(offer.haggle, amount, host.random);
+      if (judged.outcome === 'accepted') return sell(world, playerId, id, sellerId, offer.haggle.itemId, judged.price);
+      if (judged.outcome === 'counter') {
+        offer.haggle = judged.haggle;
+        tell(playerId, sellerId, { outcome: 'counter', price: judged.price, rounds: HAGGLE_ROUNDS - judged.haggle.round });
+        return true;
+      }
+      closeOffer(world, sellerId);
+      tell(playerId, sellerId, { outcome: judged.outcome });
+      return true;
     },
 
     say(playerId: string) {
@@ -645,6 +852,10 @@ export function createStoryDirector(host: StoryHost) {
           onSpot(world, event);
           // A goal done or a change of world: the rest of this tick's events belong to the old world.
           if (host.world() !== world) return;
+        } else if (event.kind === 'sellerOffer' && event.playerId && event.sellerId) openOffer(world, event.playerId, event.sellerId);
+        else if (event.kind === 'sellerGone' && event.sellerId) {
+          const offer = offers.get(event.sellerId);
+          if (offer && offers.delete(event.sellerId)) tell(offer.playerId, event.sellerId, { outcome: 'left' });
         } else if (event.kind === 'shot' && event.playerId && character(event.playerId) === 'rafael' && week!.friends.rafael.anger >= RAPH_ANGER_MAX) friendlyFire(world, event, event.playerId);
       }
       for (const [playerId, session] of laptops) {
@@ -672,6 +883,7 @@ export function createStoryDirector(host: StoryHost) {
       for (const [playerId, since] of downedAt) {
         if (week!.clock - since >= STORY_DOWN_LOSE_SECONDS && character(playerId)) return dayLost();
       }
+      if (away?.kind === 'souk' && ticks % NEEDS_EVERY_TICKS === 0 && soukLeaveIn === null) checkSouk(world);
       if (away?.kind === 'golf') {
         if (golfLeaveIn !== null) {
           golfLeaveIn -= TICK_DT;
@@ -684,7 +896,13 @@ export function createStoryDirector(host: StoryHost) {
         if (week!.clock >= STORY_DAY_SECONDS) return goToVilla(world);
         if (campLeaveIn !== null) {
           campLeaveIn -= TICK_DT;
-          if (campLeaveIn <= 1e-9) return goToVilla(world);
+          if (campLeaveIn <= 1e-9) return leaveCamp(world);
+        }
+      } else if (away?.kind === 'souk') {
+        if (week!.clock >= STORY_DAY_SECONDS) return leaveSouk(world);
+        if (soukLeaveIn !== null) {
+          soukLeaveIn -= TICK_DT;
+          if (soukLeaveIn <= 1e-9) return leaveSouk(world);
         }
       } else if (away?.kind === 'opening') {
         // One move per tick: a win and night at once is a single step.

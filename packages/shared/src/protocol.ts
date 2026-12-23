@@ -3,6 +3,8 @@ import { isAppearance, isCharacterId, type Appearance, type CharacterId } from '
 import { courseIds } from './courses/index';
 import { SPOT_KINDS, type SpotKind } from './story/days';
 import { SELLER_STATES } from './sellers';
+import { cleanPick, isOutfitPick, type OutfitPick } from './story/outfit';
+import { SOUK_KINDS, type SoukKind } from './story/souk';
 import { clamp, deepFreeze, type Quat, type Vec3 } from './math';
 import type { PropSnapshot } from './props';
 import { PHONE_SHOP_PRICES, STORY_FOODS, STORY_PRICES, type PhoneShopItem, type StoryItemKind, type StoryPriced } from './story/constants';
@@ -78,6 +80,10 @@ export type ClientMessage =
   | { type: 'chat'; text: string }
   | { type: 'emote'; emote: Emote }
   | { type: 'phone'; action: PhoneAction }
+  // Story mode, in the souk: an answer to a seller, and at the tailor's a choice of clothes.
+  | { type: 'haggle'; sellerId: string; action: HaggleAction; amount?: number }
+  | { type: 'outfit'; pick: OutfitPick }
+  | { type: 'outfit'; decline: true }
   | { type: 'complain' }
   // PrimeGolf: yaw in radians, power in [0, 1] and curve in [-1, 1]; accepted from the player on turn only.
   | { type: 'golfShot'; yaw: number; power: number; curve: number }
@@ -92,6 +98,7 @@ export type PhoneAction =
   | { kind: 'eat'; item: StoryItemKind };
 
 export const WITHDRAW_MAX = 100_000;
+const MAX_SELLER_ID = 8;
 
 export const ADMIN_TOOLS = ['skipCheckpoint', 'refill', 'fly', 'infinite'] as const;
 export type AdminTool = (typeof ADMIN_TOOLS)[number];
@@ -255,6 +262,8 @@ export type ServerMessage =
   | { type: 'emote'; playerId: string; emote: Emote }
   | DaySummaryMessage
   | StoryStateMessage
+  | OfferMessage
+  | HaggleResultMessage
   | ToastMessage
   | { type: 'complain'; playerId: string; line: number }
   | { type: 'fakeRepublic'; pick: 0 | 1 | 2; outcome: number }
@@ -292,7 +301,40 @@ export interface DaySummaryMessage {
   skipped: string[];
 }
 
+export const HAGGLE_ACTIONS = ['refuse', 'accept', 'counter'] as const;
+export type HaggleAction = (typeof HAGGLE_ACTIONS)[number];
+export const HAGGLE_OUTCOMES = ['bought', 'counter', 'insulted', 'left', 'refused', 'rude', 'noCash'] as const;
+export type HaggleOutcome = (typeof HAGGLE_OUTCOMES)[number];
+
+// A seller's offer, sent to the friend he stopped at; `rounds` is the counter-offers left.
+export interface OfferMessage {
+  type: 'offer';
+  sellerId: string;
+  itemId: string;
+  name: string;
+  kind: SoukKind;
+  price: number;
+  rounds: number;
+}
+
+// What came of it, to the same friend. Every outcome but 'counter' and 'noCash' ends the offer.
+export interface HaggleResultMessage {
+  type: 'haggleResult';
+  sellerId: string;
+  outcome: HaggleOutcome;
+  // 'bought': what was paid; 'counter': his price now.
+  price?: number;
+  // 'counter': the counter-offers left.
+  rounds?: number;
+  // 'bought': the item, and what it turned out to be when a fake.
+  itemId?: string;
+  fake?: boolean;
+  fakeText?: string;
+}
+
 export interface StoryFriendView {
+  // Bought in the souk, item ids.
+  souvenirs?: string[];
   health: number;
   food: number;
   happiness: number;
@@ -318,6 +360,8 @@ export interface StoryStateMessage {
   night: boolean;
   goals: { id: string; label: string; status: GoalStatus }[];
   friends: Partial<Record<CharacterId, StoryFriendView>>;
+  // In the souk: the areas a friend has stood in.
+  areas?: string[];
 }
 
 export interface ToastMessage {
@@ -514,6 +558,15 @@ export function parseClientMessage(raw: string): ClientMessage | null {
     }
     case 'emote':
       return isEmote(fields.emote) ? { type: 'emote', emote: fields.emote } : null;
+    case 'haggle': {
+      const { sellerId, action, amount } = fields;
+      if (typeof sellerId !== 'string' || sellerId.length === 0 || sellerId.length > MAX_SELLER_ID || !(HAGGLE_ACTIONS as readonly unknown[]).includes(action)) return null;
+      if (action !== 'counter') return { type: 'haggle', sellerId, action: action as HaggleAction };
+      return Number.isSafeInteger(amount) && (amount as number) >= 1 && (amount as number) <= WITHDRAW_MAX ? { type: 'haggle', sellerId, action, amount: amount as number } : null;
+    }
+    case 'outfit':
+      if (fields.decline === true) return { type: 'outfit', decline: true };
+      return isOutfitPick(fields.pick) ? { type: 'outfit', pick: cleanPick(fields.pick) } : null;
     case 'phone': {
       const action = parsePhoneAction(fields.action);
       return action ? { type: 'phone', action } : null;
@@ -641,8 +694,10 @@ const isFriendView = (value: unknown): boolean =>
   finite(value.caffeine.fast) &&
   finite(value.caffeine.slow) &&
   (value.angry === undefined || value.angry === true) &&
-  (value.played === undefined || value.played === true);
+  (value.played === undefined || value.played === true) &&
+  (value.souvenirs === undefined || (Array.isArray(value.souvenirs) && value.souvenirs.every(isText)));
 const isStoryState = (data: Record<string, unknown>): boolean =>
+  (data.areas === undefined || (Array.isArray(data.areas) && data.areas.every(isText))) &&
   Number.isSafeInteger(data.day) &&
   finite(data.clock) &&
   finite(data.dayLength) &&
@@ -704,6 +759,14 @@ export function parseServerMessage(raw: string): ServerMessage | null {
       return (data.pick === 0 || data.pick === 1 || data.pick === 2) && isCount(data.outcome) ? message : null;
     case 'raceResult':
       return finite(data.time) && data.time >= 0 && finite(data.target) && data.target > 0 && (data.medal === 'gold' || data.medal === 'silver' || data.medal === 'bronze') ? message : null;
+    case 'offer':
+      return isText(data.sellerId) && isText(data.itemId) && isText(data.name) && (SOUK_KINDS as readonly unknown[]).includes(data.kind) && finite(data.price) && isCount(data.rounds) ? message : null;
+    case 'haggleResult':
+      return isText(data.sellerId) && (HAGGLE_OUTCOMES as readonly unknown[]).includes(data.outcome) &&
+        (data.price === undefined || finite(data.price)) && (data.rounds === undefined || isCount(data.rounds)) && (data.itemId === undefined || isText(data.itemId)) &&
+        (data.fake === undefined || typeof data.fake === 'boolean') && (data.fakeText === undefined || isText(data.fakeText))
+        ? message
+        : null;
     case 'storyState':
       return isStoryState(data) ? message : null;
     case 'stage':

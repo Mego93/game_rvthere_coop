@@ -1268,7 +1268,7 @@ test('S11 (review): everyone leaving mid-race and rejoining resumes the race wit
   ctx.room.dispose();
 });
 
-test('S11: lunch together at the camp table is free with 0 cash, and the group returns to the villa after 5 s', async () => {
+test('S11: lunch together at the camp table is free with 0 cash, and the group goes on to the souk after 5 s', async () => {
   const ctx = await toCamp();
   ctx.week().friends.sounile.cash = 0;
   ctx.week().friends.luiz.cash = 0;
@@ -1285,8 +1285,8 @@ test('S11: lunch together at the camp table is free with 0 cash, and the group r
   ctx.run(4 * 60);
   expect(ctx.room.debugWorld()!.course.id).toBe('camp');
   ctx.run(1.2 * 60);
-  expect(ctx.room.debugWorld()!.course.id).toBe('villa');
-  expect(ctx.ofType('stage').map((message) => message.courseId)).toEqual(['villa', 'agafay', 'camp', 'villa']);
+  expect(ctx.room.debugWorld()!.course.id).toBe('souk');
+  expect(ctx.ofType('stage').map((message) => message.courseId)).toEqual(['villa', 'agafay', 'camp', 'souk']);
   ctx.room.dispose();
 });
 
@@ -1337,6 +1337,6 @@ test('S11 (review): night falling at the camp takes the group to the villa and l
   expect(statusOf(ctx, 'lunch')).toBe('pending');
   expect(statusOf(ctx, 'buggy')).toBe('done');
   ctx.run(60 * 61);
-  expect(ctx.lastOf('daySummary')).toMatchObject({ day: 2, done: ['buggy'], missed: ['lunch'] });
+  expect(ctx.lastOf('daySummary')).toMatchObject({ day: 2, done: ['buggy'], missed: ['lunch', 'souk'] });
   ctx.room.dispose();
 });

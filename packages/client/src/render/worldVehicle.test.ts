@@ -7,6 +7,11 @@ describe('worldVehicleId', () => {
     expect(worldVehicleId('camp', 'rv', true)).toBe('buggy');
   });
 
+  it('is the Lodgy parked at the souk, whatever the lobby holds', () => {
+    expect(worldVehicleId('souk', 'rv', true)).toBe('lodgy');
+    expect(worldVehicleId('souk', 'rv', false)).toBe('rv');
+  });
+
   it('is the lobby vehicle everywhere else', () => {
     expect(worldVehicleId('villa', 'lodgy', true)).toBe('lodgy');
     expect(worldVehicleId('desert', 'rv', true)).toBe('rv');
