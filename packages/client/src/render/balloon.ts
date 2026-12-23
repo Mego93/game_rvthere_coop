@@ -58,33 +58,64 @@ function painted(geometry: THREE.BufferGeometry, colour: number): THREE.BufferGe
 function envelope(variant: BalloonVariant, detail: BalloonDetail): THREE.BufferGeometry {
   const rings = detail === 'near' ? 40 : 14;
   // Points across one gore; the near one bulges between its load tapes.
-  const across = detail === 'near' ? 4 : 1;
-  const gores = detail === 'near' ? GORES : 16;
+  const across = detail === 'near' ? 5 : 1;
+  const gores = detail === 'near' ? GORES : 24;
   const positions: number[] = [];
   const colours: number[] = [];
-  const point = (ring: number, step: number): [number, number, number] => {
-    const [radius, y] = profileAt(ring / rings);
-    const angle = (step / (gores * across)) * Math.PI * 2;
-    const bulge = across > 1 ? 1 + 0.045 * Math.sin((Math.PI * (step % across)) / across) : 1;
-    return [Math.cos(angle) * radius * bulge, y, -Math.sin(angle) * radius * bulge];
-  };
+  const normals: number[] = [];
   const colour = new THREE.Color();
-  for (let ring = 0; ring < rings; ring++) {
-    for (let step = 0; step < gores * across; step++) {
-      colour.set(panelColour(variant, (ring + 0.5) / rings, Math.floor(step / across)));
-      // The seams are a shade darker.
-      if (across > 1 && step % across === 0) colour.multiplyScalar(0.9);
-      const quad = [point(ring, step), point(ring, step + 1), point(ring + 1, step + 1), point(ring + 1, step)];
-      for (const k of [0, 1, 2, 0, 2, 3]) {
-        positions.push(...quad[k]!);
-        colours.push(colour.r, colour.g, colour.b);
+  // The near one is smooth within each gore and creased at the tapes; the far one is smooth all round.
+  const patches = detail === 'near' ? gores : 1;
+  const span = detail === 'near' ? across : gores;
+  for (let patch = 0; patch < patches; patch++) {
+    const grid: number[] = [];
+    const index: number[] = [];
+    for (let ring = 0; ring <= rings; ring++) {
+      const [radius, y] = profileAt(ring / rings);
+      for (let step = 0; step <= span; step++) {
+        const at = patch * span + step;
+        const angle = (at / (gores * across)) * Math.PI * 2;
+        const bulge = across > 1 ? 1 + 0.05 * Math.sin((Math.PI * (at % across)) / across) : 1;
+        grid.push(Math.cos(angle) * radius * bulge, y, -Math.sin(angle) * radius * bulge);
       }
     }
+    for (let ring = 0; ring < rings; ring++) {
+      for (let step = 0; step < span; step++) {
+        const a = ring * (span + 1) + step;
+        const c = a + span + 1;
+        index.push(a, a + 1, c + 1, a, c + 1, c);
+      }
+    }
+    const sheet = new THREE.BufferGeometry();
+    sheet.setAttribute('position', new THREE.Float32BufferAttribute(grid, 3));
+    sheet.setIndex(index);
+    sheet.computeVertexNormals();
+    const normal = sheet.getAttribute('normal');
+    // Join the two edges of a whole turn.
+    if (patches === 1) {
+      for (let ring = 0; ring <= rings; ring++) {
+        const first = ring * (span + 1);
+        const n = new THREE.Vector3().fromBufferAttribute(normal, first).add(new THREE.Vector3().fromBufferAttribute(normal, first + span)).normalize();
+        normal.setXYZ(first, n.x, n.y, n.z);
+        normal.setXYZ(first + span, n.x, n.y, n.z);
+      }
+    }
+    index.forEach((v, k) => {
+      const face = Math.floor(k / 6);
+      const step = face % span;
+      const gore = detail === 'near' ? patch : step;
+      colour.set(panelColour(variant, (Math.floor(face / span) + 0.5) / rings, gore));
+      if (detail === 'near' && step === 0) colour.multiplyScalar(0.88);
+      positions.push(grid[v * 3]!, grid[v * 3 + 1]!, grid[v * 3 + 2]!);
+      normals.push(normal.getX(v), normal.getY(v), normal.getZ(v));
+      colours.push(colour.r, colour.g, colour.b);
+    });
+    sheet.dispose();
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
-  geometry.computeVertexNormals();
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
   return geometry;
 }
 

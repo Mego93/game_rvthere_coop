@@ -27,7 +27,7 @@ export const GROUND_PALETTES: Record<Theme, GroundPalette> = {
 };
 
 // The stony desert of the owner's photo: pale beige limestone gravel, darker beige-brown further out.
-export const STONY_PALETTE: GroundPalette = { far: 0xac8763, earth: 0xa8855f, shoulder: 0xbc9f7c, patch: 0x936b4b, ripples: 0, stony: 1 };
+export const STONY_PALETTE: GroundPalette = { far: 0xba9a76, earth: 0xb08f6c, shoulder: 0xbc9f7c, patch: 0xa9855f, ripples: 0, stony: 1 };
 
 export interface RoadField {
   data: Uint8Array;
@@ -114,6 +114,8 @@ const VERTEX = `
 {
   vec4 groundWorld = modelMatrix * vec4( transformed, 1.0 );
   vGroundAt = groundWorld.xz;
+  vec3 faces = normalize( mat3( modelMatrix ) * objectNormal );
+  vGroundSlope = vec4( 1.0 - faces.y, groundWorld.y, abs( faces.x ), abs( faces.z ) );
 }`;
 
 // Every feature is a function of the world position, so nothing repeats with the texture's tile.
@@ -187,6 +189,20 @@ const FRAGMENT = `
       colour = mix( colour, vec3( 0.46, 0.37, 0.27 ) * ( 0.62 + stone.g * 0.6 ), body * present * 0.72 );
     }
   }
+  if ( uStony > 0.5 ) {
+    // Patches of redder, rain-washed earth; the clods lying on them are real stones.
+    float bare = smoothstep( 0.52, 0.72, groundNoise( p / 13.0 + 5.0 ) ) * smoothstep( 11.0, 16.0, road );
+    colour *= mix( vec3( 1.0 ), vec3( 0.94, 0.84, 0.75 ), bare );
+    // Slopes are fluted by rills running down them, each face streaked across its own width, with faint level bands of rock.
+    float steep = smoothstep( 0.04, 0.24, vGroundSlope.x );
+    float height = vGroundSlope.y;
+    float wander = groundNoise( p / 9.0 ) * 2.5;
+    float acrossX = groundNoise( vec2( p.y / 2.3 + wander, height / 17.0 + 7.0 ) );
+    float acrossZ = groundNoise( vec2( p.x / 2.3 + wander, height / 17.0 + 29.0 ) );
+    float share = vGroundSlope.z / max( vGroundSlope.z + vGroundSlope.w, 0.001 );
+    float flute = mix( acrossZ, acrossX, smoothstep( 0.25, 0.75, share ) );
+    colour *= 1.0 + steep * ( ( flute - 0.5 ) * 0.55 + 0.05 * sin( height * 2.3 + wander * 2.0 ) );
+  }
   // Soft colour variation over 20 to 80 m.
   colour *= 0.82 + broad * 0.22 + mid * 0.14;
   colour.r *= 0.96 + groundNoise( p / 37.0 + 57.0 ) * 0.08;
@@ -211,6 +227,7 @@ uniform float uRipples;
 uniform float uPaving;
 uniform float uStony;
 varying vec2 vGroundAt;
+varying vec4 vGroundSlope;
 float groundNoise( vec2 p ) { return texture2D( uNoise, p / 256.0 ).r; }
 `;
 
@@ -267,7 +284,7 @@ export function createGroundLook(route: readonly (readonly [number, number])[], 
       material.normalMap = null;
       material.onBeforeCompile = (shader) => {
         Object.assign(shader.uniforms, uniforms);
-        shader.vertexShader = `varying vec2 vGroundAt;\n${shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n${VERTEX}`)}`;
+        shader.vertexShader = `varying vec2 vGroundAt;\nvarying vec4 vGroundSlope;\n${shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n${VERTEX}`)}`;
         shader.fragmentShader = `${textured ? '#define GROUND_TEXTURES\n' : ''}${DECLARE}${shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n${FRAGMENT}`)}`;
       };
       material.customProgramCacheKey = () => `ground:${textured}`;

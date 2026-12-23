@@ -10,7 +10,7 @@ export const SKIRT = 2;
 const SAND = 0xd9b77a;
 const ROCK: readonly [number, number, number] = [0.55, 0.46, 0.4];
 // The stony desert's slopes stay a light beige-brown.
-const STONE_FACE: readonly [number, number, number] = [0.87, 0.77, 0.66];
+const STONE_FACE: readonly [number, number, number] = [0.93, 0.86, 0.77];
 const UPDATE_SECONDS = 0.25;
 // A loaded tile is kept until it is this much farther than the radius.
 const KEEP_MARGIN = 64;

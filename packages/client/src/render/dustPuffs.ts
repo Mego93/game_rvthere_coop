@@ -35,12 +35,12 @@ export function createDust(): Dust {
   geometry.setAttribute('position', positions);
   geometry.setAttribute('color', colours);
   const texture = puff();
-  const material = new THREE.PointsMaterial({ map: texture, size: 1.7, sizeAttenuation: true, vertexColors: true, transparent: true, depthWrite: false });
+  const material = new THREE.PointsMaterial({ map: texture, size: 2.2, sizeAttenuation: true, vertexColors: true, transparent: true, depthWrite: false });
   const points = new THREE.Points(geometry, material);
   points.name = 'dust';
   points.frustumCulled = false;
   points.visible = false;
-  const tone = new THREE.Color(0xd6c3a2);
+  const tone = new THREE.Color(0xc9ad86);
   const age = new Float32Array(COUNT).fill(LIFE + 1);
   const drift = new Float32Array(COUNT * 3);
   let next = 0;
@@ -64,7 +64,7 @@ export function createDust(): Dust {
       for (let i = 0; i < COUNT; i++) {
         age[i] = Math.min(LIFE + 1, age[i]! + dt);
         const t = age[i]! / LIFE;
-        const alpha = t < 1 ? 0.4 * (1 - t) * Math.min(1, t * 8) : 0;
+        const alpha = t < 1 ? 0.55 * (1 - t) * Math.min(1, t * 8) : 0;
         alive ||= t < 1;
         positions.setXYZ(i, positions.getX(i) + drift[i * 3]! * dt, positions.getY(i) + drift[i * 3 + 1]! * dt, positions.getZ(i) + drift[i * 3 + 2]! * dt);
         colours.setXYZW(i, tone.r, tone.g, tone.b, alpha);

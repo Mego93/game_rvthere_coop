@@ -15,10 +15,10 @@ export interface StonyDesert {
 
 export function createStonyDesert(course: BuiltCourse, { lite = false, flat = false } = {}): StonyDesert {
   const group = new THREE.Group();
-  const landmarks = createAgafayLandmarks(course);
+  const landmarks = createAgafayLandmarks(course, { lite });
   const balloons = createSkyBalloons(course);
   // Software GL draws neither stones nor dust: both cost it pixels for little.
-  const stones = flat ? null : createStoneScatter(course, lite ? { radius: 30, density: 0.45 } : { radius: 55, density: 0.8 });
+  const stones = flat ? null : createStoneScatter(course, lite ? { radius: 30, density: 0.35 } : { radius: 50, density: 0.65 });
   const dust = flat ? null : createDust();
   group.add(landmarks, balloons.group);
   if (stones) group.add(stones.mesh);
@@ -42,7 +42,9 @@ export function createStonyDesert(course: BuiltCourse, { lite = false, flat = fa
       stones?.dispose();
       dust?.dispose();
       landmarks.geometry.dispose();
-      (landmarks.material as THREE.Material).dispose();
+      const material = landmarks.material as THREE.MeshStandardMaterial;
+      material.map?.dispose();
+      material.dispose();
     },
   };
 }

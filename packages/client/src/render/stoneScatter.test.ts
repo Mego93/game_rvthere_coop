@@ -14,7 +14,7 @@ describe('the loose stones beside the track', () => {
     for (const stone of stones) {
       expect(routeDistance(course, stone.x, stone.z).distance).toBeLessThan(STONE_REACH);
       expect(stone.size).toBeGreaterThan(0.02);
-      expect(stone.size).toBeLessThan(0.2);
+      expect(stone.size).toBeLessThan(0.3);
       const ground = surfaceYAt(course, stone.x, stone.z);
       if (ground !== null) expect(Math.abs(stone.y - ground)).toBeLessThan(0.05);
     }

@@ -53,3 +53,21 @@ describe('the hot-air balloon', () => {
     sky.dispose();
   });
 });
+
+describe('nothing faceted', () => {
+  it('shades the far envelope smoothly: one normal for each point of it', () => {
+    const geometry = createBalloon('striped', 'far').geometry;
+    const position = geometry.getAttribute('position');
+    const normal = geometry.getAttribute('normal');
+    const seen = new Map<string, THREE.Vector3>();
+    for (let i = 0; i < position.count; i++) {
+      if (position.getY(i) < 6 || position.getY(i) > 21) continue;
+      const key = [position.getX(i), position.getY(i), position.getZ(i)].map((v) => v.toFixed(2)).join(',');
+      const at = new THREE.Vector3().fromBufferAttribute(normal, i);
+      const first = seen.get(key);
+      if (first) expect(at.angleTo(first)).toBeLessThan(0.01);
+      else seen.set(key, at);
+    }
+    expect(seen.size).toBeGreaterThan(100);
+  });
+});
