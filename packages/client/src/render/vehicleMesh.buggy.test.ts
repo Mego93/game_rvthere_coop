@@ -202,3 +202,88 @@ test('46: a footwell closes the gap beside the front springs, where the front ri
   const ray = new THREE.Raycaster(new THREE.Vector3(0.45, bottom + 0.8, -4), new THREE.Vector3(0, 0, 1));
   expect(ray.intersectObject(well)[0]?.point.z).toBeLessThan(-1.5);
 });
+
+// Every vertex of the meshes under `root`, in the frame of the model (ground at y 0).
+const verticesOf = (root: THREE.Object3D) => {
+  root.updateWorldMatrix(true, true);
+  const points: THREE.Vector3[] = [];
+  root.traverse((node) => {
+    const position = (node as THREE.Mesh).geometry?.getAttribute('position');
+    if (!position) return;
+    for (let i = 0; i < position.count; i++) points.push(new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(node.matrixWorld));
+  });
+  return points;
+};
+
+test.each(['vehicle.buggy', 'vehicle.buggy.phone'] as const)('%s: the wheel wells are open, with no mudguard over a wheel and nothing inside a tyre', async (key) => {
+  const model = (await buggyFile(key))();
+  const body = model.getObjectByName('body')!;
+  const radius = config.wheelRadius;
+  const inside: THREE.Vector3[] = [];
+  for (const point of verticesOf(body)) {
+    if (Math.abs(point.x) < 0.8) continue;
+    for (const z of [-config.wheelZ, config.wheelZ]) {
+      // A mudguard would follow the tyre this close, over its upper half.
+      if (point.y >= radius && Math.hypot(point.y - radius, point.z - z) < radius + 0.14) inside.push(point);
+      else if (Math.hypot(point.y - radius, point.z - z) < 0.2 && Math.abs(point.x) > 0.8) inside.push(point);
+    }
+  }
+  expect(inside.slice(0, 3)).toEqual([]);
+});
+
+test.each([['vehicle.buggy', 25_000], ['vehicle.buggy.phone', 9_000]] as const)('%s: within %i triangles and no more draw calls than the model before (13)', async (key, limit) => {
+  const model = (await buggyFile(key))();
+  let triangles = 0;
+  let draws = 0;
+  model.traverse((node) => {
+    const geometry = (node as THREE.Mesh).geometry;
+    if (!geometry) return;
+    draws++;
+    triangles += (geometry.index?.count ?? geometry.getAttribute('position').count) / 3;
+  });
+  expect(triangles).toBeLessThanOrEqual(limit);
+  expect(draws).toBeLessThanOrEqual(13);
+});
+
+test('the buggy is a low wedge: the nose falls to its tip, the body is narrower than the track and a flat roof covers the seats', () => {
+  const body = createBuggyMesh(config)!.getObjectByName('body')!;
+  const points = verticesOf(body);
+  const top = (from: number, to: number) => Math.max(...points.filter((p) => Math.abs(p.x) < 0.3 && p.z >= from && p.z < to).map((p) => p.y - bottom));
+  expect(top(-2.15, -1.95)).toBeLessThan(top(-1.7, -1.5) - 0.08);
+  expect(top(-1.7, -1.5)).toBeLessThan(top(-1.25, -1.05) - 0.02);
+  const roof = points.filter((p) => p.y - bottom > 1.9 && p.z > -0.3 && p.z < 1.5).map((p) => p.y - bottom);
+  expect(Math.max(...roof) - Math.min(...roof)).toBeLessThan(0.12);
+  // Between the wheels of an axle the body leaves room for the springs.
+  const waist = points.filter((p) => Math.abs(p.z + config.wheelZ) < 0.05 && p.y - bottom > 0.5 && p.y - bottom < 1.0);
+  expect(Math.max(...waist.map((p) => Math.abs(p.x)))).toBeLessThan(config.wheelX - config.wheelRadius / 2 + 0.02);
+});
+
+test('the steering wheel stays where the driver\'s hands are, and the livery is painted on the body', () => {
+  const mesh = createBuggyMesh(config)!;
+  mesh.updateMatrixWorld(true);
+  const at = mesh.getObjectByName('steering-wheel')!.getWorldPosition(new THREE.Vector3());
+  expect([at.x, at.y - bottom, at.z].map((v) => +v.toFixed(3))).toEqual([-0.45, 1.245, -1.05]);
+  const textured: THREE.Mesh[] = [];
+  mesh.getObjectByName('body')!.traverse((node) => {
+    const material = (node as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+    if (material?.map) textured.push(node as THREE.Mesh);
+  });
+  expect(textured).toHaveLength(1);
+  expect(textured[0]!.geometry.getAttribute('uv').count).toBeGreaterThan(200);
+});
+
+test.each(['vehicle.buggy', 'vehicle.buggy.phone'] as const)('%s: the tyres are closed from outside, so the ground never shows through them', async (key) => {
+  const model = (await buggyFile(key))();
+  model.updateWorldMatrix(true, true);
+  for (const name of ['wheel-front-left', 'wheel-front-right']) {
+    const wheel = model.getObjectByName(name)!;
+    const centre = wheel.getWorldPosition(new THREE.Vector3());
+    const side = Math.sign(centre.x);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + 0.13;
+      const from = new THREE.Vector3(centre.x + side, centre.y + Math.sin(a) * 0.27, centre.z + Math.cos(a) * 0.27);
+      const hit = new THREE.Raycaster(from, new THREE.Vector3(-side, 0, 0)).intersectObject(wheel, true)[0];
+      expect(hit && (hit.point.x - centre.x) * side, `${name} sidewall at ${i}`).toBeGreaterThan(0.12);
+    }
+  }
+});
