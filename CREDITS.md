@@ -185,3 +185,39 @@ The other models of the folder are the project's own (no third-party content, no
 - "Couch" by victorberdugo1 (https://sketchfab.com/victorberdugo1). Source: https://sketchfab.com/3d-models/couch-20865e74c69a4a77b0fa81bc8d852906 . Licence: CC BY 4.0. Used as `lounge-chesterfield.glb`. Modified: decimated, textures reduced.
 - "Santa Monica Lounge - armchair 3D lowpoly" by mustafasahinfb (https://sketchfab.com/mustafasahinfb). Source: https://sketchfab.com/3d-models/santa-monica-lounge-armchair-3d-lowpoly-8f66a8e01a6a40a48dd07e6312ad9368 . Licence: CC BY 4.0. Used as `lounge-armchair.glb`. Modified: scaled, recoloured terracotta, colour texture removed.
 - "Lowpoly moroccan lantern" by n-malmberg (https://sketchfab.com/n-malmberg). Source: https://sketchfab.com/3d-models/lowpoly-moroccan-lantern-e9f56aaea13546ad8b889d5ccc47edd8 . Licence: CC BY 4.0. Used as `lantern.glb`. Modified: scaled, textures reduced, pierced brass.
+
+## models/villa
+
+The villa's furniture and fittings (step 43d). `near/` is drawn on desktop and `phone/` (same triangles, smaller textures) on phones; a model keeps its file name in both. Models by others are licensed CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) and were modified as noted.
+
+- "French Door Refrigerator - Stainless" by Smokahontas. Source: https://sketchfab.com/3d-models/ebe62ed6dd9b446a9c9b7d7d6a8086e7 . Licence: CC BY 4.0. Used as `fridge.glb`. Modified: reduced, textures resized.
+- "FREE Rectangular Cooker Hood 60 X 40 cm" by marcin_malcherek. Source: https://sketchfab.com/3d-models/a3ec10632d83426aaa5dad54422a6aec . Licence: CC BY 4.0. Used as `cooker-hood.glb`. Modified: reduced, textures resized.
+- "Modular kitchen cabinets" by sauti. Source: https://sketchfab.com/3d-models/4b765920f7c34676acda91c0bfd87abd . Licence: CC BY 4.0. Used as `kitchen-dresser.glb`. Modified: two tall glazed units split from the set, repainted off-white.
+- "Wall pan rack" by sousinho. Source: https://sketchfab.com/3d-models/30670ee10e524344bad2030a7833c8d6 . Licence: CC BY 4.0. Used as `pan-rack.glb`. Modified: reduced, textures resized.
+- "Fruit Bowl" by meerschaumdigital. Source: https://sketchfab.com/3d-models/373c679b7bd644aea12373945834e973 . Licence: CC BY 4.0. Used as `fruit-bowl.glb`. Modified: reduced, textures resized.
+- "Bread" by topfrank2013. Source: https://sketchfab.com/3d-models/35c647c3231b4d7ba3dfdc1d0ba4d036 . Licence: CC BY 4.0. Used as `bread.glb`. Modified: reduced, textures resized.
+- "Pots And Pans Kitchen Set" by alekswistle12. Source: https://sketchfab.com/3d-models/8fcb576caba0460b903a562e889a37b3 . Licence: CC BY 4.0. Used as `pots-pans.glb`. Modified: one pan and one pot kept.
+- "Bar stool" by zhmyhers. Source: https://sketchfab.com/3d-models/e319d61521a64d1c91d77552ce5f5047 . Licence: CC BY 4.0. Used as `bar-stool.glb`. Modified: reduced, textures resized.
+- "Velvet Chair" by grapxly. Source: https://sketchfab.com/3d-models/b3c2196f2bf943b281ae4448c9279b6f . Licence: CC BY 4.0. Used as `velvet-chair.glb`. Modified: recoloured dark green.
+- "Modern Dining Room Table Set" by shooter24994. Source: https://sketchfab.com/3d-models/fc73e8d591ba45f8a3b369596593dcf5 . Licence: CC BY 4.0. Used as `long-table.glb`. Modified: table only (chairs dropped), black top, brass details.
+- "Gray L-Shaped Couch" by AleixoAlonso. Source: https://sketchfab.com/3d-models/f3a71dc05afb46f8a2fae64eba0acc64 . Licence: CC BY 4.0. Used as `corner-sofa.glb`. Modified: 82k reduced to 4k.
+- "Giotto-C Coffee Table" by Digital_MHC. Source: https://sketchfab.com/3d-models/f440fa9d5c074f3aa6af5902c71d109d . Licence: CC BY 4.0. Used as `coffee-table.glb`. Modified: reduced, textures resized.
+- "TV Stand" by wagnerlima07. Source: https://sketchfab.com/3d-models/b9c6fe06f20e41cc911952f2da866975 . Licence: CC BY 4.0. Used as `tv-unit.glb`. Modified: stand and TV combined.
+- "Flat Screen Television" by hippostance. Source: https://sketchfab.com/3d-models/f90d4fb91dd34b6791e8d66d00f96591 . Licence: CC BY 4.0. Used as `tv-unit.glb`. Modified: stand and TV combined.
+- "Bed" by buresin.eduard. Source: https://sketchfab.com/3d-models/94478363372f4ab592b338778b01549d . Licence: CC BY 4.0. Used as `bed.glb`. Modified: reduced, textures resized.
+- "Modern Nightstand" by Mraz3D. Source: https://sketchfab.com/3d-models/65bf302726be4dbdb31fc9394cd83746 . Licence: CC BY 4.0. Used as `bedside-table.glb`. Modified: reduced, textures resized.
+- "Wardrobe Dual" by andrej.grave. Source: https://sketchfab.com/3d-models/531560e036f64eec985fdf66508f6162 . Licence: CC BY 4.0. Used as `wardrobe.glb`. Modified: reduced, textures resized.
+- "Briefcase empty (low poly, game ready)" by TampaJoey. Source: https://sketchfab.com/3d-models/a655a45905a4463d8a390def53a9a25e . Licence: CC BY 4.0. Used as `suitcase-open.glb`. Modified: shell recoloured brown; inside is empty foam.
+- "Office Chair Modern" by thethieme. Source: https://sketchfab.com/3d-models/675f34f7304e4d92812a41e9750539aa . Licence: CC BY 4.0. Used as `office-chair.glb`. Modified: reduced, textures resized.
+- "Computer Monitor Lowpoly Model" by marcoZakaria. Source: https://sketchfab.com/3d-models/1d4ee42eda804b02b05b63721921c1d7 . Licence: CC BY 4.0. Used as `monitor.glb`. Modified: screen blanked dark.
+- "Monstera Deliciosa Potted Mid-Century plant" by ChubbyPanda. Source: https://sketchfab.com/3d-models/1ab9bf841df04c07b1819be596327629 . Licence: CC BY 4.0. Used as `plant-monstera.glb`. Modified: reduced, textures resized.
+- "Solar Panel" by rivetech. Source: https://sketchfab.com/3d-models/83483a66f8974d7e8f2e7bbde518d606 . Licence: CC BY 4.0. Used as `solar-panel.glb`. Modified: reduced, textures resized.
+- "BBQ Grills" by caboose3d. Source: https://sketchfab.com/3d-models/99f8e23e8d38459eb75a82d5092251af . Licence: CC BY 4.0. Used as `barbecue.glb`. Modified: gas grill only.
+- "Tables And Chairs" by OfekDavid. Source: https://sketchfab.com/3d-models/7193b868ef684578afd230a59ef9be8f . Licence: CC BY 4.0. Used as `outdoor-dining.glb`. Modified: reduced, textures resized.
+- "deck chair" by MaX3Dd. Source: https://sketchfab.com/3d-models/38de6171cbeb41c5bdc49c07df76ede9 . Licence: CC BY 4.0. Used as `deck-chair.glb`. Modified: reduced, textures resized.
+- "Modern Outdoor Bollard Light" by ptl.king. Source: https://sketchfab.com/3d-models/da027f300b8541519dc1dc84f4f42468 . Licence: CC BY 4.0. Used as `garden-light.glb`. Modified: reduced, textures resized.
+- "Dumbbell Rack" by MH.... Source: https://sketchfab.com/3d-models/868439c605cf441e83d54a5fcfd64ab6 . Licence: CC BY 4.0. Used as `weight-rack.glb`. Modified: mat removed.
+- "FREE LowPoly Crossfit - Weight Bench 1" by 3dworldvibes. Source: https://sketchfab.com/3d-models/22f9da426b1e48619b7660e2e2886e4e . Licence: CC BY 4.0. Used as `gym-bench.glb`. Modified: reduced, textures resized.
+- "Yoga Mats PSX" by Bonvikt. Source: https://sketchfab.com/3d-models/9f0abefee90647439d35e285b025f740 . Licence: CC BY 4.0. Used as `yoga-mat.glb`. Modified: one mat and its roll.
+
+Made for this game, no third-party source: `cushion-teal.glb`, `cushion-red.glb`.

@@ -30,6 +30,9 @@ const race = (name: string, targetSize: ModelTarget, far: boolean): ModelEntry =
 // A file another theme already ships, with a far version of its own.
 const reused = (name: string, targetSize: ModelTarget): ModelEntry => ({ ...model('sketchfab', name, targetSize), far: `race/far/reuse-${name}.glb` });
 
+// The villa's own models (step 43d): near/ and phone/ hold a model under the same file name.
+const villaModel = (name: string, targetSize: ModelTarget): ModelEntry => ({ file: `villa/near/${name}.glb`, phone: `villa/phone/${name}.glb`, targetSize, pack: 'villa' });
+
 export const MODEL_MANIFEST = {
   // vehicle
   // CC BY models; the vehicle fit measures them again, so the size is only a starting scale
@@ -171,6 +174,36 @@ export const MODEL_MANIFEST = {
   'villa.kiosk': model('sketchfab', 'shop-kiosk', 3.5),
   'villa.court': model('sketchfab', 'tennis-court-net', 20),
   'villa.treadmill': model('sketchfab', 'treadmill', 1.8),
+  'villa.fridge': villaModel('fridge', 1.85),
+  'villa.barStool': villaModel('bar-stool', 1),
+  'villa.dresser': villaModel('kitchen-dresser', 2.77),
+  'villa.cafeTable': villaModel('outdoor-dining', 2),
+  'villa.longTable': villaModel('long-table', 2.6),
+  'villa.velvetChair': villaModel('velvet-chair', 0.96),
+  'villa.cornerSofa': villaModel('corner-sofa', 3),
+  'villa.coffeeTable': villaModel('coffee-table', 1.1),
+  'villa.tvUnit': villaModel('tv-unit', 1.8),
+  'villa.monstera': villaModel('plant-monstera', 1.35),
+  'villa.cushionTeal': villaModel('cushion-teal', 0.45),
+  'villa.cushionRed': villaModel('cushion-red', 0.45),
+  'villa.bedMade': villaModel('bed', 2.2),
+  'villa.bedsideTable': villaModel('bedside-table', 0.55),
+  'villa.wardrobe': villaModel('wardrobe', 2.1),
+  'villa.suitcase': villaModel('suitcase-open', 0.7),
+  'villa.officeChair': villaModel('office-chair', 0.95),
+  'villa.monitor': villaModel('monitor', 0.6),
+  'villa.barbecue': villaModel('barbecue', 1.15),
+  'villa.deckChair': villaModel('deck-chair', 1.3),
+  'villa.gardenLight': villaModel('garden-light', 0.6),
+  'villa.weightRack': villaModel('weight-rack', 1.5),
+  'villa.gymBench': villaModel('gym-bench', 1.6),
+  'villa.yogaMat': villaModel('yoga-mat', 1.8),
+  'villa.solarPanel': villaModel('solar-panel', 1.7),
+  'villa.fruitBowl': villaModel('fruit-bowl', 0.34),
+  'villa.bread': villaModel('bread', 0.28),
+  'villa.pans': villaModel('pots-pans', 0.6),
+  'villa.hood': villaModel('cooker-hood', 1.3),
+  'villa.panRack': villaModel('pan-rack', 1.2),
   // Step 41b: PrimeGolf and the arrival (the longest side in metres; the ball is its real 42.7 mm and the scene draws it larger).
   'golf.ball': model('sketchfab', 'golf-ball', 0.0427),
   'golf.driver': model('sketchfab', 'golf-driver', 1.12),

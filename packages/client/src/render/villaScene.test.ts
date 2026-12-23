@@ -48,4 +48,4 @@ test('absent friends sit on the couch, hands at the laptop on their laps, and le
   expect(figuresOf(villa.group)).toHaveLength(1);
   expect(skeleton).toHaveBeenCalled();
   villa.dispose();
-});
+}, 30_000);

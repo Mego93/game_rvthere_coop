@@ -1,0 +1,323 @@
+import * as THREE from 'three';
+import { groundTexture, type TextureSet } from './groundTextures';
+import { painted, type Paint } from './villaKit';
+
+const rgb = (r: number, g: number, b: number) => `rgb(${r | 0}, ${g | 0}, ${b | 0})`;
+const shade = (hex: number, by: number) => rgb(Math.min(255, ((hex >> 16) & 255) * by), Math.min(255, ((hex >> 8) & 255) * by), Math.min(255, (hex & 255) * by));
+
+// Grainy render or plaster.
+const grain = (hex: number, spread: number): Paint => (c, s, r) => {
+  c.fillStyle = shade(hex, 1);
+  c.fillRect(0, 0, s, s);
+  for (let i = 0; i < s * s * 0.12; i++) {
+    c.fillStyle = shade(hex, 1 + (r() - 0.5) * spread);
+    c.fillRect(r() * s, r() * s, 1 + r() * 2.5, 1 + r() * 2.5);
+  }
+};
+// Stones or tiles in a grid with joints; `offset` staggers alternate rows.
+const tiles = (hex: number, joint: number, cols: number, rows: number, spread: number, gap: number, offset = 0): Paint => (c, s, r) => {
+  c.fillStyle = shade(joint, 1);
+  c.fillRect(0, 0, s, s);
+  const w = s / cols;
+  const h = s / rows;
+  for (let j = 0; j < rows; j++) {
+    for (let i = -1; i < cols; i++) {
+      const x = i * w + (j % 2) * w * offset;
+      const tone = 1 + (r() - 0.5) * spread;
+      c.fillStyle = shade(hex, tone);
+      c.fillRect(x + gap / 2, j * h + gap / 2, w - gap, h - gap);
+      for (let k = 0; k < 12; k++) {
+        c.fillStyle = shade(hex, tone * (1 + (r() - 0.5) * 0.12));
+        c.fillRect(x + gap + r() * (w - gap * 3), j * h + gap + r() * (h - gap * 3), 2, 2);
+      }
+    }
+  }
+};
+// Planks with grain.
+const wood = (hex: number, planks: number): Paint => (c, s, r) => {
+  const h = s / planks;
+  for (let j = 0; j < planks; j++) {
+    const tone = 1 + (r() - 0.5) * 0.25;
+    c.fillStyle = shade(hex, tone);
+    c.fillRect(0, j * h, s, h);
+    for (let k = 0; k < 40; k++) {
+      c.fillStyle = shade(hex, tone * (0.78 + r() * 0.34));
+      c.fillRect(r() * s, j * h + r() * h, 8 + r() * 40, 1);
+    }
+    c.fillStyle = shade(hex, 0.6);
+    c.fillRect(0, j * h, s, 1);
+    c.fillRect(r() * s, j * h, 1, h);
+  }
+};
+// A woven rug with a border and diamonds.
+const rug = (field: number, line: number, second: number): Paint => (c, s, r) => {
+  grain(field, 0.18)(c, s, r);
+  for (const [inset, width, colour] of [[6, 8, line], [18, 3, second], [26, 2, line]] as const) {
+    c.fillStyle = shade(colour, 1);
+    c.fillRect(inset, inset, s - inset * 2, width);
+    c.fillRect(inset, s - inset - width, s - inset * 2, width);
+    c.fillRect(inset, inset, width, s - inset * 2);
+    c.fillRect(s - inset - width, inset, width, s - inset * 2);
+  }
+  for (let j = 0; j < 4; j++) {
+    for (let i = 0; i < 6; i++) {
+      const x = 40 + (i * (s - 80)) / 5;
+      const y = 46 + (j * (s - 92)) / 3;
+      c.fillStyle = shade((i + j) % 2 ? line : second, 1);
+      c.beginPath();
+      c.moveTo(x, y - 14);
+      c.lineTo(x + 10, y);
+      c.lineTo(x, y + 14);
+      c.lineTo(x - 10, y);
+      c.fill();
+    }
+  }
+};
+// Narrow bands of colour, as a flat-woven runner has.
+const striped = (field: number, bands: readonly number[]): Paint => (c, s, r) => {
+  grain(field, 0.2)(c, s, r);
+  for (let y = 10, i = 0; y < s - 16; y += 22, i++) {
+    c.fillStyle = shade(bands[i % bands.length]!, 1);
+    c.fillRect(4, y, s - 8, i % 2 ? 5 : 11);
+  }
+};
+// Cream wool with a dark lattice.
+const lattice: Paint = (c, s, r) => {
+  grain(0xe9e0cb, 0.22)(c, s, r);
+  c.strokeStyle = shade(0x4a3a30, 1);
+  c.lineWidth = 3;
+  for (let i = -s; i < s * 2; i += 46) {
+    c.beginPath();
+    c.moveTo(i, 0);
+    c.lineTo(i + s, s);
+    c.moveTo(i, 0);
+    c.lineTo(i - s, s);
+    c.stroke();
+  }
+};
+// Four weaves on one sheet, so that all the rugs are drawn together.
+const weaves: Paint = (c, s, r) => {
+  const half = s / 2;
+  [rug(0xa8452f, 0xf0dfc0, 0x243b5a), rug(0xe6dcc6, 0x3a5f6b, 0xc0764a), striped(0x2f4a63, [0xd9b36a, 0xe8e0cc, 0xa8452f]), lattice].forEach((weave, i) => {
+    c.save();
+    c.translate((i % 2) * half, Math.floor(i / 2) * half);
+    c.beginPath();
+    c.rect(0, 0, half, half);
+    c.clip();
+    weave(c, half, r);
+    c.restore();
+  });
+};
+// What a window shows: the sky in the glass, and a drawn-back curtain at each side of the room behind.
+const windowView: Paint = (c, s) => {
+  for (const [from, colour] of [[0, '#a9c9e0'], [0.18, '#97b8d1'], [0.36, '#83a3ba'], [0.55, '#5a6a70'], [0.78, '#3f4a4e']] as const) {
+    c.fillStyle = colour;
+    c.fillRect(0, from * s, s, s);
+  }
+  c.fillStyle = '#d8cfbd';
+  for (const [from, to] of [[0, 0.2], [0.8, 1]] as const) for (let x = from * s; x < to * s; x += 10) c.fillRect(x, 0, 6, s);
+  c.fillStyle = 'rgba(255,255,255,0.22)';
+  c.beginPath();
+  c.moveTo(s * 0.3, 0);
+  c.lineTo(s * 0.52, 0);
+  c.lineTo(s * 0.22, s);
+  c.lineTo(0, s);
+  c.fill();
+};
+// A painting of our own: a low sun over layered hills.
+const landscape = (sky: number, sun: number, hills: readonly number[]): Paint => (c, s, r) => {
+  c.fillStyle = shade(sky, 1);
+  c.fillRect(0, 0, s, s);
+  c.fillStyle = shade(sun, 1);
+  c.beginPath();
+  c.arc(s * (0.3 + r() * 0.4), s * 0.34, s * 0.12, 0, Math.PI * 2);
+  c.fill();
+  hills.forEach((hill, i) => {
+    c.fillStyle = shade(hill, 1);
+    c.beginPath();
+    c.moveTo(0, s);
+    for (let x = 0; x <= s; x += s / 6) c.lineTo(x, s * (0.45 + i * 0.16) + (r() - 0.5) * s * 0.16);
+    c.lineTo(s, s);
+    c.fill();
+  });
+};
+const words = (text: string, ground: string, ink: string): Paint => (c, s) => {
+  c.fillStyle = ground;
+  c.fillRect(0, 0, s, s);
+  c.strokeStyle = ink;
+  c.lineWidth = s / 40;
+  c.strokeRect(s * 0.04, s * 0.3, s * 0.92, s * 0.4);
+  c.fillStyle = ink;
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.font = `700 ${s / 6}px Georgia, serif`;
+  c.fillText(text, s / 2, s / 2, s * 0.84);
+};
+
+interface Look {
+  colour: number;
+  roughness?: number;
+  metalness?: number;
+  map?: THREE.Texture | null;
+  // Metres of world the picture covers.
+  tile?: number;
+  glow?: number;
+  glowStrength?: number;
+  opacity?: number;
+  double?: boolean;
+  noShadow?: boolean;
+}
+
+export interface VillaMaterials {
+  get(name: MaterialName): THREE.MeshStandardMaterial;
+  // The materials whose glow is turned up at night, with their day strength.
+  lamps: readonly THREE.MeshStandardMaterial[];
+  setNight(on: boolean): void;
+}
+
+const WARM = 0xffae5c;
+const NIGHT_LIT: readonly (readonly [MaterialName, number, number])[] = [
+  ['ceiling', 0xffc98a, 0.7], ['renderInside', WARM, 0.42], ['floorLiving', WARM, 0.32], ['floorKitchen', WARM, 0.32], ['floorWing', WARM, 0.32],
+  ['rugs', WARM, 0.32], ['rubber', 0xbfe4ff, 0.35], ['linen', WARM, 0.3], ['velvet', WARM, 0.45], ['curtain', WARM, 0.3], ['cabinet', WARM, 0.3],
+  ['woodDark', WARM, 0.35], ['woodLight', WARM, 0.3], ['zellige', WARM, 0.35], ['paving', 0xffc084, 0.5], ['flag', 0xffc084, 0.55], ['coping', 0xffc084, 0.45],
+  ['gravel', 0xd9b48c, 0.45], ['render', 0xd9a878, 0.28], ['lawn', 0x93abd8, 0.46], ['court', 0xa8c8e8, 0.45], ['courtBlue', 0xa8c8e8, 0.45],
+  ['plinth', 0xd9a878, 0.28], ['soil', 0x93abd8, 0.25], ['street', 0x93abd8, 0.3], ['leaf', 0x5f7aa0, 0.14],
+];
+
+export function createVillaMaterials(lite: boolean): VillaMaterials {
+  const size = lite ? 128 : 256;
+  let seed = 7;
+  const paint = (p: Paint, s = size, repeat = true) => painted(s, ++seed, p, repeat);
+  // A picture of the ground set, on a copy whose repeat is its own.
+  const ground = (set: TextureSet) => {
+    const found = groundTexture(set, 'diffuse');
+    if (!found) return null;
+    const copy = found.clone();
+    copy.userData = {};
+    copy.repeat.set(1, 1);
+    copy.wrapS = copy.wrapT = THREE.RepeatWrapping;
+    return copy;
+  };
+  // A textured look takes its colour from the picture; without one (tests, a failed load) it takes `colour`.
+  const textured = (colour: number, map: THREE.Texture | null, tile: number, more: Partial<Look> = {}): Look => ({ colour: map ? 0xffffff : colour, map, tile, ...more });
+  const looks: Record<string, () => Look> = {
+    render: () => textured(0xe3c9a0, paint(grain(0xe6cba2, 0.14)), 1.6),
+    renderInside: () => textured(0xf0e5d1, paint(grain(0xf1e6d2, 0.07)), 1.6, { glow: 0x4a4236, glowStrength: 0.35 }),
+    plinth: () => textured(0xa9825c, paint(tiles(0xad865f, 0x7d6045, 4, 4, 0.3, 4, 0.5)), 1.2, { noShadow: true }),
+    ceiling: () => textured(0xfbf8f1, paint(grain(0xfbf8f2, 0.04)), 2, { glow: 0xd8d4cc, glowStrength: 1, noShadow: true }),
+    beam: () => textured(0x6b4a2e, paint(wood(0x70492c, 4)), 1, { noShadow: true }),
+    roofTop: () => textured(0xc9a982, paint(tiles(0xc9a880, 0x9a805f, 5, 5, 0.2, 3)), 2.5, { noShadow: true }),
+    floorLiving: () => textured(0xd9c7a8, paint(tiles(0xdcc9a9, 0xb19c7c, 3, 3, 0.12, 3)), 1.8),
+    floorKitchen: () => textured(0xb5714a, paint(tiles(0xbb744b, 0xd9c3a6, 6, 6, 0.34, 4)), 1.5),
+    floorWing: () => textured(0xa97a4e, paint(wood(0xac7c4f, 8)), 1.6),
+    paving: () => textured(0xcdb089, paint(tiles(0xd2b48c, 0x86704f, 4, 4, 0.24, 5, 0.5)), 2),
+    flag: () => textured(0xc3ab89, paint(grain(0xc6ad8a, 0.3)), 1.1, { noShadow: true }),
+    coping: () => textured(0xeee4d2, paint(grain(0xefe5d3, 0.1)), 1, { noShadow: true }),
+    poolTile: () => textured(0x3fa9c9, paint(tiles(0x3fabc9, 0xbfe6ee, 8, 8, 0.34, 3)), 1.2, { glow: 0x0d3a48, glowStrength: 0.5 }),
+    zellige: () => textured(0x2b78a8, paint(tiles(0x2b7aaa, 0xe8e2d2, 10, 10, 0.55, 3, 0.5)), 1),
+    lawn: () => textured(0x6f9440, ground('grass'), 3.2, { noShadow: true }),
+    gravel: () => textured(0xb9a58a, ground('gravel'), 2.2),
+    earth: () => textured(0xa3603f, ground('red-earth'), 6),
+    street: () => textured(0x55565a, ground('asphalt'), 4),
+    soil: () => textured(0x5c3f2a, paint(grain(0x5e402b, 0.5)), 0.8),
+    court: () => textured(0x3f8f6a, paint(grain(0x3f8a68, 0.14)), 2, { noShadow: true }),
+    courtBlue: () => textured(0x2f6fa8, paint(grain(0x2e6ea6, 0.14)), 2, { noShadow: true }),
+    rubber: () => textured(0x6b7076, paint(tiles(0x6d7278, 0x3f4246, 4, 4, 0.2, 3)), 2),
+    woodDark: () => textured(0x4a2f1f, paint(wood(0x4e3120, 5)), 0.8),
+    woodLight: () => textured(0xb98a55, paint(wood(0xbd8d57, 5)), 0.8, { noShadow: true }),
+    blackWood: () => textured(0x1c1a19, paint(wood(0x22201e, 5)), 0.9, { roughness: 0.35 }),
+    stoneTop: () => textured(0x2a2a2d, paint(grain(0x2c2c30, 0.55)), 0.7, { roughness: 0.25 }),
+    cabinet: () => ({ colour: 0xe6e2d6, roughness: 0.55 }),
+    white: () => ({ colour: 0xf1efe8, roughness: 0.5 }),
+    linen: () => textured(0xe9e2d2, paint(grain(0xe8e1d1, 0.16)), 0.5, { noShadow: true }),
+    velvet: () => textured(0x2e5a5c, paint(grain(0x2f5d5f, 0.3)), 0.4, { roughness: 1, noShadow: true }),
+    curtain: () => textured(0x8d8f94, paint(grain(0x8f9196, 0.18)), 0.5, { double: true }),
+    towelBlue: () => textured(0x2f5fb0, paint(tiles(0x2f5fb0, 0xf2f0ea, 6, 1, 0.1, 14)), 0.7, { noShadow: true }),
+    canvas: () => textured(0x2f5fb0, paint(tiles(0x2e5cac, 0xf3f0e6, 1, 4, 0.05, 20)), 0.9, { double: true }),
+    fabricRed: () => textured(0xb5442f, paint(grain(0xb8462f, 0.35)), 0.4, { noShadow: true }),
+    fabricMustard: () => textured(0xd39a2f, paint(grain(0xd59c30, 0.35)), 0.4, { noShadow: true }),
+    rugs: () => ({ colour: 0xffffff, map: paint(weaves, size * 2, false), noShadow: true }),
+    artOne: () => ({ colour: 0xffffff, map: paint(landscape(0xf3c98b, 0xfff1c9, [0xc9704a, 0x8c4a3c, 0x3f3040]), size, false) }),
+    artTwo: () => ({ colour: 0xffffff, map: paint(landscape(0x9cc7d6, 0xfff6dc, [0x7fa06a, 0x46704f, 0x27463c]), size, false) }),
+    artThree: () => ({ colour: 0xffffff, map: paint(landscape(0x2b3060, 0xe9e4ff, [0x6b4f86, 0x3f3361, 0x1c1c36]), size, false) }),
+    plate: () => ({ colour: 0xffffff, map: paint(words('Dar Lodgy', '#1f3b57', '#f1d9a0'), size, false), roughness: 0.4 }),
+    signShop: () => ({ colour: 0xffffff, map: paint(words('Hanout', '#8c2f22', '#f6e7c3'), size, false) }),
+    signBank: () => ({ colour: 0xffffff, map: paint(words('Guichet', '#1d4d43', '#eef3d8'), size, false) }),
+    black: () => ({ colour: 0x17181a, roughness: 0.4, metalness: 0.4 }),
+    iron: () => ({ colour: 0x22272b, roughness: 0.5, metalness: 0.7 }),
+    chrome: () => ({ colour: 0xc9ced3, roughness: 0.2, metalness: 0.9 }),
+    brass: () => ({ colour: 0xc9a256, roughness: 0.3, metalness: 0.85 }),
+    terracotta: () => textured(0xb4603a, paint(grain(0xb8633b, 0.2)), 0.5, { noShadow: true }),
+    roofTile: () => textured(0xa8502f, paint(grain(0xac5331, 0.3)), 0.7, { noShadow: true }),
+    glass: () => ({ colour: 0xcfeaf7, roughness: 0.02, metalness: 0.2, opacity: 0.16, double: true }),
+    window: () => {
+      const map = paint(windowView, size, false);
+      return { colour: map ? 0xffffff : 0x7e9bb0, map, roughness: 0.08, metalness: 0.2, glow: 0xffb45e, glowStrength: 0 };
+    },
+    mirror: () => ({ colour: 0xc4d8e0, roughness: 0.08, metalness: 0.25, glow: 0x3c4d55, glowStrength: 0.6 }),
+    crystal: () => ({ colour: 0xf4fbff, roughness: 0.05, metalness: 0.3, glow: 0xffe2b0, glowStrength: 0.7, noShadow: true }),
+    screen: () => ({ colour: 0x10161f, roughness: 0.15, glow: 0x3f74b8, glowStrength: 0.55 }),
+    solar: () => textured(0x16263f, paint(tiles(0x182a46, 0x8b9bb0, 6, 4, 0.1, 2)), 1.6, { roughness: 0.15, metalness: 0.6 }),
+    lamp: () => ({ colour: 0xfff1d0, glow: 0xffcf87, glowStrength: 0.45, noShadow: true }),
+    poolLamp: () => ({ colour: 0xdff8ff, glow: 0x9be8ff, glowStrength: 0.45, noShadow: true }),
+    strip: () => ({ colour: 0xdff6ff, glow: 0x9fe4ff, glowStrength: 0.8, noShadow: true }),
+    leaf: () => ({ colour: 0x4f7a37, double: true, noShadow: true }),
+    leafGrey: () => ({ colour: 0x7f9470, double: true, noShadow: true }),
+    flowerPink: () => ({ colour: 0xc8246e, double: true, noShadow: true, glow: 0x3a0a1e, glowStrength: 0.6 }),
+    flowerPurple: () => ({ colour: 0x7a5bb5, double: true, noShadow: true }),
+    orange: () => ({ colour: 0xe98a20 }),
+    lemon: () => ({ colour: 0xe8d33a }),
+    bread: () => textured(0xc08a45, paint(grain(0xc48d46, 0.3)), 0.3),
+    copper: () => ({ colour: 0xb4683f, roughness: 0.3, metalness: 0.8 }),
+  };
+  const made = new Map<string, THREE.MeshStandardMaterial>();
+  const get = (name: string): THREE.MeshStandardMaterial => {
+    let material = made.get(name);
+    if (material) return material;
+    const look = looks[name]!();
+    material = new THREE.MeshStandardMaterial({ color: look.colour, roughness: look.roughness ?? 0.85, metalness: look.metalness ?? 0, map: look.map ?? null });
+    material.name = name;
+    if (look.glow !== undefined) {
+      material.emissive.setHex(look.glow);
+      material.emissiveIntensity = look.glowStrength ?? 1;
+    }
+    if (look.opacity !== undefined) {
+      material.transparent = true;
+      material.opacity = look.opacity;
+      material.depthWrite = false;
+    }
+    if (look.double) {
+      material.side = THREE.DoubleSide;
+      material.forceSinglePass = true;
+    }
+    if (look.tile && look.map) material.userData.tile = look.tile;
+    if (look.noShadow) material.userData.noShadow = true;
+    made.set(name, material);
+    return material;
+  };
+  const lamps = ['lamp', 'poolLamp', 'window'].map(get);
+  for (const lamp of lamps) lamp.emissiveMap = lamp.map;
+  // Surfaces that give light back after dark: warm in the rooms and on the terrace, moonlight on the lawn.
+  const night = NIGHT_LIT.map(([name, colour, strength]) => {
+    const material = get(name);
+    const day = { colour: material.emissive.getHex(), strength: material.emissiveIntensity };
+    material.emissiveMap ??= material.map;
+    return { material, day, colour, strength };
+  });
+  const setNight = (on: boolean) => {
+    for (const { material, day, colour, strength } of night) {
+      material.emissive.setHex(on ? colour : day.colour);
+      material.emissiveIntensity = on ? strength : day.strength;
+    }
+  };
+  setNight(false);
+  return { get, lamps, setNight };
+}
+
+export type MaterialName =
+  | 'render' | 'renderInside' | 'plinth' | 'ceiling' | 'beam' | 'roofTop' | 'floorLiving' | 'floorKitchen' | 'floorWing' | 'paving' | 'flag' | 'coping'
+  | 'poolTile' | 'zellige' | 'lawn' | 'gravel' | 'earth' | 'street' | 'soil' | 'court' | 'courtBlue' | 'rubber' | 'woodDark' | 'woodLight' | 'blackWood' | 'stoneTop'
+  | 'cabinet' | 'white' | 'linen' | 'velvet' | 'curtain' | 'towelBlue' | 'canvas' | 'fabricRed' | 'fabricMustard' | 'rugs'
+  | 'artOne' | 'artTwo' | 'artThree' | 'plate' | 'signShop' | 'signBank' | 'black' | 'iron' | 'chrome' | 'brass' | 'terracotta' | 'roofTile'
+  | 'glass' | 'window' | 'mirror' | 'crystal' | 'screen' | 'solar' | 'lamp' | 'poolLamp' | 'strip' | 'leaf' | 'leafGrey' | 'flowerPink' | 'flowerPurple'
+  | 'orange' | 'lemon' | 'bread' | 'copper';
