@@ -8,7 +8,9 @@ import { buildStatics } from '../statics';
 import { SPOT_KINDS, type SpotKind } from '../story/days';
 import { createWorld, type World } from '../world';
 import { courseIds, getCourse } from './index';
+import { terrainHeightAt } from '../terrain';
 import { villa } from './villa';
+import { VILLA_DOORS, VILLA_SOLIDS, VILLA_WALLS, solidBox } from './villaSolids';
 
 beforeAll(async () => {
   await RAPIER.init();
@@ -20,6 +22,21 @@ afterEach(() => {
 });
 
 const gateSpot = () => villa.spots!.find((spot) => spot.kind === 'gate')!;
+// The top of what a player stands on: a ground box or an uneven patch.
+const floorAt = (x: number, z: number): number | null => {
+  const box = groundHeightAt(villa.ground, x, z);
+  const patch = terrainHeightAt(villa, x, z);
+  return box === null && patch === null ? null : Math.max(box ?? -Infinity, patch ?? -Infinity);
+};
+// Every spot as it stood before the dressing of step 43d: id, kind, x, z, radius.
+const SPOTS_BEFORE = [
+  'kitchen kitchen -31 -20 2.2', 'chef chef -26 -20 2.2',
+  ...Array.from({ length: 6 }, (_, i) => `couch-${i} couch ${(-17.5 + 2.4 * i).toFixed(1)} -21 0.8`),
+  'board board -12 -4 2',
+  ...Array.from({ length: 6 }, (_, i) => `laptop-${i} laptop ${(-2.5 + 1.8 * i).toFixed(1)} -21.5 0.8`),
+  ...Array.from({ length: 6 }, (_, i) => `bed-${i} bed ${(-2.5 + 1.8 * i).toFixed(1)} -12 0.8`),
+  'gate gate 0 27 7', 'atm atm -8 34 2', 'shop shop 8 34 2.5',
+];
 
 describe('V1: the course', () => {
   test('is registered as villa, labelled Villa, and kept out of the lobby list', () => {
@@ -88,7 +105,7 @@ describe('V2: the spots', () => {
   test('every spot has a positive radius and stands on the ground', () => {
     for (const spot of spots) {
       expect(spot.radius).toBeGreaterThan(0);
-      expect(groundHeightAt(villa.ground, spot.pos.x, spot.pos.z), spot.id).toBeCloseTo(spot.pos.y, 6);
+      expect(floorAt(spot.pos.x, spot.pos.z), spot.id).toBeCloseTo(spot.pos.y, 6);
     }
   });
 
@@ -124,7 +141,7 @@ function reachable(from: { x: number; z: number }) {
   const heightOf = (i: number, j: number): number | null => {
     const k = key(i, j);
     if (!heights.has(k)) {
-      const h = groundHeightAt(villa.ground, i * CELL, j * CELL);
+      const h = floorAt(i * CELL, j * CELL);
       const blocked =
         h === null ||
         [PLAYER_STEP_HEIGHT + PLAYER_RADIUS + 0.02, PLAYER_HEIGHT - PLAYER_RADIUS].some(
@@ -197,5 +214,62 @@ describe('V1: walking in the physics', () => {
     world.step(new Map());
     const pos = walk(world, 0, 4);
     expect(pos.z).toBeLessThan(-6);
+  });
+});
+
+const gapTo = (box: { center: { x: number; z: number }; halfExtents: { x: number; z: number } }, x: number, z: number) =>
+  Math.hypot(Math.max(0, Math.abs(x - box.center.x) - box.halfExtents.x), Math.max(0, Math.abs(z - box.center.z) - box.halfExtents.z));
+
+describe('43d: the dressed villa', () => {
+  test('keeps every spot\'s id, kind, x, z and radius', () => {
+    const now = villa.spots!.map((s) => `${s.id} ${s.kind} ${s.kind === 'couch' || s.kind === 'laptop' || s.kind === 'bed' ? s.pos.x.toFixed(1) : s.pos.x} ${s.pos.z} ${s.radius}`);
+    expect(now.sort()).toEqual([...SPOTS_BEFORE].sort());
+  });
+
+  test('collides with the structural walls and every solid thing of the one list', () => {
+    expect(villa.walls).toEqual([...VILLA_WALLS, ...VILLA_SOLIDS.map(solidBox)]);
+    for (const solid of VILLA_SOLIDS) expect(solid.key, JSON.stringify(solid)).toBeTruthy();
+  });
+
+  test('leaves every spot\'s standing place, 0.5 m round its centre, free', () => {
+    for (const spot of villa.spots!)
+      for (const box of villa.walls) expect(gapTo(box, spot.pos.x, spot.pos.z), `${spot.id} at ${box.center.x},${box.center.z}`).toBeGreaterThanOrEqual(0.5 - 1e-9);
+  });
+
+  test('keeps 1.2 m of free width through every door', () => {
+    expect(VILLA_DOORS.length).toBe(7);
+    for (const door of VILLA_DOORS) {
+      // The clear stretches across the opening, 0.8 m either side of its wall.
+      const half = door.width / 2;
+      const taken = villa.walls.flatMap((box) => {
+        const across = door.along === 'x' ? box.center.x : box.center.z;
+        const acrossHalf = door.along === 'x' ? box.halfExtents.x : box.halfExtents.z;
+        const off = door.along === 'x' ? Math.abs(box.center.z - door.at) - box.halfExtents.z : Math.abs(box.center.x - door.at) - box.halfExtents.x;
+        return off < 0.8 && box.halfExtents.y * 2 > PLAYER_STEP_HEIGHT ? [[across - acrossHalf, across + acrossHalf] as const] : [];
+      }).sort((a, b) => a[0] - b[0]);
+      let from = door.centre - half;
+      let widest = 0;
+      for (const [a, b] of taken) {
+        if (b <= from || a >= door.centre + half) continue;
+        widest = Math.max(widest, a - from);
+        from = Math.max(from, b);
+      }
+      widest = Math.max(widest, door.centre + half - from);
+      expect(widest, `door ${door.along} ${door.at} ${door.centre}`).toBeGreaterThanOrEqual(1.2);
+    }
+  });
+
+  test('has mounds up to 1.2 m, off the paths, the court, the pool and the parking', () => {
+    const tops = (villa.terrain ?? []).flatMap((patch) => patch.heights);
+    expect(Math.max(...tops)).toBeGreaterThanOrEqual(1);
+    expect(Math.max(...tops)).toBeLessThanOrEqual(1.2 + 1e-6);
+    for (let x = -2.5; x <= 2.5; x += 0.5) for (let z = -2; z <= 30; z += 0.5) expect(terrainHeightAt(villa, x, z) ?? 0).toBe(0);
+    for (let x = -8; x <= 8; x += 1) for (let z = 18; z <= 30; z += 1) expect(terrainHeightAt(villa, x, z) ?? 0).toBe(0);
+    for (const patch of villa.terrain ?? [])
+      for (let i = 0; i <= patch.cols; i++)
+        for (let j = 0; j <= patch.rows; j++)
+          if (i === 0 || j === 0 || i === patch.cols || j === patch.rows) expect(patch.heights[j * (patch.cols + 1) + i]).toBeCloseTo(0, 6);
+    // No flat slab under a patch, so the two are never drawn on top of each other.
+    for (const patch of villa.terrain ?? []) expect(groundHeightAt(villa.ground, patch.x0 + (patch.cols * patch.cell) / 2, patch.z0 + (patch.rows * patch.cell) / 2)).toBeNull();
   });
 });
