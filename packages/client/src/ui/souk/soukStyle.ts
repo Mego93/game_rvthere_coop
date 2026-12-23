@@ -45,6 +45,8 @@ export const SOUK_STYLE = `
 #souk-ui.touch .souk-list li { font-size: 0; gap: 0; }
 /* The story buttons sit where the card goes. */
 body.souk-offer #story-hud.touch #story-buttons { display: none; }
+/* The picker is wider than the room left of the buttons. */
+body.souk-picking #touch-actions, body.souk-picking #touch-slots { visibility: hidden; }
 
 .souk-picker { position: fixed; inset: 0; margin: auto; box-sizing: border-box; width: min(620px, calc(100vw - 24px)); height: fit-content; max-height: calc(100vh - 16px); overflow-y: auto; display: grid; gap: 6px; padding: 12px 14px; pointer-events: auto; touch-action: manipulation; text-shadow: none; color: var(--ink); }
 .souk-picker h2 { margin: 0; text-align: center; color: var(--teal); font: 700 20px/1.2 var(--font-display); }

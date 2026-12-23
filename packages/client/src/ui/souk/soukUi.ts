@@ -178,6 +178,7 @@ export function createSoukUi(doc: Document, deps: SoukUiDeps): SoukUi {
   const closePicker = () => {
     if (picker.hidden) return;
     picker.hidden = true;
+    doc.body.classList.remove('souk-picking');
     preview?.dispose();
     preview = null;
     buying = false;
@@ -238,6 +239,7 @@ export function createSoukUi(doc: Document, deps: SoukUiDeps): SoukUi {
     });
     pickerError = '';
     picker.hidden = false;
+    doc.body.classList.add('souk-picking');
     preview = createOutfitPreview(canvas);
     renderPicker();
     dress();
@@ -349,7 +351,7 @@ export function createSoukUi(doc: Document, deps: SoukUiDeps): SoukUi {
       listed = '';
       visible = false;
       for (const node of [card, chip, banner, list]) node.hidden = true;
-      doc.body.classList.remove('souk-offer');
+      doc.body.classList.remove('souk-offer', 'souk-picking');
     },
   };
 }

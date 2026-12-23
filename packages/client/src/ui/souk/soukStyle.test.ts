@@ -17,3 +17,9 @@ describe('the souk text on a desktop', () => {
     expect(SOUK_STYLE).toMatch(/\.souk-price, \.souk-cash \{[^}]*white-space: nowrap/);
   });
 });
+
+describe('the tailor picker on a phone', () => {
+  test('the action buttons and the slots are out of the way while it is open', () => {
+    expect(SOUK_STYLE).toMatch(/body\.souk-picking #touch-actions, body\.souk-picking #touch-slots \{ visibility: hidden; \}/);
+  });
+});
