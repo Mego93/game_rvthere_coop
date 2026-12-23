@@ -91,8 +91,10 @@ describe('createDecorRenderer', () => {
     expect(mesh.instanceMatrix.version).toBe(version);
     decor.update({ x: 5, z: -5 }, 1 + DECOR_UPDATE_SECONDS + 0.1);
     expect(mesh.instanceMatrix.version).toBe(version);
+    // The palm is out of sight there: the mesh empties, and an empty mesh has nothing to upload.
     decor.update({ x: 0, z: -900 }, 3);
-    expect(mesh.instanceMatrix.version).toBeGreaterThan(version);
+    expect(mesh.visible).toBe(false);
+    expect(meshes(decor.group).some((m) => m.visible && m.instanceMatrix.version > 0)).toBe(true);
   });
 
   test('only tall models cast shadows, never on touch or software GL', () => {
@@ -176,5 +178,39 @@ describe('far versions, sway and tint (43c)', () => {
     expect(colour('valley')).not.toBe(colour('mountain'));
     expect(shared.low.material.color.getHex()).toBe(0xffffff);
     expect(meshes(createDecorRenderer(plain, route, desktop).group)[0]!.material).toBe(shared.low.material);
+  });
+});
+
+describe('what the renderer frees and uploads', () => {
+  const faded = [p('decor.broadleaf', 0, -20), p('decor.broadleaf', 3, -120), p('decor.scrub', 5, -20)];
+
+  test('every geometry it made is disposed once per renderer, and the model keeps its buffers', () => {
+    let modelDisposals = 0;
+    const note = () => modelDisposals++;
+    for (const shape of [shared.tall.geometry, shared.low.geometry, farShape.geometry]) shape.addEventListener('dispose', note);
+    for (let run = 0; run < 3; run++) {
+      const decor = createDecorRenderer(faded, route, { touch: false, softwareGl: false });
+      const made = meshes(decor.group).map((m) => m.geometry).filter((g) => g.getAttribute('instancePlace'));
+      expect(made.length).toBeGreaterThan(0);
+      const gone = new Map(made.map((g) => [g, 0]));
+      for (const g of made) g.addEventListener('dispose', () => gone.set(g, gone.get(g)! + 1));
+      decor.dispose();
+      expect([...gone.values()].every((n) => n === 1)).toBe(true);
+      // The borrowed buffers are taken off first, so freeing the copy cannot free the model's.
+      for (const g of made) expect([g.index, Object.keys(g.attributes)]).toEqual([null, ['instancePlace']]);
+    }
+    expect(modelDisposals).toBe(0);
+    expect(farShape.geometry.getAttribute('position')).toBeDefined();
+  });
+
+  test('uploads only the kept instances, and nothing when the kept set is the same', () => {
+    const decor = createDecorRenderer(faded, route, { touch: false, softwareGl: false });
+    decor.update({ x: 0, z: 0 }, 1);
+    const shown = meshes(decor.group).filter((m) => m.count > 0);
+    for (const mesh of shown) expect(mesh.instanceMatrix.updateRanges).toEqual([{ start: 0, count: mesh.count * 16 }]);
+    const versions = meshes(decor.group).map((m) => m.instanceMatrix.version);
+    decor.update({ x: 0, z: -5 }, 2);
+    expect(meshes(decor.group).map((m) => m.instanceMatrix.version)).toEqual(versions);
+    decor.dispose();
   });
 });
