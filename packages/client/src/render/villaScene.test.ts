@@ -111,3 +111,20 @@ test('bakes the rooms: dim under the sofa, bright in the open floor, and lit dif
   villa.update({ feet: null, absent: [], now: 5, night: true });
   expect(at(-8.5, -3.2)).not.toBeCloseTo(day, 3);
 }, 600_000);
+
+test('shows daylight in the windows by day, a warm sky at sunset and a dark blue one at night', () => {
+  const villa = scene();
+  const material = (name: string) => (villa.group.getObjectByName(name) as THREE.Mesh).material as THREE.MeshStandardMaterial;
+  // What the window gives: its picture where there is a canvas, else the sky's own tone.
+  const look = () => [material('villa-daylight').emissiveMap, material('villa-daylight').emissive.getHex()] as const;
+  const at = (now: number, night: boolean, sunset = false) => {
+    villa.update({ feet: null, absent: [], now, night, sunset });
+    return { view: look(), holes: material('villa-strip').emissive.clone() };
+  };
+  const [day, evening, night] = [at(6, false), at(7, false, true), at(8, true)];
+  expect(new Set([day, evening, night].map(({ view }) => view[0] ?? view[1])).size).toBe(3);
+  expect(day.holes.g).toBeGreaterThan(day.holes.r);
+  expect(evening.holes.r).toBeGreaterThan(evening.holes.b);
+  expect(night.holes.b).toBeGreaterThan(night.holes.r);
+  expect(night.holes.b).toBeLessThan(day.holes.b * 0.4);
+}, 600_000);

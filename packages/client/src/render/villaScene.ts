@@ -20,7 +20,7 @@ import { createPoolWater } from './water';
 export interface VillaScene {
   group: THREE.Group;
   // Moves the markers' visibility, bobs them, and seats the absent friends on the couch.
-  update(args: { feet: Vec3 | null; absent: readonly CharacterId[]; now: number; night: boolean; rain?: boolean }): void;
+  update(args: { feet: Vec3 | null; absent: readonly CharacterId[]; now: number; night: boolean; rain?: boolean; sunset?: boolean }): void;
   dispose(): void;
 }
 
@@ -190,7 +190,7 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
   // The plain-coloured things are drawn together, but for those whose glow the night turns up.
   const stillBuilt = new THREE.Group();
   // What changes at night keeps its own material, which the merge of plain colours would swap for another.
-  const ownMaterial = new Set(['lamp', 'poolLamp', 'window', ...BAKED, ...NIGHT_LIT.map(([name]) => name)].map((name) => `villa-${name}`));
+  const ownMaterial = new Set(['lamp', 'poolLamp', 'window', 'daylight', 'strip', ...BAKED, ...NIGHT_LIT.map(([name]) => name)].map((name) => `villa-${name}`));
   for (const mesh of [...built.children]) if (!ownMaterial.has(mesh.name)) stillBuilt.add(mesh);
   group.add(stillBuilt);
   mergeStatic(group, [stillBuilt]);
@@ -304,9 +304,12 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
   let wet = false;
   let last: number | null = null;
   let lit: boolean | null = null;
+  let sky: 'day' | 'sunset' | 'night' | null = null;
   return {
     group,
-    update({ feet, absent, now, night, rain = false }) {
+    update({ feet, absent, now, night, rain = false, sunset = false }) {
+      const time = night ? 'night' : sunset ? 'sunset' : 'day';
+      if (time !== sky) materials.setSky((sky = time));
       if (rain !== wet) {
         wet = rain;
         for (const { material, colour, roughness, metalness } of stone) {

@@ -165,6 +165,42 @@ const windowView: Paint = (c, s) => {
   c.lineTo(0, s);
   c.fill();
 };
+// What a lit opening shows from a room: sky over the garden and its wall, or at night the dark with a faint reflection.
+export type SkyTime = 'day' | 'sunset' | 'night';
+const SKIES: Record<SkyTime, { sky: readonly [string, string]; wall: string; leaves: readonly [string, string]; glow: number; holes: number }> = {
+  day: { sky: ['#8fc4f2', '#eef7ff'], wall: '#e3c497', leaves: ['#8fb862', '#4f7a3c'], glow: 0xc4dcf0, holes: 0x6fd6c4 },
+  sunset: { sky: ['#8f86b8', '#ffb972'], wall: '#d98e58', leaves: ['#7c7440', '#41432a'], glow: 0xf0a868, holes: 0xd8a076 },
+  night: { sky: ['#0a1530', '#1d3158'], wall: '#1a1c2a', leaves: ['#101a24', '#080d14'], glow: 0x16264a, holes: 0x1c3a5c },
+};
+const outlook = (time: SkyTime): Paint => (c, s, r) => {
+  const { sky, wall, leaves } = SKIES[time];
+  // The sky pales toward the horizon.
+  const [top, low] = sky.map((tone) => parseInt(tone.slice(1), 16)) as [number, number];
+  for (let i = 0; i < 24; i++) {
+    const mix = (by: number) => Math.round(((top >> by) & 255) * (1 - i / 23) + ((low >> by) & 255) * (i / 23));
+    c.fillStyle = `rgb(${mix(16)}, ${mix(8)}, ${mix(0)})`;
+    c.fillRect(0, (i * s) / 24, s, i === 23 ? s : s / 24 + 1);
+  }
+  c.fillStyle = wall;
+  c.fillRect(0, s * 0.6, s, s * 0.14);
+  for (let i = 0; i < 90; i++) {
+    c.fillStyle = leaves[i % 2]!;
+    c.beginPath();
+    c.arc(r() * s, s * (0.74 + r() * 0.3 - (i % 9 ? 0 : 0.16)), s * (0.025 + r() * 0.07), 0, Math.PI * 2);
+    c.fill();
+  }
+  if (time !== 'night') return;
+  // The room given back by the dark glass.
+  c.fillStyle = 'rgba(255, 214, 160, 0.07)';
+  c.beginPath();
+  c.moveTo(s * 0.42, 0);
+  c.lineTo(s * 0.62, 0);
+  c.lineTo(s * 0.3, s);
+  c.lineTo(s * 0.1, s);
+  c.fill();
+  c.fillStyle = 'rgba(255, 226, 180, 0.3)';
+  c.fillRect(s * 0.68, s * 0.14, s * 0.12, s * 0.012);
+};
 // A painting of our own: a low sun over layered hills.
 const landscape = (sky: number, sun: number, hills: readonly number[]): Paint => (c, s, r) => {
   c.fillStyle = shade(sky, 1);
@@ -214,6 +250,7 @@ export interface VillaMaterials {
   // The materials whose glow is turned up at night, with their day strength.
   lamps: readonly THREE.MeshStandardMaterial[];
   setNight(on: boolean): void;
+  setSky(time: SkyTime): void;
 }
 
 const WARM = 0xffae5c;
@@ -314,7 +351,9 @@ export function createVillaMaterials(lite: boolean): VillaMaterials {
     solar: () => textured(0x16263f, paint(tiles(0x182a46, 0x8b9bb0, 6, 4, 0.1, 2)), 1.6, { roughness: 0.15, metalness: 0.6 }),
     lamp: () => ({ colour: 0xfff1d0, glow: 0xffcf87, glowStrength: 0.45, noShadow: true }),
     poolLamp: () => ({ colour: 0xdff8ff, glow: 0x9be8ff, glowStrength: 0.45, noShadow: true }),
-    strip: () => ({ colour: 0xdff6ff, glow: 0x9fe4ff, glowStrength: 0.8, noShadow: true }),
+    // The holes of the kitchen's screens, and the openings that show the outdoors: lit by themselves, whatever the room's light.
+    strip: () => ({ colour: 0x000000, glow: SKIES.day.holes, glowStrength: 1, noShadow: true }),
+    daylight: () => ({ colour: 0x000000, roughness: 0.3, glow: SKIES.day.glow, glowStrength: 1, noShadow: true }),
     leaf: () => ({ colour: 0x4f7a37, double: true, noShadow: true }),
     leafGrey: () => ({ colour: 0x7f9470, double: true, noShadow: true }),
     flowerPink: () => ({ colour: 0xc8246e, double: true, noShadow: true, glow: 0x3a0a1e, glowStrength: 0.6 }),
@@ -365,7 +404,17 @@ export function createVillaMaterials(lite: boolean): VillaMaterials {
     }
   };
   setNight(false);
-  return { get, lamps, setNight };
+  const views = { day: null, sunset: null, night: null } as Record<SkyTime, THREE.Texture | null>;
+  for (const time of Object.keys(views) as SkyTime[]) views[time] = paint(outlook(time), size, false);
+  const setSky = (time: SkyTime) => {
+    const window = get('daylight');
+    // With a picture the colour comes from it; without one (tests, no canvas) from the sky's own tone.
+    window.emissiveMap = views[time];
+    window.emissive.setHex(views[time] ? 0xffffff : SKIES[time].glow);
+    get('strip').emissive.setHex(SKIES[time].holes);
+  };
+  setSky('day');
+  return { get, lamps, setNight, setSky };
 }
 
 export type MaterialName =
@@ -374,5 +423,5 @@ export type MaterialName =
   | 'poolTile' | 'lawn' | 'gravel' | 'earth' | 'street' | 'soil' | 'court' | 'courtBlue' | 'rubber' | 'woodDark' | 'woodLight' | 'blackWood' | 'stoneTop'
   | 'cabinet' | 'chair' | 'shag' | 'white' | 'linen' | 'velvet' | 'curtain' | 'towelBlue' | 'canvas' | 'fabricRed' | 'fabricMustard' | 'rugs'
   | 'artOne' | 'artTwo' | 'artThree' | 'plate' | 'signShop' | 'signBank' | 'black' | 'iron' | 'chrome' | 'brass' | 'terracotta' | 'roofTile'
-  | 'glass' | 'window' | 'mirror' | 'crystal' | 'screen' | 'solar' | 'lamp' | 'poolLamp' | 'strip' | 'leaf' | 'leafGrey' | 'flowerPink' | 'flowerPurple'
+  | 'glass' | 'window' | 'mirror' | 'crystal' | 'screen' | 'daylight' | 'solar' | 'lamp' | 'poolLamp' | 'strip' | 'leaf' | 'leafGrey' | 'flowerPink' | 'flowerPurple'
   | 'orange' | 'lemon' | 'bread' | 'copper';

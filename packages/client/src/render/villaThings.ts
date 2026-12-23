@@ -250,6 +250,12 @@ export const THINGS: Record<string, Draw> = {
     }
     kit.ball(m.get('white'), 0.018, 0.08, 0.828, 0.1);
   },
+  'proc.slidingPanel': (kit, m, s) => {
+    for (const x of [-1, 0, 1]) kit.box(m.get('black'), x ? 0.06 : 0.02, s.h, s.d - 0.02, x * (s.w / 2 - 0.03), 0, 0);
+    for (const y of [0, s.h - 0.08]) kit.box(m.get('black'), s.w - 0.1, 0.08, s.d - 0.02, 0, y, 0);
+    kit.box(m.get('glass'), s.w - 0.1, s.h - 0.16, 0.012, 0, 0.08, 0);
+    kit.box(m.get('chrome'), 0.025, 0.36, s.d, (s.x < -7.5 ? 1 : -1) * (s.w / 2 - 0.09), 0.9, 0);
+  },
   'proc.pouf': (kit, m, s) => {
     const colour = (['fabricMustard', 'terracotta', 'fabricRed', 'velvet'] as const)[Math.abs(Math.round(s.x * 3 + s.z)) % 4]!;
     kit.cyl(m.get(colour), s.w / 2 - 0.05, s.w / 2 - 0.05, s.h * 0.3, 0, 0, 0, 16);

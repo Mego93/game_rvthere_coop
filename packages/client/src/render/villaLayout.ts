@@ -34,7 +34,7 @@ const YAW: Partial<Record<ModelKey, (s: VillaSolid) => number>> = {
   'villa.dresser': (s) => (s.x < -27 ? EAST : WEST),
   'villa.longTable': () => EAST,
   // Armchairs face their coffee table; dining chairs face the long table.
-  'villa.velvetChair': (s) => (s.x > -24 && s.x < -13 && s.z > -13 ? WEST : s.x < -22 && s.x > -24 ? EAST : s.w > 0.8 ? (s.x > 0 ? (s.z < -15 ? 0 : NORTH) : s.x < -17 ? EAST : WEST) : s.z < -10.2 ? 0 : NORTH),
+  'villa.velvetChair': (s) => (s.z === -20.8 ? 0 : s.z === -10.6 && s.x < -24 ? (s.x < -26.7 ? EAST : WEST) : s.z > -7 && s.x < -22 && s.x > -24 ? EAST : s.x > -24 && s.x < -13 && s.z > -13 ? WEST : s.x < -22 && s.x > -24 ? EAST : s.w > 0.8 ? (s.x > 0 ? (s.z < -15 ? 0 : NORTH) : s.x < -17 ? EAST : WEST) : s.z < -10.2 ? 0 : NORTH),
   'villa.cornerSofa': () => NORTH,
   'villa.tvUnit': () => NORTH,
   'villa.wardrobe': () => NORTH,

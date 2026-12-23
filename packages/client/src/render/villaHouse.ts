@@ -58,12 +58,14 @@ function dressDoor(kit: Kit, m: VillaMaterials, door: VillaDoor): void {
   put(gym ? 'black' : 'render', centre, width, VILLA_DOOR_HEIGHT, above, VILLA_WALL_HALF * 2 - 0.004);
   for (const side of [-1, 1]) if (side !== out && !gym) facing(kit, m, 'renderInside', along, at, side, centre, width, VILLA_DOOR_HEIGHT, above - 0.01);
   // The wide opening to the kitchen is plain plaster.
-  const frame: MaterialName = width > 3 ? 'renderInside' : door.leaf === 'none' && !gym ? 'beam' : 'black';
+  // The wide door has its own glass leaves, solid things inside the opening.
+  const glazed = width > 3 && door.leaf === 'open';
+  const frame: MaterialName = glazed ? 'black' : width > 3 ? 'renderInside' : door.leaf === 'none' && !gym ? 'beam' : 'black';
   for (const end of [-1, 1]) put(frame, centre + (end * (width - 0.07)) / 2, 0.07, 0, VILLA_DOOR_HEIGHT, VILLA_WALL_HALF * 2 + 0.06);
   put(frame, centre, width, VILLA_DOOR_HEIGHT - 0.07, 0.07, VILLA_WALL_HALF * 2 + 0.06);
   if (door.leaf === 'none') return;
   put('chrome', centre, width, 0, VILLA_FLOOR.terrace + 0.006, VILLA_WALL_HALF * 2 + 0.08);
-  if (door.leaf === 'half') return;
+  if (door.leaf === 'half' || glazed) return;
   // Both leaves slid back outside, one over the wall on either side of the opening.
   for (const end of [-1, 1]) {
     const mid = centre + end * (width / 2 + width / 4);
@@ -80,7 +82,7 @@ function window_(kit: Kit, m: VillaMaterials, along: 'x' | 'z', at: number, mid:
   const out = outside(along, at);
   for (const side of inside ? [out, -out] : [out]) {
     const deep = side === out ? 0.05 : 0.04;
-    facing(kit, m, 'window', along, at, side, mid, width, 0.95, 1.35, 0.02);
+    facing(kit, m, side === out ? 'window' : 'daylight', along, at, side, mid, width, 0.95, 1.35, 0.02);
     for (const edge of [-1, 0, 1]) facing(kit, m, 'black', along, at, side, mid + (edge * width) / 2, 0.05, 0.93, 1.39, deep);
     for (const y of [0.91, 2.28]) facing(kit, m, 'black', along, at, side, mid, width + 0.1, y, 0.06, deep);
     facing(kit, m, side === out ? 'coping' : 'white', along, at, side, mid, width + 0.24, 0.84, 0.07, 0.11);
@@ -94,6 +96,52 @@ function wallLamp(kit: Kit, m: VillaMaterials, x: number, z: number, faceX: numb
 }
 
 export interface Building { rect: typeof H; floor: number }
+
+// The walls of the games room, the library and the breakfast room: windows with curtains, lights and pictures.
+function furnishWalls(kit: Kit, m: VillaMaterials): void {
+  const half = VILLA_WALL_HALF;
+  const picture = (material: MaterialName, x: number, z: number, faceX: number, faceZ: number, w: number) => {
+    const turn = tilt(0, Math.atan2(faceX, faceZ));
+    kit.add(m.get('brass'), new THREE.BoxGeometry(w + 0.1, w * 0.7 + 0.1, 0.03), x + faceX * 0.02, 1.7, z + faceZ * 0.02, turn);
+    kit.add(m.get(material), new THREE.PlaneGeometry(w, w * 0.7), x + faceX * 0.042, 1.7, z + faceZ * 0.042, turn);
+  };
+  // A window on a wall's inner face, between two curtains on their rail; (x, z) is on that face.
+  const window = (x: number, z: number, faceX: number, faceZ: number, wide: number) =>
+    kit.with(x, 0, z, Math.atan2(faceX, faceZ), () => {
+      kit.box(m.get('daylight'), wide, 1.4, 0.02, 0, 0.9, 0.01);
+      for (const dx of [-wide / 2, 0, wide / 2]) kit.box(m.get('black'), 0.07, 1.5, 0.06, dx, 0.85, 0.03);
+      for (const y of [0.85, 2.3]) kit.box(m.get('black'), wide + 0.1, 0.08, 0.06, 0, y, 0.03);
+      for (const end of [-1, 1]) {
+        const cloth = new THREE.PlaneGeometry(0.55, 2.5, 22, 4);
+        const at = cloth.getAttribute('position');
+        for (let i = 0; i < at.count; i++) at.setZ(i, Math.sin(at.getX(i) * 31) * 0.05);
+        cloth.computeVertexNormals();
+        kit.add(m.get('curtain'), cloth, end * (wide / 2 + 0.24), 1.3, 0.11);
+      }
+      kit.rod(m.get('brass'), 0.018, [-wide / 2 - 0.6, 2.58, 0.11], [wide / 2 + 0.6, 2.58, 0.11]);
+    });
+  const [west, hall, living] = [H.x0 + half, -24, -13];
+  // Games room.
+  window(hall + half, -4.4, 1, 0, 1.6);
+  window(-15.4, H.z1 - half, 0, -1, 1.8);
+  for (const [x, z, fx, fz] of [[hall + half, -10.9, 1, 0], [living - half, -5.4, -1, 0], [living - half, -12, -1, 0], [-19, -13 + half, 0, 1]] as const) wallLamp(kit, m, x, z, fx, fz);
+  picture('artOne', hall + half, -10.9 + 1.0, 1, 0, 0.9);
+  picture('artTwo', living - half, -7, -1, 0, 1.4);
+  picture('artThree', -18.9, -13 + half, 0, 1, 1.3);
+  // Library.
+  window(hall + half, -15.6, 1, 0, 1.6);
+  window(living - half, -15.2, -1, 0, 1.6);
+  for (const [x, z, fx, fz] of [[hall + half, -21.6, 1, 0], [-18.75, -24 + half, 0, 1], [-14.4, -13 - half, 0, -1], [-22.6, -13 - half, 0, -1]] as const) wallLamp(kit, m, x, z, fx, fz);
+  picture('artTwo', hall + half, -23, 1, 0, 0.9);
+  picture('artOne', -20.4, -13 - half, 0, -1, 1.3);
+  // Breakfast room.
+  window(west, -4.2, 1, 0, 1.8);
+  window(hall - half, -4.3, -1, 0, 1.6);
+  window(-32.4, H.z1 - half, 0, -1, 1.6);
+  for (const [x, z, fx, fz] of [[west, -6.2, 1, 0], [hall - half, -5.9, -1, 0], [-26.7, -13 + half, 0, 1], [-33, -13 + half, 0, 1]] as const) wallLamp(kit, m, x, z, fx, fz);
+  picture('artTwo', -25.6, -13 + half, 0, 1, 1.2);
+  picture('artOne', hall - half, -10.6, -1, 0, 1.4);
+}
 
 // The flat roof: the ceiling seen from inside, the roof's own tiles, and the parapet with its coping.
 function roof(kit: Kit, m: VillaMaterials, rect: typeof H): void {
@@ -156,7 +204,7 @@ function ceiling(kit: Kit, m: VillaMaterials): void {
     kit.add(m.get('curtain'), cloth, x, (LOW - 0.06) / 2 + 0.05, z, tilt(0, facing));
   };
   for (const [z, wide] of [[-7.3, 2.0], [-3.9, 1.3]] as const) {
-    kit.box(m.get('mirror'), 0.02, 1.4, wide, west + 0.01, 0.9, z);
+    kit.box(m.get('daylight'), 0.02, 1.4, wide, west + 0.01, 0.9, z);
     for (const dz of [-wide / 2, 0, wide / 2]) kit.box(m.get('black'), 0.07, 1.5, 0.08, west + 0.035, 0.85, z + dz);
     for (const y of [0.85, 2.3]) kit.box(m.get('black'), 0.07, 0.09, wide + 0.1, west + 0.035, y, z);
     for (const end of [-1, 1]) drape(west + 0.16, z + end * (wide / 2 + 0.22), 0.55, Math.PI / 2);
@@ -267,7 +315,7 @@ function gymInside(kit: Kit, m: VillaMaterials): void {
 // x, z, width, depth and which weave.
 const RUGS: readonly (readonly [number, number, number, number, number])[] = [
   [3, -18, 12, 4.6, 2], [3, -12.6, 11.6, 3.4, 3], [3, -7.4, 5.4, 4, 1], [8.2, -15, 2.8, 4.6, 0], [6.8, -4.2, 3.4, 2.8, 0],
-  [-20.5, -5, 4.2, 3.4, 0], [-18.3, -18.6, 5.2, 4, 2], [-30.5, -7.8, 4.4, 3.6, 1],
+  [-20.5, -5.4, 6.4, 4.8, 0], [-18.3, -19, 7, 5.2, 2], [-30.3, -6.4, 5, 5.2, 1], [-26.7, -10.6, 3.8, 2.4, 3],
 ];
 
 // Tiers of black rods and crystal drops, on a chain over the sofa's table.
@@ -363,6 +411,7 @@ export function buildHouse(kit: Kit, m: VillaMaterials): void {
   gymInside(kit, m);
   roomTrim(kit, m);
   // Windows between the doors and round the back and sides.
+  furnishWalls(kit, m);
   for (const [mid, width, inside] of [[-32, 2, true], [-21.5, 2.4, false], [-16.5, 3, true], [-12, 1.6, false], [6.6, 1.6, false], [-2.2, 1.4, false]] as const) window_(kit, m, 'x', H.z1, mid, width, inside);
   for (const mid of [-30, -23, -16, -10, -2, 5]) window_(kit, m, 'x', H.z0, mid, 1.8, false);
   for (const mid of [-18.5, -8]) window_(kit, m, 'z', H.x0, mid, 1.8, false);

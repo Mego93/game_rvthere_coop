@@ -373,6 +373,14 @@ describe('the inside of the photos', () => {
     for (const key of ['villa.couch', 'villa.cornerSofa', 'villa.longTable', 'villa.velvetChair', 'villa.tvUnit', 'villa.barStool', 'villa.dresser', 'proc.foosball', 'proc.bookcase']) expect(things(key).filter((s) => s.x > -13 && s.x < -4), key).toHaveLength(0);
   });
 
+  test('stands two glass panels open at the sides of the terrace door, with at least 2.4 m between them', () => {
+    const [left, right] = things('proc.slidingPanel').sort((a, b) => a.x - b.x);
+    expect([left!.z, right!.z]).toEqual([-2, -2]);
+    expect(left!.x - left!.w / 2).toBeCloseTo(-9.5, 2);
+    expect(right!.x + right!.w / 2).toBeCloseTo(-5.5, 2);
+    expect(right!.x - right!.w / 2 - (left!.x + left!.w / 2)).toBeGreaterThanOrEqual(2.4);
+  });
+
   test('has a squat rack and an adjustable bench in the gym', () => {
     expect(things('proc.squatRack')).toHaveLength(1);
     expect(things('proc.flatBench')).toHaveLength(1);

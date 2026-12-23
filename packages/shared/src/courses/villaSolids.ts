@@ -138,6 +138,9 @@ const kitchen: VillaSolid[] = [
 ];
 
 const living: VillaSolid[] = [
+  // The glass leaves of the door to the terrace, slid open to its two sides.
+  at('proc.slidingPanel', -9.125, -2, 0.75, 0.1, 2.35),
+  at('proc.slidingPanel', -5.875, -2, 0.75, 0.1, 2.35),
   // The U-shaped sofa, open toward the sliding door: its back, its two arms and the broad end of the east one.
   at('proc.sofa', -8.5, -9.2, 5.0, 1.0, 0.9),
   at('proc.sofa', -10.5, -7.3, 1.0, 2.8, 0.9),
@@ -165,8 +168,13 @@ const games: VillaSolid[] = [
   drawn(at('villa.cornerSofa', -20.5, -8.6, 3.0, 1.2, 1.05), -20.5, -9.05, 3.0, 2.1),
   at('part.sofa', -19.55, -9.65, 1.1, 0.9, 1.05),
   at('proc.bookcase', -22, -12.6, 3.0, 0.4, 2.3),
-  at('proc.floorLamp', -23.3, -9.8, 0.45, 0.45, 1.65),
-  at('villa.velvetChair', -14.2, -12.1, 0.95, 0.95, 0.85),
+  at('villa.velvetChair', -22.9, -6.2, 0.95, 0.95, 0.85),
+  at('villa.velvetChair', -18.1, -6.0, 0.95, 0.95, 0.85),
+  at('proc.console', -13.45, -5.4, 0.55, 2.0, 0.8),
+  at('proc.console', -23.55, -10.9, 0.55, 2.0, 0.8),
+  at('proc.pot', -13.6, -12.4, 0.6, 0.6, 0.7),
+  at('proc.floorLamp', -23.3, -8.9, 0.45, 0.45, 1.65),
+  at('villa.velvetChair', -14.3, -3.8, 0.95, 0.95, 0.85),
   at('villa.coffeeTable', -20.5, -4.6, 0.8, 0.8, 0.55),
   at('villa.monstera', -23.3, -2.8, 0.8, 0.8, 1.35),
   at('villa.monstera', -13.8, -2.8, 0.8, 0.8, 1.35),
@@ -195,6 +203,17 @@ const rooms: VillaSolid[] = [
   at('proc.ironing', -28, -21, 1.2, 0.45, 0.95),
   at('proc.bookcase', -13.4, -18, 0.4, 3.0, 2.3),
   at('villa.velvetChair', -22.6, -18.8, 0.95, 0.95, 0.85),
+  at('villa.velvetChair', -19.4, -20.8, 0.95, 0.95, 0.85),
+  at('villa.velvetChair', -17.2, -20.8, 0.95, 0.95, 0.85),
+  at('proc.console', -23.55, -21.6, 0.55, 2.0, 0.8),
+  at('villa.monstera', -23.3, -23.3, 0.8, 0.8, 1.35),
+  at('villa.monstera', -13.6, -13.6, 0.8, 0.8, 1.35),
+  at('villa.velvetChair', -27.9, -10.6, 0.95, 0.95, 0.85),
+  at('villa.coffeeTable', -26.7, -10.6, 0.8, 0.8, 0.55),
+  at('villa.velvetChair', -25.5, -10.6, 0.95, 0.95, 0.85),
+  at('proc.console', -33.55, -6.2, 0.55, 2.0, 0.8),
+  at('proc.floorLamp', -24.6, -12.4, 0.45, 0.45, 1.65),
+  at('villa.monstera', -33.3, -8.0, 0.8, 0.8, 1.35),
   at('villa.monstera', -13.7, -23.2, 0.8, 0.8, 1.35),
   at('proc.pot', -33.3, -3.0, 0.6, 0.6, 0.7),
   at('proc.bookcase', -33.65, -18.5, 0.4, 3.4, 2.3),
