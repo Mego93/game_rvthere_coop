@@ -219,9 +219,9 @@ export const MODEL_MANIFEST = {
   'decor.golf.lamp': golf('floor-lamp-modern', { x: 0.59, y: 1.6, z: 0.34 }),
   'arrival.booth': model('sketchfab', 'rental-booth', 4.07),
   'arrival.terminal': model('sketchfab', 'terminal', 23.8),
-  // Step 41c: the buggy is built at its own size in metres (ground at y 0, wheels at the config's track and wheelbase, so the size is the file's real 4.016 m); the tent, camel, table and cushion are fitted by the scenes.
-  'vehicle.buggy': model('sketchfab', 'buggy', 4.2411),
-  'vehicle.buggy.phone': model('sketchfab', 'buggy-phone', 4.2167),
+  // Step 41c: the buggy is built at its own size in metres (ground at y 0, wheels at the config's track and wheelbase, so the size is the file's real length); the tent, camel, table and cushion are fitted by the scenes.
+  'vehicle.buggy': model('sketchfab', 'buggy', 4.2786),
+  'vehicle.buggy.phone': model('sketchfab', 'buggy-phone', 4.2786),
   'decor.tent': model('sketchfab', 'desert-tent', 7.4),
   'decor.camel': model('sketchfab', 'camel', 2.9),
   // The camp's own set (step 43d), fetched with the camp only.

@@ -140,7 +140,8 @@ export function createScene(course: BuiltCourse, options: SceneOptions = {}): TH
   const bridges = bridgeParts(course, drawn);
   const deck = new Set<unknown>(bridges.deck);
   const rails = new Set<unknown>(bridges.rails);
-  const groups = groupBySurface(deck.size > 0 ? course.ground.filter((box) => !deck.has(box)) : course.ground);
+  const drawnGround = deck.size > 0 ? course.ground.filter((box) => !deck.has(box)) : course.ground;
+  const groups = groupBySurface(options.looseRoad ? drawnGround.map((box) => (box.surface === 'road' ? { ...box, surface: 'gravel' as const } : box)) : drawnGround);
   for (const surface of Object.keys(groups) as Surface[]) {
     const mesh = mergedMesh(groups[surface]!, groundMaterial(surface, options), false, options.kerb === undefined ? 'all' : 'top');
     if (mesh) scene.add(mesh);
