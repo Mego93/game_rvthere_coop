@@ -25,6 +25,9 @@ export interface VillaScene {
 
 // m above the floor that a seated figure's feet are placed, so that its thighs lie on the couch's seat (0.45 high).
 export const SEAT_DROP = 0.08;
+// The absent friends are drawn only this close to the sofa, metres.
+const SOFA_MIDDLE = { x: -11.5, z: -13 };
+const SEEN_WITHIN = 24;
 // The laptop on a seated figure's thighs, in the figure's frame (front -Z), at its hands.
 const LAP = { y: 0.47, z: -0.09 };
 // The glow of the lamps by day and by night, in the order of the materials' `lamps`.
@@ -271,17 +274,21 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
     seatPlayerMesh(figure, 'sit');
     const place = seatFor(id, CHARACTER_IDS);
     figure.position.set(place.x, place.y + SEAT_DROP, place.z);
-    // The figures face south, into the room.
-    figure.rotation.set(0, Math.PI, 0);
+    figure.rotation.set(0, place.yaw, 0);
+    // Under a roof their shadows are not worth the draws.
+    figure.traverse((object) => (object.castShadow = false));
     const laptop = modelAt('villa.laptop', 0, LAP.y, LAP.z, { x: 0.34, y: 0.23, z: 0.32 }, Math.PI);
-    if (laptop) figure.add(laptop);
+    if (laptop) {
+      laptop.traverse((object) => (object.castShadow = false));
+      figure.add(laptop);
+    }
     return figure;
   };
 
   // The stone outdoors, which rain darkens and makes shine.
   const stone = (['paving', 'poolStone', 'coping', 'flag'] as const).map((name) => {
     const material = materials.get(name);
-    return { material, colour: material.color.clone(), roughness: material.roughness };
+    return { material, colour: material.color.clone(), roughness: material.roughness, metalness: material.metalness };
   });
   let wet = false;
   let last: number | null = null;
@@ -291,10 +298,11 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
     update({ feet, absent, now, night, rain = false }) {
       if (rain !== wet) {
         wet = rain;
-        for (const { material, colour, roughness } of stone) {
-          material.color.copy(colour).multiplyScalar(rain ? 0.28 : 1);
-          material.roughness = rain ? 0.22 : roughness;
-          material.envMapIntensity = rain ? 0.7 : 1;
+        for (const { material, colour, roughness, metalness } of stone) {
+          material.color.copy(colour).multiplyScalar(rain ? 0.4 : 1);
+          // A film of water: smooth enough to mirror the sky.
+          material.roughness = rain ? 0.07 : roughness;
+          material.metalness = rain ? 0.45 : metalness;
         }
       }
       if (night !== lit) {
@@ -326,7 +334,12 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
         absentFigures.set(id, figure);
         group.add(figure);
       }
-      for (const figure of absentFigures.values()) seatPlayerMesh(figure, 'sit', seconds, now);
+      // Six figures are too many draws to spend on what walls and distance hide.
+      const near = feet === null || Math.hypot(feet.x - SOFA_MIDDLE.x, feet.z - SOFA_MIDDLE.z) < SEEN_WITHIN;
+      for (const figure of absentFigures.values()) {
+        figure.visible = near;
+        if (near) seatPlayerMesh(figure, 'sit', seconds, now);
+      }
     },
     dispose() {
       for (const figure of absentFigures.values()) disposePlayerMesh(figure);

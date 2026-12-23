@@ -31,7 +31,8 @@ const floorAt = (x: number, z: number): number | null => {
 // Every spot as it stood before the dressing of step 43d: id, kind, x, z, radius.
 const SPOTS_BEFORE = [
   'kitchen kitchen -31 -20 2.2', 'chef chef -26 -20 2.2',
-  ...Array.from({ length: 6 }, (_, i) => `couch-${i} couch ${(-17.5 + 2.4 * i).toFixed(1)} -21 0.8`),
+  // Since the living room's photo the couch spots stand inside the U of the sofa.
+  'couch-0 couch -13.9 -11.8 0.8', 'couch-1 couch -13.9 -13.6 0.8', 'couch-2 couch -12.7 -15.2 0.8', 'couch-3 couch -10.3 -15.2 0.8', 'couch-4 couch -9.1 -13.6 0.8', 'couch-5 couch -9.1 -11.8 0.8',
   'board board -12 -4 2',
   ...Array.from({ length: 6 }, (_, i) => `laptop-${i} laptop ${(-2.5 + 1.8 * i).toFixed(1)} -21.5 0.8`),
   ...Array.from({ length: 6 }, (_, i) => `bed-${i} bed ${(-2.5 + 1.8 * i).toFixed(1)} -12 0.8`),
@@ -316,5 +317,36 @@ describe('the open gym', () => {
     expect(things('proc.blueReturn')).toHaveLength(1);
     expect(things('proc.gazeboTable')).toHaveLength(1);
     expect(things('proc.wickerChair')).toHaveLength(4);
+  });
+});
+
+describe('the inside of the photos', () => {
+  const things = (key: string) => VILLA_SOLIDS.filter((s) => s.key === key);
+
+  test('opens the living room wide to the kitchen', () => {
+    const opening = VILLA_DOORS.find((d) => d.along === 'z' && d.at === -20)!;
+    expect(opening.width).toBeGreaterThanOrEqual(12);
+  });
+
+  test('has one U-shaped sofa round a low table, a couch spot in front of each of its six seats', () => {
+    const sofa = things('proc.sofa');
+    expect(sofa).toHaveLength(4);
+    const [table] = things('proc.coffeeTable');
+    expect(things('proc.coffeeTable')).toHaveLength(1);
+    for (const spot of villa.spots!.filter((s) => s.kind === 'couch')) {
+      expect(Math.min(...sofa.map((s) => gapTo(solidBox(s), spot.pos.x, spot.pos.z))), spot.id).toBeLessThanOrEqual(1);
+      expect(Math.hypot(spot.pos.x - table!.x, spot.pos.z - table!.z), spot.id).toBeLessThan(3.5);
+    }
+  });
+
+  test('has a long black dining table with eight chairs in the kitchen, and none of the old furniture', () => {
+    expect(things('proc.diningTable')).toHaveLength(1);
+    expect(things('proc.wingChair')).toHaveLength(8);
+    for (const key of ['villa.couch', 'villa.cornerSofa', 'villa.longTable', 'villa.velvetChair', 'villa.tvUnit', 'villa.barStool', 'villa.dresser', 'proc.foosball']) expect(things(key).filter((s) => s.x < -4), key).toHaveLength(0);
+  });
+
+  test('has a squat rack and an adjustable bench in the gym', () => {
+    expect(things('proc.squatRack')).toHaveLength(1);
+    expect(things('proc.flatBench')).toHaveLength(1);
   });
 });

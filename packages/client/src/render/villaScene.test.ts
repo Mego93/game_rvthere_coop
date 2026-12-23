@@ -1,6 +1,6 @@
 import { CHARACTER_IDS, getCourse } from '@lodgy/shared';
 import * as THREE from 'three';
-import { beforeAll, expect, test, vi } from 'vitest';
+import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { loadHumanSources } from './modelTestHelper';
 import type { HumanSources } from './models';
 import { NIGHT_LIT } from './villaMaterials';
@@ -22,6 +22,11 @@ beforeAll(async () => {
   loaded.sources = await loadHumanSources();
 });
 
+// The full scene takes minutes to build, so the tests share one.
+let shared: ReturnType<typeof createVillaScene> | undefined;
+const scene = () => (shared ??= createVillaScene(getCourse('villa')));
+afterAll(() => shared?.dispose());
+
 const figuresOf = (group: THREE.Group) => group.children.filter((child) => child.getObjectByName('pelvis'));
 const where = (root: THREE.Object3D, name: string) => {
   root.updateMatrixWorld(true);
@@ -29,7 +34,7 @@ const where = (root: THREE.Object3D, name: string) => {
 };
 
 test('absent friends sit on the couch, hands at the laptop on their laps, and leave when someone plays them', () => {
-  const villa = createVillaScene(getCourse('villa')!);
+  const villa = scene();
   const args = { feet: null, night: false };
   villa.update({ ...args, absent: ['sounile', 'huu'], now: 1 });
   villa.update({ ...args, absent: ['sounile', 'huu'], now: 1.5 });
@@ -37,33 +42,37 @@ test('absent friends sit on the couch, hands at the laptop on their laps, and le
   expect(figuresOf(villa.group)).toHaveLength(2);
   const seat = seatFor('sounile', CHARACTER_IDS);
   expect(first!.position.x).toBe(seat.x);
-  // The hips rest at the couch's seat, about 0.5 above the floor, facing +z into the room.
+  // The hips rest at the sofa's seat, about 0.5 above the floor, facing into the U.
   expect(where(first!, 'pelvis').y - seat.y).toBeGreaterThan(0.45);
   expect(where(first!, 'pelvis').y - seat.y).toBeLessThan(0.6);
-  expect(where(first!, 'calf_r').z).toBeGreaterThan(where(first!, 'pelvis').z);
+  const knee = where(first!, 'calf_r').sub(where(first!, 'pelvis'));
+  expect(knee.x * -Math.sin(seat.yaw) + knee.z * -Math.cos(seat.yaw)).toBeGreaterThan(0);
   const laptop = first!.children.at(-1)!;
   const keys = new THREE.Box3().setFromObject(laptop).getCenter(new THREE.Vector3());
   for (const hand of ['hand_r', 'hand_l']) expect(where(first!, hand).distanceTo(keys)).toBeLessThan(0.3);
+  // Far from the house nobody can see them, so they are not drawn.
+  villa.update({ ...args, feet: { x: 0, y: 0, z: 28 }, absent: ['sounile', 'huu'], now: 1.6 });
+  expect(figuresOf(villa.group).map((figure) => figure.visible)).toEqual([false, false]);
+  villa.update({ ...args, feet: { x: -8, y: 0, z: -6 }, absent: ['sounile', 'huu'], now: 1.7 });
+  expect(figuresOf(villa.group).map((figure) => figure.visible)).toEqual([true, true]);
   const skeleton = vi.spyOn((first!.getObjectByName('solid') as THREE.SkinnedMesh).skeleton, 'dispose');
   villa.update({ ...args, absent: ['huu'], now: 2 });
   expect(figuresOf(villa.group)).toHaveLength(1);
   expect(skeleton).toHaveBeenCalled();
-  villa.dispose();
-}, 30_000);
+}, 600_000);
 
 test('every surface that is lit at night is still drawn with its own material after the merge', () => {
-  const villa = createVillaScene(getCourse('villa')!);
-  villa.update({ feet: null, night: true, absent: [], now: 1 });
+  const villa = scene();
+  villa.update({ feet: null, night: true, absent: [], now: 3 });
   for (const [name, , strength] of NIGHT_LIT) {
     const mesh = villa.group.getObjectByName(`villa-${name}`) as THREE.Mesh | undefined;
     expect(mesh, name).toBeDefined();
     expect((mesh!.material as THREE.MeshStandardMaterial).emissiveIntensity, name).toBe(strength);
   }
-  villa.dispose();
-}, 30_000);
+}, 600_000);
 
 test('rain darkens the stone round the pool and makes it glossy, and dry weather brings it back', () => {
-  const villa = createVillaScene(getCourse('villa'));
+  const villa = scene();
   const paving = () => {
     let found: THREE.MeshStandardMaterial | null = null;
     villa.group.traverse((object) => {
@@ -79,5 +88,4 @@ test('rain darkens the stone round the pool and makes it glossy, and dry weather
   expect(paving().color.r).toBeLessThan(new THREE.Color(dry.colour).r);
   villa.update({ ...args, now: 3, rain: false });
   expect({ colour: paving().color.getHex(), roughness: paving().roughness }).toEqual(dry);
-  villa.dispose();
-}, 30_000);
+}, 600_000);

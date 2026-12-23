@@ -1,6 +1,6 @@
 import { VILLA_BUILDING_WALLS, VILLA_DOORS, VILLA_DOOR_HEIGHT, VILLA_FLOOR, VILLA_GYM_CLOTH, VILLA_GYM_RECT, VILLA_HOUSE_RECT, VILLA_SOLIDS, VILLA_WALL_HEIGHT, VILLA_WALL_HALF, type Box, type VillaDoor } from '@lodgy/shared';
 import * as THREE from 'three';
-import { cup, leaves, tableLamp, bottle } from './villaThings';
+import { leaves, tableLamp, bottle } from './villaThings';
 import { Kit, seeded } from './villaKit';
 import type { MaterialName, VillaMaterials } from './villaMaterials';
 
@@ -57,7 +57,8 @@ function dressDoor(kit: Kit, m: VillaMaterials, door: VillaDoor): void {
   const gym = isGym(along, at, centre);
   put(gym ? 'black' : 'render', centre, width, VILLA_DOOR_HEIGHT, above, VILLA_WALL_HALF * 2 - 0.004);
   for (const side of [-1, 1]) if (side !== out && !gym) facing(kit, m, 'renderInside', along, at, side, centre, width, VILLA_DOOR_HEIGHT, above - 0.01);
-  const frame: MaterialName = door.leaf === 'none' && !gym ? 'beam' : 'black';
+  // The wide opening to the kitchen is plain plaster.
+  const frame: MaterialName = width > 3 ? 'renderInside' : door.leaf === 'none' && !gym ? 'beam' : 'black';
   for (const end of [-1, 1]) put(frame, centre + (end * (width - 0.07)) / 2, 0.07, 0, VILLA_DOOR_HEIGHT, VILLA_WALL_HALF * 2 + 0.06);
   put(frame, centre, width, VILLA_DOOR_HEIGHT - 0.07, 0.07, VILLA_WALL_HALF * 2 + 0.06);
   if (door.leaf === 'none') return;
@@ -94,8 +95,8 @@ function wallLamp(kit: Kit, m: VillaMaterials, x: number, z: number, faceX: numb
 
 export interface Building { rect: typeof H; floor: number }
 
-// The flat roof: the ceiling seen from inside with its beams and lights, the roof's own tiles, and the parapet with its coping.
-function roof(kit: Kit, m: VillaMaterials, rect: typeof H, beams: boolean): void {
+// The flat roof: the ceiling seen from inside, the roof's own tiles, and the parapet with its coping.
+function roof(kit: Kit, m: VillaMaterials, rect: typeof H): void {
   const w = rect.x1 - rect.x0 + VILLA_WALL_HALF * 2;
   const d = rect.z1 - rect.z0 + VILLA_WALL_HALF * 2;
   const x = (rect.x0 + rect.x1) / 2;
@@ -108,12 +109,33 @@ function roof(kit: Kit, m: VillaMaterials, rect: typeof H, beams: boolean): void
     kit.box(m.get('render'), pw, PARAPET, pd, px, TOP, pz);
     kit.box(m.get('coping'), pw + 0.08, 0.08, pd + 0.08, px, TOP + PARAPET, pz, 0.02);
   }
-  if (beams) for (let bx = rect.x0 + 2; bx < rect.x1 - 1; bx += 2.4) kit.box(m.get('beam'), 0.14, 0.1, d - 0.4, bx, TOP - 0.099, z, 0.015);
-  for (let bx = rect.x0 + 3.2; bx < rect.x1 - 1; bx += 4.8)
-    for (let bz = rect.z0 + 4; bz < rect.z1 - 2; bz += 6.5) {
-      kit.cyl(m.get('brass'), 0.17, 0.2, 0.04, bx, TOP - 0.04, bz, 14);
-      kit.ball(m.get('lamp'), 0.14, bx, TOP - 0.05, bz, 1, 0.45, 1);
-    }
+  // Beams over the sleeping wing only; the big room's ceiling is flat.
+  for (let bx = -2; bx < rect.x1 - 1; bx += 2.4) kit.box(m.get('beam'), 0.14, 0.1, d - 0.4, bx, TOP - 0.099, z, 0.015);
+}
+
+// The big room's ceiling: a recessed rectangle with a warm glow round its edge, and small round spotlights about it.
+function ceiling(kit: Kit, m: VillaMaterials): void {
+  const [x0, x1, z0, z1, rim] = [-17.4, -5.6, -19, -6.4, 0.5];
+  for (const [x, z, w, d] of [[(x0 + x1) / 2, z0 - rim / 2, x1 - x0 + rim * 2, rim], [(x0 + x1) / 2, z1 + rim / 2, x1 - x0 + rim * 2, rim], [x0 - rim / 2, (z0 + z1) / 2, rim, z1 - z0], [x1 + rim / 2, (z0 + z1) / 2, rim, z1 - z0]] as const) {
+    kit.box(m.get('ceiling'), w, 0.14, d, x, TOP - 0.14, z);
+  }
+  // The hidden strip: on the floor of the recess and washing its sides.
+  for (const [z, side] of [[z0, 1], [z1, -1]] as const) {
+    kit.box(m.get('lamp'), x1 - x0, 0.012, 0.3, (x0 + x1) / 2, TOP - 0.014, z + side * 0.15);
+    kit.box(m.get('lamp'), x1 - x0, 0.09, 0.012, (x0 + x1) / 2, TOP - 0.1, z + side * 0.006);
+  }
+  for (const [x, side] of [[x0, 1], [x1, -1]] as const) {
+    kit.box(m.get('lamp'), 0.3, 0.012, z1 - z0 - 0.6, x + side * 0.15, TOP - 0.014, (z0 + z1) / 2);
+    kit.box(m.get('lamp'), 0.012, 0.09, z1 - z0, x + side * 0.006, TOP - 0.1, (z0 + z1) / 2);
+  }
+  const spot = (x: number, z: number, y: number) => kit.cyl(m.get('lamp'), 0.07, 0.07, 0.012, x, y - 0.012, z, 10);
+  for (let x = x0 + 1; x < x1; x += 2.45) for (const z of [z0 - rim / 2, z1 + rim / 2]) spot(x, z, TOP - 0.14);
+  for (let z = z0 + 1; z < z1; z += 2.6) for (const x of [x0 - rim / 2, x1 + rim / 2]) spot(x, z, TOP - 0.14);
+  for (let x = -32; x < -21; x += 2.6) for (const z of [-22.6, -16.5, -9, -4]) spot(x, z, TOP);
+  for (let x = -17; x < -5; x += 3.6) for (const z of [-22, -3.6]) spot(x, z, TOP);
+  // The air conditioner high on the south wall.
+  kit.box(m.get('white'), 1.15, 0.34, 0.22, -10.1, 2.4, H.z1 - VILLA_WALL_HALF - 0.12, 0.06);
+  kit.box(m.get('black'), 0.95, 0.025, 0.02, -10.1, 2.45, H.z1 - VILLA_WALL_HALF - 0.235);
 }
 
 function solarPanels(kit: Kit, m: VillaMaterials): void {
@@ -189,21 +211,18 @@ function gymInside(kit: Kit, m: VillaMaterials): void {
   });
   for (let x = 20; x < 33; x += 3.1) mirror('x', G.z1 - VILLA_WALL_HALF - 0.03, x, 2.2);
   mirror('z', G.x1 - VILLA_WALL_HALF - 0.03, 17, 2.2);
-  for (const [x, z, material] of [[22.5, 17.5, 'towelBlue'], [23.8, 17.8, 'velvet'], [21, 19.8, 'fabricMustard']] as const) kit.box(m.get(material), 0.7, 0.025, 1.8, x, y, z, 0.012, tilt(0, 0.12));
   for (const [x, z] of [[29.5, 20.9], [30, 21.3]] as const) kit.cyl(m.get('black'), 0.13, 0.17, 0.3, x, y, z, 12);
   for (let k = 0; k < 3; k++) kit.box(m.get('white'), 0.5, 0.06, 0.32, 33.4, 0.95 + k * 0.065, 17, 0.02);
   kit.box(m.get('woodLight'), 0.4, 0.05, 1.2, 33.5, 0.88, 17.2, 0.01);
   for (let k = 0; k < 3; k++) bottle(kit, m, 33.45, 0.93, 17.55 + k * 0.12, 'glass');
   kit.box(m.get('screen'), 0.04, 0.8, 1.4, 33.81, 1.5, 14.5, 0.01);
-  // A turf lane to sprint on, kettlebells and plates along the walls, pictures and a clock.
-  kit.box(m.get('court'), 8.5, 0.008, 1.3, 24.5, y, 11.3);
-  for (let x = 20.8; x < 28.6; x += 0.8) kit.box(m.get('white'), 0.04, 0.009, 1.3, x, y, 11.3);
+  // Kettlebells and plates along the walls, pictures and a clock.
   for (let k = 0; k < 5; k++) {
     const [x, r] = [30.2 + k * 0.42, 0.1 + k * 0.012];
-    kit.ball(m.get(k % 2 ? 'black' : 'velvet'), r, x, y + r, 21.55);
+    kit.ball(m.get('black'), r, x, y + r, 21.55);
     kit.add(m.get('black'), new THREE.TorusGeometry(r * 0.6, 0.022, 6, 10), x, y + r * 2, 21.55);
   }
-  for (let k = 0; k < 4; k++) kit.cyl(m.get(k % 2 ? 'fabricRed' : 'black'), 0.24 - k * 0.03, 0.24 - k * 0.03, 0.07, 33.45, y + k * 0.075, 20.6, 18);
+  for (let k = 0; k < 4; k++) kit.cyl(m.get('black'), 0.24 - k * 0.03, 0.24 - k * 0.03, 0.07, 33.45, y + k * 0.075, 20.6, 18);
   for (const [z, material] of [[12.2, 'artThree'], [18.9, 'artTwo']] as const) {
     kit.box(m.get('black'), 0.03, 1.1, 1.8, 33.83, 1.1, z);
     kit.add(m.get(material), new THREE.PlaneGeometry(1.7, 1), 33.8, 1.65, z, tilt(0, -Math.PI / 2));
@@ -216,27 +235,24 @@ function gymInside(kit: Kit, m: VillaMaterials): void {
 
 // x, z, width, depth and which weave.
 const RUGS: readonly (readonly [number, number, number, number, number])[] = [
-  [-11.5, -19, 14, 4.6, 0], [-12, -10.2, 6.6, 4.4, 2], [-17, -5.2, 5, 4.4, 3], [-7.6, -5.4, 4.6, 3.6, 1], [-16.3, -14.3, 4, 4, 1],
   [3, -18, 12, 4.6, 2], [3, -12.6, 11.6, 3.4, 3], [3, -7.4, 5.4, 4, 1], [8.2, -15, 2.8, 4.6, 0], [6.8, -4.2, 3.4, 2.8, 0],
-  [-27, -14.3, 6.4, 4.4, 2], [-28, -7.2, 4.2, 3.6, 3], [-27.6, -21.6, 10, 1.8, 0], [-23.1, -4.6, 4.2, 2.4, 1],
 ];
 
-// Two brass rings of candles with strings of crystal, on a chain over the long table.
+// Tiers of black rods and crystal drops, on a chain over the sofa's table.
 function chandelier(kit: Kit, m: VillaMaterials, x: number, z: number): void {
-  kit.rod(m.get('brass'), 0.014, [x, 2.7, z], [x, TOP, z]);
-  kit.cyl(m.get('brass'), 0.035, 0.05, 0.6, x, 2.12, z, 10);
-  kit.ball(m.get('crystal'), 0.11, x, 2.05, z);
-  for (const [r, y, arms] of [[0.62, 2.22, 10], [0.36, 2.55, 6]] as const) {
-    kit.add(m.get('brass'), new THREE.TorusGeometry(r, 0.016, 6, 36), x, y, z, tilt(Math.PI / 2));
-    for (let k = 0; k < arms; k++) {
-      const a = (k / arms) * Math.PI * 2;
+  kit.rod(m.get('chrome'), 0.012, [x, 2.66, z], [x, TOP, z]);
+  kit.cyl(m.get('chrome'), 0.07, 0.07, 0.03, x, TOP - 0.03, z, 12);
+  for (const [r, y, count] of [[0.45, 2.48, 30], [0.34, 2.3, 22], [0.22, 2.16, 14], [0.1, 2.05, 7]] as const) {
+    kit.add(m.get('black'), new THREE.TorusGeometry(r, 0.018, 6, 30), x, y + 0.14, z, tilt(Math.PI / 2));
+    for (let k = 0; k < count; k++) {
+      const a = (k / count) * Math.PI * 2;
       const [px, pz] = [x + Math.cos(a) * r, z + Math.sin(a) * r];
-      kit.rod(m.get('brass'), 0.01, [x, y + 0.14, z], [px, y, pz], 5);
-      kit.cyl(m.get('white'), 0.015, 0.015, 0.1, px, y + 0.01, pz, 6);
-      kit.ball(m.get('lamp'), 0.033, px, y + 0.14, pz, 1, 1.5, 1);
-      for (let d = 0; d < 4; d++) kit.ball(m.get('crystal'), 0.024 - d * 0.002, x + Math.cos(a + 0.3) * r, y - 0.05 - d * 0.055, z + Math.sin(a + 0.3) * r, 1, 1.4, 1);
+      if (r > 0.4) kit.box(m.get('black'), 0.03, 0.16, 0.03, px, y + 0.06, pz, 0, tilt(0, -a));
+      else kit.ball(m.get('crystal'), 0.024, px, y + 0.09, pz, 1, 2.2, 1);
+      kit.ball(m.get('crystal'), 0.022, px, y, pz, 1, 2.4, 1);
     }
   }
+  kit.ball(m.get('lamp'), 0.11, x, 2.36, z);
 }
 
 // Things that hang on the rooms' walls and lie on their floors: pictures, curtains, rugs, the chandelier.
@@ -247,17 +263,9 @@ function roomTrim(kit: Kit, m: VillaMaterials): void {
     kit.add(m.get('brass'), new THREE.BoxGeometry(w + 0.1, h + 0.1, 0.03), x + faceX * 0.02, 1.75, z + faceZ * 0.02, turn);
     kit.add(m.get(material), new THREE.PlaneGeometry(w, h), x + faceX * 0.042, 1.75, z + faceZ * 0.042, turn);
   };
-  const north = H.z0 + VILLA_WALL_HALF + SKIN;
-  frame('artOne', -15.1, north, 0, 1, 2.4, 1.2);
-  frame('artTwo', -7.9, north, 0, 1, 2.4, 1.2);
-  frame('artThree', -19.85, -13, 1, 0, 1.4, 1);
-  frame('artTwo', -4.15, -17, -1, 0, 1.2, 0.9);
   frame('artOne', -3.85, -4.5, 1, 0, 1.3, 0.9);
   frame('artThree', 9.85, -16, -1, 0, 1.6, 1);
-  frame('artTwo', -20.15, -13.4, -1, 0, 1.2, 0.9);
-  frame('artOne', -33.85, -13, 1, 0, 1.4, 1);
   frame('artThree', 3, H.z0 + 0.17, 0, 1, 2.6, 1);
-  frame('artOne', -4.15, -11, -1, 0, 1.4, 1);
   frame('artThree', -3.85, -12, 1, 0, 1.4, 1);
   // Each rug takes one of the four weaves on the sheet.
   for (const [i, [x, z, w, d, weave]] of RUGS.entries()) {
@@ -266,31 +274,31 @@ function roomTrim(kit: Kit, m: VillaMaterials): void {
     for (let k = 0; k < uv.count; k++) uv.setXY(k, (uv.getX(k) + (weave % 2)) / 2, (uv.getY(k) + 1 - Math.floor(weave / 2)) / 2);
     kit.add(m.get('rugs'), carpet, x, y + 0.008 + (i % 3) * 0.001, z, tilt(-Math.PI / 2));
   }
-  // Heavy curtains to the floor either side of the south doors, on a rod.
-  for (const door of VILLA_DOORS.filter((d) => d.along === 'x')) {
+  // Curtains from ceiling to floor either side of the south doors and the big room's windows, on a rail.
+  const openings = [...VILLA_DOORS.filter((d) => d.along === 'x').map((d) => ({ x: d.centre, width: d.width, door: true })), { x: -16.5, width: 3, door: false }, { x: -12, width: 1.6, door: false }];
+  for (const { x, width, door } of openings) {
     const z = H.z1 - VILLA_WALL_HALF - 0.11;
     for (const end of [-1, 1]) {
-      const cloth = new THREE.PlaneGeometry(1.05, 2.5, 30, 1);
+      const wide = door ? 1.05 : 0.6;
+      const cloth = new THREE.PlaneGeometry(wide, 2.88, 30, 1);
       const at = cloth.getAttribute('position');
       for (let i = 0; i < at.count; i++) at.setZ(i, Math.sin(at.getX(i) * 24) * 0.07);
       cloth.computeVertexNormals();
-      kit.add(m.get('curtain'), cloth, door.centre + end * (door.width / 2 + 0.3), 1.29, z);
+      kit.add(m.get('curtain'), cloth, x + end * (width / 2 + (door ? 0.3 : 0.2)), 1.5, z);
     }
-    kit.rod(m.get('black'), 0.022, [door.centre - 2.4, 2.56, z], [door.centre + 2.4, 2.56, z], 8);
+    kit.rod(m.get('black'), 0.022, [x - width / 2 - 0.8, 2.95, z], [x + width / 2 + 0.8, 2.95, z], 8);
     // A black mat just inside the sill.
-    kit.box(m.get('black'), 1.7, 0.018, 0.75, door.centre, VILLA_FLOOR.house, z - 0.45, 0.008);
+    if (door) kit.box(m.get('black'), 1.7, 0.018, 0.75, x, VILLA_FLOOR.house, z - 0.45, 0.008);
   }
-  chandelier(kit, m, -12, -10.2);
-  // Pendant lamps low over the places people gather.
-  for (const [x, z] of [[-28.3, -14.5], [-27, -14.5], [-25.7, -14.5], [-28, -7.2], [-23.1, -4.6], [-16.3, -14.3], [-17, -5.6], [-8, -15.4], [-15.1, -19.6], [-7.9, -19.6], [3, -7.4], [6.8, -4.3], [8.9, -15]] as const) {
+  chandelier(kit, m, -11.5, -12.6);
+  // Pendant lamps in the wing, low over the places people gather.
+  for (const [x, z] of [[3, -7.4], [6.8, -4.3], [8.9, -15]] as const) {
     kit.rod(m.get('iron'), 0.006, [x, 2.45, z], [x, TOP, z], 5);
     kit.cyl(m.get('brass'), 0.06, 0.24, 0.18, x, 2.3, z, 16);
     kit.ball(m.get('lamp'), 0.085, x, 2.32, z, 1, 0.7, 1);
   }
   // Shoes and slippers by the wing's door to the terrace, towels over the chairs' end of the desk.
   for (const [x, z, a] of [[0.4, -3, 0.4], [0.62, -3.05, 0.2], [4.3, -2.7, -0.3], [4.52, -2.68, -0.1]] as const) kit.box(m.get('black'), 0.13, 0.07, 0.3, x, y, z, 0.035, tilt(0, a));
-  tableLamp(kit, m, -4.5, y + 0.85, -15.2);
-  cup(kit, m, -4.5, y + 0.85, -12.8, 'white');
 }
 
 // The small things too plain to be worth a model: bedside lamps, paddles, the clothes in the open cases.
@@ -314,14 +322,15 @@ export function buildHouse(kit: Kit, m: VillaMaterials): void {
   smallThings(kit, m);
   for (const box of VILLA_BUILDING_WALLS) dressWall(kit, m, box);
   for (const door of VILLA_DOORS) dressDoor(kit, m, door);
-  roof(kit, m, H, true);
+  roof(kit, m, H);
+  ceiling(kit, m);
   solarPanels(kit, m);
   pergola(kit, m);
   gymShell(kit, m);
   gymInside(kit, m);
   roomTrim(kit, m);
   // Windows between the doors and round the back and sides.
-  for (const [mid, width, inside] of [[-32, 2, true], [-23.2, 2.4, true], [-16.5, 3, true], [-12, 1.6, false], [6.6, 1.6, false], [-2.2, 1.4, false]] as const) window_(kit, m, 'x', H.z1, mid, width, inside);
+  for (const [mid, width, inside] of [[-32, 2, true], [-23.2, 2.4, true], [-16.5, 3, true], [-12, 1.6, true], [6.6, 1.6, false], [-2.2, 1.4, false]] as const) window_(kit, m, 'x', H.z1, mid, width, inside);
   for (const mid of [-30, -23, -16, -10, -2, 5]) window_(kit, m, 'x', H.z0, mid, 1.8, false);
   for (const mid of [-18.5, -8]) window_(kit, m, 'z', H.x0, mid, 1.8, false);
   for (const mid of [-18, -13]) window_(kit, m, 'z', H.x1, mid, 1.8, true);

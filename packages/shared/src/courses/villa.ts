@@ -80,7 +80,8 @@ const row = (kind: SpotKind, count: number, x0: number, dx: number, y: number, z
 const spots: Spot[] = [
   spot('kitchen', 'kitchen', -31, HOUSE_FLOOR, -20, 2.2),
   spot('chef', 'chef', -26, HOUSE_FLOOR, -20, 2.2),
-  ...row('couch', 6, -17.5, 2.4, HOUSE_FLOOR, -21, 0.8),
+  // Inside the U of the sofa, from the front of its west arm round to the front of its east arm.
+  ...([[-13.9, -11.8], [-13.9, -13.6], [-12.7, -15.2], [-10.3, -15.2], [-9.1, -13.6], [-9.1, -11.8]] as const).map(([x, z], i) => spot(`couch-${i}`, 'couch', x, HOUSE_FLOOR, z, 0.8)),
   spot('board', 'board', -12, HOUSE_FLOOR, -4, 2),
   ...row('laptop', 6, -2.5, 1.8, HOUSE_FLOOR, -21.5, 0.8),
   ...row('bed', 6, -2.5, 1.8, HOUSE_FLOOR, -12, 0.8),

@@ -13,7 +13,7 @@ const STEP = 0.25;
 // A sample counts as filled when a triangle below 1.2 m comes this close to it in plan.
 const NEAR = 0.06;
 // Open-legged things, whose box is the whole piece and not its parts: tables, the net, the clothes rail and the bench's weight frame.
-const OPEN = new Set(['villa.cafeTable', 'proc.net', 'proc.clothesRail', 'proc.pingPong', 'proc.foosball', 'part.rack']);
+const OPEN = new Set(['villa.cafeTable', 'proc.diningTable', 'proc.squatRack', 'proc.flatBench', 'proc.ironing', 'proc.net', 'proc.clothesRail', 'proc.pingPong', 'proc.foosball', 'part.rack']);
 
 type Triangle = [THREE.Vector2, THREE.Vector2, THREE.Vector2];
 

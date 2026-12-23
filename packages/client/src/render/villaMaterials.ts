@@ -123,6 +123,24 @@ const travertine: Paint = (c, s, r) => {
     c.stroke();
   }
 };
+// Long pale beige marble slabs with brown veins.
+const marble: Paint = (c, s, r) => {
+  tiles(0xddcdae, 0xac9878, 2, 4, 0.1, 1.5, 0.5)(c, s, r);
+  c.lineCap = 'round';
+  for (let i = 0; i < 34; i++) {
+    c.strokeStyle = r() < 0.3 ? 'rgba(255, 252, 244, 0.45)' : 'rgba(130, 90, 54, 0.45)';
+    c.lineWidth = 0.6 + r() * r() * 3;
+    let [x, y] = [r() * s, r() * s];
+    c.beginPath();
+    c.moveTo(x, y);
+    for (let k = 0; k < 7; k++) {
+      x += s * (0.02 + r() * 0.05);
+      y += (r() - 0.35) * s * 0.035;
+      c.lineTo(x, y);
+    }
+    c.stroke();
+  }
+};
 // Broad stripes of two colours across the u direction.
 const bands = (first: number, second: number, pairs: number): Paint => (c, s, r) => {
   grain(first, 0.08)(c, s, r);
@@ -198,9 +216,9 @@ export interface VillaMaterials {
 
 const WARM = 0xffae5c;
 export const NIGHT_LIT: readonly (readonly [MaterialName, number, number])[] = [
-  ['ceiling', 0xffc98a, 0.7], ['renderInside', WARM, 0.42], ['floorLiving', WARM, 0.32],
-  ['rugs', WARM, 0.32], ['rubber', WARM, 0.35], ['linen', WARM, 0.3], ['velvet', WARM, 0.45], ['curtain', WARM, 0.3], ['cabinet', WARM, 0.3],
-  ['woodDark', WARM, 0.35], ['woodLight', WARM, 0.3], ['zellige', WARM, 0.35], ['paving', 0xffc084, 0.5], ['flag', 0xffc084, 0.55], ['coping', 0xffc084, 0.45],
+  ['ceiling', 0xffe8cc, 0.55], ['renderInside', 0xffe2c0, 0.68], ['floorLiving', 0xffe0bc, 0.55],
+  ['rugs', WARM, 0.32], ['rubber', 0xffa43c, 1.1], ['linen', 0xffe2c0, 0.5], ['velvet', 0xffd4a8, 0.6], ['curtain', 0xffdcb8, 0.5], ['cabinet', 0xb8c0d0, 0.06],
+  ['woodDark', WARM, 0.35], ['woodLight', WARM, 0.3], ['paving', 0xffc084, 0.5], ['flag', 0xffc084, 0.55], ['coping', 0xffc084, 0.45],
   ['gravel', 0xd9b48c, 0.45], ['poolStone', 0xffc084, 0.45], ['ochre', 0xd9a878, 0.36], ['cobalt', 0x9ec4ff, 0.5], ['stripes', WARM, 0.3], ['awning', WARM, 0.3], ['cloth', WARM, 0.3], ['render', 0xd9a878, 0.28], ['lawn', 0x93abd8, 0.46], ['court', 0xa8c8e8, 0.45], ['courtBlue', 0xa8c8e8, 0.45],
   ['plinth', 0xd9a878, 0.28], ['soil', 0x93abd8, 0.25], ['street', 0x93abd8, 0.3], ['leaf', 0x5f7aa0, 0.14],
 ];
@@ -223,13 +241,12 @@ export function createVillaMaterials(lite: boolean): VillaMaterials {
   const textured = (colour: number, map: THREE.Texture | null, tile: number, more: Partial<Look> = {}): Look => ({ colour: map ? 0xffffff : colour, map, tile, ...more });
   const looks: Record<string, () => Look> = {
     render: () => textured(0xe3c9a0, paint(grain(0xe6cba2, 0.14)), 1.6),
-    renderInside: () => textured(0xf0e5d1, paint(grain(0xf1e6d2, 0.07)), 1.6, { glow: 0x4a4236, glowStrength: 0.35 }),
+    renderInside: () => textured(0xefece5, paint(grain(0xf0ede6, 0.05)), 1.6, { glow: 0x46433d, glowStrength: 0.12 }),
     plinth: () => textured(0xa9825c, paint(tiles(0xad865f, 0x7d6045, 4, 4, 0.3, 4, 0.5)), 1.2, { noShadow: true }),
-    ceiling: () => textured(0xfbf8f1, paint(grain(0xfbf8f2, 0.04)), 2, { glow: 0xd8d4cc, glowStrength: 1, noShadow: true }),
+    ceiling: () => textured(0xfbf8f1, paint(grain(0xfbf8f2, 0.04)), 2, { glow: 0xd8d4cc, glowStrength: 0.45, noShadow: true }),
     beam: () => textured(0x6b4a2e, paint(wood(0x70492c, 4)), 1, { noShadow: true }),
     roofTop: () => textured(0xc9a982, paint(tiles(0xc9a880, 0x9a805f, 5, 5, 0.2, 3)), 2.5, { noShadow: true }),
-    floorLiving: () => textured(0xd9c7a8, paint(tiles(0xdcc9a9, 0xb19c7c, 3, 3, 0.12, 3)), 1.8),
-    floorKitchen: () => textured(0xb5714a, paint(tiles(0xbb744b, 0xd9c3a6, 6, 6, 0.34, 4)), 1.5),
+    floorLiving: () => textured(0xd8c9ab, paint(marble, size * 2), 3.2, { roughness: 0.14, metalness: 0.2 }),
     floorWing: () => textured(0xa97a4e, paint(wood(0xac7c4f, 8)), 1.6),
     paving: () => textured(0xd8c5a2, paint(travertine), 2.4),
     poolStone: () => textured(0xae7a68, paint(tiles(0xb17d6a, 0x86594a, 2, 4, 0.16, 2, 0.5)), 1, { noShadow: true }),
@@ -241,7 +258,6 @@ export function createVillaMaterials(lite: boolean): VillaMaterials {
     flag: () => textured(0xc3ab89, paint(grain(0xc6ad8a, 0.3)), 1.1, { noShadow: true }),
     coping: () => textured(0xeee4d2, paint(grain(0xefe5d3, 0.1)), 1, { noShadow: true }),
     poolTile: () => textured(0x86dcd4, paint(tiles(0x74d6d0, 0xcdf0ea, 16, 16, 0.22, 1)), 1.2, { glow: 0x145860, glowStrength: 0.5 }),
-    zellige: () => textured(0x2b78a8, paint(tiles(0x2b7aaa, 0xe8e2d2, 10, 10, 0.55, 3, 0.5)), 1),
     // Watered and mown: the ground set's dry grass is tinted green.
     lawn: () => {
       const map = ground('grass');
@@ -253,16 +269,19 @@ export function createVillaMaterials(lite: boolean): VillaMaterials {
     soil: () => textured(0x5c3f2a, paint(grain(0x5e402b, 0.5)), 0.8),
     court: () => textured(0x3f8f6a, paint(grain(0x3f8a68, 0.14)), 2, { noShadow: true }),
     courtBlue: () => textured(0x2f6fa8, paint(grain(0x2e6ea6, 0.14)), 2, { noShadow: true }),
-    rubber: () => textured(0x6a4634, paint(tiles(0x6c4836, 0x4a3024, 4, 4, 0.14, 3)), 2),
+    rubber: () => textured(0x432d22, paint(grain(0x452f23, 0.18)), 1.2),
     woodDark: () => textured(0x4a2f1f, paint(wood(0x4e3120, 5)), 0.8),
     woodLight: () => textured(0xb98a55, paint(wood(0xbd8d57, 5)), 0.8, { noShadow: true }),
     blackWood: () => textured(0x1c1a19, paint(wood(0x22201e, 5)), 0.9, { roughness: 0.35 }),
     stoneTop: () => textured(0x2a2a2d, paint(grain(0x2c2c30, 0.55)), 0.7, { roughness: 0.25 }),
-    cabinet: () => ({ colour: 0xe6e2d6, roughness: 0.55 }),
+    // Matt anthracite.
+    cabinet: () => ({ colour: 0x3b3c40, roughness: 0.75 }),
+    // The black shaggy rug and the sofa's black cushions.
+    shag: () => textured(0x141316, paint(grain(0x151417, 0.9)), 0.35, { roughness: 1, noShadow: true }),
     white: () => ({ colour: 0xf1efe8, roughness: 0.5 }),
     linen: () => textured(0xe9e2d2, paint(grain(0xe8e1d1, 0.16)), 0.5, { noShadow: true }),
-    velvet: () => textured(0x2e5a5c, paint(grain(0x2f5d5f, 0.3)), 0.4, { roughness: 1, noShadow: true }),
-    curtain: () => textured(0x39343a, paint(grain(0x3b363c, 0.3)), 0.5, { double: true }),
+    velvet: () => textured(0x604736, paint(grain(0x634937, 0.26)), 0.4, { roughness: 1, noShadow: true }),
+    curtain: () => textured(0x8f8276, paint(grain(0x93867a, 0.16)), 0.5, { double: true }),
     towelBlue: () => textured(0x2f5fb0, paint(tiles(0x2f5fb0, 0xf2f0ea, 6, 1, 0.1, 14)), 0.7, { noShadow: true }),
     canvas: () => textured(0x2f5fb0, paint(tiles(0x2e5cac, 0xf3f0e6, 1, 4, 0.05, 20)), 0.9, { double: true }),
     fabricRed: () => textured(0xb5442f, paint(grain(0xb8462f, 0.35)), 0.4, { noShadow: true }),
@@ -285,7 +304,7 @@ export function createVillaMaterials(lite: boolean): VillaMaterials {
       const map = paint(windowView, size, false);
       return { colour: map ? 0xffffff : 0x7e9bb0, map, roughness: 0.08, metalness: 0.2, glow: 0xffb45e, glowStrength: 0 };
     },
-    mirror: () => ({ colour: 0xc4d8e0, roughness: 0.08, metalness: 0.25, glow: 0x3c4d55, glowStrength: 0.6 }),
+    mirror: () => ({ colour: 0x56646c, roughness: 0.04, metalness: 0.95, glow: 0x1b2226, glowStrength: 1 }),
     crystal: () => ({ colour: 0xf4fbff, roughness: 0.05, metalness: 0.3, glow: 0xffe2b0, glowStrength: 0.7, noShadow: true }),
     screen: () => ({ colour: 0x10161f, roughness: 0.15, glow: 0x3f74b8, glowStrength: 0.55 }),
     solar: () => textured(0x16263f, paint(tiles(0x182a46, 0x8b9bb0, 6, 4, 0.1, 2)), 1.6, { roughness: 0.15, metalness: 0.6 }),
@@ -347,9 +366,9 @@ export function createVillaMaterials(lite: boolean): VillaMaterials {
 
 export type MaterialName =
   | 'poolStone' | 'ochre' | 'cobalt' | 'stripes' | 'awning' | 'cloth'
-  | 'render' | 'renderInside' | 'plinth' | 'ceiling' | 'beam' | 'roofTop' | 'floorLiving' | 'floorKitchen' | 'floorWing' | 'paving' | 'flag' | 'coping'
-  | 'poolTile' | 'zellige' | 'lawn' | 'gravel' | 'earth' | 'street' | 'soil' | 'court' | 'courtBlue' | 'rubber' | 'woodDark' | 'woodLight' | 'blackWood' | 'stoneTop'
-  | 'cabinet' | 'white' | 'linen' | 'velvet' | 'curtain' | 'towelBlue' | 'canvas' | 'fabricRed' | 'fabricMustard' | 'rugs'
+  | 'render' | 'renderInside' | 'plinth' | 'ceiling' | 'beam' | 'roofTop' | 'floorLiving' | 'floorWing' | 'paving' | 'flag' | 'coping'
+  | 'poolTile' | 'lawn' | 'gravel' | 'earth' | 'street' | 'soil' | 'court' | 'courtBlue' | 'rubber' | 'woodDark' | 'woodLight' | 'blackWood' | 'stoneTop'
+  | 'cabinet' | 'shag' | 'white' | 'linen' | 'velvet' | 'curtain' | 'towelBlue' | 'canvas' | 'fabricRed' | 'fabricMustard' | 'rugs'
   | 'artOne' | 'artTwo' | 'artThree' | 'plate' | 'signShop' | 'signBank' | 'black' | 'iron' | 'chrome' | 'brass' | 'terracotta' | 'roofTile'
   | 'glass' | 'window' | 'mirror' | 'crystal' | 'screen' | 'solar' | 'lamp' | 'poolLamp' | 'strip' | 'leaf' | 'leafGrey' | 'flowerPink' | 'flowerPurple'
   | 'orange' | 'lemon' | 'bread' | 'copper';
