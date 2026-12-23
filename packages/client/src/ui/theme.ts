@@ -39,7 +39,7 @@ export const TOKENS: Readonly<Record<string, string>> = {
   '--hud-radar-back': 'rgba(10, 16, 22, 0.62)',
   '--hud-route': 'rgba(207, 198, 178, 0.5)',
   '--hud-cross': '#6dff7a',
-  '--hud-text-shadow': 'var(--glass-text-shadow)',
+  '--hud-text-shadow': '0 1px 2px rgba(0, 0, 0, 0.9), 0 0 6px rgba(0, 0, 0, 0.65)',
   // HUD sizes: --v is a hundredth of a wide screen's height, held between a 375 px phone and 1080 px.
   '--v': 'clamp(3.75px, min(1vh, 0.5625vw), 10.8px)',
   '--hud-margin': 'calc(var(--v) * 2.6)',

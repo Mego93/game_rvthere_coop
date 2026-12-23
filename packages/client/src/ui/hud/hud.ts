@@ -6,6 +6,7 @@ import { gaugePercent, ownHealthFraction, ownHealthPoints, type HudModel } from 
 import { STYLE } from './hudStyle';
 import { createItemsPanel } from './itemsPanel';
 import { LOW_FRACTION } from './constants';
+import { labelWithIcon } from '../touchIcons';
 import { pickMessage } from './messageBar';
 import { createRadar } from './radar';
 import { createScoreboard, type ScoreboardData } from './scoreboard';
@@ -142,7 +143,12 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
     if (value.trim() === '') return;
     for (const part of splitPrompt(value)) {
       const wrap = el('span', promptText, undefined, 'part');
-      if (part.key !== null) el('span', wrap, undefined, `keycap${part.hold ? ' hold' : ''}`).textContent = part.key;
+      if (part.key !== null) {
+        const cap = el('span', wrap, undefined, `keycap${part.hold ? ' hold' : ''}`);
+        // On a phone the cap carries the same sign as the button it names.
+        if (opts.touch) labelWithIcon(cap, part.key);
+        else cap.textContent = part.key;
+      }
       el('span', wrap).textContent = part.text;
     }
   };
@@ -198,7 +204,7 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
 
       items?.update(model.slots, model.gun);
 
-      toggle(crosshair, !extras.crosshair.shown);
+      toggle(crosshair, !extras.crosshair.shown || model.downedSelf !== null);
       flag(crosshair, 'open', extras.crosshair.open);
 
       const shown = pickMessage(model.prompt, toast, extras.goal);
@@ -212,9 +218,13 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
       if (model.downedSelf !== null) text(downed, `DOWNED ${model.downedSelf}s`);
 
       flag(root, 'board', extras.board !== null);
+      const members = extras.team ? [...extras.team.left, ...extras.team.right] : [];
       // Chat lines and the view button sit above the HUD; they make way for the scoreboard.
       flag(document.body, 'board-open', extras.board !== null);
-      board.update(extras.board);
+      board.update(extras.board, (id) => {
+        const member = members.find((entry) => entry.id === id);
+        return member ? (opts.portrait?.(member.appearance) ?? null) : null;
+      });
 
       const seen = new Set<string>();
       for (const marker of markers) {
