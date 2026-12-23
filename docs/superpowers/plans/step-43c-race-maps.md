@@ -62,3 +62,28 @@ On each course at five route points, desktop and phone profile: draw calls, tria
 8. The existing scatter tests that name Kenney keys (`decorScatter*.test.ts`, `propMesh.test.ts`, `modelManifest.test.ts`) are updated to the new keys, not loosened.
 
 Rendering is for the owner to judge. The step ends at `needs sign-off`.
+
+## Baseline (Task 0, taken on 6713537)
+
+Rerun with `CHROMIUM=<path> node scripts/perf/raceBaseline.mjs`. Each row builds the course's scenery, terrain and vehicle as the game does, with the camera 9 m behind the vehicle at 10, 30, 50, 70 and 90 % of the route, at midday in clear weather; desktop 1280x720, phone 844x390. Players, enemies, animals and items are left out. Draw calls and triangles include the shadow pass on desktop. Load times are from software GL on a shared machine: compare them with each other only. Models and textures are what the page fetched (skies are not counted).
+
+| Course | Profile | Draw calls at 10/30/50/70/90 % | Triangles (thousands) at the same points | Load (s) | Models (MB) | Textures (MB) |
+|---|---|---|---|---|---|---|
+| desert | desktop | 216 / 266 / 266 / 235 / 201 | 261 / 315 / 314 / 271 / 231 | 2.1 | 17.56 | 3.90 |
+| desert | phone | 162 / 190 / 172 / 162 / 137 | 163 / 213 / 177 / 137 / 136 | 1.9 | 17.29 | 1.96 |
+| valley | desktop | 259 / 258 / 257 / 192 / 186 | 2004 / 2944 / 2662 / 2553 / 2389 | 2.7 | 17.56 | 3.90 |
+| valley | phone | 200 / 197 / 194 / 136 / 128 | 1055 / 1439 / 979 / 1046 / 874 | 2.2 | 17.29 | 1.96 |
+| mountain | desktop | 244 / 230 / 315 / 290 / 455 | 225 / 258 / 305 / 264 / 269 | 3.2 | 17.56 | 3.90 |
+| mountain | phone | 179 / 153 / 249 / 211 / 320 | 143 / 115 / 135 / 148 / 167 | 2.6 | 17.29 | 1.96 |
+| city | desktop | 323 / 329 / 252 / 257 / 265 | 356 / 375 / 357 / 353 / 333 | 2.5 | 17.56 | 3.90 |
+| city | phone | 234 / 265 / 175 / 181 / 170 | 202 / 214 / 222 / 219 / 171 | 2.1 | 17.29 | 1.96 |
+| airport-road | desktop | 274 / 295 / 232 / 227 / 205 | 231 / 271 / 302 / 306 / 237 | 2.4 | 17.56 | 3.90 |
+| airport-road | phone | 188 / 195 / 150 / 167 / 146 | 118 / 130 / 200 / 168 / 200 | 1.8 | 17.29 | 1.96 |
+| marrakech | desktop | 251 / 272 / 263 / 283 / 271 | 500 / 703 / 706 / 493 / 527 | 3.5 | 17.56 | 3.90 |
+| marrakech | phone | 179 / 180 / 184 / 217 / 193 | 326 / 431 / 423 / 364 / 339 | 3.4 | 17.29 | 1.96 |
+| airport | desktop | 187 / 224 / 206 / 210 / 190 | 251 / 231 / 159 / 151 / 153 | 1.9 | 17.56 | 3.90 |
+| airport | phone | 128 / 160 / 147 / 129 / 107 | 178 / 121 / 101 / 89 / 78 | 1.8 | 17.29 | 1.96 |
+| segment-demo | desktop | 192 / 181 / 185 / 184 / 155 | 76 / 67 / 67 / 68 / 64 | 1.8 | 17.56 | 3.90 |
+| segment-demo | phone | 137 / 135 / 129 / 114 / 100 | 47 / 47 / 47 / 45 / 36 | 1.8 | 17.29 | 1.96 |
+| agafay | desktop | 230 / 248 / 195 / 193 / 220 | 274 / 417 / 346 / 303 / 322 | 2.1 | 17.56 | 3.90 |
+| agafay | phone | 185 / 179 / 149 / 144 / 170 | 180 / 163 / 178 / 192 / 183 | 2.2 | 17.29 | 1.96 |
