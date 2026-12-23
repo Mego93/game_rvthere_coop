@@ -13,7 +13,7 @@ const SKIN = 0.012;
 
 // Which faces of a building wall look outdoors: +1 or -1 along the wall's thin axis, 0 for a wall between two rooms.
 function outside(along: 'x' | 'z', at: number): -1 | 0 | 1 {
-  if (along === 'x') return at === H.z0 || at === G.z0 ? -1 : 1;
+  if (along === 'x') return at === H.z0 || at === G.z0 ? -1 : at === H.z1 || at === G.z1 ? 1 : 0;
   if (at === H.x0 || at === G.x0) return -1;
   return at === H.x1 || at === G.x1 ? 1 : 0;
 }

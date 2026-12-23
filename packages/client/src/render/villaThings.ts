@@ -68,6 +68,9 @@ function gamePad(kit: Kit, m: VillaMaterials, x: number, y: number, z: number, y
 export function bottle(kit: Kit, m: VillaMaterials, x: number, y: number, z: number, material: 'velvet' | 'copper' | 'white' | 'glass' = 'velvet'): void {
   kit.cyl(m.get(material), 0.038, 0.038, 0.2, x, y, z, 8);
   kit.cyl(m.get(material), 0.012, 0.03, 0.08, x, y + 0.2, z, 8);
+  if (material !== 'glass') return;
+  kit.cyl(m.get('towelBlue'), 0.0395, 0.0395, 0.055, x, y + 0.08, z, 8);
+  kit.cyl(m.get('towelBlue'), 0.015, 0.015, 0.025, x, y + 0.27, z, 8);
 }
 
 function fruitBowl(kit: Kit, m: VillaMaterials, x: number, y: number, z: number): void {
@@ -179,6 +182,8 @@ function screenWindow(kit: Kit, m: VillaMaterials, x: number, wide: number, z: n
   for (let u = -wide / 2 + 0.14; u < wide / 2 - 0.08; u += 0.22) for (let y = 1.2; y < 2.34; y += 0.19) {
     const leaf = blade(0.085 + random() * 0.035);
     kit.add(m.get('strip'), leaf, x + u + (random() - 0.5) * 0.08, y + (random() - 0.5) * 0.06, z + 0.013, tilt(0, 0, random() * 6.3));
+    // A small one in the gap between four.
+    kit.add(m.get('strip'), blade(0.04 + random() * 0.025), x + u + 0.11, y + 0.095 - (y > 2.2 ? 0.09 : 0), z + 0.014, tilt(0, 0, random() * 6.3));
   }
   for (const dx of [-wide / 2, 0, wide / 2]) kit.box(m.get('black'), 0.06, 1.42, 0.07, x + dx, 1.04, z + 0.04);
   for (const y of [1.02, 2.42]) kit.box(m.get('black'), wide + 0.06, 0.06, 0.07, x, y, z + 0.04);
@@ -293,6 +298,16 @@ export const THINGS: Record<string, Draw> = {
       for (const [at, colour] of [[-1.35, 'linen'], [3.2, 'white'], [0.42, 'glass']] as const) kit.ball(m.get(colour), 0.13, at, 1.0, -0.12, 1.1, 0.8, 0.9);
       for (const at of [-2.02, -0.35, 1.25, 3.55, 3.68]) bottle(kit, m, at, 0.92, -0.18, at > 0 ? 'glass' : 'white');
       kit.box(m.get('fabricRed'), 0.24, 0.05, 0.3, 3.3, 0.92, 0.08, 0.02);
+      // Jars, a roll of paper on its stand, cloths, a chopping board against the tiles and more packets.
+      for (const [at, h, colour] of [[-1.5, 0.17, 'terracotta'], [-1.38, 0.13, 'orange'], [1.9, 0.19, 'lemon'], [2.02, 0.15, 'white'], [3.05, 0.22, 'glass']] as const) {
+        kit.cyl(m.get(colour), 0.05, 0.05, h, at, 0.92, -0.2, 10);
+        kit.cyl(m.get('woodLight'), 0.052, 0.052, 0.025, at, 0.92 + h, -0.2, 10);
+      }
+      kit.cyl(m.get('white'), 0.065, 0.065, 0.24, -2.05, 1.14, -0.14, 12);
+      kit.box(m.get('curtain'), 0.34, 0.035, 0.26, -3.0, 0.92, 0.12, 0.012, tilt(0, 0.4));
+      kit.box(m.get('towelBlue'), 0.3, 0.025, 0.22, -0.4, 0.92, 0.16, 0.01, tilt(0, -0.3));
+      kit.box(m.get('woodLight'), 0.42, 0.3, 0.025, 0.55, 0.93, -0.25, 0.008, tilt(-0.14));
+      for (const [at, colour] of [[1.15, 'lemon'], [3.8, 'towelBlue']] as const) kit.box(m.get(colour), 0.13, 0.22, 0.08, at, 0.92, -0.18, 0.02);
       // The white fronts of the two machines.
       for (const [at, washer] of [[-3.4, false], [-0.9, true]] as const) {
         kit.box(m.get('white'), 0.6, 0.76, 0.03, at, 0.1, s.d / 2 - 0.01, 0.01);
@@ -334,9 +349,9 @@ export const THINGS: Record<string, Draw> = {
   'proc.wingChair': (kit, m, s) => {
     const back = s.z < -11.4 ? -1 : 1;
     legs(kit, m.get('blackWood'), s.w - 0.04, s.d - 0.04, 0.4, 0.025, 0.04);
-    kit.box(m.get('shag'), s.w - 0.03, 0.1, s.d - 0.03, 0, 0.4, 0, 0.04);
-    kit.box(m.get('shag'), s.w - 0.1, s.h - 0.46, 0.09, 0, 0.46, back * (s.d / 2 - 0.06), 0.05);
-    for (const side of [-1, 1]) kit.box(m.get('shag'), 0.07, s.h - 0.52, 0.2, side * (s.w / 2 - 0.05), 0.5, back * (s.d / 2 - 0.12), 0.035);
+    kit.box(m.get('chair'), s.w - 0.03, 0.1, s.d - 0.03, 0, 0.4, 0, 0.04);
+    kit.box(m.get('chair'), s.w - 0.1, s.h - 0.46, 0.09, 0, 0.46, back * (s.d / 2 - 0.06), 0.05);
+    for (const side of [-1, 1]) kit.box(m.get('chair'), 0.07, s.h - 0.52, 0.2, side * (s.w / 2 - 0.05), 0.5, back * (s.d / 2 - 0.12), 0.035);
   },
   // The brown velvet U: its back, its two arms and the broad end of the east one, each of seat and back cushions with seams between.
   'proc.sofa': (kit, m, s) => {
