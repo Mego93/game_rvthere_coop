@@ -33,7 +33,7 @@ async function measure(courseId, touch) {
   // forDevice is absent before step 43c's dressing.
   const placements = courses?.forDevice?.(decorFor(courseId), touch) ?? decorFor(courseId);
   // Absent before step 43c, when every file was part of the preload.
-  await models.loadModels?.(placements.map((p) => p.model), touch);
+  await models.loadModels?.([...placements.map((p) => p.model), ...(courseId === 'mountain' ? courses.SCENERY_MODELS : [])], touch);
   const tint = tintFor(theme);
   const size = touch ? { width: 844, height: 390 } : { width: 1280, height: 720 };
   const renderer = new THREE.WebGLRenderer({ antialias: true });

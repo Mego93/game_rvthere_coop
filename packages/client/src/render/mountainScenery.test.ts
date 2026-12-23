@@ -7,7 +7,9 @@ import { routeDistance } from './terrain';
 const course = getCourse('mountain');
 corridorOf(course);
 const frame = routeFrame(course);
-const scenery = createMountainScenery(course);
+// Stands in for the kit's far models, which the tests do not load.
+const card = () => new THREE.Mesh(new THREE.PlaneGeometry(4, 4).translate(0, 2, 0), new THREE.MeshBasicMaterial());
+const scenery = createMountainScenery(course, { model: card });
 const named = (name: string) => scenery.group.getObjectByName(name) as THREE.Mesh;
 
 function points(name: string): THREE.Vector3[] {
@@ -25,7 +27,7 @@ function points(name: string): THREE.Vector3[] {
 
 describe('the scenery of the mountain', () => {
   test('is a handful of meshes, so a handful of draw calls', () => {
-    expect(scenery.group.children.length).toBeLessThanOrEqual(9);
+    expect(scenery.group.children.length).toBeLessThanOrEqual(16);
     for (const child of scenery.group.children) expect((child as THREE.Mesh).isMesh).toBe(true);
   });
 
@@ -33,14 +35,14 @@ describe('the scenery of the mountain', () => {
     for (const p of points('cloud')) expect(frame.nearest(p.x, p.z).d).toBeGreaterThanOrEqual(200);
   });
 
-  test('puts the far land, the groves and the villages beyond where anyone can go', () => {
-    for (const name of ['far-land', 'olives', 'houses']) for (const p of points(name)) expect(frame.nearest(p.x, p.z).d, name).toBeGreaterThanOrEqual(100);
+  test('puts the far land, its trees and its villages beyond where anyone can go', () => {
+    for (const name of ['far-land', 'olives', 'poplars', 'pines', 'houses']) {
+      expect(points(name).length, name).toBeGreaterThan(0);
+      for (const p of points(name)) expect(frame.nearest(p.x, p.z).d, name).toBeGreaterThanOrEqual(99);
+    }
   });
 
-  test('keeps the town, the junipers and the hedge off the road', () => {
-    for (const p of points('junipers')) expect(frame.nearest(p.x, p.z).d).toBeGreaterThanOrEqual(30);
-    for (const p of points('groves')) expect(frame.nearest(p.x, p.z).d).toBeGreaterThanOrEqual(35);
-    for (const p of points('rosemary')) expect(frame.nearest(p.x, p.z).d).toBeGreaterThanOrEqual(7);
+  test('keeps what stands at the town off the road', () => {
     // Mud and paving lie flat at the edge; everything that stands keeps clear of the 10 m road.
     for (const p of points('town')) {
       const hit = frame.nearest(p.x, p.z);

@@ -1,5 +1,6 @@
-import { CORRIDOR_CELL, CORRIDOR_RELIEF, CORRIDOR_RIDGE_HEIGHT, CORRIDOR_TILE_CELLS, corridorHeightAt, corridorOf, corridorReliefAt, routeFrame, routeHeights, surfaceYAt, type BuiltCourse, type Corridor } from '@lodgy/shared';
+import { CORRIDOR_CELL, CORRIDOR_RELIEF, CORRIDOR_RIDGE_HEIGHT, CORRIDOR_TILE_CELLS, corridorHeightAt, corridorOf, corridorReliefAt, getCourseDef, routeFrame, routeHeights, surfaceYAt, type BuiltCourse, type Corridor } from '@lodgy/shared';
 import * as THREE from 'three';
+import { mountainLand } from './mountainLand';
 import { nearestSegment } from './routeIndex';
 import { groundTexture, tinted, type SceneOptions } from './groundTextures';
 
@@ -98,14 +99,27 @@ export function farLandHeight(course: BuiltCourse, corridor: Corridor, x: number
   return ridgeTopAt(course, x, z, smooth) + (FAR_ROLL * (wave - 1)) / 2 * smoothstep(clamp01(gap / FAR_RAMP)) - dip;
 }
 
-function sunkHeight(corridor: Corridor, x: number, z: number, base: number): number {
+// The corridor as drawn: the mountain's land is cut back from the physics, and the far mesh must not show through the cuts.
+function drawnCorridor(course: BuiltCourse, corridor: Corridor): (x: number, z: number) => number | null {
+  if (getCourseDef(course.id)?.theme !== 'mountain') return (x, z) => corridorHeightAt(corridor, x, z);
+  const land = mountainLand(course);
+  return (x, z) => {
+    const y = corridorHeightAt(corridor, x, z);
+    if (y === null) return null;
+    const drawn = land.drawn(x, z, y);
+    // The faces are cut a little further still, into gullies.
+    return drawn < y - 1 ? drawn - 5 : drawn;
+  };
+}
+
+function sunkHeight(heightAt: (x: number, z: number) => number | null, x: number, z: number, base: number): number {
   const seen: { reach: number; h: number }[] = [];
   let inside = FAR_SUNK_REACH;
   for (let dx = -FAR_SUNK_REACH; dx <= FAR_SUNK_REACH; dx += FAR_SUNK_STEP) {
     for (let dz = -FAR_SUNK_REACH; dz <= FAR_SUNK_REACH; dz += FAR_SUNK_STEP) {
       if (dx === 0 && dz === 0) continue;
       const reach = Math.hypot(dx, dz);
-      const h = corridorHeightAt(corridor, x + dx, z + dz);
+      const h = heightAt(x + dx, z + dz);
       if (h === null) inside = Math.min(inside, reach);
       else seen.push({ reach, h });
     }
@@ -123,8 +137,12 @@ export function terrainHeight(course: BuiltCourse, x: number, z: number): number
   const { distance, y, smooth } = routeDistance(course, x, z);
   const corridor = corridorOf(course);
   if (!corridor) return y - drop(distance);
-  const tile = corridorHeightAt(corridor, x, z);
-  return tile !== null ? sunkHeight(corridor, x, z, tile) : farLandHeight(course, corridor, x, z, smooth);
+  const heightAt = drawnCorridor(course, corridor);
+  const tile = heightAt(x, z);
+  if (tile !== null) return sunkHeight(heightAt, x, z, tile);
+  // The mountain has its own far land, which covers this.
+  if (getCourseDef(course.id)?.theme === 'mountain') return y - 60;
+  return farLandHeight(course, corridor, x, z, smooth);
 }
 
 interface GridShape {

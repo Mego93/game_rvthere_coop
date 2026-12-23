@@ -31,11 +31,15 @@ const SHOOTER_NAMES = ['arms', 'karambit', 'vest', 'skimask'];
 // The six-seat buggy, made for this game, in a full and a phone file.
 const BUGGY_NAMES = ['buggy', 'buggy-phone'];
 
-test('T2: the 109 files of models/sketchfab exist, the first 52 add at most 8 MB, the 38 of step 43a at most 6 MB, and none is over 1.5 MB', () => {
+// The town at the foot of the mountain (step 40b): 1.5 MB between them at most.
+const MOUNTAIN_NAMES = ['old-van', 'cargo-trike', 'pickup', 'brick-building', 'townsman'];
+
+test('T2: the 114 files of models/sketchfab exist, the first 52 add at most 8 MB, the 38 of step 43a at most 6 MB, and none is over 1.5 MB', () => {
   const files = readdirSync(FOLDER).filter((name) => name.endsWith('.glb'));
-  expect(files.sort()).toEqual([...NAMES, ...AIRPORT_NAMES, ...DETAIL_NAMES, ...SHOOTER_NAMES, ...BUGGY_NAMES].map((name) => `${name}.glb`).sort());
+  expect(files.sort()).toEqual([...NAMES, ...AIRPORT_NAMES, ...DETAIL_NAMES, ...SHOOTER_NAMES, ...BUGGY_NAMES, ...MOUNTAIN_NAMES].map((name) => `${name}.glb`).sort());
   const sum = (names: readonly string[]) => names.reduce((total, name) => total + statSync(join(FOLDER, `${name}.glb`)).size, 0);
   for (const file of files) expect(statSync(join(FOLDER, file)).size, file).toBeLessThanOrEqual(1.5 * 1024 * 1024);
+  expect(sum(MOUNTAIN_NAMES)).toBeLessThanOrEqual(1.5 * 1024 * 1024);
   expect(sum(SHOOTER_NAMES)).toBeLessThanOrEqual(1024 * 1024);
   expect(sum(NAMES)).toBeLessThanOrEqual(8 * 1024 * 1024);
   expect(sum(AIRPORT_NAMES)).toBeLessThanOrEqual(6 * 1024 * 1024);

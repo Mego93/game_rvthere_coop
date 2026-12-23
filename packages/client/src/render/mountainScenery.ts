@@ -1,13 +1,17 @@
 import { routeFrame, type BuiltCourse } from '@lodgy/shared';
 import * as THREE from 'three';
+import { instantiateFar } from './models';
+import type { ModelKey } from './modelManifest';
 import { mountainLand, VALLEY_DROP } from './mountainLand';
+import { noise2 } from './mountainRelief';
+import { SHELLS, TOWN_LENGTH } from './mountainTown';
+import { createUnfinished, type Shell } from './unfinished';
 import { Shapes, type V3 } from './sceneryShapes';
 import { landHeight, routeDistance, surfaceYAt } from './terrain';
 
 // What is seen from the mountain road and what stands at its foot. Drawing only: nothing here is solid.
 
-// m along the road that the town at the foot runs for.
-export const TOWN_LENGTH = 320;
+export { TOWN_LENGTH };
 // m from the road, where the far land starts and ends.
 const FAR_FROM = 112;
 const FAR_TO = 540;
@@ -16,8 +20,9 @@ const CLOUD_FROM = 230;
 type Profile = readonly (readonly [distance: number, height: number])[];
 // Heights of the far land over the road, by distance from it: across the valley to the village slope, and up the hills behind.
 // Past the drop it climbs steadily, so that its groves and villages face the road over the edge of the near land, which hides anything low.
-const VALLEY: Profile = [[112, -VALLEY_DROP - 1], [140, -12], [200, -5], [260, 2], [320, 11], [380, 27], [460, 56], [540, 44]];
-const HILLS: Profile = [[112, 12], [150, 9], [230, 30], [310, 54], [420, 42], [540, 62]];
+const VALLEY: Profile = [[112, -VALLEY_DROP - 6], [140, -18], [200, -10], [260, -3], [320, 6], [380, 24], [460, 56], [540, 44]];
+// The inner edge of the far land is under the near land, so that its cells' outline is never seen.
+const HILLS: Profile = [[112, -20], [150, 6], [230, 30], [310, 54], [420, 42], [540, 62]];
 
 const read = (profile: Profile, d: number): number => {
   const i = profile.findIndex((p) => p[0] >= d);
@@ -48,10 +53,14 @@ function mix(a: number, b: number, t: number): number {
   return at(16) | at(8) | at(0);
 }
 
+// m from the middle of the river's bed to its banks.
+const RIVER_HALF = 36;
+
 interface Ground {
+  river?: number;
   y: number;
   colour: number;
-  kind: 'floor' | 'river' | 'slope' | 'road';
+  kind: 'floor' | 'river' | 'slope' | 'road' | 'wood';
 }
 
 export interface MountainScenery {
@@ -61,7 +70,36 @@ export interface MountainScenery {
   dispose(): void;
 }
 
-export function createMountainScenery(course: BuiltCourse, { lite = false } = {}): MountainScenery {
+// The pale braided river on the far land: a gravel bed, channels that wander, part and meet, green islands between.
+function braided(material: THREE.MeshLambertMaterial): THREE.MeshLambertMaterial {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec2 river;\nvarying vec2 vRiver;\nvarying vec2 vGroundAt;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRiver = river;\nvGroundAt = position.xz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vRiver;\nvarying vec2 vGroundAt;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+  if ( vRiver.y > 0.99 ) {
+    float r = vRiver.x + 4.0 * sin( vGroundAt.x / 13.0 + sin( vGroundAt.y / 17.0 ) * 2.0 );
+    float bed = 1.0 - smoothstep( 24.0, ${RIVER_HALF}.0, abs( r ) );
+    float grain = fract( sin( dot( floor( vGroundAt / 2.5 ), vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
+    vec3 gravel = vec3( 0.36, 0.29, 0.19 ) * ( 0.8 + 0.4 * grain );
+    gravel = mix( gravel, vec3( 0.07, 0.11, 0.045 ), smoothstep( 0.45, 0.8, sin( vGroundAt.x / 23.0 ) * sin( vGroundAt.y / 19.0 + r / 9.0 ) ) );
+    float water = 0.0;
+    for ( int i = 0; i < 3; i++ ) {
+      float k = float( i );
+      float at = 17.0 * sin( vGroundAt.x / ( 37.0 + 9.0 * k ) + vGroundAt.y / ( 61.0 - 11.0 * k ) + 2.1 * k );
+      water = max( water, 1.0 - smoothstep( 1.6, 4.2, abs( r - at ) ) );
+    }
+    gravel = mix( gravel, vec3( 0.52, 0.53, 0.44 ), water );
+    diffuseColor.rgb = mix( diffuseColor.rgb, gravel, bed );
+  }`);
+  };
+  material.customProgramCacheKey = () => 'braided';
+  return material;
+}
+
+export function createMountainScenery(course: BuiltCourse, { lite = false, model: farModel = instantiateFar }: { lite?: boolean; model?: (key: ModelKey) => THREE.Object3D | null } = {}): MountainScenery {
   const group = new THREE.Group();
   const land = mountainLand(course);
   const frame = routeFrame(course);
@@ -96,41 +134,55 @@ export function createMountainScenery(course: BuiltCourse, { lite = false } = {}
     return sum / weight;
   };
 
+  // Round wooded hills standing in the valley, a red road cut at their foot.
+  const peaks: { x: number; z: number; r: number; h: number }[] = [];
+  for (const share of [0.32, 0.6, 0.86]) {
+    const p = at(total * share);
+    for (const s of [-1, 1]) {
+      const x = p.x - p.tz * 340 * s;
+      const z = p.z + p.tx * 340 * s;
+      if (land.side(x, z) > 0.7 && frame.nearest(x, z).d > 270 && peaks.every((q) => Math.hypot(q.x - x, q.z - z) > 320)) peaks.push({ x, z, r: 150, h: 75 + 30 * noise2(x, z) });
+    }
+  }
+
   const ground = (x: number, z: number, d: number): Ground => {
-    const near = routeDistance(course, x, z).y;
     const v = land.side(x, z);
-    const base = near + (roadAround(x, z) - near) * smooth((d - 130) / 100);
+    const base = roadAround(x, z);
     const n = noise(x, z);
     const rough = smooth((d - 150) / 60) * (v > 0.5 && d < 310 ? 1.5 : 9);
-    const y = base + read(HILLS, d) * (1 - v) + read(VALLEY, d) * v + n * rough;
-    const rib = 0.5 + 0.5 * Math.sin((x * 0.7 + z) * 0.21 + Math.sin(x * 0.05) * 4);
-    let colour = mix(0x8d5a4b, 0x704438, rib);
+    let y = base + read(HILLS, d) * (1 - v) + read(VALLEY, d) * v + n * rough;
+    // Gullied red earth, with scrub and woods on the crests and in the folds.
+    const rib = Math.min(1, Math.abs(noise2(x / 21 + noise2(x / 60, z / 60) * 3, z / 21) - 0.5) * 3);
+    let colour = mix(0x6b3a2c, 0xa2583e, rib);
+    colour = mix(colour, 0x56614a, smooth((noise2(x / 48, z / 48) - 0.34) * 3.5) * 0.85);
     let kind: Ground['kind'] = 'slope';
-    // Scrub and woods on the crests and in the folds.
-    colour = mix(colour, 0x5c6450, smooth((noise(x * 1.1 + 40, z * 1.1) + 0.15) * 1.5) * 0.8);
+    let river: number | undefined;
     if (v > 0.2 && d < 345) {
-      colour = mix(0x47523a, 0x6f6448, smooth(noise(x * 3, z * 3 + 9) * 2 - 0.4));
+      colour = mix(0x46523a, 0x66654a, smooth(noise(x * 3, z * 3 + 9) * 2 - 0.4));
       kind = 'floor';
-      // A pale braided bed winds along the floor.
-      const bed = 270 + 26 * Math.sin(x / 83) + 18 * Math.sin(z / 57);
-      if (Math.abs(d - bed) < 13 + 6 * n) {
-        colour = mix(0xc2b39b, 0x9c8a74, smooth(Math.abs(noise(x * 9, z * 9)) * 2));
-        kind = 'river';
-      }
-    } else if (v > 0.2 && d > 355 && d < 381) {
-      // The red cut and the road at its foot.
-      colour = d < 366 ? 0x6d6660 : 0xae573c;
-      kind = 'road';
+      // The river's bed; its channels are drawn by the material, finer than the grid.
+      const bed = 232 + 26 * Math.sin(x / 83) + 18 * Math.sin(z / 57);
+      river = d - bed;
+      if (Math.abs(river) < RIVER_HALF) kind = 'river';
+    }
+    for (const peak of peaks) {
+      const k = 1 - Math.hypot(x - peak.x, z - peak.z) / peak.r;
+      if (k <= 0 || kind === 'river') continue;
+      y += peak.h * smooth(k) ** 0.85;
+      colour = mix(0x44503a, 0x5b6648, noise2(x / 17, z / 17));
+      kind = 'wood';
+      // A road cut a third of the way up: its grey bed below, its red face above.
+      if (k > 0.2 && k < 0.42) [colour, kind] = k < 0.27 ? [0x8a817a, 'road'] : [mix(0x9a4630, 0xb8603f, rib), 'road'];
     }
     // Terraces in the hills behind the town.
-    if (v < 0.5 && frame.nearest(x, z).along < TOWN_LENGTH + 150) colour = mix(colour, Math.floor(y / 4) % 2 ? 0x8a7a55 : 0x5d5638, 0.6);
+    if (v < 0.5 && kind === 'slope' && frame.nearest(x, z).along < TOWN_LENGTH + 150) colour = mix(colour, Math.floor(y / 4) % 2 ? 0x8a7a55 : 0x5d5638, 0.6);
     // The cloud takes the summits.
-    colour = mix(colour, 0xc3c9ce, smooth((y - base - 34) / 30) * 0.85);
-    return { y, colour, kind };
+    colour = mix(colour, 0xc3c9ce, smooth((y - base - 48) / 40) * 0.9);
+    return { y, colour, kind, river };
   };
 
   // The far land: one grid round the whole climb, without the cells a player could reach.
-  const cell = lite ? 24 : 16;
+  const cell = lite ? 18 : 12;
   const xs = route.map((p) => p[0]);
   const zs = route.map((p) => p[1]);
   const x0 = Math.min(...xs) - FAR_TO;
@@ -151,16 +203,18 @@ export function createMountainScenery(course: BuiltCourse, { lite = false } = {}
   const farPositions: number[] = [];
   const farColours: number[] = [];
   const farIndices: number[] = [];
+  const farRiver: number[] = [];
   const slot = vertices.map((v) => {
     if (!v) return -1;
     tint.setHex(v.ground.colour);
     farPositions.push(v.x, v.ground.y, v.z);
     farColours.push(tint.r, tint.g, tint.b);
+    farRiver.push(Math.max(-80, Math.min(80, v.ground.river ?? 80)), v.ground.river === undefined ? 0 : 1);
     return farPositions.length / 3 - 1;
   });
   const olives: V3[] = [];
-  const woods: V3[] = [];
-  const houses: { at: V3; yaw: number; size: V3; colour: number }[] = [];
+  const pines: V3[] = [];
+  const poplars: V3[] = [];
   for (let j = 0; j < rows; j++) {
     for (let i = 0; i < cols; i++) {
       const ids = [j * (cols + 1) + i, (j + 1) * (cols + 1) + i, (j + 1) * (cols + 1) + i + 1, j * (cols + 1) + i + 1];
@@ -169,14 +223,17 @@ export function createMountainScenery(course: BuiltCourse, { lite = false } = {}
       const [a, b, c, d] = ids.map((k) => slot[k]!);
       farIndices.push(a!, b!, c!, a!, c!, d!);
       const spot = corners[0]!;
-      for (let k = 0; k < (lite ? 3 : 2); k++) {
+      const kind = spot.ground.kind;
+      for (let k = 0; k < (kind === 'floor' ? 6 : kind === 'wood' ? 4 : 2); k++) {
         const u = random();
         const w = random();
         const x = spot.x + u * cell;
         const z = spot.z + w * cell;
         const y = corners[0]!.ground.y * (1 - u) * (1 - w) + corners[3]!.ground.y * u * (1 - w) + corners[1]!.ground.y * (1 - u) * w + corners[2]!.ground.y * u * w;
-        if (spot.ground.kind === 'floor' && spot.d < 345) olives.push([x, y, z]);
-        else if (spot.ground.kind === 'slope' && noise(x * 2.3 + 40, z * 2.3) > 0 && random() < 0.5) woods.push([x, y, z]);
+        if (kind === 'floor') (noise2(x / 60 + 5, z / 60) > 0.72 ? poplars : olives).push([x, y - 0.3, z]);
+        else if (kind === 'wood') pines.push([x, y - 0.5, z]);
+        else if (kind === 'river' && random() < 0.05) poplars.push([x, y - 0.3, z]);
+        else if (kind === 'slope' && noise2(x / 48, z / 48) > 0.3 && random() < 0.75) pines.push([x, y - 0.4, z]);
       }
     }
   }
@@ -192,23 +249,25 @@ export function createMountainScenery(course: BuiltCourse, { lite = false } = {}
     }
     return chosen;
   };
-  const WALLS = [0xc98a76, 0xbf8b62, 0xd2a58c, 0xa9705c, 0xc9a06a];
+  const WALLS = [0xffd9cc, 0xffffff, 0xf2c9a8, 0xffe7d0];
+  const houses: { at: V3; yaw: number; scale: V3; colour: number }[] = [];
+  const towers: { at: V3; yaw: number; size: V3; colour: number }[] = [];
   const village = (centre: { x: number; z: number }, count: number, radius: number, tower: boolean) => {
     for (let k = 0; k < count + (tower ? 1 : 0); k++) {
       const x = centre.x + (random() - 0.5) * radius * 2;
       const z = centre.z + (random() - 0.5) * radius * 2;
       const d = frame.nearest(x, z).d;
-      if (d < FAR_FROM + 6) continue;
+      if (d < FAR_FROM + 14) continue;
       const y = ground(x, z, d).y;
       const yaw = random() * 0.6;
       if (tower && k === count) {
-        houses.push({ at: [x, y - 1, z], yaw, size: [3.5, 22, 3.5], colour: 0xc9906c });
-        houses.push({ at: [x, y + 21, z], yaw, size: [1.6, 4, 1.6], colour: 0xd8b08c });
-      } else houses.push({ at: [x, y - 1, z], yaw, size: [6 + random() * 6, 4 + random() * 4, 5 + random() * 4], colour: WALLS[Math.floor(random() * WALLS.length)]! });
+        towers.push({ at: [x, y - 1, z], yaw, size: [3.5, 22, 3.5], colour: 0xc9906c });
+        towers.push({ at: [x, y + 21, z], yaw, size: [1.6, 4, 1.6], colour: 0xd8b08c });
+      } else houses.push({ at: [x, y - 0.6, z], yaw, scale: [0.8 + random() * 0.4, 0.8 + random() * 0.7, 0.8 + random() * 0.4], colour: WALLS[Math.floor(random() * WALLS.length)]! });
     }
   };
-  for (const c of spread(190, 345, lite ? 8 : 14, 150)) village(c, 6 + Math.floor(random() * 6), 24, false);
-  for (const c of spread(385, 460, 3, 400)) village(c, lite ? 22 : 36, 45, true);
+  for (const c of spread(150, 345, lite ? 9 : 16, 130)) village(c, 5 + Math.floor(random() * 6), 24, false);
+  for (const c of spread(385, 460, 3, 400)) village(c, lite ? 20 : 34, 45, true);
 
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   const add = (name: string, shapes: Shapes) => {
@@ -221,130 +280,57 @@ export function createMountainScenery(course: BuiltCourse, { lite = false } = {}
   farGeometry.setAttribute('color', new THREE.Float32BufferAttribute(farColours, 3));
   farGeometry.setIndex(farIndices);
   farGeometry.computeVertexNormals();
-  const farLand = new THREE.Mesh(farGeometry, material);
+  farGeometry.setAttribute('river', new THREE.Float32BufferAttribute(farRiver, 2));
+  const farMaterial = braided(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  const farLand = new THREE.Mesh(farGeometry, farMaterial);
   farLand.name = 'far-land';
   group.add(farLand);
 
-  const disposables: { dispose(): void }[] = [material];
-  const scatter = (name: string, shapes: Shapes, list: readonly { at: V3; yaw: number; scale: V3; colour?: number }[]) => {
-    const geometry = shapes.geometry();
-    const mesh = new THREE.InstancedMesh(geometry, material, list.length);
-    const matrix = new THREE.Matrix4();
-    const turn = new THREE.Quaternion();
-    const up = new THREE.Vector3(0, 1, 0);
-    const tint = new THREE.Color();
-    list.forEach((item, i) => {
-      matrix.compose(new THREE.Vector3(...item.at), turn.setFromAxisAngle(up, item.yaw), new THREE.Vector3(...item.scale));
-      mesh.setMatrixAt(i, matrix);
-      if (item.colour !== undefined) mesh.setColorAt(i, tint.setHex(item.colour));
-    });
-    mesh.name = name;
-    mesh.computeBoundingSphere();
-    group.add(mesh);
-    disposables.push(mesh);
-  };
+  const disposables: { dispose(): void }[] = [material, farMaterial];
   const thin = <T>(list: T[], cap: number): T[] => (list.length <= cap ? list : list.filter((_, i) => Math.floor((i * cap) / list.length) !== Math.floor(((i - 1) * cap) / list.length)));
 
-  // The crown of a tree that is only ever far off: one ring, eight triangles.
-  const tuft = (shapes: Shapes, y0: number, mid: number, y1: number, r: number, dark: number, light: number) => {
-    const ring = (i: number): V3 => [r * Math.cos((i * Math.PI) / 2), mid, r * Math.sin((i * Math.PI) / 2)];
-    for (let i = 0; i < 4; i++) {
-      shapes.triangle([0, y1, 0], ring(i + 1), ring(i), light);
-      shapes.triangle([0, y0, 0], ring(i), ring(i + 1), dark);
-    }
+  // One kit model's far version (cards for a tree, a plain block for a house), stood at each place of a list; nothing without the model.
+  const planted = (name: string, key: ModelKey, list: readonly { at: V3; yaw: number; scale: V3; colour?: number }[]) => {
+    const model = farModel(key);
+    if (!model) return;
+    model.updateMatrixWorld(true);
+    model.traverse((node) => {
+      const source = node as THREE.Mesh;
+      if (!source.isMesh) return;
+      const geometry = source.geometry.clone().applyMatrix4(source.matrixWorld);
+      geometry.userData = {};
+      const mesh = new THREE.InstancedMesh(geometry, source.material, list.length);
+      const matrix = new THREE.Matrix4();
+      const turn = new THREE.Quaternion();
+      const up = new THREE.Vector3(0, 1, 0);
+      const tint = new THREE.Color();
+      list.forEach((item, i) => {
+        matrix.compose(new THREE.Vector3(...item.at), turn.setFromAxisAngle(up, item.yaw), new THREE.Vector3(...item.scale));
+        mesh.setMatrixAt(i, matrix);
+        if (item.colour !== undefined) mesh.setColorAt(i, tint.setHex(item.colour));
+      });
+      mesh.name = name;
+      mesh.computeBoundingSphere();
+      group.add(mesh);
+      disposables.push(mesh);
+    });
   };
-  // A rounded crown: two rings between a foot and a tip, uneven so that it does not read as a cut stone.
-  const crown = (shapes: Shapes, y0: number, mid: number, y1: number, r: number, dark: number, light: number, x = 0, z = 0) => {
-    const ring = (i: number, y: number, wide: number, turn: number): V3 => {
-      const a = ((i % 6) * Math.PI) / 3 + turn;
-      const k = wide * (1 + 0.18 * Math.sin((i % 6) * 2.7 + turn * 5));
-      return [x + r * k * Math.cos(a), y + 0.12 * r * Math.sin((i % 6) * 4.1), z + r * k * Math.sin(a)];
-    };
-    const low = (i: number) => ring(i, mid - (mid - y0) * 0.35, 1, 0);
-    const high = (i: number) => ring(i, mid + (y1 - mid) * 0.45, 0.72, 0.5);
-    const half = mix(dark, light, 0.5);
-    for (let i = 0; i < 6; i++) {
-      shapes.triangle([x, y0, z], low(i), low(i + 1), dark);
-      shapes.triangle(low(i), high(i), low(i + 1), half);
-      shapes.triangle(low(i + 1), high(i), high(i + 1), half);
-      shapes.triangle([x, y1, z], high(i + 1), high(i), light);
-    }
-  };
-  const olive = new Shapes();
-  tuft(olive, 0.2, 2.2, 4.8, 3.8, 0x3b4734, 0x67765c);
-  scatter('olives', olive, thin(olives, lite ? 2000 : 5000).map((p) => ({ at: p, yaw: random() * 6, scale: [0.7 + random() * 0.6, 0.7 + random() * 0.5, 0.7 + random() * 0.6] })));
+  const trees = (list: V3[], cap: number, low: number, high: number) => thin(list, cap).map((p) => {
+    const size = low + random() * (high - low);
+    return { at: p, yaw: random() * 6, scale: [size, size * (0.85 + random() * 0.3), size] as V3 };
+  });
+  planted('olives', 'decor.tree.olive', trees(olives, lite ? 8000 : 22000, 1.8, 2.8));
+  planted('poplars', 'decor.tree.poplarA', trees(poplars, lite ? 500 : 1400, 0.8, 1.3));
+  planted('pines', 'decor.pine', trees(pines, lite ? 3000 : 9000, 0.45, 0.95));
+  for (const [k, key] of (['decor.house.mountainA', 'decor.house.mountainC', 'decor.house.mountainB'] as const).entries()) planted('houses', key, houses.filter((_, i) => i % 3 === k));
 
-  // Junipers and pines on the far hills, and on the crests and folds of the relief beside the road.
-  for (let a = 20; a < total; a += lite ? 22 : 11) {
-    const p = at(a);
-    for (const s of [-1, 1]) {
-      const lateral = 40 + random() * 66;
-      const x = p.x - p.tz * lateral * s;
-      const z = p.z + p.tx * lateral * s;
-      const d = frame.nearest(x, z).d;
-      if (d < 32) continue;
-      const y = landHeight(course, x, z);
-      // In clumps, and only where the drawn land is the physics land.
-      if (noise(x * 3.1, z * 3.1) < -0.1 || land.drawn(x, z, y) < y - 0.5) continue;
-      for (let k = 0; k < 3; k++) {
-        const cx = x + (random() - 0.5) * 7;
-        const cz = z + (random() - 0.5) * 7;
-        if (frame.nearest(cx, cz).d >= 32) woods.push([cx, landHeight(course, cx, cz) - 0.2, cz]);
-      }
-    }
+  const minarets = new Shapes();
+  for (const t of towers) {
+    minarets.at(t.at[0], t.at[1], t.at[2], t.yaw);
+    minarets.box([0, t.size[1] / 2, 0], t.size, t.colour);
+    minarets.box([0, t.size[1] + 0.3, 0], [t.size[0] * 1.2, 0.6, t.size[2] * 1.2], 0xe4cdb4);
   }
-  const juniper = new Shapes();
-  juniper.rod([0, 0, 0], [0, 1, 0], 0.4, 0x4a3a2c);
-  tuft(juniper, 0.2, 1.3, 4.2, 1.7, 0x465541, 0x728267);
-  tuft(juniper, 2, 3, 5.6, 1.15, 0x4b5b45, 0x7d8d71);
-  scatter('junipers', juniper, thin(woods, lite ? 1100 : 2600).map((p) => ({ at: p, yaw: random() * 6, scale: [0.7 + random() * 0.7, 0.6 + random() * 0.8, 0.7 + random() * 0.7] })));
-
-  const house = new Shapes();
-  house.box([0, 0.5, 0], [1, 1, 1], 0xffffff);
-  house.box([0, 1.03, 0], [1.06, 0.06, 1.06], 0xcfc4bc);
-  for (const x of [-0.25, 0.2]) house.box([x, 0.6, 0.5], [0.16, 0.2, 0.02], 0x3c302c);
-  scatter('houses', house, houses.map((h) => ({ at: h.at, yaw: h.yaw, scale: h.size, colour: h.colour })));
-
-  // A rosemary hedge along the valley side of the last straight, at the kasbah end.
-  const hedge: { at: V3; yaw: number; scale: V3 }[] = [];
-  const end = at(total - 70);
-  const sign = land.side(end.x - end.tz * 60, end.z + end.tx * 60) >= land.side(end.x + end.tz * 60, end.z - end.tx * 60) ? 1 : -1;
-  for (let a = total - 110; a < total - 25; a += 0.8) {
-    const p = at(a);
-    const lateral = 9 + random() * 0.8;
-    const x = p.x - p.tz * lateral * sign;
-    const z = p.z + p.tx * lateral * sign;
-    hedge.push({ at: [x, surfaceYAt(course, x, z) ?? landHeight(course, x, z), z], yaw: random() * 6, scale: [0.8 + random() * 0.4, 0.7 + random() * 0.6, 0.8 + random() * 0.4] });
-  }
-  // Olive groves on the near land of the valley side, in clumps, where the drawn land is the physics land.
-  const groves: V3[] = [];
-  for (let a = TOWN_LENGTH; a < total - 130; a += lite ? 7 : 3) {
-    const p = at(a);
-    for (const s of [-1, 1]) {
-      const lateral = 34 + random() * 70;
-      const x = p.x - p.tz * lateral * s;
-      const z = p.z + p.tx * lateral * s;
-      if (land.side(x, z) < 0.2 || frame.nearest(x, z).d < 38 || noise(x * 2, z * 2) < -0.35) continue;
-      const y = land.drawn(x, z, landHeight(course, x, z));
-      // Not on the face of a bank.
-      if ([[5, 0], [-5, 0], [0, 5], [0, -5]].some(([dx, dz]) => Math.abs(landHeight(course, x + dx!, z + dz!) - y) > 4)) continue;
-      groves.push([x, y - 0.2, z]);
-    }
-  }
-  const grove = new Shapes();
-  grove.rod([0, 0, 0], [0, 1.4, 0], 0.45, 0x54402f);
-  crown(grove, 0.9, 2.2, 4, 2.3, 0x46543d, 0x788666);
-  scatter('groves', grove, thin(groves, lite ? 500 : 1500).map((q) => ({ at: q, yaw: random() * 6, scale: [0.8 + random() * 0.6, 0.8 + random() * 0.5, 0.8 + random() * 0.6] })));
-
-  const sprig = new Shapes();
-  for (let k = 0; k < 14; k++) {
-    const a = k * 2.4;
-    const r = 0.1 + (k % 5) * 0.09;
-    const foot: V3 = [r * Math.cos(a), 0, r * Math.sin(a)];
-    sprig.rod(foot, [foot[0] * 1.7, 0.7 + (k % 3) * 0.2, foot[2] * 1.7], 0.13, k % 3 ? 0x6d8062 : 0x8fa085);
-  }
-  crown(sprig, 0, 0.35, 0.95, 0.8, 0x4d5d44, 0x7c8c70);
-  scatter('rosemary', sprig, hedge);
+  if (towers.length > 0) add('minarets', minarets);
 
   // The town at the foot.
   const town = new Shapes();
@@ -377,26 +363,6 @@ export function createMountainScenery(course: BuiltCourse, { lite = false } = {}
       const wide = 5.9 + random() * 0.9;
       strip(a, a + 2, s * 5.05, s * wide, 0.035, random() < 0.5 ? 0x6e4c38 : 0x7d5a43);
       for (let k = 0; k < 3; k++) strip(a, a + 1.9, s * (7 + k * 0.6), s * (7.55 + k * 0.6), 0.05, (Math.floor(a / 2) + k) % 2 ? 0xa86352 : 0x95564a);
-    }
-  }
-  const BUILDINGS = [0x9d4f3c, 0xa9a69c, 0xb86f58, 0x8f8b82, 0xc08a78];
-  for (const s of [-1, 1]) {
-    for (let a = 30; a < TOWN_LENGTH - 10; a += 12 + random() * 9) {
-      const lateral = s * (15.5 + random() * 5);
-      if (!place(a, lateral, 12)) continue;
-      const w = 6 + random() * 4;
-      const h = 3.2 + Math.floor(random() * 2) * 3;
-      const colour = BUILDINGS[Math.floor(random() * BUILDINGS.length)]!;
-      town.box([0, h / 2 - 0.3, 0], [7, h + 0.6, w], colour);
-      town.box([0, h + 0.1, 0], [7.3, 0.2, w + 0.3], 0xb7aca0);
-      for (let storey = 0; storey < h / 3 - 0.5; storey++) {
-        for (let k = -1; k <= 1; k++) town.box([(s * 7.04) / 2, k === 0 && storey === 0 ? 1.1 : 1.6 + storey * 3, k * w * 0.29], [0.08, k === 0 && storey === 0 ? 2.2 : 1.1, w * 0.18], k === 0 && storey === 0 ? 0x3f5d70 : 0x33302e);
-      }
-      // A string course, and on some a shop's awning over the door.
-      if (h > 4) town.box([(s * 7.1) / 2, 3.1, 0], [0.2, 0.18, w], 0x7d6a60);
-      if (random() < 0.45) town.quad([(s * 7) / 2, 2.8, -w * 0.4], [s * 4.9, 2.3, -w * 0.4], [s * 4.9, 2.3, w * 0.4], [(s * 7) / 2, 2.8, w * 0.4], [0x2f6a52, 0x3d628c, 0xa2452f][Math.floor(random() * 3)]!);
-      // Rebar left standing for a next floor.
-      for (const [x, z] of [[-3, -1], [3, -1], [-3, 1], [3, 1]] as const) town.rod([x, h, (z * w) / 2.2], [x, h + 0.9, (z * w) / 2.2], 0.07, 0x5a4034);
     }
   }
   // Tarpaulin stalls.
@@ -432,65 +398,14 @@ export function createMountainScenery(course: BuiltCourse, { lite = false } = {}
     }
     before = heads;
   }
-  // Parked vehicles, all beyond the pavement's inner edge. +z is the nose.
-  const car = (colour: number) => {
-    for (const x of [-0.85, 0.85]) for (const z of [-1.5, 1.5]) town.wheel([x, 0.36, z], 0.36, 0.24);
-    town.box([0, 0.72, 0], [1.85, 0.62, 4.5], colour);
-  };
-  const van = (colour: number) => {
-    car(colour);
-    town.box([0, 1.55, -0.35], [1.85, 1.1, 3.6], colour);
-    town.box([0, 1.7, 1.48], [1.7, 0.6, 0.08], 0x2c3a44);
-    for (const x of [-0.94, 0.94]) for (const z of [-1.2, 0, 1]) town.box([x, 1.7, z], [0.04, 0.55, 0.8], 0x2c3a44);
-    town.box([0, 2.2, -0.5], [1.5, 0.1, 2.6], 0x4a4744);
-  };
-  const pickup = (colour: number) => {
-    car(colour);
-    town.box([0, 1.4, 0.3], [1.75, 0.75, 1.7], colour);
-    town.box([0, 1.52, 1.18], [1.6, 0.45, 0.06], 0x2c3a44);
-    for (const x of [-0.88, 0.88]) town.box([x, 1.2, -1.45], [0.1, 0.4, 1.6], colour);
-    town.box([0, 1.2, -2.2], [1.85, 0.4, 0.1], colour);
-  };
-  // The three-wheeled cargo motorbike, loaded high.
-  const tricycle = () => {
-    town.wheel([0, 0.34, 1.35], 0.34, 0.14);
-    for (const x of [-0.72, 0.72]) town.wheel([x, 0.34, -0.85], 0.34, 0.16);
-    town.rod([0, 0.34, 1.35], [0, 1.15, 0.9], 0.12, 0x8a8f94);
-    town.rod([-0.4, 1.18, 0.88], [0.4, 1.18, 0.88], 0.07, 0x222222);
-    town.box([0, 0.72, 0.45], [0.36, 0.4, 0.9], 0x3a5578);
-    town.box([0, 0.62, -0.8], [1.4, 0.14, 1.9], 0x3a5578);
-    for (const x of [-0.7, 0.7]) town.box([x, 0.92, -0.8], [0.07, 0.46, 1.9], 0x46668c);
-    town.box([0, 0.92, -1.75], [1.4, 0.46, 0.07], 0x46668c);
-    town.box([-0.2, 1.15, -0.55], [0.8, 0.6, 0.9], 0x8a7b5c);
-    town.box([0.25, 1.05, -1.25], [0.7, 0.45, 0.7], 0x6b6f66);
-    town.box([0, 1.55, -0.75], [0.9, 0.25, 0.8], 0x77694f);
-  };
-  const parked: [along: number, side: number, build: () => void][] = [
-    [34, -1, tricycle], [44, -1, () => van(0xa8352b)], [52, -1, () => van(0xe6e4dc)], [66, 1, () => van(0x3f8a5c)], [76, 1, () => van(0xe6e4dc)],
-    [104, 1, () => pickup(0xb9bcbe)], [132, -1, () => van(0xe6e4dc)], [171, -1, () => pickup(0x3d5a7a)], [196, 1, tricycle], [222, 1, () => van(0x3f8a5c)], [262, -1, () => van(0xe6e4dc)],
-  ];
-  for (const [a, s, build] of parked) if (place(a, s * 8.6, 7.5)) build();
-  // Palms and olives between the houses.
-  for (const s of [-1, 1]) {
-    for (let a = 16; a < TOWN_LENGTH; a += 8 + random() * 9) {
-      if (!place(a, s * (10.4 + random() * 16), 9)) continue;
-      if (random() < 0.45) {
-        const h = 5 + random() * 3;
-        town.rod([0, 0, 0], [0.3, h, 0.2], 0.38, 0x7a5f45);
-        for (let k = 0; k < 9; k++) {
-          const a2 = (k * Math.PI * 2) / 9;
-          const mid: V3 = [0.3 + Math.cos(a2) * 1.6, h + 0.5, 0.2 + Math.sin(a2) * 1.6];
-          const tip: V3 = [0.3 + Math.cos(a2) * 3, h - 0.8, 0.2 + Math.sin(a2) * 3];
-          const wide: V3 = [-Math.sin(a2) * 0.45, 0, Math.cos(a2) * 0.45];
-          town.quad([0.3, h, 0.2], [mid[0] + wide[0], mid[1], mid[2] + wide[2]], tip, [mid[0] - wide[0], mid[1], mid[2] - wide[2]], k % 2 ? 0x4f6a35 : 0x62813f);
-        }
-      } else {
-        town.rod([0, 0, 0], [0, 1.5, 0], 0.4, 0x54402f);
-        for (const [x, y, z] of [[0, 0, 0], [0.9, -0.4, 0.5], [-0.8, -0.2, -0.6]] as const) crown(town, 1.1 + y, 2.4 + y, 3.9 + y, 1.4, 0x4c5a41, 0x7d8a6b, x, z);
-      }
-    }
-  }
   add('town', town);
+  const shells = createUnfinished(SHELLS.map(([along, s, width, storeys, brick]): Shell => {
+    const p = at(along);
+    const { x, z, y } = roadside(along, s * 15.5);
+    return { x, y, z, yaw: Math.atan2(p.tz * s, -p.tx * s), width, storeys, brick };
+  }));
+  if (shells.group.children.length > 0) group.add(...shells.group.children);
+  disposables.push(shells);
 
   // Low cloud lying against the far hills: upright soft sheets, each turned to the road, none within CLOUD_FROM m of it.
   const puff = new Uint8Array(64 * 64 * 4);
@@ -506,10 +421,10 @@ export function createMountainScenery(course: BuiltCourse, { lite = false } = {}
   cloudMap.needsUpdate = true;
   const cloudMaterial = new THREE.MeshBasicMaterial({ color: 0xbcc5cd, map: cloudMap, transparent: true, depthWrite: false, opacity: 0.8, side: THREE.DoubleSide });
   const sheets: { at: V3; yaw: number; scale: V3 }[] = [];
-  const clearOfRoad = vertices.filter((v): v is NonNullable<typeof v> => v !== null && v.d > CLOUD_FROM + 60);
-  for (let tries = 0; sheets.length < (lite ? 50 : 100) && tries < 4000 && clearOfRoad.length > 0; tries++) {
+  const clearOfRoad = vertices.filter((v): v is NonNullable<typeof v> => v !== null && v.d > CLOUD_FROM + 40);
+  for (let tries = 0; sheets.length < (lite ? 80 : 170) && tries < 6000 && clearOfRoad.length > 0; tries++) {
     const v = clearOfRoad[Math.floor(random() * clearOfRoad.length)]!;
-    if (sheets.some((c) => Math.hypot(c.at[0] - v.x, c.at[2] - v.z) < 90)) continue;
+    if (sheets.some((c) => Math.hypot(c.at[0] - v.x, c.at[2] - v.z) < 70)) continue;
     const near = at(frame.nearest(v.x, v.z).along);
     const y = roadAround(v.x, v.z) + 34 + random() * 22;
     sheets.push({ at: [v.x, y, v.z], yaw: Math.atan2(near.x - v.x, near.z - v.z), scale: [190 + random() * 120, 52 + random() * 34, 1] });
@@ -528,7 +443,10 @@ export function createMountainScenery(course: BuiltCourse, { lite = false } = {}
   return {
     group,
     update(rain, dt) {
-      cloudMaterial.opacity += ((rain ? 0.96 : 0.8) - cloudMaterial.opacity) * Math.min(1, dt * 1.5);
+      const ease = Math.min(1, dt * 1.5);
+      cloudMaterial.opacity += ((rain ? 0.97 : 0.82) - cloudMaterial.opacity) * ease;
+      // In rain the cloud comes down the hills and thickens.
+      cloud.position.y += ((rain ? -16 : 0) - cloud.position.y) * ease;
     },
     dispose() {
       group.traverse((o) => (o as THREE.Mesh).geometry?.dispose());

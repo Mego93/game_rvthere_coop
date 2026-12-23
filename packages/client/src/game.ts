@@ -62,7 +62,7 @@ import { courseModelKeys, forDevice } from './render/courseModels';
 import { createAirportSights } from './render/airportSights';
 import { createStageBackdrop } from './render/backdrop';
 import { createFlags } from './render/flags';
-import { createMountainScenery } from './render/mountainScenery';
+import { createMountainScenery, type MountainScenery } from './render/mountainScenery';
 import { createDecorRenderer, type DecorRenderer } from './render/decorRenderer';
 import { withModels } from './render/models';
 import { decorFor } from './render/warm';
@@ -260,8 +260,13 @@ export function createGame(
   const flags = createFlags(placements);
   scene.add(flags.group);
   const backdrop = theme && !isArrival ? createStageBackdrop(theme) : null;
-  const scenery = theme === 'mountain' ? createMountainScenery(course, { lite: view.touchUi !== null || view.softwareGl === true }) : null;
-  if (scenery) scene.add(scenery.group);
+  let scenery: MountainScenery | null = null;
+  if (theme === 'mountain') {
+    withScenery(() => {
+      scenery = createMountainScenery(course, { lite: view.touchUi !== null || view.softwareGl === true });
+      scene.add(scenery.group);
+    });
+  }
   const sights = course.id === 'airport-road' ? createAirportSights(course) : null;
   for (const extra of [backdrop, sights]) if (extra) scene.add(extra.group);
   let decor: DecorRenderer | null = null;

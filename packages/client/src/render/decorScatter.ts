@@ -1,10 +1,11 @@
-import { CORRIDOR_BERM_FADE, CORRIDOR_BERM_MARGIN, CORRIDOR_OUTER, ROAD_WIDTH, STAGE_IDS, corridorOf, rotate, routeFrame, segmentRanges, type BuiltCourse, type Box, type CourseDef, type Placed, type SegmentDef } from '@lodgy/shared';
+import { CORRIDOR_BERM_FADE, CORRIDOR_BERM_MARGIN, CORRIDOR_OUTER, ROAD_WIDTH, STAGE_IDS, corridorHeightAt, corridorOf, rotate, routeFrame, segmentRanges, type BuiltCourse, type Box, type CourseDef, type Placed, type SegmentDef } from '@lodgy/shared';
 import { dressStage } from './dressing';
 import { stopBuildingBox } from './stopBuilding';
 import { waterPlanes } from './water';
 import { MODEL_MANIFEST, type ModelKey } from './modelManifest';
 import { mountainLand } from './mountainLand';
-import { TOWN_LENGTH } from './mountainScenery';
+import { mountainPlants } from './mountainPlants';
+import { mountainTown, TOWN_LENGTH } from './mountainTown';
 import { landHeight, routeDistance, surfaceYAt, terrainHeight } from './terrain';
 
 export interface DecorPlacement {
@@ -424,8 +425,8 @@ export function* scatterDecorSteps(course: BuiltCourse, def: CourseDef | null, s
     if (key.startsWith('decor.building.shop') && out.some((o) => o.model === key && Math.hypot(o.x - x, o.z - z) < SHOP_APART)) return false;
     const near = distance <= NEAR_MAX;
     const ground = corridor ? landHeight(course, x, z) : terrainHeight(course, x, z);
-    // The valley side falls away beyond the drawn ridge: nothing of the physics land's height belongs there.
-    if (land && !near && corridor && land.drawn(x, z, landHeight(course, x, z)) < landHeight(course, x, z) - 0.5) return false;
+    // Where the mountain's land is drawn other than the physics has it, or past the land's edge, nothing of the physics height belongs.
+    if (land && corridor && (corridorHeightAt(corridor, x, z) === null || Math.abs(land.drawn(x, z, ground) - ground) > 0.6)) return false;
     // The town at the foot has its own buildings.
     if (theme === 'mountain' && distance < TOWN_REACH && routeFrame(course).nearest(x, z).along < TOWN_LENGTH) return false;
     // Nothing stands on, or at the lip of, a sheer face, such as the bank between two legs of a hairpin.
@@ -439,8 +440,18 @@ export function* scatterDecorSteps(course: BuiltCourse, def: CourseDef | null, s
   const pick = (list: readonly ModelKey[]) => list[Math.floor(rng() * list.length)]!;
   const count = (expected: number) => Math.floor(expected + rng());
 
+  // The town and the growth are laid out by their own rules; the scattered things make way for the town by distance.
+  const add = (p: DecorPlacement, radius: number) => {
+    out.push(p);
+    claim(p.x, p.z, radius);
+  };
+  if (theme === 'mountain' && corridor) for (const p of mountainTown(course)) add(p, 2);
   // The mountain landmarks go first, so that the rest makes way for them.
   if (theme === 'mountain') yield* scatterMountain();
+  if (theme === 'mountain' && corridor) {
+    for (const p of mountainPlants(course)) if (p.model === 'decor.bush.sage') add(p, 0.3);
+      else if (!crowded(p.x, p.z, 1)) add(p, 1);
+  }
   // So are Agafay's camps.
   if (corridor && def.id === 'agafay') yield* scatterCamps();
   // And the stages' landmarks, groups and the soft plants of the strip.
@@ -745,7 +756,8 @@ export function* scatterDecorSteps(course: BuiltCourse, def: CourseDef | null, s
           const relief = footprintTop(ground, p.x, p.z, yaw, KASBAH_HALF_FOOTPRINT.x, KASBAH_HALF_FOOTPRINT.z) - footprintBottom(ground, p.x, p.z, yaw, KASBAH_HALF_FOOTPRINT.x, KASBAH_HALF_FOOTPRINT.z);
           // Each metre of distance from the road costs 5 cm of relief, so the site stays within sight of the road.
           const above = footprintTop(ground, p.x, p.z, yaw, KASBAH_HALF_FOOTPRINT.x, KASBAH_HALF_FOOTPRINT.z) - ground(p.f.x, p.f.z);
-          spots.push({ p, s, score: KASBAH_DISTANCE_COST * lateral + relief, rough: relief >= KASBAH_MAX_RELIEF || above > KASBAH_MAX_ABOVE });
+          const redrawn = !!land && Math.abs(land.drawn(p.x, p.z, ground(p.x, p.z)) - ground(p.x, p.z)) > 0.6;
+          spots.push({ p, s, score: KASBAH_DISTANCE_COST * lateral + relief, rough: redrawn || relief >= KASBAH_MAX_RELIEF || above > KASBAH_MAX_ABOVE });
         }
       };
       yield* search(KASBAH_LANDMARK_ZONE[0], KASBAH_LANDMARK_ZONE[1]);

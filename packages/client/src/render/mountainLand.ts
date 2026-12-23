@@ -1,4 +1,5 @@
 import { routeFrame, type BuiltCourse } from '@lodgy/shared';
+import { mountainRelief } from './mountainRelief';
 import { routeDistance } from './terrain';
 
 // The mountain road looks out over a valley: on that side the ridge that pens the car in is not drawn, and the land falls away. Drawing only, the physics is unchanged.
@@ -51,7 +52,8 @@ export function mountainLand(course: BuiltCourse): MountainLand {
   };
   return {
     side,
-    drawn(x, z, y) {
+    drawn(x, z, physics) {
+      const y = physics + mountainRelief(course).delta(x, z);
       const { distance, y: road } = routeDistance(course, x, z);
       if (distance <= VALLEY_FROM) return y;
       const low = Math.min(y, road - VALLEY_DROP);

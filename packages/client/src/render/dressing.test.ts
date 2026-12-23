@@ -1,6 +1,7 @@
-import { STAGE_IDS, getCourse, getCourseDef } from '@lodgy/shared';
+import { STAGE_IDS, getCourse, getCourseDef, routeFrame } from '@lodgy/shared';
 import { describe, expect, it } from 'vitest';
 import { SHOP_APART, scatterDecor, seedFromId } from './decorScatter';
+import { TOWN_LENGTH } from './mountainTown';
 import { PALM_ROW, SOFT_FROM, SOFT_HEIGHT, SOFT_MAX_HEIGHT, SOLID_FROM, STAGE_LOOKS } from './dressing';
 import { MODEL_MANIFEST } from './modelManifest';
 import { routeDistance } from './terrain';
@@ -55,6 +56,8 @@ describe('dressing (43c Task 3)', () => {
     const course = getCourse(id);
     for (const p of placed.get(id)!) {
       const { distance } = routeDistance(course, p.x, p.z);
+      // The mountain's town at the foot stands close to the pavement, as the real one does.
+      if (id === 'mountain' && routeFrame(course).nearest(p.x, p.z).along < TOWN_LENGTH + 40) continue;
       if (distance >= SOLID_FROM - 0.5 || NEAR_KINDS.test(p.model) && SOFT_HEIGHT[p.model] === undefined) continue;
       if (p.model.startsWith('decor.palm') && Math.abs(distance - PALM_ROW) <= 0.7 && (id === 'city' || id === 'airport-road')) continue;
       const size = MODEL_MANIFEST[p.model].targetSize as number;
