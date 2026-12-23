@@ -1,6 +1,7 @@
-import { ARRIVAL_FURNITURE, LOUNGE_FLOOR, type ZoneName } from '@lodgy/shared';
+import { ARRIVAL_FURNITURE, LOUNGE_FLOOR } from '@lodgy/shared';
 import * as THREE from 'three';
 import type { ModelKey } from '../modelManifest';
+import { suitcase } from './terminalGoods';
 import { boundsOf, pourModel, type Pour } from './terminalModels';
 import { at, ball, block, panel, tube, type Brush } from './terminalShapes';
 import { CEILING, PALETTE } from './terminalShell';
@@ -25,13 +26,7 @@ export interface Dress {
   d?: number;
 }
 
-export const CASE_MODELS: Partial<Record<DressKind, ModelKey>> = {
-  'case-brown': 'airport.suitcaseBrown',
-  'case-trunk': 'airport.suitcaseTrunk',
-  'case-roll': 'airport.suitcaseRolling',
-  'case-stack': 'airport.suitcaseStack',
-  bin: 'airport.bin',
-};
+const CASE_KINDS: readonly DressKind[] = ['case-brown', 'case-trunk', 'case-roll'];
 
 // What is flat, hung or on a wall; everything else rests on a floor or on furniture.
 export const HUNG: readonly DressKind[] = ['rug', 'wall-rug', 'sconce', 'clock', 'banner'];
@@ -123,15 +118,6 @@ export const DRESSING: readonly Dress[] = [
   d('clock', 13, 2.75, 3.82, BACK),
 ];
 
-function caseModel(p: Pour, game: (key: ModelKey) => THREE.Object3D | null, item: Dress, zone: ZoneName): void {
-  const model = game(CASE_MODELS[item.kind]!);
-  if (!model) return;
-  const bounds = boundsOf(model);
-  const centre = at(-(bounds.min.x + bounds.max.x) / 2, -bounds.min.y, -(bounds.min.z + bounds.max.z) / 2);
-  const small = item.y > 0.05 && item.y !== LOUNGE_FLOOR ? 0.8 : 1;
-  pourModel(p, model, at(item.x, item.y, item.z, item.yaw).multiply(new THREE.Matrix4().makeScale(small, small, small)).multiply(centre), zone, zone);
-}
-
 export function buildDressing(p: Pour, game: ((key: ModelKey) => THREE.Object3D | null) | null, lite: boolean): void {
   const { s } = p;
   for (const item of DRESSING) {
@@ -148,8 +134,17 @@ export function buildDressing(p: Pour, game: ((key: ModelKey) => THREE.Object3D 
       const [wx, wz] = off(dx, dz);
       tube(pen, s.plain, wx, y + dy, wz, radius, height, colour, segments, top);
     };
-    if (CASE_MODELS[item.kind]) {
-      if (game) caseModel(p, game, item, zone);
+    const n = Math.round(Math.abs(x * 7 + z * 3));
+    if (CASE_KINDS.includes(item.kind)) {
+      suitcase(pen, s, x, y, z, yaw, n);
+    } else if (item.kind === 'case-stack') {
+      for (let i = 0; i < 3; i++) suitcase(pen, s, x, y + i * 0.23, z, yaw + i * 0.25 - 0.2, n + i * 2, true);
+    } else if (item.kind === 'bin') {
+      const model = game?.('airport.bin');
+      if (model) {
+        const bounds = boundsOf(model);
+        pourModel(p, model, at(x, y - bounds.min.y, z, yaw), zone, zone);
+      }
     } else if (item.kind === 'plant') {
       cylinder(0, 0.2, 0, 0.13, 0.4, 0xb65f3a, 0.2, 10);
       cylinder(0, 0.39, 0, 0.21, 0.05, 0xc97a4e, 0.21, 10);

@@ -1,6 +1,5 @@
 import { mulberry32 } from '@lodgy/shared';
 import * as THREE from 'three';
-import { groundTexture } from '../groundTextures';
 import { canvasTexture } from '../signTexture';
 import type { TerminalAssets } from './terminalAssets';
 import type { Surface } from './terminalBatch';
@@ -99,14 +98,46 @@ const rubber: Draw = (context, w, h, rand) => {
   }
 };
 
+// The stand's concrete: pale slabs with their joints, patched and stained.
+const apron: Draw = (context, w, h, rand) => {
+  context.fillStyle = '#b9b7b0';
+  context.fillRect(0, 0, w, h);
+  const size = w / 2;
+  for (let i = 0; i < 2; i++) {
+    for (let j = 0; j < 2; j++) {
+      context.fillStyle = `hsl(48, 6%, ${69 + rand() * 6}%)`;
+      context.fillRect(i * size, j * size, size, size);
+    }
+  }
+  for (let k = 0; k < 9000; k++) {
+    context.fillStyle = rand() < 0.5 ? 'rgba(60,58,50,0.14)' : 'rgba(255,255,250,0.14)';
+    context.fillRect(rand() * w, rand() * h, 2, 2);
+  }
+  for (let k = 0; k < 4; k++) {
+    const x = 40 + rand() * (w - 80);
+    const y = 40 + rand() * (h - 80);
+    const r = 6 + rand() * 24;
+    const stain = context.createRadialGradient(x, y, 0, x, y, r);
+    stain.addColorStop(0, 'rgba(40,36,30,0.22)');
+    stain.addColorStop(1, 'rgba(40,36,30,0)');
+    context.fillStyle = stain;
+    context.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  context.fillStyle = '#6f6c64';
+  for (const at of [0, size]) {
+    context.fillRect(at, 0, 3, h);
+    context.fillRect(0, at, w, 3);
+  }
+};
+
 // Cedar slats along the texture's x.
 const wood: Draw = (context, w, h, rand) => {
   const slats = 6;
   const step = h / slats;
-  context.fillStyle = '#3f2a1b';
+  context.fillStyle = '#7a5537';
   context.fillRect(0, 0, w, h);
   for (let i = 0; i < slats; i++) {
-    context.fillStyle = `hsl(${24 + rand() * 6}, ${42 + rand() * 10}%, ${34 + rand() * 9}%)`;
+    context.fillStyle = `hsl(${24 + rand() * 6}, ${42 + rand() * 10}%, ${48 + rand() * 9}%)`;
     context.fillRect(0, i * step + 4, w, step - 8);
     for (let k = 0; k < 26; k++) {
       context.fillStyle = `rgba(${rand() < 0.5 ? '40,22,10' : '210,160,110'},${0.1 + rand() * 0.14})`;
@@ -194,12 +225,11 @@ const rug: Draw = (context, w, h) => {
 };
 
 export type SurfaceName =
-  | 'plain' | 'plaster' | 'zellige' | 'stone' | 'carpet' | 'rubber' | 'wood' | 'medallion' | 'rug' | 'blob' | 'paint' | 'glass' | 'glow' | 'lit' | 'concrete';
+  | 'plain' | 'plaster' | 'zellige' | 'stone' | 'carpet' | 'rubber' | 'wood' | 'medallion' | 'rug' | 'blob' | 'paint' | 'glass' | 'glow' | 'lit' | 'shell' | 'concrete';
 
 export type Surfaces = Record<SurfaceName, Surface>;
 
 export function createSurfaces(assets: TerminalAssets | null): Surfaces {
-  const concrete = typeof document === 'undefined' ? null : groundTexture('concrete', 'diffuse');
   return {
     plain: { key: 'plain', kind: 'baked', map: null },
     plaster: { key: 'plaster', kind: 'baked', map: assets?.textures.plaster ?? null, repeat: 1.1, fallback: 0xdccfb4 },
@@ -215,6 +245,7 @@ export function createSurfaces(assets: TerminalAssets | null): Surfaces {
     glass: { key: 'glass', kind: 'glass', map: null },
     glow: { key: 'glow', kind: 'glow', map: null, doubleSide: true },
     lit: { key: 'lit', kind: 'lit', map: null },
-    concrete: { key: 'concrete', kind: 'lit', map: concrete, repeat: 4, fallback: 0xa7a49c, layer: 1 },
+    shell: { key: 'shell', kind: 'lit', map: null, doubleSide: true },
+    concrete: { key: 'concrete', kind: 'lit', map: drawn(512, 512, 12, apron), repeat: 9, fallback: 0xa7a49c, layer: 1 },
   };
 }

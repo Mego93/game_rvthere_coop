@@ -27,7 +27,7 @@ const floorOf = (zone: ZoneName, y: number): number => (zone === 'lounge' || zon
 
 // The light on a point with this normal in this zone, as factors of the surface's colour (linear).
 export function bakedLight(x: number, y: number, z: number, nx: number, ny: number, nz: number, zone: ZoneName): [number, number, number] {
-  const sky = ny < -0.5 ? 0.6 : 0.62 + 0.16 * Math.max(0, ny) + 0.14 * Math.max(0, nx * 0.45 + ny * 0.55 + nz * 0.7) + 0.05 * Math.abs(nx);
+  const sky = ny < -0.5 ? 0.68 : 0.5 + 0.16 * Math.max(0, ny) + 0.14 * Math.max(0, nx * 0.45 + ny * 0.55 + nz * 0.7) + 0.05 * Math.abs(nx);
   let r = sky;
   let g = sky * 0.955;
   let b = sky * 0.885;
@@ -40,7 +40,7 @@ export function bakedLight(x: number, y: number, z: number, nx: number, ny: numb
     if (d >= l.radius) continue;
     const fall = (1 - d / l.radius) ** 2;
     const facing = 0.45 + 0.55 * Math.max(0, (nx * dx + ny * dy + nz * dz) / (d || 1));
-    const add = l.strength * fall * facing * 1.6;
+    const add = l.strength * fall * facing * 2.3;
     r += add;
     g += add * 0.78;
     b += add * 0.5;
@@ -50,6 +50,27 @@ export function bakedLight(x: number, y: number, z: number, nx: number, ny: numb
     r += day * 0.9;
     g += day;
     b += day * 1.1;
+  }
+  // Daylight through the lounge's glass wall.
+  if (zone === 'lounge' && z > TERMINAL.z0 - 9) {
+    const day = 0.26 * (1 - Math.max(0, TERMINAL.z0 - z) / 9);
+    r += day * 0.92;
+    g += day;
+    b += day * 1.08;
+  }
+  // The passport and baggage halls are lit cool, the rest warm.
+  if (zone === 'passport' || zone === 'baggage') {
+    r *= 0.95;
+    g *= 0.99;
+    b *= 1.08;
+  }
+  // Corners and the foot of the outer walls fall into shade.
+  if (ny > 0.5 && zone !== 'apron' && zone !== 'bridge+cabin') {
+    const toWall = Math.min(TERMINAL.x1 - Math.abs(x), Math.max(0, z - TERMINAL.z1), Math.max(0, TERMINAL.z0 - z), Math.abs(z - 4), Math.abs(Math.abs(x) - 12) + (z < 4 ? 9 : 0));
+    const dim = 0.8 + 0.2 * Math.min(1, Math.max(0, toWall) / 2.2);
+    r *= dim;
+    g *= dim;
+    b *= dim;
   }
   const height = y - floorOf(zone, y);
   const shade = Math.abs(ny) < 0.5 && height < 0.7 ? 0.74 + (0.26 * Math.max(0, height)) / 0.7 : 1;

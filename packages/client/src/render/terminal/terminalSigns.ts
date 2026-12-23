@@ -180,6 +180,8 @@ export const POSTERS: readonly { x: number; y: number; z: number; yaw: number; c
   { x: 39.83, y: 6, z: 17, yaw: WESTWARD, cell: 'poster-palms', scale: 1.1 },
 ];
 
+export const posterCell = (name: string): [number, number, number, number] => uvOf(SIGN_CELLS[name]!, SIGN_SIZE.width, SIGN_SIZE.height);
+
 export interface SignSurfaces {
   way: Surface;
   posters: Surface;

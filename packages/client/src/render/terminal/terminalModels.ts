@@ -12,7 +12,7 @@ export interface Pour {
   textured: Map<string, Surface>;
 }
 
-function surfaceFor(p: Pour, material: THREE.MeshStandardMaterial, outdoors: boolean): { surface: Surface; colour: number; gain?: number } {
+function surfaceFor(p: Pour, material: THREE.MeshStandardMaterial, outdoors: boolean, twoSided: boolean): { surface: Surface; colour: number; gain?: number } {
   const colour = material.color.getHex();
   const map = material.map;
   if (!map && material.transparent && material.opacity < 0.6) return { surface: p.s.glass, colour: 0xbfe0ea };
@@ -20,8 +20,9 @@ function surfaceFor(p: Pour, material: THREE.MeshStandardMaterial, outdoors: boo
   // A pierced or cut-out picture keeps its holes.
   const cutout = map !== null && material.transparent;
   if (!map) {
-    if (glows) return { surface: p.s.glow, colour: 0xfff0c8 };
-    return { surface: outdoors ? p.s.lit : p.s.plain, colour };
+    // What glows keeps its own colour: the cabin's windows are sky blue, its strips warm.
+    if (glows) return { surface: p.s.glow, colour };
+    return { surface: outdoors ? (twoSided ? p.s.shell : p.s.lit) : p.s.plain, colour };
   }
   const kind: SurfaceKind = glows || cutout ? 'glow' : outdoors ? 'lit' : 'baked';
   const key = `tex:${map.uuid}:${kind}`;
@@ -32,6 +33,8 @@ function surfaceFor(p: Pour, material: THREE.MeshStandardMaterial, outdoors: boo
 
 export interface PourOptions {
   outdoors?: boolean;
+  // Draws both faces of the parts outdoors, for a skin that is seen from either side.
+  twoSided?: boolean;
   gain?: number;
   // Chooses the group and whether a part is outdoors by the name of the node it hangs under.
   route?: (names: readonly string[]) => { group: GroupName; zone: ZoneName; outdoors: boolean } | null;
@@ -47,7 +50,7 @@ export function pourModel(p: Pour, root: THREE.Object3D, matrix: THREE.Matrix4, 
     for (let o: THREE.Object3D | null = mesh; o; o = o.parent) names.push(o.name);
     const where = options.route?.(names) ?? { group, zone, outdoors: options.outdoors === true };
     const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-    const { surface, colour, gain } = surfaceFor(p, materials[0] as THREE.MeshStandardMaterial, where.outdoors);
+    const { surface, colour, gain } = surfaceFor(p, materials[0] as THREE.MeshStandardMaterial, where.outdoors, options.twoSided === true);
     world.multiplyMatrices(matrix, mesh.matrixWorld);
     p.batch.add(where.group, where.zone, surface, mesh.geometry, { matrix: world, colour, gain: (gain ?? 1) * (options.gain ?? 1) });
   });

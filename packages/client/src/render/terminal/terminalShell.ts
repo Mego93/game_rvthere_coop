@@ -1,4 +1,4 @@
-import { ARRIVAL_OPENINGS, ARRIVAL_WALL_BOXES, EXITS, LOUNGE_FLOOR, ROOM_HEIGHT, TERMINAL, TERMINAL_GROUND, type ArrivalOpening, type Box, type ZoneName } from '@lodgy/shared';
+import { ARRIVAL_OPENINGS, ARRIVAL_WALL_BOXES, LOUNGE_FLOOR, ROOM_HEIGHT, TERMINAL, TERMINAL_GROUND, type ArrivalOpening, type Box, type ZoneName } from '@lodgy/shared';
 import * as THREE from 'three';
 import type { GroupName, Surface, TerminalBatch } from './terminalBatch';
 import { LAMPS } from './terminalLight';
@@ -32,6 +32,12 @@ interface Build {
   batch: TerminalBatch;
   s: Surfaces;
 }
+
+// Every group of wall boxes but the ones drawn by their own models and rails, so that walls added to the layout are faced too.
+const DRAWN_ELSEWHERE = ['rails', 'bridge', 'plane', 'furniture'];
+export const WALLS: readonly Box[] = Object.entries(ARRIVAL_WALL_BOXES)
+  .filter(([name]) => !DRAWN_ELSEWHERE.includes(name))
+  .flatMap(([, boxes]) => boxes);
 
 const brush = (b: Build, zone: ZoneName, group: GroupName = zone): Brush => ({ batch: b.batch, group, zone });
 
@@ -96,7 +102,7 @@ function lounge(b: Build): void {
     for (const [zone, a, c] of [['baggage', TERMINAL.x0, -12], ['passport', -12, 12], ['duty-free', 12, TERMINAL.x1]] as const) {
       const left = Math.max(x0, a);
       const right = Math.min(x1, c);
-      if (right > left) slab(brush(b, zone), s.wood, left, right, z0, z1, ROOM_HEIGHT - 0.008, 0xd9c2a8, true);
+      if (right > left) slab(brush(b, zone), s.plain, left, right, z0, z1, ROOM_HEIGHT - 0.008, zone === 'baggage' ? 0xdfe2dc : zone === 'passport' ? 0xeae4d4 : 0xf1e2c6, true);
     }
     // Its edges: plaster with a tiled band, seen from the hall and in the stairwell.
     const edge = (zone: ZoneName, x: number, z: number, length: number, yaw: number) => {
@@ -119,14 +125,14 @@ function ceilings(b: Build): void {
   const { s } = b;
   const hall = brush(b, 'hall', 'roof');
   const upstairs = brush(b, 'lounge', 'roof');
-  slab(hall, s.wood, TERMINAL.x0, TERMINAL.x1, TERMINAL.z1, 4, CEILING, 0xc9ab8c, true, 2);
-  slab(upstairs, s.wood, TERMINAL.x0, TERMINAL.x1, 4, TERMINAL.z0, CEILING, 0xc9ab8c, true, 2);
+  slab(hall, s.wood, TERMINAL.x0, TERMINAL.x1, TERMINAL.z1, 4, CEILING, 0xfff0da, true, 2);
+  slab(upstairs, s.wood, TERMINAL.x0, TERMINAL.x1, 4, TERMINAL.z0, CEILING, 0xfff0da, true, 2);
   // Carved plaster coffers between cedar beams, with a lit strip down each bay.
   for (let x = -32; x <= 32; x += 8) {
-    block(hall, s.wood, x, CEILING - 0.18, (TERMINAL.z1 + 4) / 2, 0.45, 0.36, 4 - TERMINAL.z1, 0x9a7458);
-    block(upstairs, s.wood, x, CEILING - 0.18, (4 + TERMINAL.z0) / 2, 0.45, 0.36, TERMINAL.z0 - 4, 0x9a7458);
+    block(hall, s.wood, x, CEILING - 0.18, (TERMINAL.z1 + 4) / 2, 0.45, 0.36, 4 - TERMINAL.z1, 0xe2c29c);
+    block(upstairs, s.wood, x, CEILING - 0.18, (4 + TERMINAL.z0) / 2, 0.45, 0.36, TERMINAL.z0 - 4, 0xe2c29c);
   }
-  for (const z of [-17, -7]) block(hall, s.wood, 0, CEILING - 0.24, z, TERMINAL.x1 - TERMINAL.x0, 0.22, 0.3, 0x8a6448);
+  for (const z of [-17, -7]) block(hall, s.wood, 0, CEILING - 0.24, z, TERMINAL.x1 - TERMINAL.x0, 0.22, 0.3, 0xd4b08a);
   for (let x = -36; x <= 36; x += 8) {
     for (const z of [-20, -12, -2]) {
       slab(hall, s.plaster, x - 2, x + 2, z - 1.7, z + 1.7, CEILING - 0.015, PALETTE.cream, true, 1);
@@ -139,9 +145,19 @@ function ceilings(b: Build): void {
     if (Math.abs(lamp.y - 3.4) > 0.01) continue;
     slab(brush(b, lamp.zone), s.glow, lamp.x - 0.9, lamp.x + 0.9, lamp.z - 0.14, lamp.z + 0.14, ROOM_HEIGHT - 0.02, 0xfff1cf, true);
   }
-  for (const x of [-26, -19, -6, 6, 19, 26]) {
-    const zone = zoneAt(x, 2, 15);
-    block(brush(b, zone), s.plaster, x, ROOM_HEIGHT - 0.09, 15, 0.3, 0.16, TERMINAL.z0 - 4.3, PALETTE.cream);
+  // Carved bands and beams across the passport and baggage halls.
+  for (const x of [-33, -26, -19, -6, 0, 6]) {
+    const zone = zoneAt(x, 2, 12);
+    const [z0, z1] = x < -32 ? [4.3, 14] : [4.3, TERMINAL.z0 - 0.3];
+    block(brush(b, zone), s.plaster, x, ROOM_HEIGHT - 0.09, (z0 + z1) / 2, 0.42, 0.16, z1 - z0, PALETTE.cream);
+    for (const side of [-0.23, 0.23]) block(brush(b, zone), s.zellige, x + side, ROOM_HEIGHT - 0.05, (z0 + z1) / 2, 0.06, 0.08, z1 - z0);
+  }
+  // The duty free's ceiling in coffers, a lamp in every other one.
+  const shop = brush(b, 'duty-free');
+  for (let x = 16; x <= 36; x += 4) block(shop, s.wood, x, ROOM_HEIGHT - 0.11, 15, 0.22, 0.2, TERMINAL.z0 - 4.3, 0xe2c29c);
+  for (let z = 7.5; z <= 24; z += 3.6) block(shop, s.wood, 26, ROOM_HEIGHT - 0.1, z, 27.6, 0.17, 0.2, 0xe2c29c);
+  for (let x = 14; x <= 38; x += 4) {
+    for (let k = 0; k < 4; k++) if ((x / 2 + k) % 2 === 1) slab(shop, s.glow, x - 0.55, x + 0.55, 8.9 + k * 3.6 - 0.55, 8.9 + k * 3.6 + 0.55, ROOM_HEIGHT - 0.03, 0xfff1cf, true);
   }
 }
 
@@ -310,7 +326,7 @@ function pilasters(b: Build): void {
 export function headOf(opening: ArrivalOpening): number {
   let head = opening.y1;
   const mid = (opening.from + opening.to) / 2;
-  for (const box of [...ARRIVAL_WALL_BOXES.terminal, ...ARRIVAL_WALL_BOXES.interior]) {
+  for (const box of WALLS) {
     const across = opening.axis === 'x' ? box.center.z : box.center.x;
     const along = opening.axis === 'x' ? box.center.x : box.center.z;
     const half = opening.axis === 'x' ? box.halfExtents.x : box.halfExtents.z;
@@ -356,10 +372,12 @@ function arches(b: Build): void {
     const spring = top - Math.min(1.1, Math.max(0.5, (o.to - o.from) * 0.28));
     arch(b, o.between[0], o.axis, o.at, o.from, o.to, spring, top, 0.34);
   }
-  // The exits: a tall arch in the glass front over each.
-  for (const [from, to] of EXITS) {
-    arch(b, 'hall', 'x', TERMINAL.z1, from, to, 4.3, 6.4, 0.34, 'shell');
-    block(brush(b, 'hall', 'shell'), b.s.plaster, (from + to) / 2, 6.55, TERMINAL.z1, to - from, 0.3, 0.36, 0xf8ecd2);
+  // The exits: an arch in the glass front over each, under the wall's head where the layout closes it lower.
+  for (const o of ARRIVAL_OPENINGS) {
+    if (!o.id.startsWith('exit-')) continue;
+    const head = Math.min(6.4, headOf(o));
+    arch(b, 'hall', 'x', TERMINAL.z1, o.from, o.to, head - (head > 5 ? 2.1 : 0.9), head, 0.34, 'shell');
+    block(brush(b, 'hall', 'shell'), b.s.plaster, (o.from + o.to) / 2, head + 0.15, TERMINAL.z1, o.to - o.from, 0.3, 0.36, 0xf8ecd2);
   }
 }
 
@@ -368,7 +386,7 @@ export function buildShell(batch: TerminalBatch, s: Surfaces): void {
   floors(b);
   lounge(b);
   ceilings(b);
-  for (const box of [...ARRIVAL_WALL_BOXES.terminal, ...ARRIVAL_WALL_BOXES.interior]) wallFaces(b, box);
+  for (const box of WALLS) wallFaces(b, box);
   rails(b);
   pilasters(b);
   arches(b);

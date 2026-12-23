@@ -1,5 +1,6 @@
-import { ARRIVAL_FURNITURE, TERMINAL } from '@lodgy/shared';
+import { TERMINAL } from '@lodgy/shared';
 import * as THREE from 'three';
+import { furniture } from './terminalFurnish';
 import type { Pour } from './terminalModels';
 import { at, block, slab, shape, tube, type Brush } from './terminalShapes';
 import { PALETTE } from './terminalShell';
@@ -39,8 +40,8 @@ export function buildApron(p: Pour): void {
   const pen: Brush = { batch: p.batch, group: 'apron', zone: 'apron' };
   const { s } = p;
   const a = APRON_AREA;
-  slab(pen, s.concrete, a.x0, a.x1, a.z0, a.z1, 0.02, 0xd8d4ca, false, 12);
-  const line = (x0: number, x1: number, z0: number, z1: number, colour: number) => slab(pen, s.paint, x0, x1, z0, z1, 0.035, colour, false, 12);
+  slab(pen, s.concrete, a.x0, a.x1, a.z0, a.z1, 0.05, 0xcfccc4, false, 12);
+  const line = (x0: number, x1: number, z0: number, z1: number, colour: number) => slab(pen, s.paint, x0, x1, z0, z1, 0.062, colour, false, 12);
   // The lead-in line to the nose, with its stop bar.
   line(-16, 42, 57.9, 58.1, 0xf2c230);
   line(14.6, 14.9, 55.5, 60.5, 0xf2c230);
@@ -73,14 +74,14 @@ export function contactShadows(p: Pour): void {
     p.batch.add(zone, zone, p.s.blob, geometry, { matrix: at(x, y, z, yaw) });
     geometry.dispose();
   };
-  for (const f of ARRIVAL_FURNITURE) {
+  for (const f of furniture()) {
     if (f.kind === 'flight-board') continue;
     const floor = f.center.y - f.size.y / 2;
     const zone = zoneOfFurniture(f.center.x, floor, f.center.z);
-    shadow(f.center.x, floor + 0.045, f.center.z, f.size.x * 1.45 + 0.2, f.size.z * 1.45 + 0.2, f.yaw, zone);
+    shadow(f.center.x, floor + (floor < 1 && f.center.z > TERMINAL.z0 ? 0.068 : 0.045), f.center.z, f.size.x * 1.45 + 0.2, f.size.z * 1.45 + 0.2, f.yaw, zone);
   }
-  shadow(-7, 0.045, 58, 44, 7, 0, 'apron');
-  shadow(-9, 0.045, 58, 9, 36, 0, 'apron');
+  shadow(-7, 0.068, 58, 44, 7, 0, 'apron');
+  shadow(-9, 0.068, 58, 9, 36, 0, 'apron');
 }
 
 function zoneOfFurniture(x: number, floor: number, z: number): Brush['zone'] {

@@ -8,6 +8,7 @@ import { TerminalBatch, type GroupName } from './terminalBatch';
 import { buildDressing } from './terminalDressing';
 import { cabinEnds, furnish, type Sources } from './terminalFurnish';
 import { LAMPS } from './terminalLight';
+import { BEACONS, buildStaging } from './terminalStaging';
 import type { Pour } from './terminalModels';
 import { CEILING, buildShell } from './terminalShell';
 import { buildSigns, signSurfaces } from './terminalSigns';
@@ -50,6 +51,17 @@ export function createTerminal(options: TerminalOptions): Terminal {
       group.add(light);
     }
   }
+  // The belts' warning lamps blink.
+  const beacons = new THREE.Group();
+  beacons.name = 'terminal-beacons';
+  const amber = new THREE.MeshBasicMaterial({ color: 0xffa21f, toneMapped: false });
+  const bulb = new THREE.SphereGeometry(0.09, 10, 8);
+  for (const [x, y, z] of BEACONS) {
+    const mesh = new THREE.Mesh(bulb, amber);
+    mesh.position.set(x, y, z);
+    beacons.add(mesh);
+  }
+  group.add(beacons);
   const surfaces = createSurfaces(null);
   const signs = signSurfaces();
   const textured: Pour['textured'] = new Map();
@@ -76,6 +88,8 @@ export function createTerminal(options: TerminalOptions): Terminal {
     // A camera above the building (the admin's flight) sees all of it.
     const above = y > TERMINAL.height;
     for (const [name, child] of groups) child.visible = name === 'shell' || (name === 'roof' ? y < CEILING : above || sees(zone, name));
+    beacons.visible = sees(zone, 'baggage');
+    amber.color.setHex(Math.floor(performance.now() / 500) % 2 ? 0xffa21f : 0x5a3a10);
     if (lamps.length === 0) return;
     const indoors = zone !== 'outside' && zone !== 'apron';
     const near = indoors ? LAMPS.filter((l) => sees(zone, l.zone)).sort((a, b) => Math.hypot(a.x - camera.x, a.y - y, a.z - camera.z) - Math.hypot(b.x - camera.x, b.y - y, b.z - camera.z)) : [];
@@ -97,7 +111,8 @@ export function createTerminal(options: TerminalOptions): Terminal {
     const game = options.game ?? instantiate;
     const sources: Sources | null = assets ? { assets, game } : null;
     buildShell(batch, surfaces);
-    furnish(pour, sources, options.lite);
+    furnish(pour, sources, options.lite, signs);
+    buildStaging(pour, options.lite);
     cabinEnds(pour);
     buildSigns(batch, surfaces, signs);
     buildDressing(pour, assets ? game : null, options.lite);
@@ -115,6 +130,8 @@ export function createTerminal(options: TerminalOptions): Terminal {
     update,
     dispose: () => {
       disposed = true;
+      bulb.dispose();
+      amber.dispose();
     },
   };
 }

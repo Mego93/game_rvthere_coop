@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import type { ModelKey } from '../modelManifest';
 import type { TerminalAssets, TerminalModelName } from './terminalAssets';
 import { boundsOf, pourModel, type Pour } from './terminalModels';
+import { buildPiece } from './terminalPieces';
+import { posterCell, type SignSurfaces } from './terminalSigns';
 import { at, ball, block, panel, tube, type Brush } from './terminalShapes';
 import { CEILING, PALETTE, wallFaces } from './terminalShell';
 import { zoneAt } from './terminalZones';
@@ -144,8 +146,12 @@ function queue(p: Pour, sources: Sources, f: Furniture): void {
   tube(pen, p.s.plain, end.x, end.y + 0.02, end.z, 0.17, 0.04, 0xaeb4b8, 12);
 }
 
-export function furnish(p: Pour, sources: Sources | null, lite: boolean): void {
-  for (const f of ARRIVAL_FURNITURE) {
+export const furniture = (): readonly Furniture[] => ARRIVAL_FURNITURE;
+
+export function furnish(p: Pour, sources: Sources | null, lite: boolean, signs: SignSurfaces): void {
+  for (const [n, f] of furniture().entries()) {
+    const zone = zoneOf(f);
+    if (buildPiece(f.kind, f, n, { batch: p.batch, group: zone, zone }, p.s, signs, posterCell)) continue;
     const own = OWN_MODELS[f.kind];
     const game = GAME_MODELS[f.kind];
     if (own) {
@@ -171,6 +177,7 @@ function structures(p: Pour, sources: Sources): void {
     const matrix = at(pos.x, pos.y, pos.z, yaw);
     if (kind === 'airliner') {
       pourModel(p, model, matrix, 'apron', 'apron', {
+        twoSided: true,
         route: (names) => (names.some((n) => CABIN_NODES.includes(n)) ? { group: 'bridge+cabin', zone: 'bridge+cabin', outdoors: false } : { group: 'apron', zone: 'apron', outdoors: true }),
       });
     } else if (kind === 'jetbridge') {

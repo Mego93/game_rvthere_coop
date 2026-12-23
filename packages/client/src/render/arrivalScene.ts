@@ -193,6 +193,9 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
     if (backdrop) group.add(backdrop);
   }
 
+  // The models that only stand there, drawn as few meshes.
+  mergeStatic(group, group.children.filter((child) => (child as THREE.Group).isGroup && !roofParts.includes(child)));
+
   // The rest: clutter, roadside props, wall signs and the crowd, dressed by the rules.
   const budget = phone ? PROP_BUDGET.phone : PROP_BUDGET.desktop;
   const groups = groupPlacements(course, phone);
@@ -207,7 +210,6 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
   // The paving, the painted ground, the kerbs and the contact shadows (phones), then the faces of the buildings.
   group.add(createGroundDetail(course, { phone, flat: options.flat === true, seed: ARRIVAL_SEED, placements }).group);
   group.add(createFaceMeshes(course, { phone, lit: signsLit(options.timeOfDay, phone) }).group);
-  mergeStatic(group, group.children.filter((child) => child !== props.group && !roofParts.includes(child)));
   // Everything so far is out of doors and is left out where the camera cannot see out. Lights stay: hiding one rebuilds every shader.
   const outdoors: THREE.Object3D[] = [];
   const collect = (object: THREE.Object3D) => {
