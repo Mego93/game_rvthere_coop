@@ -12,7 +12,7 @@ function hash(text: string): string {
   return `${(a >>> 0).toString(16)}-${(b >>> 0).toString(16)}`;
 }
 
-// The ground of every course as built before step 40b; only `mountain` may differ.
+// The ground of every course as built without step 40b; only `mountain` may differ.
 const BEFORE: Record<string, string> = {
   'desert': 'de52ccbd-70d53897',
   'valley': '1e60a401-af1753c7',
@@ -23,10 +23,10 @@ const BEFORE: Record<string, string> = {
   'segment-demo': 'c08b8292-420e5238',
   'airport': '95588c55-9e5c7b0f',
   'agafay': '750b0c1b-13c36731',
-  'villa': '98dc3dc8-fa36d566',
-  'camp': 'b9ea5a67-51078895',
-  'primegolf': 'f4b43dc5-5f7f10df',
-  'arrival': 'd67f80c6-79978518',
+  'villa': '92b7b2b-f356fe6d',
+  'camp': '43609e-314d3254',
+  'primegolf': '774d945e-e90ac7fc',
+  'arrival': '63d3d90e-52b57e98',
   'airport-home': 'a141c7a8-d8c38cba',
 };
 

@@ -28,7 +28,7 @@ const gully = (x: number, z: number, size: number): number => {
   return 1 - Math.min(1, Math.abs(n - 0.5) * 3.4);
 };
 
-export function createSculptor(course: BuiltCourse): (positions: ArrayLike<number>, colours: ArrayLike<number>, indices: ArrayLike<number>) => Shaped {
+export function createSculptor(course: BuiltCourse, edge = EDGE): (positions: ArrayLike<number>, colours: ArrayLike<number>, indices: ArrayLike<number>) => Shaped {
   const corridor = corridorOf(course)!;
   const relief = mountainRelief(course);
   const height = (x: number, z: number, or: number): number => {
@@ -76,7 +76,7 @@ export function createSculptor(course: BuiltCourse): (positions: ArrayLike<numbe
         const dx = positions[a * 3]! - positions[b * 3]!;
         const dz = positions[a * 3 + 2]! - positions[b * 3 + 2]!;
         // Only the faces need it: flat ground keeps its triangles.
-        if (Math.abs(dy) < 1.5 || dx * dx + dy * dy + dz * dz <= EDGE * EDGE) return -1;
+        if (Math.abs(dy) < 1.5 || dx * dx + dy * dy + dz * dz <= edge * edge) return -1;
         found = positions.length / 3;
         for (let c = 0; c < 3; c++) {
           positions.push((positions[a * 3 + c]! + positions[b * 3 + c]!) / 2);

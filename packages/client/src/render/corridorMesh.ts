@@ -220,7 +220,7 @@ export function createCorridorTerrain(course: BuiltCourse, radius: number, optio
     const k = Math.min(1, (d - 14) / 30) * Math.max(0, Math.min(1, Math.max(Math.min(1, land.side(x, z) * 4) * patch, patch - 0.85)));
     return [1 - 0.56 * k, 1 - 0.08 * k, 1 - 0.38 * k];
   };
-  // Tiles with a face to shape.
+  // Tiles with a face to shape; phones keep the coarse cell.
   const fine = (tile: CorridorTile): boolean => {
     const relief = mountainRelief(course);
     for (let x = 0; x <= tile.cols * tile.cell; x += 8) {
@@ -228,7 +228,7 @@ export function createCorridorTerrain(course: BuiltCourse, radius: number, optio
     }
     return false;
   };
-  const look: LandLook = land ? { height: land.drawn, rock: RED_ROCK, tint: green, fine, shape: createSculptor(course) } : { rock: ROCK };
+  const look: LandLook = land ? { height: land.drawn, rock: RED_ROCK, tint: green, fine: options.lite ? undefined : fine, shape: createSculptor(course, options.lite ? 5 : undefined) } : { rock: ROCK };
   const group = new THREE.Group();
   const loaded = new Map<CorridorTile, THREE.Mesh>();
   let last = -Infinity;
