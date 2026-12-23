@@ -33,7 +33,7 @@ const YARD = { x0: -34, x1: 34, z0: 26.7, z1: 30.8 };
 const RANK_WALK = { x0: -46, x1: -13, z0: -64.2, z1: -61.8 };
 // Grass: a square round each palm, the planted medians and lawns, and a margin round each planter.
 const PALM_BED = 1.6;
-export const MEDIANS: readonly Rect[] = [{ x0: -15.5, x1: -12.5, z0: -54, z1: -38 }, { x0: 12, x1: 15, z0: -54, z1: -38 }, { x0: 41.5, x1: 55, z0: -29, z1: -5 }, { x0: 78, x1: 96, z0: -104, z1: -99 }];
+export const MEDIANS: readonly Rect[] = [{ x0: -15.5, x1: -12.5, z0: -54, z1: -38 }, { x0: 12, x1: 15, z0: -54, z1: -38 }];
 const PLANTER_BED = 1;
 
 const inside = (r: { x0: number; x1: number; z0: number; z1: number }, x: number, z: number) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1;

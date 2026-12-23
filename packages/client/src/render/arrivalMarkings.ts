@@ -296,9 +296,8 @@ const KERB_EDGES: readonly (readonly [number, number, number, number])[] = [
   // The forecourt plaza, between the gravel mounds.
   [-17.85, -35.6, -17.85, -62],
   [15.85, -35.6, 15.85, -62],
-  // The planted medians and lawns, and the far side of the drop-off lane.
+  // The planted medians, and the far side of the drop-off lane.
   [-15.5, -38, -15.5, -54], [-12.5, -38, -12.5, -54], [12, -38, 12, -54], [15, -38, 15, -54],
-  [41.5, -5, 41.5, -29], [55, -5, 55, -29],
   [-55, -35.6, 39.5, -35.6],
   // The taxi lane, just inside its pen.
   [-5.5, -75.9, 45.5, -75.9],
