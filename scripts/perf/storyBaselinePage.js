@@ -27,7 +27,7 @@ async function build(courseId, touch) {
   document.body.append(renderer.domElement);
   const options = { lite: touch, flat: false };
   // As game.ts: a map that draws its own ground and walls hands the plain scene none.
-  const bare = { primegolf: { ground: [], walls: [] }, camp: { walls: [] }, villa: {} }[courseId];
+  const bare = { primegolf: { ground: [], walls: [] }, camp: { walls: [] }, villa: { ground: [], walls: [], terrain: [] } }[courseId];
   const scene = createScene({ ...course, ...bare }, options);
   const map = { villa: createVillaScene, camp: createCampScene, primegolf: createGolfScene }[courseId](course, options);
   scene.add(map.group);
@@ -57,11 +57,12 @@ async function build(courseId, touch) {
     renderer.getContext().finish();
     return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
   };
-  return { shoot, started };
+  return { shoot, started, scene };
 }
 
-build(query.get('course'), query.get('profile') === 'phone').then(({ shoot, started }) => {
+build(query.get('course'), query.get('profile') === 'phone').then(({ shoot, started, scene }) => {
   const points = VIEWS[query.get('course')].map(shoot);
   window.shoot = shoot;
+  window.scene = scene;
   window.result = { points, loadMs: performance.now() - started };
 }, (error) => { window.result = { error: String(error?.stack ?? error) }; });
