@@ -277,6 +277,23 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
     markers.push({ spot, sprite });
   }
 
+  // The rooms' lamps are baked into the rooms, not the air, so the seated figures are given their share of that light.
+  const fill = { value: 0 };
+  const filled = new Map<THREE.Material, THREE.Material>();
+  const fillLit = (source: THREE.Material) => {
+    let material = filled.get(source);
+    if (!material) {
+      material = source.clone();
+      material.userData = { shared: true };
+      material.onBeforeCompile = (shader) => {
+        shader.uniforms.fill = fill;
+        shader.fragmentShader = `uniform float fill;\n${shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * fill;')}`;
+      };
+      material.customProgramCacheKey = () => 'villa-figure';
+      filled.set(source, material);
+    }
+    return material;
+  };
   // Friends nobody plays sit on the couch with a laptop on their knees.
   const absentFigures = new Map<CharacterId, THREE.Group>();
   const seat = (id: CharacterId, index: number) => {
@@ -287,7 +304,10 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
     figure.position.set(place.x, place.y + SEAT_DROP, place.z);
     figure.rotation.set(0, place.yaw, 0);
     // Under a roof their shadows are not worth the draws.
-    figure.traverse((object) => (object.castShadow = false));
+    figure.traverse((object) => {
+      object.castShadow = false;
+      if (object instanceof THREE.Mesh && object.material instanceof THREE.MeshStandardMaterial) object.material = fillLit(object.material);
+    });
     const laptop = modelAt('villa.laptop', 0, LAP.y, LAP.z, { x: 0.34, y: 0.23, z: 0.32 }, Math.PI);
     if (laptop) {
       laptop.traverse((object) => (object.castShadow = false));
@@ -326,6 +346,7 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
         materials.get('poolTile').emissiveIntensity = night ? 1.5 : 0.16;
         materials.setNight(night);
         relight(night);
+        fill.value = night ? (lite ? 0.55 : 0.3) : lite ? 0.25 : 0.12;
         for (const material of furnishings) material.emissiveIntensity = night ? 0.3 : 0;
         materials.lamps.forEach((lamp, i) => (lamp.emissiveIntensity = (night ? NIGHT_GLOW : DAY_GLOW)[i]!));
       }
@@ -359,6 +380,7 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
     dispose() {
       for (const figure of absentFigures.values()) disposePlayerMesh(figure);
       absentFigures.clear();
+      for (const material of filled.values()) material.dispose();
     },
   };
 }
