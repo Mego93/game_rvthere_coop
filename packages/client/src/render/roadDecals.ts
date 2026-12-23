@@ -23,6 +23,7 @@ const LIFT = 0.025;
 const PAVEMENT: readonly [number, number] = [HALF + 0.5, HALF + 3.2];
 // rad, a turn this sharp over the next 40 m gets tyre marks before it.
 const BEND = 0.3;
+const KERB_BEND = 0.15;
 
 function seeded(seed: number): () => number {
   let a = seed >>> 0;
@@ -76,7 +77,8 @@ export function roadDecals(course: BuiltCourse, def: CourseDef): DecalQuad[] {
         quad('edge', from, to, side * (HALF - 0.55), side * (HALF - 0.4), v, 0.008);
         if (city) {
           quad('pavement', from, to, side * PAVEMENT[0], side * PAVEMENT[1], v, 0.02);
-          quad('kerb', from, to, side * (PAVEMENT[0] - 0.25), side * PAVEMENT[0], v, 0.09);
+          // The painted kerb warns of a bend; on the straights the pavement's own edge does.
+          if (Math.abs(turn(heading(Math.max(0, from - 12)), heading(from + 24))) >= KERB_BEND) quad('kerb', from, to, side * (PAVEMENT[0] - 0.25), side * PAVEMENT[0], v, 0.09);
         }
       }
       if (step % 2 === 0) quad('centre', from, to, -0.08, 0.08, v, 0.008);
@@ -177,10 +179,10 @@ function paint(context: CanvasRenderingContext2D, sandColour: string): void {
   });
   cell('kerb', (x) => {
     for (let i = 0; i < 2; i++) {
-      context.fillStyle = i === 0 ? '#e8e2d2' : '#9d3b30';
+      context.fillStyle = i === 0 ? '#cfc6b4' : '#a47a6c';
       context.fillRect(x, i * 64, CELL, 64);
     }
-    wear(x, 0.25);
+    wear(x, 0.6);
   });
 }
 

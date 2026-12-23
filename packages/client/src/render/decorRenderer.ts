@@ -88,8 +88,9 @@ export function createDecorRenderer(placements: readonly DecorPlacement[], route
     if (known) return known;
     const root = instantiate(key);
     if (!root) return null;
-    // Pebble scatters are a few pixels at the switch: nothing is drawn of them beyond it.
-    const farRoot = key.startsWith('decor.stone') ? null : instantiateFar(key);
+    // Pebble scatters are a few pixels at the switch: nothing is drawn of them beyond it. A pole and its wires are thinner
+    // than a pixel there and break into dots as a card, so the model itself stays.
+    const farRoot = key.startsWith('decor.stone') || key === 'decor.pole' ? null : instantiateFar(key);
     // Small things with no far version are not drawn far off: they are too small to be seen there and too many to pay for.
     const slight = !farRoot && SLIGHT.test(key);
     const switchAt = slight ? distance * SLIGHT_REACH : distance;

@@ -90,7 +90,8 @@ export const THEME_DENSITY: Partial<Record<NonNullable<CourseDef['theme']>, Dens
 // The share of the airport stage, from its start, that is built up.
 export const AIRPORT_CITY_SHARE = 0.4;
 // Parked cars stand this far from the centre line (the lane edge is ROAD_WIDTH / 2) and are decor only.
-export const PARKED_LATERAL = ROAD_WIDTH / 2 + 3.6;
+// Beyond the drivable strip: driving through a parked car looks broken.
+export const PARKED_LATERAL = 32.2;
 export const PARKED_SPACING: readonly [number, number] = [14, 34];
 // Mountain houses come in clusters beside the road, at this distance from the centre line.
 export const ADOBE_ZONE: readonly [number, number] = [34, 52];

@@ -199,18 +199,18 @@ export function* dressStage(id: string, site: DressingSite): Generator<void> {
       if (roll < (modern ? 0.35 : 0.22)) {
         const key = pick(SHOPS);
         const width = site.sizeOf(key);
-        put(key, along + width / 2, SOLID_FROM + 3.6, side, 'road', 1, undefined, width * 0.45);
+        put(key, along + width / 2, SOLID_FROM + 6.6, side, 'road', 1, undefined, width * 0.45);
         along += width + between(0.4, 1.4);
       } else if (modern) {
         const key = pick(BLOCKS);
         const scale = pick(BLOCK_SCALES);
         const width = site.sizeOf(key) * scale * (key === 'decor.building.modernB' ? 0.42 : 1);
-        put(key, along + width / 2, SOLID_FROM + site.sizeOf(key) * scale * 0.5 + 1, side, 'road', scale, pick(BLOCK_TINTS), width * 0.45);
+        put(key, along + width / 2, SOLID_FROM + site.sizeOf(key) * scale * 0.5 + 3, side, 'road', scale, pick(BLOCK_TINTS), width * 0.45);
         along += width + between(1, 3);
       } else {
         const key = pick(HOUSES);
         const width = site.sizeOf(key);
-        put(key, along + width / 2, SOLID_FROM + 4.8, side, 'road', between(0.92, 1.06), undefined, width * 0.4);
+        put(key, along + width / 2, SOLID_FROM + 7.8, side, 'road', between(0.92, 1.06), undefined, width * 0.4);
         along += width + (roll > 0.88 ? between(6, 10) : between(0.3, 1.2));
       }
     }

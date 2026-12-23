@@ -57,7 +57,6 @@ describe('dressing (43c Task 3)', () => {
       const { distance } = routeDistance(course, p.x, p.z);
       if (distance >= SOLID_FROM - 0.5 || NEAR_KINDS.test(p.model) && SOFT_HEIGHT[p.model] === undefined) continue;
       if (p.model.startsWith('decor.palm') && Math.abs(distance - PALM_ROW) <= 0.7 && (id === 'city' || id === 'airport-road')) continue;
-      if (p.model.startsWith('decor.car.')) continue;
       const size = MODEL_MANIFEST[p.model].targetSize as number;
       const height = (SOFT_HEIGHT[p.model] ?? size) * p.scale;
       if (distance < SOFT_FROM) expect(height, `${p.model} at ${distance}`).toBeLessThanOrEqual(0.75);
