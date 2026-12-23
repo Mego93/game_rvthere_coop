@@ -1,6 +1,7 @@
 import {
   CHARACTER_IDS,
   NEUTRAL_INPUT,
+  TERMINAL_GROUND,
   PLAYER_CROUCH_EYE_HEIGHT,
   PLAYER_EYE_HEIGHT,
   add,
@@ -79,6 +80,7 @@ import { createVillaScene, type VillaScene } from './render/villaScene';
 import { createArrivalScene } from './render/arrivalScene';
 import { PODIUM_COLOUR } from './render/arrivalLayout';
 import { arrivalLook, arrivalSkyTime, warmHemisphere } from './render/arrivalLighting';
+import { ARRIVAL_CAMERA_CEILING } from './render/terminal/terminalCamera';
 import { createGolfScene, type GolfScene } from './render/golfScene';
 import { BALL_FOLLOW_AHEAD, ballFollowPose, golfAimPose, blendFollow, headingFrom, type Heading } from './render/golfCamera';
 import { createGolfHud, type GolfHud } from './ui/golf/golfHud';
@@ -231,7 +233,8 @@ export function createGame(
   const colourIn = (message: LobbyMessage) => message.players.find((info) => info.playerId === playerId)?.colour ?? '#ffffff';
   let ownColour = colourIn(firstLobby);
   const course = getCourse(lobby.courseId);
-  const cameraBoxes = [...course.ground, ...course.walls];
+  // The arrival's ceiling is drawn but not solid: the camera stops at it all the same.
+  const cameraBoxes = [...course.ground, ...course.walls, ...(course.id === 'arrival' ? [ARRIVAL_CAMERA_CEILING] : [])];
   const tint = tintFor(getCourseDef(course.id)?.theme);
   // PrimeGolf and the arrival draw their own ground and walls (the golf scene and the arrival scene below); the collision stays the shared course's.
   const isGolf = course.golf !== undefined;
@@ -242,10 +245,10 @@ export function createGame(
   // The camp draws its own walls (the fence and the tent); the collision stays the shared course's.
   const isCamp = course.id === 'camp';
   const isRace = course.id === 'agafay';
-  const sceneCourse = isGolf ? { ...course, ground: [], walls: [] } : isArrival || isCamp ? { ...course, walls: [] } : course;
+  const sceneCourse = isGolf ? { ...course, ground: [], walls: [] } : isCamp ? { ...course, walls: [] } : isArrival ? { ...course, walls: [], ...(arrivalStory ? { ground: course.ground.filter((box) => !TERMINAL_GROUND.includes(box)) } : {}) } : course;
   const theme = getCourseDef(course.id)?.theme;
   const ground = theme && !isArrival ? createGroundLook(course.route, theme, { lite: view.touchUi !== null, flat: view.softwareGl === true }) : undefined;
-  const scene = createScene(sceneCourse, { lite: view.touchUi !== null, flat: view.softwareGl === true, tint, ground, ...(isArrival ? { kerb: PODIUM_COLOUR } : {}) });
+  const scene = createScene(sceneCourse, { lite: view.touchUi !== null, flat: view.softwareGl === true, tint, ground, ...(isArrival ? { kerb: PODIUM_COLOUR, wholeTerrain: true } : {}) });
   // The course's own scenery is usually in from the lobby; when it is not, it appears as soon as it arrives.
   const placements = forDevice(decorFor(course.id), view.touchUi !== null || view.softwareGl === true);
   const sceneryKeys = courseModelKeys(course.id, placements);
@@ -427,9 +430,10 @@ export function createGame(
   let lastFeet: Vec3 | null = null;
   const feed = createFeed();
   const goalNotice = createGoalNotice();
+  let lastPlace: string | null = null;
   const placeHere = () => {
     const at = lastPlayers.find((player) => player.playerId === playerId)?.pos ?? null;
-    return placeName(course.id, courseLabel(course.id).replace(/^\d+\s+/, ''), course.spots ?? [], at);
+    return (lastPlace = placeName(course.id, courseLabel(course.id).replace(/^\d+\s+/, ''), course.spots ?? [], at, lastPlace));
   };
   const boardData = createBoardCache(() => {
     const storyState = story?.state() ?? null;
@@ -748,6 +752,8 @@ export function createGame(
 
   const frameClock = createFrameClock(MAX_FRAME_SECONDS);
   let fps = 60;
+  // The first frames compile the shaders, so the load ends after them.
+  let framesToLoaded = 3;
   let frameRequest = requestAnimationFrame(function frame(now: number) {
     const frameSeconds = frameClock(now);
     stepper.advance(frameSeconds);
@@ -973,7 +979,7 @@ export function createGame(
     else audio.setLoop('winch', false);
     audio.setLoop('rain', rainOn(weatherTracker.weather()), { volume: 0.3 });
     decor?.update(camera.position, now / 1000);
-    arrivalScene?.update(camera.position);
+    arrivalScene?.update(camera.position, local?.pos);
     const shownLook = conditions.setLook(lookFor(weatherTracker.weather()), weatherTracker.blend(now / 1000));
     renderer.toneMappingExposure = shownLook.exposure;
     const newSky = weatherTracker.takeSky(now / 1000);
@@ -989,6 +995,7 @@ export function createGame(
     conditions.update(camera.position, frameSeconds, local && onFoot ? local.pos : vehicle ? vehicle.pos : camera.position);
     conditions.setLights(vehicle, players);
     renderer.render(scene, camera);
+    if (framesToLoaded > 0 && --framesToLoaded === 0) send({ type: 'loaded' });
     frameRequest = requestAnimationFrame(frame);
   });
 
@@ -1141,7 +1148,7 @@ export function createGame(
       backdrop?.dispose();
       sights?.dispose();
       corridorTerrain?.dispose();
-      arrivalScene?.props?.dispose();
+      arrivalScene?.dispose();
       if (arrivalScene) renderer.localClippingEnabled = false;
       disposeScene(scene);
     },

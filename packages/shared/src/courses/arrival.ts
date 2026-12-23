@@ -1,26 +1,25 @@
 import { PROP_KINDS, type Surface } from '../constants';
 import type { Box, BuiltCourse, GroundBox, GroundPatch, Placed } from '../course';
-import { planEnemies, type EnemyEvent } from '../enemies';
+import type { EnemyEvent } from '../enemies';
 import { groundHeightAt } from '../groundProbe';
 import { AXIS_Y, IDENTITY, deepFreeze, quatFromAxisAngle, vec3, type Vec3 } from '../math';
 import { createRouteIndex } from '../routeAlong';
 import { makePatch, terrainHeightAt, withTerrain } from '../terrain';
+import { ARRIVAL_WALL_BOXES, CABIN, EXITS, TERMINAL, TERMINAL_GROUND } from './terminalLayout';
 
-// Enemy events every ENEMY_SPACING / 6 m along each route, so about 42 m; the cap of 8 alive still holds.
 export const ARRIVAL_ENEMY_DENSITY = 6;
+// The cap of 8 alive still holds.
+export const ARRIVAL_EVENTS_PER_ROUTE = 6;
 
-// x east, z south, an airport district from x -110 to 110 and z 30 to -130. The terminal (x -40 to 40, z 10 to -24, walls 4 m high under a glass roof the client draws) holds the arrivals hall; its front wall has three exits at x -30, 0 and 30 onto the forecourt (z -24 to -62), with mounds of uneven ground either side and a stepped terrace in the middle. East of the forecourt the car park deck (x 56 to 98, z -30 to -72) stands 3.5 m up, reached by a ramp and stairs on its west side; the taxi lane runs east along z -80 under its south face; the service road goes round the back of the terminal (z 20) and down the east edge; all three end at the rental stop in the south-east corner, where the Lodgy waits.
+// x east, z south, an airport district from x -110 to 110 and z 100 to -130. The terminal (x -40 to 40, z 26 to -24, 8 m high under a glass roof the client draws; its inside is terminalLayout.ts) holds the main hall, passport, baggage and duty-free rooms and a lounge over them; its front wall has three exits at x -30, 0 and 30 onto the forecourt (z -24 to -62), with mounds of uneven ground either side and a stepped terrace in the middle. A jet bridge leads from the lounge to an airliner on the apron behind (z 26 to 100). East of the forecourt the car park deck (x 56 to 98, z -30 to -72) stands 3.5 m up, reached by a ramp and stairs on its west side; the taxi lane runs east along z -80 under its south face; the service road goes east from the apron (z 20) and down the east edge; all three routes end at the rental stop in the south-east corner, where the Lodgy waits.
 const WEST = -110;
 const EAST = 110;
-const NORTH = 30;
+const NORTH = 100;
 const SOUTH = -130;
 const WALL_HEIGHT = 3.5;
 const FENCE = 1.2;
 const WALL_HALF_THICKNESS = 0.15;
 const KILL_PLANE = -20;
-
-const TERMINAL = { x0: -40, x1: 40, z0: 10, z1: -24, height: 4 };
-const EXITS: readonly (readonly [number, number])[] = [[-34, -26], [-4, 4], [26, 34]];
 
 const DECK_TOP = 3.5;
 const DECK = { x0: 56, x1: 98, z0: -30, z1: -72 };
@@ -130,6 +129,7 @@ const groundBoxes: GroundBox[] = [
   ground(TERRACE.x0, TERRACE.x1, TERRACE.z0, TERRACE.z1, TERRACE.top),
   ...stairs(TERRACE.z1, 1, 'z', [STAIRS_TERRACE.x0, STAIRS_TERRACE.x1], TERRACE.top, STAIRS_TERRACE.tread),
   ...stairs(TERRACE.z0, -1, 'z', [STAIRS_TERRACE.x0, STAIRS_TERRACE.x1], TERRACE.top, STAIRS_TERRACE.tread),
+  ...TERMINAL_GROUND,
 ];
 
 const COVER_HEIGHT = 1;
@@ -143,14 +143,8 @@ const walls: Box[] = [
   wall(EAST, SOUTH, EAST, NORTH),
   wall(WEST, NORTH, EAST, NORTH),
   wall(WEST, SOUTH, EAST, SOUTH),
-  // The terminal: back and side walls, and the front wall with its three exits.
-  wall(TERMINAL.x0, TERMINAL.z0, TERMINAL.x1, TERMINAL.z0, TERMINAL.height),
-  wall(TERMINAL.x0, TERMINAL.z0, TERMINAL.x0, TERMINAL.z1, TERMINAL.height),
-  wall(TERMINAL.x1, TERMINAL.z0, TERMINAL.x1, TERMINAL.z1, TERMINAL.height),
-  ...wallWithGaps('x', TERMINAL.z1, TERMINAL.x0, TERMINAL.x1, EXITS, TERMINAL.height),
-  // Check-in desks in the hall.
-  solid(-16, -12, 4, 0.6, 1.1),
-  solid(16, -12, 4, 0.6, 1.1),
+  // The terminal, the jet bridge, the airliner and what furnishes them.
+  ...Object.values(ARRIVAL_WALL_BOXES).flat(),
   // Planters on the forecourt, between the mounds.
   ...[[-14, -56], [-9, -56], [9, -56], [14, -56], [-12, -31], [12, -31]].map(([x, z]) => solid(x!, z!, 1.5, 0.6, COVER_HEIGHT)),
   // A taxi rank and a minibus on the south edge of the forecourt.
@@ -183,10 +177,10 @@ const place = (kind: 'crate' | 'barrier', x: number, z: number, height = 0): voi
 // The crossing's gates down the taxi lane, 12 m apart, alternating sides.
 const GATES = [4, 16, 28, 40];
 GATES.forEach((x, i) => place('barrier', x, LANE.z + (i % 2 === 0 ? 2.5 : -2.5)));
-// The service road's roadblock, a gap of 5 m between two barriers, and crates stacked at the loading dock behind the terminal.
+// The service road's roadblock, a gap of 5 m between two barriers, and crates stacked on the apron behind the terminal.
 for (const z of [17.5, 22.5]) place('barrier', 60, z);
 const CRATE_HEIGHT = 2 * PROP_KINDS.crate.halfExtents.y;
-for (const [x, z, height] of [[-24, 26, 0], [-23.4, 26, 0], [-23.7, 26, CRATE_HEIGHT], [30, 26.5, 0], [30.6, 26.5, 0]] as const) place('crate', x, z, height);
+for (const [x, z, height] of [[-36, 33, 0], [-35.4, 33, 0], [-35.7, 33, CRATE_HEIGHT], [31, 33, 0], [31.6, 33, 0]] as const) place('crate', x, z, height);
 
 // The Lodgy waits at the rental stop; the finish box is round it.
 const lodgySpawn = { pos: vec3(STOP.x, 0, STOP.z), rot: quatFromAxisAngle(AXIS_Y, 0) };
@@ -198,10 +192,13 @@ const draft: BuiltCourse = {
   ground: groundBoxes,
   walls,
   props,
-  // One ammo box on the forecourt, one on the car park deck.
+  // Ammo on the forecourt, on the car park deck, in the duty-free and in the cabin; a health kit behind the café counter.
   pickups: [
     { id: 'ammo-1', kind: 'ammo', pose: { pos: vec3(5, 0, -58), rot: IDENTITY } },
     { id: 'ammo-2', kind: 'ammo', pose: { pos: vec3(76, DECK_TOP, -50), rot: IDENTITY } },
+    { id: 'ammo-3', kind: 'ammo', pose: { pos: vec3(38.5, 0, 18), rot: IDENTITY } },
+    { id: 'ammo-4', kind: 'ammo', pose: { pos: vec3(-8, CABIN.floor, 58), rot: IDENTITY } },
+    { id: 'health-1', kind: 'healthKit', pose: { pos: vec3(21.8, 0, -3.6), rot: IDENTITY } },
   ],
   anchors: [],
   stops: [],
@@ -218,10 +215,11 @@ const draft: BuiltCourse = {
   route: [],
   finish,
   finishBy: 'players',
-  playerStart: { pos: vec3(0, 0, 2), yaw: 0 },
+  playerStart: { pos: vec3(0, 0, 22), yaw: 0 },
   killPlaneY: KILL_PLANE,
   targetTime: 300,
   enemyDensity: ARRIVAL_ENEMY_DENSITY,
+  enemyNav: true,
 };
 const terrained = withTerrain(draft, patches);
 
@@ -231,24 +229,31 @@ const heightAt = (x: number, z: number): number => {
   const patch = terrainHeightAt(terrained, x, z);
   return Math.max(box ?? -Infinity, patch ?? -Infinity);
 };
-const line = (points: readonly (readonly [number, number])[]): Vec3[] => points.map(([x, z]) => vec3(x, Math.round(heightAt(x, z) * 100) / 100, z));
+// A point takes the height of the highest surface there unless it names its own, as everything inside the terminal and on the plane must.
+type RoutePoint = readonly [number, number] | readonly [number, number, number];
+const line = (points: readonly RoutePoint[]): Vec3[] => points.map(([x, z, y]) => vec3(x, y ?? Math.round(heightAt(x, z) * 100) / 100, z));
 
-// The walk lines of the three routes, from the arrivals hall to the finish; each is clear of every box and goes through the stairs and ramp it names.
+// From the start to the top of the baggage hall's stairs, in the lounge.
+const UPSTAIRS: readonly RoutePoint[] = [[0, 22, 0], [0, 20.5, 0], [-11, 19, 0], [-13.5, 19, 0], [-32, 23.5, 0], [-36, 23.2, 0], [-36, 22, 0], [-36, 14, 4], [-36, 11, 4], [-31, 7, 4]];
+
+// The walk lines of the three routes, from the passport hall to the finish; each is clear of every box and goes through the stairs and ramp it names.
 export const ARRIVAL_ROUTES: { id: 'taxi' | 'carpark' | 'service'; points: Vec3[] }[] = deepFreeze([
   {
-    // Out of the centre exit, up and over the terrace by its two flights, then round the west end of the taxi lane's pen and down it past the gates.
+    // Through the passport lanes and the main hall, out of the centre exit, up and over the terrace by its two flights, then round the west end of the taxi lane's pen and down it past the gates.
     id: 'taxi' as const,
-    points: line([[0, 2], [0, -30], [0, -36], [0, -50], [0, -60], [-10, -68], [-10, -80], [-2, -80], [4, -81.5], [16, -78.5], [28, -81.5], [40, -78.5], [52, -80], [62, -86], [68, -100], [STOP.x, STOP.z + 2]]),
+    points: line([[0, 22, 0], [0, 13, 0], [0, 4, 0], [0, 1, 0], [3.5, -3, 0], [3.5, -9, 0], [0, -14, 0], [0, -30], [0, -36], [0, -50], [0, -60], [-10, -68], [-10, -80], [-2, -80], [4, -81.5], [16, -78.5], [28, -81.5], [40, -78.5], [52, -80], [62, -86], [68, -100], [STOP.x, STOP.z + 2]]),
   },
   {
-    // Out of the right exit, over the east mounds, up the ramp onto the deck, along its aisle and down the south stairs.
+    // Up the stairs, along the lounge's gallery, down the stopped escalator, out of the right exit, over the east mounds, up the ramp onto the deck, along its aisle and down the south stairs.
     id: 'carpark' as const,
-    points: line([[0, 2], [30, -12], [30, -30], [34, -44], [40, -50], [48, -50], [56, -50], [66, -50], [76, -50], [92, -50], [93, -66], [93, -72], [93, -77], [90, -86], [80, -94], [68, -104], [STOP.x, STOP.z + 2]]),
+    points: line([...UPSTAIRS, [30, 7, 4], [36, 5.5, 4], [36, 4, 4], [36, -4, 0], [33, -8, 0], [30, -18, 0], [30, -30], [34, -44], [40, -50], [48, -50], [56, -50], [66, -50], [76, -50], [92, -50], [93, -66], [93, -72], [93, -77], [90, -86], [80, -94], [68, -104], [STOP.x, STOP.z + 2]]),
   },
   {
-    // Out of the left exit, round the west of the terminal, along the service road behind it and down the east edge.
+    // Up the stairs, across the lounge, down the jet bridge, through the cabin, down the aircraft stair, under the wing and round to the service road.
     id: 'service' as const,
-    points: line([[0, 2], [-30, -12], [-30, -30], [-52, -34], [-52, -10], [-52, 20], [100, 20], [101, -60], [101, -96], [84, -102], [68, -108], [STOP.x, STOP.z + 2]]),
+    points: line([
+      ...UPSTAIRS, [4, 7, 4], [7.5, 11, 4], [7.5, 26, 4], [7.5, 56.3, 3.5], [7.5, 58, 3.5], [4, 58, 3.5], [-22, 58, 3.5], [-22, 60.75, 3.5], [-22, 68.45, 0], [-22, 70.5, 0], [-10, 70.5, 0], [20, 68], [48, 40], [56, 20], [100, 20], [101, -60], [101, -96], [84, -102], [68, -108], [STOP.x, STOP.z + 2],
+    ]),
   },
 ]);
 
@@ -259,21 +264,49 @@ export const ARRIVAL_BUILDINGS: { key: 'terminal' | 'carPark' | 'rentalOffice'; 
   { key: 'rentalOffice' as const, center: vec3(OFFICE.x, OFFICE.height / 2, OFFICE.z), size: vec3(2 * OFFICE.halfX, OFFICE.height, 2 * OFFICE.halfZ), yaw: 0 },
 ]);
 
-// Enemy events along every route, at the arrival density, beside the walk line and at least 25 m from the start; `along` is the position on the taxi route, which the enemies and the friend furthest back are measured on.
+// Enemy events: ARRIVAL_EVENTS_PER_ROUTE on each route's walk line, spread over the part of it far enough from the start. A straight line is never longer than the walk, so SPAWN_CLEAR holds on foot too. `along` is the position on the taxi route, which the enemies and the friend furthest back are measured on.
 const SPAWN_CLEAR = 25;
-const SPAWN_OFFSET = 2;
+const SPAWN_APART = 6;
 const mainRoute = ARRIVAL_ROUTES.find((r) => r.id === 'taxi')!.points.map((p) => [p.x, p.z] as [number, number]);
 const mainIndex = createRouteIndex(mainRoute);
 const start = draft.playerStart!.pos;
-const enemySpawns: EnemyEvent[] = ARRIVAL_ROUTES.flatMap((r, i) => {
-  const index = createRouteIndex(r.points.map((p) => [p.x, p.z] as [number, number]));
-  return planEnemies(4301 + i, index.length, null, ARRIVAL_ENEMY_DENSITY).map((e) => {
-    const at = index.pointAt(e.along);
-    return { x: at.x - at.tz * e.side * SPAWN_OFFSET, z: at.z + at.tx * e.side * SPAWN_OFFSET };
-  });
-})
-  .filter((at) => Math.hypot(at.x - start.x, at.z - start.z) >= SPAWN_CLEAR)
-  .map((at) => ({ at: { x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100 }, along: mainIndex.project(at.x, at.z).along }))
+
+// Not by the two ends of the cabin's aisle, where there is no way round an enemy.
+const atAisleEnd = (p: Vec3): boolean => p.z > CABIN.z0 && p.z < CABIN.z1 && p.x > CABIN.x0 && p.x < CABIN.x1 && (p.x < -18 || p.x > 4);
+
+// A point every metre of the level stretches of a route.
+function spawnable(points: readonly Vec3[]): Vec3[] {
+  const out: Vec3[] = [];
+  for (let i = 0; i + 1 < points.length; i++) {
+    const a = points[i]!;
+    const b = points[i + 1]!;
+    const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z));
+    if (Math.abs(b.y - a.y) > 0.6) continue;
+    for (let k = 0; k < n; k++) {
+      const t = k / n;
+      const x = a.x + (b.x - a.x) * t;
+      const z = a.z + (b.z - a.z) * t;
+      // Outside the building there is one floor, which a straight line between two route points may cut through.
+      const p = vec3(x, z < TERMINAL.z1 || x > TERMINAL.x1 ? heightAt(x, z) : a.y + (b.y - a.y) * t, z);
+      if (Math.hypot(p.x - start.x, p.y - start.y, p.z - start.z) >= SPAWN_CLEAR && !atAisleEnd(p) && Math.hypot(p.x - STOP.x, p.z - STOP.z) > 10) out.push(p);
+    }
+  }
+  return out;
+}
+
+const round = (v: number): number => Math.round(v * 100) / 100;
+const spawnPoints: Vec3[] = [];
+for (const r of ARRIVAL_ROUTES) {
+  const candidates = spawnable(r.points);
+  for (let k = 0; k < ARRIVAL_EVENTS_PER_ROUTE; k++) {
+    // The taxi's first stands as near the start as allowed: an enemy sets off only with a walk it can see to its end (ENEMY_SIGHT).
+    const from = r.id === 'taxi' && k === 0 ? 0 : Math.floor(((k + 0.5) * candidates.length) / ARRIVAL_EVENTS_PER_ROUTE);
+    const at = candidates.slice(from).find((p) => spawnPoints.every((q) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) >= SPAWN_APART));
+    if (at) spawnPoints.push(at);
+  }
+}
+const enemySpawns: EnemyEvent[] = spawnPoints
+  .map((p) => ({ at: { x: round(p.x), z: round(p.z), y: round(p.y) }, along: mainIndex.project(p.x, p.z).along }))
   .sort((a, b) => a.along - b.along)
   .map((e, id) => ({ id, along: e.along, side: 1 as const, at: e.at }));
 

@@ -95,6 +95,8 @@ export interface BuiltCourse {
   enemyCityShare?: number;
   // Fixed enemy events, sorted by `along` (m of `route`), each with its spawn point `at`; they replace the plan drawn from the route.
   enemySpawns?: EnemyEvent[];
+  // Enemies find their way on a walk grid (enemyNav.ts) instead of running straight at a friend.
+  enemyNav?: true;
   // Along-route spans (m) with no ambient animals, sorted and disjoint; only on courses that opt in.
   ambient?: { blocked: { from: number; to: number }[] };
   // Present on courses that opt in to the solid land beside the road: the along-route spans (m) of the obstacles that get a berm, sorted and disjoint, and the index in `walls` where the obstacle walls and caps start (they are not drawn).

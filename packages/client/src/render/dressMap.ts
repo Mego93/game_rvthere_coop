@@ -1,4 +1,5 @@
 import { ARRIVAL_ROUTES, mulberry32, surfaceYAt, terrainHeightAt, type Box, type BuiltCourse } from '@lodgy/shared';
+import { COMPOSED_RECTS } from './arrivalLayout';
 import type { ModelKey } from './modelManifest';
 import { PROP_THEMES, type PropEntry, type PropRole, type PropTheme } from './propLibrary';
 
@@ -158,6 +159,10 @@ function keepoutsOf(course: BuiltCourse, avoid: readonly Avoid[]): Keepouts {
     rects.add(r, r.cx - reach, r.cx + reach, r.cz - reach, r.cz + reach);
   };
   rect(course.finish);
+  // The terminal, the jet bridge and the plane are composed by hand.
+  if (course.id === 'arrival') {
+    for (const r of COMPOSED_RECTS) rect({ center: { x: (r.x0 + r.x1) / 2, y: 0, z: (r.z0 + r.z1) / 2 }, halfExtents: { x: (r.x1 - r.x0) / 2, y: 0, z: (r.z1 - r.z0) / 2 }, rot: { x: 0, y: 0, z: 0, w: 1 } });
+  }
   for (const checkpoint of course.checkpoints) {
     rect(checkpoint.trigger);
     circle(checkpoint.spawn.pos.x, checkpoint.spawn.pos.z, 3);

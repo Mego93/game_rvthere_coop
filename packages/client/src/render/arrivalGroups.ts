@@ -78,7 +78,7 @@ const BOOTH_AT = { x: 57.5, z: 27 };
 
 // Drain grates along the plaza's kerbs and manholes in its paving.
 const DRAINS: readonly (readonly [number, number, number])[] = [[-16.7, -40, Math.PI / 2], [-16.7, -52, Math.PI / 2], [15, -40, Math.PI / 2], [15, -52, Math.PI / 2], [-6.4, -45, 0]];
-const MANHOLES: readonly (readonly [number, number])[] = [[6, -66], [-6, -50], [20, 18]];
+const MANHOLES: readonly (readonly [number, number])[] = [[6, -66], [-6, -50], [20, 32]];
 
 export function arrivalGroupItems(): GroupItem[] {
   const out: GroupItem[] = [];

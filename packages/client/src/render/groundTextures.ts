@@ -14,6 +14,8 @@ export interface SceneOptions {
   tint?: number;
   // The colour of the sides of the ground boxes, drawn apart from the tops; left out, the sides take their surface like the tops. The road's asphalt is nearly black where no sun falls on it.
   kerb?: number;
+  // The land around the course as one mesh, for a course played close enough to its middle that the parts of it are all in view.
+  wholeTerrain?: boolean;
 }
 
 // The land's tint for a course theme; the desert, the city, the airport and a course with no theme have none.

@@ -331,7 +331,7 @@ export function* warmTerrainGrid(course: BuiltCourse): Generator<void, void> {
   if (!grids.has(course)) grids.set(course, grid);
 }
 
-export function createTerrainMesh(course: BuiltCourse, { lite = false, flat = false, tint, ground }: SceneOptions = {}): THREE.Group {
+export function createTerrainMesh(course: BuiltCourse, { lite = false, flat = false, tint, ground, wholeTerrain = false }: SceneOptions = {}): THREE.Group {
   const grid = terrainGridOf(course);
   const attributes = {
     position: new THREE.BufferAttribute(grid.positions, 3),
@@ -345,6 +345,20 @@ export function createTerrainMesh(course: BuiltCourse, { lite = false, flat = fa
   ground?.apply(material);
   if (map) map.anisotropy = lite ? 1 : 4;
   const group = new THREE.Group();
+  if (wholeTerrain && grid.chunks.length > 0) {
+    const geometry = new THREE.BufferGeometry();
+    for (const [name, attribute] of Object.entries(attributes)) geometry.setAttribute(name, attribute);
+    const indices = new Uint32Array(grid.chunks.reduce((sum, chunk) => sum + chunk.indices.length, 0));
+    let at = 0;
+    for (const chunk of grid.chunks) {
+      indices.set(chunk.indices, at);
+      at += chunk.indices.length;
+    }
+    geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+    geometry.computeBoundingSphere();
+    group.add(new THREE.Mesh(geometry, material));
+    return group;
+  }
   for (const chunk of grid.chunks) {
     // The attributes are shared; only each chunk's index differs.
     const geometry = new THREE.BufferGeometry();

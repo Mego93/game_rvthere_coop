@@ -1,15 +1,15 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { afterEach, beforeAll, describe, expect, test } from 'vitest';
-import { ENEMY_HALF, ENEMY_MAX_ALIVE, ENEMY_SPACING, GRAVITY, GUN_AMMO_START, PLAYER_HEIGHT, PLAYER_RADIUS, PLAYER_STEP_HEIGHT, TICK_RATE } from '../constants';
+import { ENEMY_HALF, ENEMY_MAX_ALIVE, ENEMY_PACE_SMALL_FIRST_SECONDS, GRAVITY, GUN_AMMO_START, PLAYER_HEIGHT, PLAYER_RADIUS, PLAYER_STEP_HEIGHT, TICK_RATE } from '../constants';
 import { groundHeightAt } from '../groundProbe';
 import { terrainHeightAt } from '../terrain';
 import { vec3, type Vec3 } from '../math';
-import { createRouteIndex } from '../routeAlong';
 import { buildStatics } from '../statics';
 import { createWorld, type World } from '../world';
 import { ARRIVAL_BUILDINGS, ARRIVAL_ENEMY_DENSITY, ARRIVAL_ROUTES, arrival } from './arrival';
 import { insideBox } from '../checkpoints';
 import { courseIds, getCourse } from './index';
+import { enemyNavOf, type NavField } from '../enemyNav';
 import { walkTo } from './soloRig';
 
 beforeAll(async () => {
@@ -50,13 +50,13 @@ describe('A1: the course', () => {
     expect(arrival.ambient).toBeUndefined();
   });
 
-  test('is a district of about 220 x 160 m with a start inside the arrivals hall', () => {
+  test('is a district of about 220 x 230 m with a start inside the arrivals hall', () => {
     const xs = arrival.ground.flatMap((g) => [g.center.x - g.halfExtents.x, g.center.x + g.halfExtents.x]);
     const zs = arrival.ground.flatMap((g) => [g.center.z - g.halfExtents.z, g.center.z + g.halfExtents.z]);
     expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(200);
     expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(240);
-    expect(Math.max(...zs) - Math.min(...zs)).toBeGreaterThan(150);
-    expect(Math.max(...zs) - Math.min(...zs)).toBeLessThan(175);
+    expect(Math.max(...zs) - Math.min(...zs)).toBeGreaterThan(220);
+    expect(Math.max(...zs) - Math.min(...zs)).toBeLessThan(240);
     expect(arrival.playerStart).toBeDefined();
     const terminal = ARRIVAL_BUILDINGS.find((b) => b.key === 'terminal')!;
     expect(Math.abs(arrival.playerStart!.pos.x - terminal.center.x)).toBeLessThan(terminal.size.x / 2);
@@ -88,11 +88,8 @@ describe('A1: the course', () => {
     expect(count('barrier')).toBeGreaterThanOrEqual(6);
   });
 
-  test('has two ammo boxes: one on the forecourt and one on the raised car park', () => {
-    const boxes = arrival.pickups.filter((p) => p.kind === 'ammo');
-    expect(boxes).toHaveLength(2);
-    expect(arrival.pickups).toHaveLength(2);
-    const [forecourt, deck] = boxes.map((b) => b.pose.pos).sort((a, b) => a.y - b.y) as [Vec3, Vec3];
+  test('has an ammo box on the forecourt and one on the raised car park', () => {
+    const [forecourt, deck] = ['ammo-1', 'ammo-2'].map((id) => arrival.pickups.find((p) => p.id === id)!.pose.pos) as [Vec3, Vec3];
     expect(forecourt.y).toBeLessThan(1.6);
     expect(forecourt.z).toBeLessThan(-24);
     expect(forecourt.z).toBeGreaterThan(-62);
@@ -109,13 +106,13 @@ describe('A1b (43a fix): the terminal under its glass roof', () => {
   const frontZ = terminal.center.z - terminal.size.z / 2;
   const front = arrival.walls.filter((w) => Math.abs(w.center.z - frontZ) < 0.2 && w.halfExtents.y * 2 === terminal.size.y).sort((a, b) => a.center.x - b.center.x);
 
-  test('its walls are 4 m high, so the roof model sits on them', () => {
-    expect(terminal.size.y).toBe(4);
+  test('its walls are 8 m high, so the roof model sits on them', () => {
+    expect(terminal.size.y).toBe(8);
     expect(front).toHaveLength(4);
-    for (const wall of front) expect(wall.center.y + wall.halfExtents.y).toBe(4);
+    for (const wall of front) expect(wall.center.y + wall.halfExtents.y).toBe(8);
   });
 
-  test('its front wall leaves three exits, each at least 8 m wide and open the whole height, and each is the way out of one route', () => {
+  test('its front wall leaves three exits, each at least 8 m wide and open to a lintel at 3.6 m, and the taxi and car park routes leave by one', () => {
     const exits: number[] = [];
     for (let i = 1; i < front.length; i++) {
       const a = front[i - 1]!.center.x + front[i - 1]!.halfExtents.x;
@@ -124,7 +121,7 @@ describe('A1b (43a fix): the terminal under its glass roof', () => {
       exits.push((a + b) / 2);
     }
     expect(exits).toHaveLength(3);
-    for (const route of ARRIVAL_ROUTES) {
+    for (const route of ARRIVAL_ROUTES.filter((r) => r.id !== 'service')) {
       const crossing = route.points.find((p, i) => i > 0 && route.points[i - 1]!.z > frontZ && p.z <= frontZ + 1e-9) ?? route.points.find((p) => p.z < frontZ)!;
       expect(exits.some((x) => Math.abs(x - crossing.x) < 4.5), `${route.id} leaves by an exit`).toBe(true);
     }
@@ -142,14 +139,14 @@ describe('A2: the start and the Lodgy', () => {
     expect(vehicle.pos.y).toBeLessThan(2);
   });
 
-  test('every friend starts on foot in the arrival hall with a gun and the starting rounds', () => {
+  test('every friend starts on foot in the passport hall with a gun and the starting rounds', () => {
     const world = make({ players: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'] });
     idle(world, 30);
     const { players } = world.snapshot();
     expect(players).toHaveLength(6);
     for (const p of players) {
-      expect(p.pos.z, p.playerId).toBeGreaterThan(-8);
-      expect(p.pos.z, p.playerId).toBeLessThan(6);
+      expect(p.pos.z, p.playerId).toBeGreaterThan(18);
+      expect(p.pos.z, p.playerId).toBeLessThan(26);
       expect(Math.abs(p.pos.x), p.playerId).toBeLessThan(5);
       expect(p.seat).toBeNull();
       expect(p.gun, p.playerId).toBe(true);
@@ -167,22 +164,27 @@ const heightAt = (x: number, z: number): number | null => {
 };
 
 const CELL = 0.5;
+// The route's own height picks the floor where one lies over another.
 function walkGrid() {
   const world = new RAPIER.World({ x: 0, y: -GRAVITY, z: 0 });
   buildStatics(RAPIER, world, arrival);
   world.step();
   const ball = new RAPIER.Ball(PLAYER_RADIUS);
-  const key = (i: number, j: number) => `${i},${j}`;
   const cache = new Map<string, number | null>();
-  // The height of the walkable cell centred on (i, j), or null where it is blocked or has no ground.
-  const heightOf = (i: number, j: number): number | null => {
-    const k = key(i, j);
+  // The height of the walkable cell centred on (i, j) on the floor nearest `near`, or null where it is blocked or has no ground.
+  const heightOf = (i: number, j: number, near: number): number | null => {
+    const x = i * CELL;
+    const z = j * CELL;
+    const k = `${i},${j},${Math.round(near * 4)}`;
     if (!cache.has(k)) {
-      const h = heightAt(i * CELL, j * CELL);
+      const top = heightAt(x, z);
+      // Only where another floor lies over the one walked is the top not the floor.
+      const under = top !== null && top - near <= 1 ? null : world.castRay(new RAPIER.Ray({ x, y: near + 0.6, z }, { x: 0, y: -1, z: 0 }), 20, true);
+      const h = under ? near + 0.6 - under.timeOfImpact : top !== null && top - near <= 1 ? top : null;
       const blocked =
         h === null ||
         [PLAYER_STEP_HEIGHT + PLAYER_RADIUS + 0.02, PLAYER_HEIGHT - PLAYER_RADIUS].some(
-          (up) => world.intersectionWithShape({ x: i * CELL, y: h + up, z: j * CELL }, { x: 0, y: 0, z: 0, w: 1 }, ball) !== null,
+          (up) => world.intersectionWithShape({ x, y: h + up, z }, { x: 0, y: 0, z: 0, w: 1 }, ball) !== null,
         );
       cache.set(k, blocked ? null : h);
     }
@@ -191,29 +193,12 @@ function walkGrid() {
   return { heightOf, free: () => world.free() };
 }
 
-// Every cell a flood fill from `from` reaches, one cell at a time with the step limit.
-function reachable(from: { x: number; z: number }) {
-  const grid = walkGrid();
-  const key = (i: number, j: number) => `${i},${j}`;
-  const start: [number, number] = [Math.round(from.x / CELL), Math.round(from.z / CELL)];
-  const seen = new Set([key(...start)]);
-  const queue = [start];
-  for (let at = 0; at < queue.length; at++) {
-    const [i, j] = queue[at]!;
-    const h = grid.heightOf(i, j)!;
-    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-      const next = grid.heightOf(i + di, j + dj);
-      if (next === null || Math.abs(next - h) > PLAYER_STEP_HEIGHT || seen.has(key(i + di, j + dj))) continue;
-      seen.add(key(i + di, j + dj));
-      queue.push([i + di, j + dj]);
-    }
-  }
-  grid.free();
-  return (x: number, z: number) => seen.has(key(Math.round(x / CELL), Math.round(z / CELL)));
-}
-
-let reach: ReturnType<typeof reachable> | null = null;
-const canReach = (x: number, z: number): boolean => (reach ??= reachable(arrival.playerStart!.pos))(x, z);
+let fromStart: NavField | null = null;
+const canReach = (x: number, z: number, y = heightAt(x, z) ?? 0): boolean => {
+  const nav = enemyNavOf(arrival);
+  fromStart ??= nav.field(arrival.playerStart!.pos, Infinity);
+  return nav.distance(fromStart!, vec3(x, y, z)) !== null;
+};
 
 describe('A3: walking', () => {
   test.each(['carpark', 'taxi', 'service'])('the %s route is walkable, cell by cell, with the step limit, from the hall to the finish', (id) => {
@@ -230,7 +215,7 @@ describe('A3: walking', () => {
       for (let k = 0; k <= n; k++) {
         const x = a.x + ((b.x - a.x) * k) / n;
         const z = a.z + ((b.z - a.z) * k) / n;
-        const h = grid.heightOf(Math.round(x / CELL), Math.round(z / CELL));
+        const h = grid.heightOf(Math.round(x / CELL), Math.round(z / CELL), a.y + ((b.y - a.y) * k) / n);
         expect(h, `${id} at ${x.toFixed(1)}, ${z.toFixed(1)}`).not.toBeNull();
         if (last !== null) {
           steepest = Math.max(steepest, Math.abs(h! - last));
@@ -255,7 +240,7 @@ describe('A3: walking', () => {
     const grid = walkGrid();
     let last: number | null = null;
     for (let x = 46; x <= 60; x += CELL) {
-      const h = grid.heightOf(Math.round(x / CELL), Math.round(-65 / CELL));
+      const h = grid.heightOf(Math.round(x / CELL), Math.round(-65 / CELL), last ?? 0);
       expect(h, `x ${x}`).not.toBeNull();
       if (last !== null) expect(Math.abs(h! - last), `x ${x}`).toBeLessThanOrEqual(PLAYER_STEP_HEIGHT + 1e-9);
       last = h;
@@ -265,15 +250,15 @@ describe('A3: walking', () => {
   });
 
   test('from the start a player can walk to the finish box, both ammo boxes, and every route point', () => {
-    for (const r of ARRIVAL_ROUTES) for (const p of r.points) expect(canReach(p.x, p.z), `${r.id} ${p.x}, ${p.z}`).toBe(true);
+    for (const r of ARRIVAL_ROUTES) for (const p of r.points) expect(canReach(p.x, p.z, p.y), `${r.id} ${p.x}, ${p.z}`).toBe(true);
     expect(canReach(finishCentre.x, finishCentre.z)).toBe(true);
     for (const [dx, dz] of [[-6, -8], [6, -8], [-6, 8], [6, 8]] as const) expect(canReach(finishCentre.x + dx, finishCentre.z + dz), `${dx} ${dz}`).toBe(true);
-    for (const ammo of arrival.pickups.filter((p) => p.kind === 'ammo')) expect(canReach(ammo.pose.pos.x, ammo.pose.pos.z), ammo.id).toBe(true);
+    for (const ammo of arrival.pickups.filter((p) => p.kind === 'ammo')) expect(canReach(ammo.pose.pos.x, ammo.pose.pos.z, ammo.pose.pos.y), ammo.id).toBe(true);
   });
 
   test('the grid does not reach beyond the district walls', () => {
     expect(canReach(-120, 0)).toBe(false);
-    expect(canReach(0, 40)).toBe(false);
+    expect(canReach(0, 110)).toBe(false);
     expect(canReach(0, -140)).toBe(false);
     expect(canReach(120, -60)).toBe(false);
   });
@@ -325,18 +310,9 @@ describe('A4: enemies', () => {
     return best;
   };
 
-  test('the density is ARRIVAL_ENEMY_DENSITY and every route has its own events at that spacing', () => {
+  test('the density is ARRIVAL_ENEMY_DENSITY', () => {
     expect(ARRIVAL_ENEMY_DENSITY).toBe(6);
     expect(arrival.enemyDensity).toBe(ARRIVAL_ENEMY_DENSITY);
-    let plannedTotal = 0;
-    for (const r of ARRIVAL_ROUTES) {
-      const near = spawns.filter((e) => distanceToRoute(r.id, e.at!.x, e.at!.z) < 3);
-      const length = createRouteIndex(r.points.map((p) => [p.x, p.z] as [number, number])).length;
-      const planned = Math.ceil((length - ENEMY_SPACING / ARRIVAL_ENEMY_DENSITY / 2) / (ENEMY_SPACING / ARRIVAL_ENEMY_DENSITY));
-      plannedTotal += planned;
-      expect(near.length, r.id).toBeGreaterThanOrEqual(Math.floor(planned / 2));
-    }
-    expect(spawns.length).toBeLessThanOrEqual(plannedTotal);
   });
 
   test('spawn points lie along all three routes, at least 25 m from the start, on ground a player can reach', () => {
@@ -345,7 +321,7 @@ describe('A4: enemies', () => {
     for (const e of spawns) {
       expect(distanceToRoute('carpark', e.at!.x, e.at!.z) < 3 || distanceToRoute('taxi', e.at!.x, e.at!.z) < 3 || distanceToRoute('service', e.at!.x, e.at!.z) < 3, `event ${e.id}`).toBe(true);
       expect(Math.hypot(e.at!.x - start.x, e.at!.z - start.z), `event ${e.id}`).toBeGreaterThanOrEqual(25);
-      expect(canReach(e.at!.x, e.at!.z), `event ${e.id} at ${e.at!.x}, ${e.at!.z}`).toBe(true);
+      expect(canReach(e.at!.x, e.at!.z, e.at!.y), `event ${e.id} at ${e.at!.x}, ${e.at!.z}`).toBe(true);
     }
     expect(spawns.map((e) => e.id)).toEqual(spawns.map((_, i) => i));
     for (let i = 1; i < spawns.length; i++) expect(spawns[i]!.along).toBeGreaterThanOrEqual(spawns[i - 1]!.along);
@@ -353,7 +329,8 @@ describe('A4: enemies', () => {
 
   test('enemies appear on the ground at their spawn points, including on the raised car park', () => {
     const world = make({ enemies: true });
-    idle(world, 20);
+    // A friend alone meets the first after ENEMY_PACE_SMALL_FIRST_SECONDS.
+    idle(world, ENEMY_PACE_SMALL_FIRST_SECONDS * TICK_RATE + 2);
     const enemies = world.snapshot().enemies;
     expect(enemies).toBeDefined();
     expect(enemies!.length).toBeGreaterThan(0);
@@ -361,17 +338,22 @@ describe('A4: enemies', () => {
     for (const e of enemies!) {
       const spawn = spawns.find((s) => Math.hypot(s.at!.x - e.x, s.at!.z - e.z) < 4);
       expect(spawn, `enemy ${e.id}`).toBeDefined();
-      expect(Math.abs(e.y - ENEMY_HALF.y - heightAt(e.x, e.z)!), `enemy ${e.id}`).toBeLessThan(0.3);
+      expect(Math.abs(e.y - ENEMY_HALF.y - spawn!.at!.y!), `enemy ${e.id}`).toBeLessThan(0.3);
     }
   });
 
   test('a player walking on keeps meeting enemies, and they are not all spawned at once', () => {
     const world = make({ enemies: true });
-    idle(world, 20);
+    idle(world, ENEMY_PACE_SMALL_FIRST_SECONDS * TICK_RATE + 2);
     const first = new Set(world.snapshot().enemies!.map((e) => e.id));
-    for (const { x, z } of ARRIVAL_ROUTES.find((r) => r.id === 'taxi')!.points.slice(1, 11)) walkTo(world, 'p1', { x, z }, 0.6, 30);
-    const later = world.snapshot().enemies ?? [];
-    expect(later.some((e) => !first.has(e.id))).toBe(true);
+    // Carried down the route, out of the enemies' reach, so that none has to be fought.
+    let fresh = false;
+    for (const p of ARRIVAL_ROUTES.find((r) => r.id === 'taxi')!.points.slice(1)) {
+      world.teleportPlayer('p1', vec3(p.x, p.y + 0.1, p.z));
+      idle(world, 10);
+      fresh ||= (world.snapshot().enemies ?? []).some((e) => !first.has(e.id));
+    }
+    expect(fresh).toBe(true);
   }, 120_000);
 });
 

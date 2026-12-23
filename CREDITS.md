@@ -177,3 +177,11 @@ These models come from Sketchfab and are licensed CC BY 4.0 (Creative Commons At
 - "Taxi stylized lowpoly" by strielecki (https://sketchfab.com/strielecki). Source: https://sketchfab.com/3d-models/7bfb46d51c3a432ca6b33b439f4dea1e . Licence: CC BY 4.0. Used as `taxi-yellow.glb`. Modified: textures resized to 512 px; yaw 180 so the front faces -Z; the roof and door "TAXI" lettering and the plate are generic.
 - "Suitcase" by sergeilihandristov (https://sketchfab.com/sergeilihandristov). Source: https://sketchfab.com/3d-models/73505b69be8f4be09194deafdd96c684 . Licence: CC BY 4.0. Used as `suitcase-brown.glb`. Modified: textures resized; meshes joined by material (fewer draw calls).
 - "Old Suitcase // Game Ready" by Xlay3D (https://sketchfab.com/Xlay3D). Source: https://sketchfab.com/3d-models/1c927d3999e643bcaba078f03b7b2ee7 . Licence: CC BY 4.0. Used as `suitcase-trunk.glb`. Modified: textures resized; meshes joined by material (fewer draw calls).
+
+## Terminal models (`models/terminal`)
+
+The other models of the folder are the project's own (no third-party content, no credit needed). The terminal loads them only with the arrival.
+
+- "Couch" by victorberdugo1 (https://sketchfab.com/victorberdugo1). Source: https://sketchfab.com/3d-models/couch-20865e74c69a4a77b0fa81bc8d852906 . Licence: CC BY 4.0. Used as `lounge-chesterfield.glb`. Modified: decimated, textures reduced.
+- "Santa Monica Lounge - armchair 3D lowpoly" by mustafasahinfb (https://sketchfab.com/mustafasahinfb). Source: https://sketchfab.com/3d-models/santa-monica-lounge-armchair-3d-lowpoly-8f66a8e01a6a40a48dd07e6312ad9368 . Licence: CC BY 4.0. Used as `lounge-armchair.glb`. Modified: scaled, recoloured terracotta, colour texture removed.
+- "Lowpoly moroccan lantern" by n-malmberg (https://sketchfab.com/n-malmberg). Source: https://sketchfab.com/3d-models/lowpoly-moroccan-lantern-e9f56aaea13546ad8b889d5ccc47edd8 . Licence: CC BY 4.0. Used as `lantern.glb`. Modified: scaled, textures reduced, pierced brass.

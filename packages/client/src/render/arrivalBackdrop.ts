@@ -5,9 +5,9 @@ import type { FitSize } from './models';
 import { fitted, hasModel, instantiate } from './models';
 import type { ModelKey } from './modelManifest';
 
-// The distant backdrop of the arrival (step 43a2 D3): the Atlas mountains with snowy tops on the far south and east horizon, a skyline of Marrakech between the district and them, and the minarets. Everything is beyond the district's boundary walls (x -110 to 110, z 30 to -130), has no collider, and is drawn with the scene's fog, which turns it to haze with distance; the camera's far plane is 1000 m, so every piece stays inside about 900 m.
+// The distant backdrop of the arrival (step 43a2 D3): the Atlas mountains with snowy tops on the far south and east horizon, a skyline of Marrakech between the district and them, and the minarets. Everything is beyond the district's boundary walls (x -110 to 110, z 100 to -130), has no collider, and is drawn with the scene's fog, which turns it to haze with distance; the camera's far plane is 1000 m, so every piece stays inside about 900 m.
 
-export const DISTRICT = { x0: -110, x1: 110, z0: -130, z1: 30 };
+export const DISTRICT = { x0: -110, x1: 110, z0: -130, z1: 100 };
 
 export interface Piece {
   key: ModelKey;

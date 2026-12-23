@@ -1,6 +1,7 @@
 import { getCourse, SHOULDER_WIDTH, type BuiltCourse } from '@lodgy/shared';
+import type * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
-import { buildTerrainGrid, routeDistance, terrainGridOf, terrainGridSteps, warmTerrainGrid, surfaceYAt, terrainHeight, terrainShade, TERRAIN_CELL, TERRAIN_MARGIN } from './terrain';
+import { buildTerrainGrid, createTerrainMesh, routeDistance, terrainGridOf, terrainGridSteps, warmTerrainGrid, surfaceYAt, terrainHeight, terrainShade, TERRAIN_CELL, TERRAIN_MARGIN } from './terrain';
 
 const courses = (['airport', 'segment-demo'] as const).map((id) => getCourse(id));
 
@@ -191,5 +192,15 @@ describe('terrainGridSteps and warmTerrainGrid', () => {
     const grid = terrainGridOf(copy);
     expect(terrainGridOf(copy)).toBe(grid);
     expect(grid).toEqual(buildTerrainGrid(copy));
+  });
+});
+
+describe('the land as one mesh', () => {
+  test('holds every triangle of the chunks', () => {
+    const course = getCourse('arrival');
+    const triangles = (group: THREE.Group) => group.children.reduce((sum, child) => sum + (child as THREE.Mesh).geometry.getIndex()!.count, 0);
+    const whole = createTerrainMesh(course, { flat: true, wholeTerrain: true });
+    expect(whole.children).toHaveLength(1);
+    expect(triangles(whole)).toBe(triangles(createTerrainMesh(course, { flat: true })));
   });
 });
