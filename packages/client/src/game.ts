@@ -924,7 +924,7 @@ export function createGame(
     if (raceHud) hudModel = { ...hudModel, timerHidden: true };
     let spotAt: ReturnType<typeof usableSpot> = null;
     let gateLabel: string | null = null;
-    souk?.update({ feet: local ? local.pos : null, night: firstLobby.timeOfDay === 'night' || story?.state()?.night === true, now: now / 1000 });
+    souk?.update({ feet: local ? local.pos : null, night: firstLobby.timeOfDay === 'night' || story?.state()?.night === true, now: now / 1000, eye: camera.position });
     if (story && storyHud) {
       const feet = local ? local.pos : null;
       const state = story.state();

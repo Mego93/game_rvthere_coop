@@ -1,8 +1,9 @@
 import { SOUK_SHOP, SOUK_SOLIDS, SOUK_STALLS, type SoukSolid, type SoukStall } from '@lodgy/shared';
 import * as THREE from 'three';
-import { basketHeap, conicalBasket, streetLamp, wovenPlate } from './soukCraft';
+import { basketHeap, conicalBasket, wovenPlate } from './soukCraft';
 import { hash, seeded, walkHeight } from './soukDressing';
 import { draped } from './soukStreet';
+import { drawIsland } from './soukIsles';
 import { DYES, LEATHER, SPICES, jar, lantern, pick, pouffe, roll, spiceCone, teaTray, type Souk } from './soukGoods';
 
 // What stands on each solid box of the shared layout, drawn about its middle on the floor, x by w, z by d.
@@ -118,8 +119,6 @@ const sacks: Draw = (souk, solid, random) => {
   }
   spiceCone(souk, 0, 0.06, 0, 0.2, pick(SPICES, random));
   wovenPlate(souk, 0, 0.3, 0.02, 0.17, pick(DYES, random), 0.09);
-  // The square's three-armed lamp rises from the sacks by the spine.
-  if (solid.x > -30) streetLamp(souk, 0, 0, 0);
 };
 
 const SOLIDS: Record<string, Draw> = {
@@ -157,10 +156,7 @@ const SOLIDS: Record<string, Draw> = {
     const { kit } = souk;
     kit.box('stone', 0xb8603f, solid.w, solid.h, solid.d, 0, -0.02, 0, 0.1);
     for (const side of [0, 1, 2, 3]) kit.with(0, 0, 0, (side * Math.PI) / 2, () => kit.panel('art', 0xffffff, solid.w - 0.24, 0.42, 0, 0.18, solid.d / 2 + 0.004, 'zellige2'));
-    kit.softly(() => {
-      if (solid.x < 0) souk.put('palm', 0, solid.h - 0.1, 0, solid.x, { scale: 0.52 });
-      else streetLamp(souk, 0, solid.h - 0.1, 0);
-    });
+    kit.softly(() => souk.put('palm', 0, solid.h - 0.1, 0, solid.x, { scale: 0.52 }));
   },
   'souk.carpetRolls'(souk, solid, random) {
     const { kit } = souk;
@@ -341,7 +337,8 @@ export function drawSolid(souk: Souk, solid: SoukSolid): void {
     });
     return;
   }
-  souk.kit.with(solid.x, solid.floor, solid.z, 0, () => SOLIDS[solid.key]!(souk, solid, random));
+  if (solid.key.startsWith('souk.isle.')) drawIsland(souk, solid, random);
+  else souk.kit.with(solid.x, solid.floor, solid.z, 0, () => SOLIDS[solid.key]!(souk, solid, random));
 }
 
 export function buildThings(souk: Souk): void {
@@ -351,11 +348,13 @@ export function buildThings(souk: Souk): void {
   cats(souk);
 }
 
+const clear = (x: number, z: number, w: number, d: number): boolean => !SOUK_SOLIDS.some((s) => Math.abs(s.x - x) < (s.w + w) / 2 && Math.abs(s.z - z) < (s.d + d) / 2);
+
 // The basket sellers by the entrance and on the square: mats on the paving with flat woven plates, too low to block.
 function basketCorners(souk: Souk): void {
   const { kit } = souk;
   const random = seeded(3301);
-  const mats: readonly (readonly [number, number, number, number])[] = [[-9.5, 25.2, 4.2, 1.6], [8.6, 25.2, 4.2, 1.6], [-33, -26.9, 3.6, 1.6], [-40.5, -16, 2.2, 2.6], [-42.6, -20.5, 1.6, 4], [-29.6, -23, 1.6, 4]];
+  const mats = ([[-9.5, 25.2, 4.2, 1.6], [8.6, 25.2, 4.2, 1.6], [-33, -26.9, 3.6, 1.6], [-40.5, -16, 2.2, 2.6], [-42.6, -20.5, 1.6, 4], [-29.6, -23, 1.6, 4]] as const).filter(([x, z, w, d]) => clear(x, z, w, d));
   shoeSpreads(souk);
   bunting(souk);
   for (const [x, z, w, d] of mats) {
@@ -372,7 +371,7 @@ function basketCorners(souk: Souk): void {
 function shoeSpreads(souk: Souk): void {
   const { kit } = souk;
   const random = seeded(771);
-  for (const [x, z, w, d] of [[34.5, -23.2, 4, 1.4], [44.5, -23.2, 4, 1.4], [46.6, -33, 1.4, 3]] as const) {
+  for (const [x, z, w, d] of ([[34.5, -23.2, 4, 1.4], [44.5, -23.2, 4, 1.4], [46.6, -33, 1.4, 3]] as const).filter(([x, z, w, d]) => clear(x, z, w, d))) {
     draped(souk, 'art', 0xffffff, x, z, w, d, 0.016, 'rug6');
     kit.softly(() => {
       for (let px = x - w / 2 + 0.22; px < x + w / 2 - 0.1; px += 0.3) for (let pz = z - d / 2 + 0.25; pz < z + d / 2 - 0.2; pz += 0.42) souk.put('babouche', px, walkHeight(px, pz) + 0.02, pz, Math.PI / 2 + random() * 0.2 - 0.1, { tint: pick([...DYES, 0xffffff], random) });

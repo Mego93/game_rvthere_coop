@@ -1,4 +1,4 @@
-import { SOUK_ALLEYS, SOUK_AREAS, SOUK_BOUNDS, SOUK_DOORS, SOUK_ENTRANCE, SOUK_OPEN, SOUK_PASSAGES, SOUK_ROOF, SOUK_SHOP, soukFloor, soukInside, type SoukAreaId, type SoukRect } from '@lodgy/shared';
+import { SOUK_ALLEYS, SOUK_AREAS, SOUK_BOUNDS, SOUK_DOORS, SOUK_ENTRANCE, SOUK_OPEN, SOUK_PASSAGES, SOUK_ROOF, SOUK_SOLIDS, SOUK_SHOP, soukFloor, soukInside, type SoukAreaId, type SoukRect } from '@lodgy/shared';
 
 // Where the souk's dressing goes, by seeded rules on the shared layout; soukScene draws it.
 
@@ -308,6 +308,7 @@ export function lamps(): Lamp[] {
       }
     }
   }
+  for (const s of SOUK_SOLIDS) if (s.key === 'souk.isle.lamp') out.push({ x: s.x, z: s.z, y: s.floor + 4.5, radius: 8, strength: 1.2 });
   const { deck, height, stairs } = SOUK_ROOF;
   const z = (deck.z0 + deck.z1) / 2;
   out.push({ x: (deck.x0 + deck.x1) / 2, z, y: height + 2.6, radius: 5.5, strength: 1 });

@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TILE, type SoukMaterialName, type SoukMaterials } from './soukMaterials';
+import { BOTH, FAR, NEAR, SOUK_CHUNK, batched, farOf, type LodPart } from './soukLod';
 import { tileUv } from './soukSheet';
 
-// Metres of the squares whose things are drawn together, so that what is out of view is left out.
-// Phones draw fewer, larger meshes: what they can afford is draws, not the triangles spared by leaving squares out.
+// Metres of the squares whose paving, and whose palms, are drawn together.
 export const SOUK_CELL = { full: 44, lite: 70 };
+// The shell of the streets has no simpler version.
+const SHELL: ReadonlySet<SoukMaterialName> = new Set(['plaster', 'paving', 'decal', 'puddle']);
 
 const matrix = new THREE.Matrix4();
 const local = new THREE.Matrix4();
@@ -14,7 +15,7 @@ const colour = new THREE.Color();
 
 // Builds the souk from small shapes and draws each square's shapes of one material as one mesh.
 export class SoukKit {
-  private parts = new Map<string, { name: SoukMaterialName; soft: boolean; list: THREE.BufferGeometry[] }>();
+  private parts = new Map<string, { name: SoukMaterialName; soft: boolean; list: LodPart[] }>();
   private frame = new THREE.Matrix4();
   // Soft things (cloth, cats) may be walked through.
   private soft = false;
@@ -49,6 +50,37 @@ export class SoukKit {
 
   // Takes the geometry over. `tile` puts its picture on that cell of the sheet.
   add(name: SoukMaterialName, geometry: THREE.BufferGeometry, tint: number, x = 0, y = 0, z = 0, turn?: THREE.Euler, tile?: string): void {
+    // Stone is the paving's picture at another size, which its coordinates already say.
+    const material = name === 'stone' ? 'paving' : name;
+    const shell = SHELL.has(material);
+    const far = shell ? null : farOf(geometry);
+    const near = this.placed(name, geometry, tint, x, y, z, turn, tile);
+    const centre = near.boundingBox!.getCenter(new THREE.Vector3());
+    const chunk = [Math.floor(centre.x / SOUK_CHUNK), Math.floor(centre.z / SOUK_CHUNK)] as const;
+    this.keep(material, { level: shell ? BOTH : NEAR, chunk, geometry: near });
+    if (far) this.keep(material, { level: FAR, chunk, geometry: this.placed(name, far, tint, x, y, z, turn, tile) });
+  }
+
+  // A shape seen only from afar, standing for a model at `matrix`.
+  standIn(geometry: THREE.BufferGeometry, tint: number, matrix: THREE.Matrix4): void {
+    const at = new THREE.Vector3().setFromMatrixPosition(matrix);
+    const frame = this.frame.clone();
+    this.frame.identity();
+    geometry.applyMatrix4(matrix);
+    const placed = this.placed('plain', geometry, tint, 0, 0, 0);
+    this.frame.copy(frame);
+    this.keep('plain', { level: FAR, chunk: [Math.floor(at.x / SOUK_CHUNK), Math.floor(at.z / SOUK_CHUNK)], geometry: placed });
+  }
+
+  private keep(name: SoukMaterialName, part: LodPart): void {
+    const soft = this.tagSoft && this.soft;
+    const key = `${name} ${soft ? 1 : 0}`;
+    const found = this.parts.get(key);
+    if (found) found.list.push(part);
+    else this.parts.set(key, { name, soft, list: [part] });
+  }
+
+  private placed(name: SoukMaterialName, geometry: THREE.BufferGeometry, tint: number, x: number, y: number, z: number, turn?: THREE.Euler, tile?: string): THREE.BufferGeometry {
     const part = geometry.index ? geometry.toNonIndexed() : geometry;
     if (part !== geometry) geometry.dispose();
     for (const key of Object.keys(part.attributes)) if (key !== 'position' && key !== 'normal' && key !== 'uv') part.deleteAttribute(key);
@@ -66,14 +98,7 @@ export class SoukKit {
     for (let i = 0; i < colours.length; i++) colours[i] = own[i % 3]!;
     part.setAttribute('color', new THREE.BufferAttribute(colours, 3));
     part.computeBoundingBox();
-    const centre = part.boundingBox!.getCenter(new THREE.Vector3());
-    // Stone is the paving's picture at another size, which its coordinates already say.
-    const material = name === 'stone' ? 'paving' : name;
-    const soft = this.tagSoft && this.soft;
-    const key = `${material} ${soft ? 1 : 0} ${Math.floor(centre.x / this.cell)},${Math.floor(centre.z / this.cell)}`;
-    const found = this.parts.get(key);
-    if (found) found.list.push(part);
-    else this.parts.set(key, { name: material, soft, list: [part] });
+    return part;
   }
 
   // A box standing on `y`; `round` softens its edges, on phones too coarsely to matter, so not there.
@@ -116,9 +141,7 @@ export class SoukKit {
 
   flush(group: THREE.Group): void {
     for (const { name, soft, list } of this.parts.values()) {
-      const geometry = mergeGeometries(list)!;
-      for (const part of list) part.dispose();
-      const mesh = new THREE.Mesh(geometry, this.materials.get(name));
+      const mesh = batched(list, this.materials.get(name));
       mesh.name = `souk-${name}`;
       mesh.userData.soft = soft;
       // The baked plan shades the souk; only what moves throws a shadow.

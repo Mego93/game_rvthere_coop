@@ -61,7 +61,7 @@ async function build() {
     camera.position.set(...from);
     camera.lookAt(...to);
     camera.updateMatrixWorld();
-    map.update({ feet: null, night: time === 'night', now: 1 });
+    map.update({ feet: null, night: time === 'night', now: 1, eye: camera.position });
     conditions.update(camera.position, 0, new THREE.Vector3(...to));
     renderer.info.reset();
     renderer.render(scene, camera);

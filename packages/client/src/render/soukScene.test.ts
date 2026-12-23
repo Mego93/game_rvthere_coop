@@ -37,6 +37,20 @@ beforeAll(() => {
   kit.flush(built);
 }, 60_000);
 
+// Triangles switched on; the frame's own counts are measured by scripts/perf/soukBaseline.mjs.
+const FULL_ON = 1_500_000;
+const LITE_ON = 750_000;
+function switchedOn(group: THREE.Group): number {
+  let total = 0;
+  group.traverse((object) => {
+    const mesh = object as THREE.BatchedMesh;
+    if (mesh.isBatchedMesh) {
+      for (const { id } of mesh.userData.items as { id: number }[]) if (mesh.getVisibleAt(id)) total += mesh.getGeometryRangeAt(mesh.getGeometryIdAt(id))!.count / 3;
+    } else if (mesh.isMesh) total += mesh.geometry.getAttribute('position').count / 3;
+  });
+  return total;
+}
+
 const solids = SOUK_SOLIDS.map((s) => ({ ...s, box: soukSolidBox(s) }));
 const inSolid = (x: number, z: number, grow: number) => solids.some((s) => Math.abs(x - s.x) <= s.w / 2 + grow && Math.abs(z - s.z) <= s.d / 2 + grow);
 // Open ground that a player's middle can be above, more than `proud` out from any building.
@@ -78,20 +92,26 @@ describe('what is drawn and what is solid', () => {
   test('S3: every solid box is filled over its footprint', () => {
     const STEP = 0.25;
     const bare: string[] = [];
-    for (const solid of solids) {
-      const covered = new Set<string>();
-      const near: THREE.Vector3[] = [];
-      for (const mesh of built.children as THREE.Mesh[]) {
-        const at = mesh.geometry.getAttribute('position');
-        for (let i = 0; i + 2 < at.count; i += 3) {
-          const triangle = new THREE.Triangle().setFromAttributeAndIndices(at as THREE.BufferAttribute, i, i + 1, i + 2);
-          const low = Math.min(triangle.a.y, triangle.b.y, triangle.c.y);
-          if (low > solid.floor + 1.2 || Math.max(triangle.a.y, triangle.b.y, triangle.c.y) < solid.floor + 0.15) continue;
-          if (Math.min(triangle.a.x, triangle.b.x, triangle.c.x) > solid.x + solid.w / 2 || Math.max(triangle.a.x, triangle.b.x, triangle.c.x) < solid.x - solid.w / 2) continue;
-          if (Math.min(triangle.a.z, triangle.b.z, triangle.c.z) > solid.z + solid.d / 2 || Math.max(triangle.a.z, triangle.b.z, triangle.c.z) < solid.z - solid.d / 2) continue;
-          for (let u = 0; u <= 1; u += 0.1) for (let v = 0; u + v <= 1; v += 0.1) near.push(new THREE.Vector3().addScaledVector(triangle.a, u).addScaledVector(triangle.b, v).addScaledVector(triangle.c, 1 - u - v));
+    // Each solid's surface points, gathered in one pass over the triangles.
+    const points = new Map<(typeof solids)[number], THREE.Vector3[]>(solids.map((s) => [s, []]));
+    const triangle = new THREE.Triangle();
+    for (const mesh of built.children as THREE.Mesh[]) {
+      const at = mesh.geometry.getAttribute('position');
+      for (let i = 0; i + 2 < at.count; i += 3) {
+        triangle.setFromAttributeAndIndices(at as THREE.BufferAttribute, i, i + 1, i + 2);
+        const { a: p, b: q, c: r } = triangle;
+        const [low, high] = [Math.min(p.y, q.y, r.y), Math.max(p.y, q.y, r.y)];
+        const [x0, x1, z0, z1] = [Math.min(p.x, q.x, r.x), Math.max(p.x, q.x, r.x), Math.min(p.z, q.z, r.z), Math.max(p.z, q.z, r.z)];
+        for (const solid of solids) {
+          if (x0 > solid.x + solid.w / 2 || x1 < solid.x - solid.w / 2 || z0 > solid.z + solid.d / 2 || z1 < solid.z - solid.d / 2 || low > solid.floor + 1.2 || high < solid.floor + 0.15) continue;
+          const near = points.get(solid)!;
+          for (let u = 0; u <= 1; u += 0.1) for (let v = 0; u + v <= 1; v += 0.1) near.push(new THREE.Vector3().addScaledVector(p, u).addScaledVector(q, v).addScaledVector(r, 1 - u - v));
         }
       }
+    }
+    for (const solid of solids) {
+      const covered = new Set<string>();
+      const near = points.get(solid)!;
       let cells = 0;
       for (let x = solid.x - solid.w / 2 + STEP / 2; x < solid.x + solid.w / 2; x += STEP) {
         for (let z = solid.z - solid.d / 2 + STEP / 2; z < solid.z + solid.d / 2; z += STEP) {
@@ -108,25 +128,27 @@ describe('what is drawn and what is solid', () => {
 describe('the souk scene', () => {
   test('S4: it builds, turns to night and frees what it made', () => {
     const scene = createSoukScene(getCourse('souk'), { lite: true });
-    expect(scene.group.children.length).toBeGreaterThan(30);
+    expect(scene.group.children.filter((o) => (o as THREE.BatchedMesh).isBatchedMesh).length).toBeGreaterThan(8);
     scene.update({ feet: { x: 10, y: 0, z: 41 }, night: true, now: 1 });
     expect(scene.group.getObjectByName('marker-souk-atm')!.visible).toBe(true);
     expect(scene.group.getObjectByName('souk-halos')!.visible).toBe(true);
     scene.dispose();
   }, 60_000);
 
-  test('S5: phones are given fewer triangles than desktops', () => {
-    const count = (lite: boolean) => {
-      let total = 0;
-      createSoukScene(getCourse('souk'), { lite }).group.traverse((o) => {
-        if (o instanceof THREE.Mesh) total += o.geometry.getAttribute('position').count / 3;
-      });
-      return total;
+  test('S5: from anywhere in the squares, few enough triangles are switched on', () => {
+    // Everything switched on round the eye, in view or not: the frame culls a part of it.
+    const most = (lite: boolean) => {
+      const scene = createSoukScene(getCourse('souk'), { lite });
+      return Math.max(...[[-36, -21], [39, -29], [3, 34], [-7, 30], [-2, 0], [44, 10]].map(([x, z]) => {
+        scene.update({ feet: null, night: false, now: 0, eye: { x: x!, y: 2, z: z! } });
+        return switchedOn(scene.group);
+      }));
     };
-    const [full, light] = [count(false), count(true)];
+    const [full, light] = [most(false), most(true)];
     expect(light).toBeLessThan(full * 0.85);
-    expect(full).toBeLessThan(1_500_000);
-  }, 60_000);
+    expect(full).toBeLessThan(FULL_ON);
+    expect(light).toBeLessThan(LITE_ON);
+  }, 120_000);
 
   test('S6: the night is a blue dusk, and the day is left as it is', () => {
     const night = soukLook(conditionsLook('night', 'clear'), 'night');

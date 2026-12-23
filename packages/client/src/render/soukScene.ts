@@ -1,11 +1,12 @@
-import type { BuiltCourse, Spot, Vec3 } from '@lodgy/shared';
+import { SOUK_PARKING, type BuiltCourse, type Spot, type Vec3 } from '@lodgy/shared';
 import * as THREE from 'three';
 import { SPOT_LABELS, markerShown } from '../ui/story/spots';
 import type { SceneOptions } from './groundTextures';
 import { atlasPictures, mergeStatic, type PaintSheet } from './mergeStatic';
 import { hasModel, instantiate } from './models';
-import { createSouk, type Prop, type PropName } from './soukGoods';
-import { SoukKit } from './soukKit';
+import { createSouk, type Prop, type PropName, type Souk } from './soukGoods';
+import { BOTH, NEAR, batchedCopies, chunkAt, showDetail, type LodMesh } from './soukLod';
+import { SOUK_CELL, SoukKit } from './soukKit';
 import { bakeLight } from './soukLightmap';
 import { lamps } from './soukDressing';
 import { createSoukMaterials } from './soukMaterials';
@@ -16,8 +17,8 @@ import { buildWalls } from './soukWalls';
 
 export interface SoukScene {
   group: THREE.Group;
-  // Turns the lamps up after dark and shows the spot markers in range.
-  update(args: { feet: Vec3 | null; night: boolean; now: number }): void;
+  // Turns the lamps up after dark, shows the spot markers in range and picks the detail round the eye.
+  update(args: { feet: Vec3 | null; night: boolean; now: number; eye?: Vec3 | null }): void;
   dispose(): void;
 }
 
@@ -65,6 +66,52 @@ function markerSprite(spot: Spot): THREE.Sprite {
 
 // Goods whose own pictures are too dark to read in a niche are lifted.
 const LIFT: Partial<Record<PropName, number>> = { babouche: 2.6, sneaker: 1.8, satchel: 1.6, 'shoulder-bag': 1.6 };
+
+// The colour of each small model from afar, where a shape of twenty triangles stands for it.
+const AFAR: Partial<Record<PropName, number>> = {
+  babouche: 0xb06a30, sneaker: 0xd8d8d8, satchel: 0x8a5a34, 'shoulder-bag': 0x8a5a34, sack: 0xc0a070, teapot: 0xc8ccd0, 'copper-pot': 0xb8763c, 'coffee-pot': 0xc8a860,
+  pottery: 0xa8603c, 'jewel-bust': 0x2a2a2a, perfume: 0xd8c0c8, cat: 0x8a6a48, 'cat-asleep': 0x8a6a48, 'basket-tall': 0xc8a060, fez: 0x9a1f1c,
+};
+// Models too small to see from afar at all.
+const TINY: ReadonlySet<PropName> = new Set(['watch']);
+
+function standIns(souk: Souk, templates: Map<PropName, THREE.Box3>): void {
+  for (const prop of souk.props) {
+    const colour = AFAR[prop.model];
+    const box = templates.get(prop.model);
+    if (colour === undefined || !box) continue;
+    const size = box.getSize(new THREE.Vector3());
+    const centre = box.getCenter(new THREE.Vector3());
+    const geometry = new THREE.CylinderGeometry(0.36, 0.54, 1, 5).scale(size.x, size.y, size.z).translate(centre.x, centre.y, centre.z);
+    souk.kit.standIn(geometry, new THREE.Color(colour).multiply(new THREE.Color(prop.tint ?? 0xffffff)).getHex(), prop.matrix);
+  }
+}
+
+// The box of each model the props use.
+function boundsOf(props: readonly Prop[]): Map<PropName, THREE.Box3> {
+  const out = new Map<PropName, THREE.Box3>();
+  for (const { model } of props) {
+    const key = propKey(model);
+    if (!out.has(model) && hasModel(key)) out.set(model, new THREE.Box3().setFromObject(instantiate(key)!));
+  }
+  return out;
+}
+
+// The models' meshes as batches: the small ones only near, the large ones always.
+function batchProps(root: THREE.Group): THREE.BatchedMesh[] {
+  const copies: LodMesh[] = [];
+  root.updateMatrixWorld(true);
+  for (const wrapper of root.children) {
+    const model = wrapper.name as PropName;
+    const level = AFAR[model] !== undefined || TINY.has(model) ? NEAR : BOTH;
+    const chunk = chunkAt(wrapper.position.x, wrapper.position.z);
+    wrapper.traverse((object) => {
+      const mesh = object as THREE.Mesh;
+      if (mesh.isMesh) copies.push({ level, chunk, geometry: mesh.geometry, material: mesh.material as THREE.Material, matrix: mesh.matrixWorld.clone() });
+    });
+  }
+  return batchedCopies(copies);
+}
 
 // The models, each on its own copy of the materials, so that the souk may light and repaint them.
 function standProps(props: readonly Prop[]): { atlassed: THREE.Group; leafy: THREE.Group } {
@@ -118,17 +165,19 @@ export function createSoukScene(course: BuiltCourse, options: SceneOptions & { p
   buildWalls(souk);
   buildStreet(souk);
   buildThings(souk);
+  standIns(souk, boundsOf(souk.props));
   kit.flush(group);
 
   const { atlassed, leafy } = standProps(souk.props);
-  group.add(atlassed, leafy);
   atlasPictures([atlassed], lite ? 128 : 256, options.paint);
+  group.add(...batchProps(atlassed), leafy);
   group.traverse((object) => {
     const mesh = object as THREE.Mesh;
     if (mesh.isMesh) for (const material of [mesh.material].flat()) materials.patch(material);
   });
   // The few palms stand beyond the walls all round: one mesh for them all.
-  for (const mesh of [...mergeStatic(group, [atlassed], kit.cell), ...mergeStatic(group, [leafy])]) materials.patch(mesh.material as THREE.Material);
+  for (const mesh of mergeStatic(group, [leafy])) materials.patch(mesh.material as THREE.Material);
+  showDetail(group, SOUK_PARKING.pos.x, SOUK_PARKING.pos.z, lite);
 
   // A soft halo round every lantern after dark, all of them one draw.
   const dot = painted(64, 7, (c, size) => {
@@ -149,7 +198,9 @@ export function createSoukScene(course: BuiltCourse, options: SceneOptions & { p
 
   return {
     group,
-    update({ feet, night, now = 0 }) {
+    update({ feet, night, now = 0, eye }) {
+      const from = eye ?? feet;
+      if (from) showDetail(group, from.x, from.z, lite);
       materials.setNight(night);
       halos.visible = night;
       for (const { spot, sprite } of markers) {
@@ -159,6 +210,7 @@ export function createSoukScene(course: BuiltCourse, options: SceneOptions & { p
     },
     dispose() {
       materials.lightTexture.dispose();
+      group.traverse((object) => (object as THREE.BatchedMesh).isBatchedMesh && (object as THREE.BatchedMesh).dispose());
       for (const { sprite } of markers) sprite.material.map?.dispose();
     },
   };

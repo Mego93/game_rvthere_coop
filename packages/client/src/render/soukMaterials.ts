@@ -163,7 +163,7 @@ export function createSoukMaterials(lite: boolean, light: SoukLight): SoukMateri
       Object.assign(shader.uniforms, uniforms);
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vSoukPos;\nvarying vec3 vSoukNormal;')
-        .replace('#include <project_vertex>', '#include <project_vertex>\nvSoukPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvSoukNormal = mat3(modelMatrix) * objectNormal;');
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvec4 soukVertex = vec4(transformed, 1.0);\nvec3 soukFacing = objectNormal;\n#ifdef USE_BATCHING\nsoukVertex = batchingMatrix * soukVertex;\nsoukFacing = mat3(batchingMatrix) * soukFacing;\n#endif\nvSoukPos = (modelMatrix * soukVertex).xyz;\nvSoukNormal = mat3(modelMatrix) * soukFacing;');
       let fragment = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vSoukPos;\nvarying vec3 vSoukNormal;\nuniform float soukNight;\nuniform sampler2D soukLight;\nuniform vec4 soukArea;')
         .replace(
