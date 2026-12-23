@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { courseModelKeys } from './courseModels';
 import { GOLF_DRAW, GOLF_MODELS } from './golfFurniture';
 import { createKit } from './golfKit';
+import { createGolfScene } from './golfScene';
 import { createGolfRange, townPlacements } from './golfRange';
 import { MODEL_MANIFEST, modelFile, type ModelEntry, type ModelKey } from './modelManifest';
 
@@ -97,5 +98,18 @@ describe('the PrimeGolf range (step 43d)', () => {
       expect(statSync(join(PUBLIC, file)).size).toBeGreaterThan(0);
       for (const text of texts) expect(text, file).toContain(file.split('/').pop()!);
     }
+  });
+});
+
+describe('the aim arrow', () => {
+  it('lies from the tee down the field, away from the player', () => {
+    const scene = createGolfScene(getCourse('primegolf'));
+    scene.update({ aim: 0, ball: null, golf: null });
+    const arrow = scene.group.getObjectByName('aim')!;
+    arrow.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(arrow);
+    expect(box.max.z).toBeLessThanOrEqual(0);
+    expect(box.min.z).toBeLessThan(-8);
+    scene.dispose();
   });
 });

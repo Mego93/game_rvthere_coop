@@ -27,16 +27,17 @@ async function build(courseId, touch) {
   document.body.append(renderer.domElement);
   const options = { lite: touch, flat: false };
   // As game.ts: a map that draws its own ground and walls hands the plain scene none.
-  const bare = { primegolf: { ground: [], walls: [] }, camp: { walls: [] }, villa: {} }[courseId];
+  const bare = { primegolf: { ground: [], walls: [], terrain: [] }, camp: { walls: [] }, villa: {} }[courseId];
   const scene = createScene({ ...course, ...bare }, options);
-  const map = { villa: createVillaScene, camp: createCampScene, primegolf: createGolfScene }[courseId](course, options);
+  const map = { villa: createVillaScene, camp: createCampScene, primegolf: createGolfScene }[courseId](course, courseId === 'primegolf' ? { ...options, night: query.get('time') === 'night' } : options);
+  map.furnish?.();
   scene.add(map.group);
   const vehicle = getVehicleConfig(worldVehicleId(courseId, 'lodgy', false));
   const look = conditionsLook(query.get('time') ?? 'midday', 'clear');
   const conditions = applyConditions(scene, look, touch, vehicle.halfExtents, false, !touch);
   configureRenderer(renderer, look, !touch);
   const spawn = course.checkpoints[0].spawn;
-  if (courseId !== 'primegolf') {
+  if (courseId !== 'primegolf' || query.has('car')) {
     const mesh = createVehicleMesh(vehicle, false, touch);
     mesh.position.set(spawn.pos.x, spawn.pos.y + 1, spawn.pos.z);
     mesh.quaternion.copy(spawn.rot);
@@ -45,12 +46,13 @@ async function build(courseId, touch) {
   const camera = new THREE.PerspectiveCamera(60, size.width / size.height, 0.1, 1000);
   renderer.info.autoReset = false;
   let clock = 1;
-  const shoot = ([, from, to]) => {
+  // A view may carry what is happening in it: { aim, ball } for PrimeGolf.
+  const shoot = ([, from, to, extra]) => {
     camera.position.set(...from);
     camera.lookAt(...to);
     camera.updateMatrixWorld();
     clock += 1;
-    map.update?.({ feet: query.has('feet') ? vec3(...from) : null, absent: query.has('friends') ? ['sounile', 'huu'] : [], aim: null, ball: null, now: clock, night: query.get('time') === 'night', dt: 0.016, golf: null });
+    map.update?.({ feet: query.has('feet') ? vec3(...from) : null, absent: query.has('friends') ? ['sounile', 'huu'] : [], aim: extra?.aim ?? null, ball: extra?.ball ?? null, now: clock, night: query.get('time') === 'night', dt: 0.016, golf: null });
     conditions.update(camera.position, 0, vec3(...to));
     renderer.info.reset();
     renderer.render(scene, camera);

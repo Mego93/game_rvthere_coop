@@ -1,6 +1,6 @@
 import { deepFreeze } from '../math';
 
-export type GolfSolidKind = 'sofa' | 'bar' | 'stool' | 'highTable' | 'lamp' | 'dispenser' | 'rack' | 'bag' | 'shelf' | 'column' | 'divider' | 'facade' | 'deck' | 'planter' | 'lampPost';
+export type GolfSolidKind = 'sofa' | 'bar' | 'stool' | 'highTable' | 'lamp' | 'dispenser' | 'rack' | 'bag' | 'bench' | 'shelf' | 'column' | 'divider' | 'facade' | 'deck' | 'planter' | 'lampPost';
 
 // Everything on the range a player can bump into: `w` by `h` by `d` in world axes, standing on `y`; `yaw` turns the drawn front from +z.
 export interface GolfSolid {
@@ -35,6 +35,10 @@ export const GOLF_SOLIDS: readonly GolfSolid[] = deepFreeze([
   at('rack', 3.5, 1.2, 1.3, 1.1, 0.5),
   at('rack', -8.5, 3.6, 0.5, 1.1, 1.6, QUARTER),
   at('bag', 2.7, 2.6, 0.4, 1.25, 0.4),
+  at('rack', 8.5, 1.4, 0.5, 1.1, 1.6, -QUARTER),
+  at('bag', -8.5, 1.2, 0.4, 1.25, 0.4),
+  at('bag', 8.5, 3.2, 0.4, 1.25, 0.4),
+  ...sides.map((s) => at('bench', s * 8.55, 9.2, 0.55, 0.9, 2.4, s * -QUARTER)),
   at('highTable', 6.8, 4.5, 1.2, 1.3, 1.36),
   at('highTable', -6.6, 7.4, 1.2, 1.3, 1.36),
   // The lounge: sofas facing the screen, and the bar in the other corner.

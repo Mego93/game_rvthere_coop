@@ -45,7 +45,10 @@ const spread = (count: number, seed: number, place: (t: number, r: number) => [n
 
 export function townPlacements(lite: boolean): Record<string, Placement[]> {
   const n = (count: number) => (lite ? Math.ceil(count * 0.6) : count);
-  const flanks = (count: number, seed: number) => SIDES.flatMap((s) => spread(n(count), seed + s, (t, r) => [s * (48 + r * 26), 34 - t * 250]));
+  // Along the sides the town comes in hamlets with open ground between them, not in an even row.
+  const HAMLETS = [8, -52, -128, -205];
+  const flanks = (count: number, seed: number) =>
+    SIDES.flatMap((s) => spread(n(count), seed + s, (t, r) => [s * (47 + r * 22), HAMLETS[Math.floor(t * HAMLETS.length) % HAMLETS.length]! + (s < 0 ? 0 : -24) + ((t * 37) % 1 - 0.5) * 34]));
   const behind = (count: number, seed: number) => spread(n(count), seed, (t, r) => [-55 + t * 110, 40 + r * 16]);
   const beyond = (count: number, seed: number) => spread(n(count), seed, (t, r) => [-70 + t * 140, -252 - r * 30]);
   return {
@@ -195,7 +198,7 @@ function fieldPieces(kit: Kit, glow: Kit, signs: ReturnType<typeof createSigns>,
   }
 }
 
-function nets(kit: Kit): THREE.BufferGeometry {
+function nets(kit: Kit, glow: Kit, night: boolean): THREE.BufferGeometry {
   const positions: number[] = [];
   const uvs: number[] = [];
   const curtain = (ax: number, az: number, bx: number, bz: number, from: number, to: number) => {
@@ -213,6 +216,9 @@ function nets(kit: Kit): THREE.BufferGeometry {
       const z = az + ((bz - az) * i) / bays;
       kit.cylinder(0.14, 0.24, NET_HEIGHT, x, NET_HEIGHT / 2, z, PAINT.metal, 6);
       kit.box(0.5, 0.24, 0.5, x, NET_HEIGHT + 0.1, z, PAINT.green);
+      // A floodlight turned in toward the field.
+      const inX = Math.abs(x) >= NET_X - 0.01 && z > FIELD_FAR ? -Math.sign(x) * 0.34 : 0;
+      glow.box(0.5, 0.34, 0.5, x + inX, NET_HEIGHT - 0.35, z + (inX === 0 ? 0.34 : 0), night ? 0xfff6dc : 0xc9d0d4);
       if (i === bays) continue;
       const nx = ax + ((bx - ax) * (i + 1)) / bays;
       const nz = az + ((bz - az) * (i + 1)) / bays;
@@ -236,7 +242,7 @@ function nets(kit: Kit): THREE.BufferGeometry {
 function boundary(kit: Kit, course: BuiltCourse, lite: boolean): void {
   const hedge = (ax: number, az: number, bx: number, bz: number, height: number) => {
     const length = Math.hypot(bx - ax, bz - az);
-    const count = Math.ceil(length / (lite ? 2 : 1.3));
+    const count = Math.ceil(length / (lite ? 1.6 : 0.9));
     for (let i = 0; i < count; i++) {
       const t = (i + 0.5) / count;
       const x = ax + (bx - ax) * t;
@@ -244,7 +250,10 @@ function boundary(kit: Kit, course: BuiltCourse, lite: boolean): void {
       const ground = terrainHeightAt(course, Math.max(-39.99, Math.min(39.99, x)), z) ?? 0;
       const r = (length / count) * (0.62 + noise(i + ax) * 0.25);
       const h = height * (0.7 + noise(i * 3 + az) * 0.5);
-      kit.blob(r, h * 0.62, r, x, ground + h * 0.45, z, noise(i * 7 + ax + az) < 0.55 ? PAINT.leaf : PAINT.leafDark);
+      const tone = noise(i * 7 + ax + az) < 0.55 ? PAINT.leaf : PAINT.leafDark;
+      kit.blob(r, h * 0.45, r, x, ground + h * 0.32, z, tone);
+      // A smaller tuft on top, off centre, so the line of the hedge is ragged.
+      kit.blob(r * 0.6, h * 0.3, r * 0.6, x + (noise(i + az) - 0.5) * r, ground + h * 0.7, z + (noise(i + ax + 2) - 0.5) * r, noise(i * 5 + ax) < 0.5 ? PAINT.leaf : PAINT.leafLight);
     }
   };
   for (const s of SIDES) {
@@ -271,6 +280,18 @@ function windowAt(kit: Kit, glow: Kit, x: number, y: number, z: number, face: nu
   else kit.box(1.5, 1.2, 0.04, x, y, z + face * 0.08, night ? 0x1b2633 : 0x4f6d84);
   kit.box(0.07, 1.2, 0.03, x, y, z + face * 0.11, PAINT.cream);
   kit.box(1.9, 0.12, 0.24, x, y - 0.76, z + face * 0.12, PAINT.plasterDark);
+}
+
+// Tracks through the town, and the low walls of its plots.
+function townGround(kit: Kit): void {
+  for (const s of SIDES) {
+    kit.box(3.2, 0.02, 300, s * 45, -0.04, -115, 0x9a7a55);
+    for (const z of [-20, -92, -166]) {
+      kit.box(30, 0.02, 2.4, s * 60, -0.035, z, 0x9a7a55);
+      for (let i = 0; i < 9; i++) kit.box(2.6, 0.8 + noise(i + z) * 0.3, 0.35, s * (49 + i * 2.8), 0.35, z + 3.2, i % 3 === 0 ? PAINT.plasterDark : PAINT.plaster);
+    }
+  }
+  kit.box(160, 0.02, 3.2, 0, -0.045, 37.5, 0x9a7a55);
 }
 
 function building(kit: Kit, glow: Kit, glass: Kit, signs: ReturnType<typeof createSigns>, night: boolean): void {
@@ -330,6 +351,7 @@ function building(kit: Kit, glow: Kit, glass: Kit, signs: ReturnType<typeof crea
   }
   kit.box(bayHalf * 2, 0.42, 0.12, 0, deck + 0.12, lounge - 0.04, PAINT.green);
   railing(kit, glass, -bayHalf, lounge, bayHalf, lounge, deck + slab);
+  signs.plane('bar', 3, 0.66, 5.8, 3, 16.3, Math.PI);
   signs.plane('ours', 3.2, 0.8, 0, deck + 0.16, lounge - 0.12, Math.PI);
   signs.plane('logo', 6, 1.31, 0, 5.75, lounge + 0.05, Math.PI);
   kit.box(6.2, 1.45, 0.06, 0, 5.75, lounge + 0.1, PAINT.gold);
@@ -355,6 +377,13 @@ function neighbours(kit: Kit, glow: Kit, signs: ReturnType<typeof createSigns>, 
       kit.box(2.4, 0.5, 0.12, x, floor + 0.8, back - 0.3, PAINT.wood);
       for (const u of [-1, 1]) kit.box(0.1, 0.42, 0.5, x + u * 1.05, floor + 0.21, back - 0.55, PAINT.dark);
       signs.plane(`m${[50, 100, 150, 200][index]!}`, 1.3, 0.8, x, floor + 1.8, back - 0.15, Math.PI);
+      // Panelling behind the bench, and a picture either side of the board.
+      for (let u = -2.55; u <= 2.6; u += 0.34) kit.box(0.22, 1.25, 0.05, x + u, floor + 0.63, back - 0.19, noise(u + x) < 0.5 ? PAINT.wood : PAINT.woodDark);
+      kit.box(5.4, 0.09, 0.1, x, floor + 1.3, back - 0.2, PAINT.gold);
+      for (const u of [-1.6, 1.6]) {
+        kit.box(0.7, 0.9, 0.05, x + u, floor + 2.2, back - 0.16, PAINT.cream);
+        kit.box(0.56, 0.76, 0.05, x + u, floor + 2.2, back - 0.19, [PAINT.green, PAINT.navy, PAINT.red, PAINT.greenDark][(index + (u > 0 ? 1 : 0)) % 4]!);
+      }
     }
     glow.box(1.6, 0.08, 0.3, x, deck - 0.14, 3.4, night ? WARM : 0xe9dcc0);
     glow.box(1.6, 0.08, 0.3, x, roof - 0.2, 3.4, night ? WARM : 0xe9dcc0);
@@ -392,12 +421,23 @@ function ourBay(kit: Kit, glow: Kit, night: boolean): void {
   for (let i = 0; i < 3; i++) kit.rod([5.5 + i * 0.22, 1.02, 14.3], [5.5 + i * 0.22, 1.36, 14.2], 0.025, PAINT.gold);
   for (const [x, z] of [[4.3, 13.8], [4.55, 13.9], [6.4, 13.75]] as const) kit.cylinder(0.05, 0.035, 0.14, x, 1.09, z, PAINT.white, 8);
   for (let i = 0; i < 5; i++) kit.blob(0.07, 0.07, 0.07, 4.9 + (i % 3) * 0.1, 1.08 + (i > 2 ? 0.08 : 0), 14.1 + (i % 2) * 0.08, i % 2 === 0 ? 0xf28c28 : 0xf4d03f);
+  // The bar's name over its shelves, and a line of light under the counter's edge.
+  glow.box(3.9, 0.05, 0.05, 5.8, 0.93, 13.56, lamp);
   // Pendant lamps over the bar and the lounge.
-  for (const [x, z] of [[4.3, 13.4], [5.8, 13.4], [7.3, 13.4], [-7, 14.4], [-4.4, 14.4], [0, 14.6]] as const) {
+  for (const [x, z] of [[4.3, 13.4], [7.3, 13.4], [-7, 14.4], [-4.4, 14.4]] as const) {
     kit.rod([x, deck, z], [x, 2.75, z], 0.01, PAINT.dark, 4);
     kit.cylinder(0.08, 0.28, 0.24, x, 2.66, z, PAINT.greenDark, 10);
     glow.cylinder(0.2, 0.2, 0.04, x, 2.53, z, lamp, 10);
   }
+  // Strip lights between the joists of the ceiling.
+  for (const x of [-6.4, -2.4, 2.4, 6.4]) {
+    for (const z of [12.8, 15.4]) {
+      kit.box(0.34, 0.06, 1.7, x, deck - 0.12, z, PAINT.dark);
+      glow.box(0.22, 0.04, 1.55, x, deck - 0.16, z, lamp);
+    }
+  }
+  // The range's mark set into the floor between the door and the mat.
+  for (const [radius, colour, y] of [[1.7, PAINT.gold, 0.046], [1.55, PAINT.greenDark, 0.049], [0.75, PAINT.cream, 0.052], [0.45, PAINT.gold, 0.055]] as const) kit.cylinder(radius, radius, 0.006, 0, y, 7.4, colour, 36);
   // The back wall: slats, a frame for the screen, pictures, a clock and a shelf of cups.
   for (let x = -bayHalf + 0.15; x < bayHalf; x += 0.3) {
     if (Math.abs(x) < door / 2 + 0.1) continue;
@@ -457,15 +497,23 @@ export function createGolfRange(course: BuiltCourse, options: GolfRangeOptions =
   };
 
   // The ground: mown field and banks, rough round about, planks in the bays, asphalt at the back.
-  const turf = textured(turfTexture(lite), 0x4f9a45);
+  // After dark the field is floodlit and the bays are warm: both give their own light.
+  const lit = (material: THREE.MeshStandardMaterial, glowing: number): THREE.MeshStandardMaterial => {
+    if (night) {
+      material.emissive.setHex(glowing);
+      material.emissiveMap = material.map;
+    }
+    return material;
+  };
+  const turf = lit(textured(turfTexture(lite), 0x4f9a45), 0x6a7a66);
   const bank = (x: number, z: number) => (terrainHeightAt(course, Math.max(-39.999, Math.min(39.999, x)), z) ?? 0) + 0.02;
   add('field', sheet(-32, 32, FIELD_FAR, RAIL_Z, 80, 32, 10, () => 0.02), turf);
   for (const s of SIDES) add('bank', sheet(s < 0 ? -40 : 32, s < 0 ? -32 : 40, FIELD_FAR, RAIL_Z, lite ? 4 : 2, 32, 10, bank), turf);
   const rough = textured(roughTexture(), 0x6d7f45);
-  add('outer', sheet(-130, 130, -330, 110, 130, 14, 14, () => -0.06), rough);
+  add('outer', sheet(-364, 364, -546, 182, 364, 14, 14, () => -0.06), rough);
   for (const s of SIDES) add('verge', sheet(s < 0 ? -40 : halfX, s < 0 ? -halfX : 40, RAIL_Z, PARK_END, 40, 14, 14, () => 0.012), rough);
-  add('planks', sheet(-halfX, halfX, RAIL_Z, back, 40, 4, 4, () => 0.035), textured(plankTexture(), 0xa8763f));
-  add('asphalt', sheet(-halfX, halfX, back, PARK_END, 40, 4, 4, () => 0.035), textured(asphaltTexture(), 0x575a5e));
+  add('planks', sheet(-halfX, halfX, RAIL_Z, back, 40, 4, 4, () => 0.035), lit(textured(plankTexture(), 0xa8763f), 0x55361c));
+  add('asphalt', sheet(-halfX, halfX, back, PARK_END, 40, 4, 4, () => 0.035), lit(textured(asphaltTexture(), 0x575a5e), 0x1c1a18));
 
   const kit = createKit();
   const glow = createKit(0);
@@ -478,12 +526,14 @@ export function createGolfRange(course: BuiltCourse, options: GolfRangeOptions =
   carPark(kit, glow, night);
   fieldPieces(kit, glow, signs, night);
   boundary(kit, course, lite);
+  townGround(kit);
   railing(kit, glass, -halfX, RAIL_Z, halfX, RAIL_Z, 0);
-  const netGeometry = nets(kit);
+  const netGeometry = nets(kit, glow, night);
   const netMap = netTexture();
   if (netMap) own(netMap);
   add('nets', netGeometry, new THREE.MeshBasicMaterial({ color: night ? 0x56605c : 0xffffff, map: netMap, transparent: true, opacity: netMap ? (night ? 0.5 : 0.65) : 0.1, depthWrite: false, side: THREE.DoubleSide }));
-  add('solids', kit.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 }), true);
+  // A little light of their own, so the shaded floor of the bays is not murk.
+  add('solids', kit.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, emissive: night ? 0x1c130b : 0x231a11 }), true);
   add('glow', glow.build(), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
   add('glass', glass.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.15, metalness: 0, transparent: true, opacity: 0.16, depthWrite: false }));
   const atlas = signAtlas(ringsInField().map((r) => r.colour));
@@ -504,7 +554,7 @@ export function createGolfRange(course: BuiltCourse, options: GolfRangeOptions =
     if (map) own(map);
     add('pools', pools, new THREE.MeshBasicMaterial({ map, color: map ? 0xffffff : WARM, transparent: true, opacity: map ? 1 : 0.12, blending: THREE.AdditiveBlending, depthWrite: false }));
     if (!lite) {
-      for (const [x, z, power] of [[0, 9, 40], [5.8, 12.4, 16], [-5.9, 13.6, 16]] as const) {
+      for (const [x, z, power] of [[0, 7, 60], [5.8, 12.4, 26], [-5.9, 13.6, 26]] as const) {
         const light = new THREE.PointLight(WARM, power, 18, 2);
         light.position.set(x, 3, z);
         root.add(light);

@@ -99,6 +99,7 @@ export const SIGN_CELLS: Record<string, readonly [number, number, number, number
   ...Object.fromEntries(RING_POINTS.map((p, i) => [`p${p}`, [i * 128, 384, 128, 64]])),
   ...Object.fromEntries([1, 2, 4, 5].map((b, i) => [`bay${b}`, [i * 128, 448, 128, 64]])),
   ours: [512, 448, 256, 64],
+  bar: [768, 448, 256, 64],
 };
 
 const round = (c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number, fill: string, stroke?: string, line = 6) => {
@@ -167,4 +168,7 @@ export const signAtlas = (ringColours: readonly number[]) =>
     const [x, y, w, h] = SIGN_CELLS.ours!;
     round(c, x + 4, y + 4, w - 8, h - 8, 10, '#f2b134', '#0d3526', 5);
     words(c, 'BAY 3 · YOURS', x + w / 2, y + h / 2 + 2, 30, '#0d3526');
+    const [bx, by, bw, bh] = SIGN_CELLS.bar!;
+    round(c, bx + 4, by + 4, bw - 8, bh - 8, 24, '#0d3526', '#f2b134', 4);
+    words(c, 'THE 19TH HOLE', bx + bw / 2, by + bh / 2 + 2, 26, '#f2b134');
   });

@@ -1,7 +1,7 @@
 import { type BuiltCourse, type GolfSnapshot, type Vec3 } from '@lodgy/shared';
 import * as THREE from 'three';
 import { scoreboard } from '../ui/golf/golfView';
-import { BALL_MODEL_DIAMETER, BALL_VISUAL_DIAMETER, BAY_SCREEN } from './golfLayout';
+import { BALL_MODEL_DIAMETER, BALL_VISUAL_DIAMETER, BAY_SCREEN, ringsInField } from './golfLayout';
 import { BALL_TRAIL_LENGTH } from './golfCamera';
 import { createGolfRange, type GolfRangeOptions } from './golfRange';
 import { fitted, hasModel, instantiate } from './models';
@@ -28,7 +28,23 @@ function drawScreen(context: CanvasRenderingContext2D, width: number, height: nu
   context.textAlign = 'center';
   context.textBaseline = 'middle';
   context.fillText('PrimeGolf', width / 2, 48);
-  if (!golf) return;
+  if (!golf) {
+    context.fillStyle = '#eadfc6';
+    context.font = '700 36px system-ui, sans-serif';
+    context.fillText('SIX BALLS EACH', width / 2, 130);
+    ringsInField().forEach(({ ring, colour }, index) => {
+      const x = 90 + (index % 4) * 155;
+      const y = 200 + Math.floor(index / 4) * 90;
+      context.fillStyle = `#${colour.toString(16).padStart(6, '0')}`;
+      context.beginPath();
+      context.arc(x, y, 32, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = '#0d2a1b';
+      context.font = '800 30px system-ui, sans-serif';
+      context.fillText(String(ring.points), x, y + 2);
+    });
+    return;
+  }
   const rows = scoreboard(golf.scores, golf.turn);
   const top = 100;
   const step = Math.min(46, (height - top - 10) / Math.max(1, rows.length));
@@ -82,9 +98,10 @@ export function createGolfScene(course: BuiltCourse, options: GolfRangeOptions =
   arrowShape.lineTo(0.25, 0);
   arrowShape.closePath();
   const arrow = new THREE.Mesh(new THREE.ShapeGeometry(arrowShape), new THREE.MeshBasicMaterial({ color: ARROW, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
-  // The shape lies in x-y with the head toward -y; laid flat it points toward -z.
-  arrow.rotation.x = -Math.PI / 2;
+  // The shape lies in x-y with the head toward -y; laid flat this way round it points toward -z.
+  arrow.rotation.x = Math.PI / 2;
   const arrowPivot = new THREE.Group();
+  arrowPivot.name = 'aim';
   arrowPivot.add(arrow);
   arrowPivot.position.set(tee.x, MAT_TOP + 0.02, tee.z - 1.2);
   arrowPivot.visible = false;
@@ -92,7 +109,8 @@ export function createGolfScene(course: BuiltCourse, options: GolfRangeOptions =
 
   // The ball, drawn larger than life, with a short trail of fading spheres.
   const ball = new THREE.Group();
-  const model = hasModel('golf.ball') ? instantiate('golf.ball') : null;
+  // After dark a lit model reads grey against the sky: a plain white ball instead.
+  const model = hasModel('golf.ball') && !options.night ? instantiate('golf.ball') : null;
   if (model) {
     const scale = BALL_VISUAL_DIAMETER / BALL_MODEL_DIAMETER;
     const inner = fitted(model, {});
@@ -100,7 +118,7 @@ export function createGolfScene(course: BuiltCourse, options: GolfRangeOptions =
     // fitted() leaves the origin at the bottom; lift it to the centre.
     inner.position.y = -BALL_VISUAL_DIAMETER / 2;
     ball.add(inner);
-  } else ball.add(new THREE.Mesh(new THREE.SphereGeometry(BALL_VISUAL_DIAMETER / 2, 16, 12), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 })));
+  } else ball.add(new THREE.Mesh(new THREE.SphereGeometry(BALL_VISUAL_DIAMETER / 2, 16, 12), options.night ? new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }) : new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 })));
   ball.visible = false;
   root.add(ball);
   const trailGeometry = new THREE.SphereGeometry(1, 8, 6);

@@ -3,7 +3,7 @@ import { noise, type Kit } from './golfKit';
 
 export const PAINT = {
   green: 0x14543a, greenDark: 0x0d3526, gold: 0xf2b134, cream: 0xeadfc6, plaster: 0xc9744a, plasterDark: 0x9c5236,
-  wood: 0x9a6a3c, woodDark: 0x6b4526, metal: 0x8d949c, dark: 0x262a2e, white: 0xf3f1ea, slab: 0x4a4440, leaf: 0x3f7a35, leafDark: 0x2c5c2d,
+  wood: 0x9a6a3c, woodDark: 0x6b4526, metal: 0x8d949c, dark: 0x262a2e, white: 0xf3f1ea, slab: 0x4a4440, leaf: 0x3f7a35, leafLight: 0x548f3c, leafDark: 0x2c5c2d,
   soil: 0x4a3626, red: 0xb8392e, navy: 0x1f3a5f,
 } as const;
 
@@ -103,6 +103,16 @@ const shelf: Draw = (kit, s) => {
   block(kit, s, w, 0.1, d, 0, s.h - 0.05, 0, PAINT.woodDark);
 };
 
+const bench: Draw = (kit, s) => {
+  const { w, d } = local(s);
+  for (const u of [-1, 1]) block(kit, s, 0.1, 0.42, d, u * (w / 2 - 0.1), 0.21, 0, PAINT.dark);
+  for (let i = 0; i < 3; i++) block(kit, s, w, 0.07, d / 3 - 0.02, 0, 0.45, -d / 3 + (i * d) / 3, PAINT.wood);
+  block(kit, s, w, 0.34, 0.08, 0, 0.73, -d / 2 + 0.04, PAINT.wood);
+  // Cushions and a folded towel.
+  for (const u of [-0.55, 0.1]) block(kit, s, 0.55, 0.08, d - 0.12, u * (w / 2), 0.52, 0.03, u < 0 ? PAINT.green : PAINT.navy);
+  block(kit, s, 0.34, 0.06, 0.26, w / 4, 0.51, 0, PAINT.white);
+};
+
 const column: Draw = (kit, s) => {
   kit.box(s.w, 0.3, s.d, s.x, s.y + 0.15, s.z, PAINT.slab);
   kit.box(s.w - 0.08, s.h - 0.3, s.d - 0.08, s.x, s.y + 0.3 + (s.h - 0.3) / 2, s.z, PAINT.green);
@@ -151,7 +161,7 @@ const lampPost: Draw = (kit, s) => {
 };
 
 // The pieces drawn by code; the others are models, named in GOLF_MODELS.
-export const GOLF_DRAW: Partial<Record<GolfSolid['kind'], Draw>> = { dispenser, rack, bag, shelf, column, divider, facade, deck, planter, lampPost };
+export const GOLF_DRAW: Partial<Record<GolfSolid['kind'], Draw>> = { dispenser, rack, bag, bench, shelf, column, divider, facade, deck, planter, lampPost };
 
 export const GOLF_MODELS = {
   sofa: 'decor.golf.sofa',
