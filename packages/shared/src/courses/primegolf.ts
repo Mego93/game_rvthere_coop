@@ -54,12 +54,17 @@ const mound = (side: -1 | 1) => {
   );
 };
 
+// The raised concrete walkway along the front, with a step of half its height down to the gravel.
+export const GOLF_WALKWAY = deepFreeze({ top: 0.16, z0: GOLF_BUILDING.back + 0.15, z1: 18.6, step: 0.35 });
+
 const groundBoxes: GroundBox[] = [
   ground(-FIELD_HALF_X, FIELD_HALF_X, FIELD_FAR, RAIL_Z, 0, -1, 'dirt'),
   // The bay: the mat at the tee and the floor of the waiting area behind it.
   ground(-FIELD_HALF_X, FIELD_HALF_X, RAIL_Z, BAY_BACK, 0, -1, 'dirt'),
   ground(-BAY_HALF_X, BAY_HALF_X, RAIL_Z, BAY_BACK, MAT_FLOOR / 2, 0, 'road'),
   ground(-2, 2, -2, 2, MAT_FLOOR, MAT_FLOOR / 2, 'road'),
+  ground(-BAY_HALF_X, BAY_HALF_X, GOLF_WALKWAY.z0, GOLF_WALKWAY.z1, GOLF_WALKWAY.top, MAT_FLOOR / 2, 'road'),
+  ground(-BAY_HALF_X, BAY_HALF_X, GOLF_WALKWAY.z1, GOLF_WALKWAY.z1 + GOLF_WALKWAY.step, GOLF_WALKWAY.top / 2, MAT_FLOOR / 2, 'road'),
 ];
 
 const walls: Box[] = [

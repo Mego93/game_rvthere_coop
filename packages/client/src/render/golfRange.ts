@@ -1,11 +1,12 @@
-import { GOLF_BUILDING, GOLF_SOLIDS, terrainHeightAt, type BuiltCourse, type GolfSolidKind } from '@lodgy/shared';
+import { GOLF_BUILDING, GOLF_SOLIDS, GOLF_WALKWAY, terrainHeightAt, type BuiltCourse, type GolfSolidKind } from '@lodgy/shared';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GOLF_DRAW, GOLF_MODELS, PAINT } from './golfFurniture';
 import { createKit, noise, type Kit } from './golfKit';
 import { HILL_RADIUS, golfHills, golfLand, golfOuterGround } from './golfLand';
-import { BAY_SCREEN, BOARD_DISTANCES, BOARD_X, FLAG_HEIGHT, LABEL_HEIGHT, NET_HEIGHT, NET_SPACING, NET_X, ringsInField } from './golfLayout';
-import { ATLAS, SIGN_CELLS, asphaltTexture, netTexture, plankTexture, poolTexture, roughTexture, signAtlas, turfTexture } from './golfTextures';
+import { BAY_SCREEN, BOARD_DISTANCES, BOARD_X, FLAG_HEIGHT, FRONT_FLOODLIGHT, FRONT_TOP, FRONT_WINDOW, LABEL_HEIGHT, NET_HEIGHT, NET_SPACING, NET_X, ringsInField } from './golfLayout';
+import { ATLAS, SIGN_CELLS, gravelTexture, netTexture, plankTexture, poolTexture, roughTexture, roughcastTexture, signAtlas, turfTexture } from './golfTextures';
+import { SIGN, drawSign, signLetters } from './golfSign';
 import { instantiate } from './models';
 
 export interface GolfRangeOptions {
@@ -282,13 +283,85 @@ function railing(kit: Kit, glass: Kit, ax: number, az: number, bx: number, bz: n
   glass.box(length, 0.8, 0.03, (ax + bx) / 2, y + 0.55, (az + bz) / 2, 0xbfe3f0, yaw);
 }
 
-// A window on a wall that faces +z (`face` 1) or -z (-1).
-function windowAt(kit: Kit, glow: Kit, x: number, y: number, z: number, face: number, lit: boolean, night: boolean): void {
-  kit.box(1.7, 1.4, 0.08, x, y, z + face * 0.03, PAINT.cream);
-  if (night && lit) glow.box(1.5, 1.2, 0.04, x, y, z + face * 0.08, 0xffd9a0);
-  else kit.box(1.5, 1.2, 0.04, x, y, z + face * 0.08, night ? 0x1b2633 : 0x4f6d84);
-  kit.box(0.07, 1.2, 0.03, x, y, z + face * 0.11, PAINT.cream);
-  kit.box(1.9, 0.12, 0.24, x, y - 0.76, z + face * 0.12, PAINT.plasterDark);
+const STEEL_BAY = 2.5;
+
+// The front from the car park: the name and floodlight on the high wall, the steel and glass of the upper floor, the walkway and the frameless doors.
+function front(kit: Kit, glow: Kit, glass: Kit, night: boolean): void {
+  const face = back + 0.15;
+  const lamp = night ? WARM : 0xe9dcc0;
+  const { x0, x1, y1 } = FRONT_WINDOW;
+  // The wall above the ground floor, its coping, and the dim room behind the glass.
+  kit.box(halfX * 2 + 0.3, FRONT_TOP - deck, 0.2, 0, (FRONT_TOP + deck) / 2, back + 0.05, PAINT.terracotta);
+  kit.box(halfX * 2 + 0.4, 0.12, 0.5, 0, FRONT_TOP + 0.06, back + 0.1, PAINT.steel);
+  (night ? glow : kit).box(halfX * 2, roof - FRONT_TOP, 0.12, 0, (roof + FRONT_TOP) / 2, back - 0.12, night ? 0x4a2c16 : 0x3a291e);
+  glass.box(halfX * 2, roof - FRONT_TOP - 0.1, 0.03, 0, (roof + FRONT_TOP) / 2, back + 0.14, 0x9fc4d8);
+  for (let x = -halfX + STEEL_BAY / 2; x < halfX; x += STEEL_BAY) {
+    kit.box(0.05, roof - FRONT_TOP, 0.05, x, (roof + FRONT_TOP) / 2, back + 0.17, PAINT.steel);
+    glow.box(0.3, 0.34, 0.05, x + 0.7, roof - 0.42, back - 0.04, night ? 0xffb35c : 0xd8c39a);
+    kit.rod([x + 0.7, roof - 0.32, back - 0.04], [x + 0.7, roof, back - 0.04], 0.012, PAINT.steel, 4);
+  }
+  // The open truss stands in front of the glass and on above the roof.
+  const z = back + 0.86;
+  const chords = [FRONT_TOP + 0.15, roof + 0.12, roof + 1.35] as const;
+  for (const y of chords) kit.box(halfX * 2 + 0.6, 0.13, 0.13, 0, y, z, PAINT.steel);
+  const bays = Math.round((halfX * 2) / STEEL_BAY);
+  for (let i = 0; i <= bays; i++) {
+    const x = -halfX + i * STEEL_BAY;
+    kit.box(0.13, chords[2] - FRONT_TOP, 0.13, x, (chords[2] + FRONT_TOP) / 2, z, PAINT.steel);
+    kit.box(0.1, 0.1, z - back, x, chords[0], (z + back) / 2, PAINT.steel);
+    if (i === bays) continue;
+    for (const [from, to] of [[chords[0], chords[1]], [chords[1], chords[2]]] as const) kit.rod([x, i % 2 === 0 ? from : to, z], [x + STEEL_BAY, i % 2 === 0 ? to : from, z], 0.045, PAINT.steel, 5);
+  }
+  drawSign(kit, glow, face);
+  // The floodlight: a square head on a short arm.
+  const { x: fx, y: fy } = FRONT_FLOODLIGHT;
+  kit.box(0.12, 0.12, 0.2, fx, fy, face + 0.1, PAINT.steel);
+  kit.box(0.72, 0.62, 0.16, fx, fy, face + 0.26, PAINT.steel);
+  glow.box(0.6, 0.5, 0.04, fx, fy, face + 0.35, night ? 0xfff6e0 : 0xd7dde0);
+  // The walkway and its step, in slabs.
+  const { top, z0, z1, step } = GOLF_WALKWAY;
+  kit.box(halfX * 2, top, z1 - z0, 0, top / 2, (z0 + z1) / 2, PAINT.concrete);
+  kit.box(halfX * 2, top / 2, step, 0, top / 4, z1 + step / 2, PAINT.concrete);
+  for (let x = -halfX + 2; x < halfX; x += 2) kit.box(0.025, 0.004, z1 - z0, x, top, (z0 + z1) / 2, PAINT.slab);
+  kit.box(door, top, 0.3, 0, top / 2, back, PAINT.concrete);
+  kit.box(2.4, 0.012, 0.9, 0, top + 0.006, z0 + 0.55, PAINT.dark);
+  // Frameless doors, standing open inward, with long steel handles.
+  for (const s of SIDES) {
+    const x = s * (door / 2 - 0.03);
+    glass.box(0.04, 2.45, 1.3, x, 1.25, back - 0.82, 0xbfe3f0);
+    kit.rod([x - s * 0.06, 0.8, back - 1.3], [x - s * 0.06, 1.7, back - 1.3], 0.022, PAINT.metal);
+    kit.box(0.06, 0.1, 0.16, x, 2.45, back - 0.24, PAINT.metal);
+    kit.box(0.06, 0.1, 0.16, x, 0.1, back - 0.24, PAINT.metal);
+  }
+  // The glazed wall beside them: three panes, the middle pair a shut door.
+  glass.box(x1 - x0, y1, 0.04, (x0 + x1) / 2, y1 / 2, back + 0.1, 0xbfe3f0);
+  for (let i = 0; i <= 3; i++) kit.box(0.025, y1, 0.05, x0 + (i * (x1 - x0)) / 3, y1 / 2, back + 0.11, PAINT.metal);
+  for (const u of [-0.12, 0.12]) kit.rod([(x0 + x1) / 2 + u, 0.8, back + 0.18], [(x0 + x1) / 2 + u, 1.7, back + 0.18], 0.022, PAINT.metal);
+  for (const y of [0.04, y1]) kit.box(x1 - x0, 0.08, 0.1, (x0 + x1) / 2, y, back + 0.1, PAINT.metal);
+  kit.box(door, deck - 2.6, 0.3, 0, (deck + 2.6) / 2, back, PAINT.terracotta);
+  // A light under the lintel.
+  glow.box(door - 0.2, 0.06, 0.1, 0, 2.56, back + 0.12, lamp);
+}
+
+// The rough render over the front, with the door and the glazing left open.
+function render(): THREE.BufferGeometry {
+  const z = back + 0.156;
+  const { x0, x1, y1 } = FRONT_WINDOW;
+  const edge = halfX + 0.15;
+  const pieces: [number, number, number, number][] = [
+    [-edge, x0, 0, FRONT_TOP], [x0, x1, y1, FRONT_TOP], [x1, -door / 2, 0, FRONT_TOP], [-door / 2, door / 2, 2.6, FRONT_TOP], [door / 2, edge, 0, FRONT_TOP],
+  ];
+  const parts = pieces.map(([from, to, bottom, top]) => {
+    const geometry = new THREE.PlaneGeometry(to - from, top - bottom);
+    geometry.translate((from + to) / 2, (bottom + top) / 2, z);
+    const position = geometry.getAttribute('position');
+    const uv = geometry.getAttribute('uv');
+    for (let i = 0; i < position.count; i++) uv.setXY(i, position.getX(i) / 2, position.getY(i) / 2);
+    return geometry;
+  });
+  const merged = mergeGeometries(parts);
+  for (const part of parts) part.dispose();
+  return merged;
 }
 
 // Tracks through the town, and the low walls of its plots.
@@ -305,40 +378,12 @@ function townGround(kit: Kit): void {
 
 function building(kit: Kit, glow: Kit, glass: Kit, signs: ReturnType<typeof createSigns>, night: boolean): void {
   const lamp = night ? WARM : 0xe9dcc0;
-  // Upper back wall and both ends, both floors.
-  kit.box(halfX * 2, roof - deck - slab, 0.24, 0, (roof + deck + slab) / 2, back, PAINT.cream);
+  // Both ends, both floors.
   for (const s of SIDES) {
     kit.box(0.3, roof, back - stallFront, s * halfX, roof / 2, (back + stallFront) / 2, PAINT.plaster);
     kit.box(0.4, 0.5, back - stallFront, s * halfX, 0.25, (back + stallFront) / 2, PAINT.slab);
     kit.box(0.42, 0.18, back - stallFront, s * halfX, deck + 0.2, (back + stallFront) / 2, PAINT.green);
   }
-  // The front from the car park: pilasters, windows on two floors, the door with its awning.
-  const front = back + 0.14;
-  for (let x = -halfX; x <= halfX; x += 4) kit.box(0.4, roof, 0.2, x === 0 ? door / 2 + 0.3 : x, roof / 2, front, PAINT.plasterDark);
-  kit.box(0.4, roof, 0.2, -door / 2 - 0.3, roof / 2, front, PAINT.plasterDark);
-  kit.box(halfX * 2 + 0.3, 0.3, 0.3, 0, deck + 0.15, front, PAINT.green);
-  for (let i = 0; i < 4; i++) {
-    for (const s of SIDES) {
-      const x = s * (6 + i * 4);
-      windowAt(kit, glow, x, 1.75, back + 0.13, 1, noise(x) < 0.8, night);
-      windowAt(kit, glow, x, 4.95, back + 0.1, 1, noise(x + 3) < 0.55, night);
-    }
-  }
-  kit.box(door + 0.4, 0.8, 0.34, 0, deck - 0.4, back, PAINT.green);
-  for (const s of SIDES) {
-    kit.box(0.14, 2.6, 0.4, s * (door / 2 + 0.05), 1.3, back, PAINT.cream);
-    // The door leaves stand open against the wall.
-    glass.box(1.4, 2.5, 0.04, s * (door / 2 + 0.85), 1.27, front + 0.12, 0xbfe3f0);
-    kit.box(1.5, 0.1, 0.06, s * (door / 2 + 0.85), 2.55, front + 0.12, PAINT.dark);
-    kit.box(1.5, 0.14, 0.06, s * (door / 2 + 0.85), 0.07, front + 0.12, PAINT.dark);
-    kit.rod([s * 2.2, 3.35, front], [s * 2.2, 2.75, front + 1.3], 0.03, PAINT.dark);
-  }
-  for (let i = 0; i < 10; i++) kit.box(0.46, 0.07, 1.6, -2.07 + i * 0.46, 2.72, front + 0.75, i % 2 === 0 ? PAINT.green : PAINT.cream);
-  glow.box(2.6, 0.08, 0.14, 0, 2.62, back + 0.3, lamp);
-  kit.box(2.6, 0.02, 1.2, 0, 0.045, back + 0.9, PAINT.dark);
-  signs.plane('logo', 9.6, 2.1, 0, 5.15, back + 0.26);
-  kit.box(10, 2.4, 0.08, 0, 5.15, back + 0.19, PAINT.gold);
-  for (const x of [-4, -1.4, 1.4, 4]) glow.box(0.5, 0.1, 0.2, x, 6.42, back + 0.42, lamp);
   // The roofs, their fascias and the strip of light under each.
   const roofAt = (x0: number, x1: number, z0: number) => {
     kit.box(x1 - x0, 0.22, back + 0.8 - z0, (x0 + x1) / 2, roof + 0.11, (back + 0.8 + z0) / 2, PAINT.slab);
@@ -477,38 +522,23 @@ function ourBay(kit: Kit, glow: Kit, night: boolean): void {
   for (const [radius, colour, y] of [[1.7, PAINT.gold, 0.046], [1.55, PAINT.greenDark, 0.049], [0.75, PAINT.cream, 0.052], [0.45, PAINT.gold, 0.055]] as const) kit.cylinder(radius, radius, 0.006, 0, y, 7.4, colour, 36);
   // The back wall: slats, a frame for the screen, pictures, a clock and a shelf of cups.
   for (let x = -bayHalf + 0.15; x < bayHalf; x += 0.3) {
-    if (Math.abs(x) < door / 2 + 0.1) continue;
+    if (Math.abs(x) < door / 2 + 0.1 || (x > FRONT_WINDOW.x0 - 0.1 && x < FRONT_WINDOW.x1 + 0.1)) continue;
     kit.box(0.19, deck - 0.5, 0.05, x, 0.5 + (deck - 0.5) / 2, back - 0.17, noise(Math.round(x * 10)) < 0.5 ? PAINT.wood : PAINT.woodDark);
   }
   kit.box(BAY_SCREEN.width + 0.3, BAY_SCREEN.height + 0.3, 0.1, BAY_SCREEN.x, BAY_SCREEN.lift + BAY_SCREEN.height / 2, BAY_SCREEN.wallZ - 0.04, PAINT.dark);
-  for (const [x, colour] of [[-2.3, PAINT.green], [2.3, PAINT.navy], [8.6, PAINT.red]] as const) {
+  for (const [x, colour] of [[2.3, PAINT.navy], [8.6, PAINT.red]] as const) {
     kit.box(0.8, 1.05, 0.04, x, 1.9, back - 0.21, PAINT.gold);
     kit.box(0.68, 0.93, 0.04, x, 1.9, back - 0.23, colour);
     kit.blob(0.16, 0.16, 0.02, x, 2.05, back - 0.25, PAINT.cream);
-  }
-  kit.box(2.2, 0.07, 0.1, -2.4, 1.05, back - 0.2, PAINT.woodDark);
-  for (let i = 0; i < 4; i++) {
-    const x = -3.2 + i * 0.52;
-    kit.cylinder(0.05, 0.03, 0.16 + (i % 2) * 0.08, x, 1.165 + (i % 2) * 0.04, back - 0.2, PAINT.gold, 8);
   }
   // Lamp shades of the standing lamps glow.
   for (const s of GOLF_SOLIDS) if (s.kind === 'lamp') glow.box(0.22, 0.05, 0.22, s.x, 1.62, s.z, lamp);
 }
 
 function carPark(kit: Kit, glow: Kit, night: boolean): void {
-  for (let x = -18; x <= 18; x += 3) {
-    if (Math.abs(x) < 2) continue;
-    kit.box(0.1, 0.01, 4.6, x, 0.042, 22.6, PAINT.white);
-  }
-  for (const s of SIDES) {
-    kit.box(15, 0.01, 0.1, s * 10.5, 0.042, 20.3, PAINT.white);
-    kit.box(18.5, 0.08, 0.3, s * 10.9, 0.04, back + 0.35, PAINT.cream);
-  }
-  // The Lodgy's own bay, with an arrow into it.
-  for (const s of SIDES) kit.box(0.14, 0.012, 6, s * 1.9, 0.044, 24.2, PAINT.gold);
-  kit.box(3.9, 0.012, 0.14, 0, 0.044, 27.2, PAINT.gold);
-  for (let i = 0; i < 4; i++) kit.box(1.2 - i * 0.32, 0.012, 0.2, 0, 0.044, 20.4 - i * 0.2, PAINT.gold);
-  kit.box(0.35, 0.012, 1, 0, 0.044, 21, PAINT.gold);
+  // The Lodgy's own place, edged with flat stones in the gravel.
+  for (const s of SIDES) for (let z = 21.5; z < 27.2; z += 0.62) kit.box(0.24, 0.02, 0.55, s * 1.9, 0.042, z, 0x9a8b74);
+  for (let x = -1.55; x <= 1.6; x += 0.62) kit.box(0.55, 0.02, 0.24, x, 0.042, 27.3, 0x9a8b74);
   for (const s of GOLF_SOLIDS) if (s.kind === 'lampPost') glow.box(0.28, 0.06, 0.28, s.x, s.h - 0.23, s.z, night ? WARM : 0xdfe6ea);
 }
 
@@ -657,18 +687,28 @@ export function createGolfRange(course: BuiltCourse, options: GolfRangeOptions =
   const far = root.getObjectByName('outer');
   if (far) far.renderOrder = -1;
   add('land', joined(golfLand(lite), golfHills()), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
-  for (const s of SIDES) add('verge', sheet(s < 0 ? -40 : halfX, s < 0 ? -halfX : 40, RAIL_Z, PARK_END, 40, 14, 14, () => 0.012), rough);
+  const verge = (s: -1 | 1) => sheet(s < 0 ? -40 : halfX, s < 0 ? -halfX : 40, RAIL_Z, PARK_END, 40, 14, 14, () => 0.012);
+  add('verge', joined(verge(-1), verge(1)), rough);
   add('planks', sheet(-halfX, halfX, RAIL_Z, back, 40, 4, 4, () => 0.035), lit(textured(plankTexture(), 0xa8763f), 0x55361c));
-  add('asphalt', sheet(-halfX, halfX, back, PARK_END, 40, 4, 4, () => 0.035), lit(textured(asphaltTexture(), 0x575a5e), 0x1c1a18));
+  add('gravel', sheet(-halfX, halfX, back, PARK_END, 40, 3, 3, () => 0.035), lit(textured(gravelTexture(), 0x8a6c50), 0x2a211a));
+  const roughcast = textured(roughcastTexture(), 0x76432f);
+  roughcast.color.setHex(PAINT.terracotta).multiplyScalar(1.15);
+  // A little of its own light: the front faces away from the sun.
+  roughcast.emissive.setHex(night ? 0x5a3020 : 0x221009);
+  roughcast.emissiveMap = roughcast.map;
+  add('render', render(), roughcast);
 
   const kit = createKit();
   const glow = createKit(0);
   const glass = createKit(0);
   const signs = createSigns();
-  for (const solid of GOLF_SOLIDS) GOLF_DRAW[solid.kind]?.(kit, solid);
+  // After dark the reception is drawn unlit, so it reads as the lit room seen from the forecourt.
+  const reception = night ? glow : kit;
+  for (const solid of GOLF_SOLIDS) GOLF_DRAW[solid.kind]?.(solid.kind === 'desk' || solid.kind === 'chair' || solid.kind === 'plant' ? reception : kit, solid);
   building(kit, glow, glass, signs, night);
   neighbours(kit, glow, signs, night);
   ourBay(kit, glow, night);
+  front(kit, glow, glass, night);
   carPark(kit, glow, night);
   fieldPieces(kit, glow, signs, night);
   boundary(kit, course, lite);
@@ -690,17 +730,27 @@ export function createGolfRange(course: BuiltCourse, options: GolfRangeOptions =
   add('greens', greens(), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: !night, fog: !night, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
 
   if (night) {
-    // Pools of warm light on the floor under the lamps.
+    // Pools of warm light on the floor under the lamps, the floodlights' haloes and the glow of the name on its wall.
     const spots: [number, number, number][] = [
-      [-5.9, 14.3, 5], [5.8, 13, 5], [0, 14.6, 3.5], [0, 1, 4.5], [-8, 11.4, 3], [8, 11.4, 3], [8, 7.2, 3], [0, back + 1.2, 3.5],
+      [-5.9, 14.3, 5], [5.8, 13, 5], [0, 14.6, 3.5], [0, 1, 4.5], [-8, 11.4, 3], [8, 11.4, 3], [8, 7.2, 3],
       ...STALLS.map((x): [number, number, number] => [x, 2.4, 3.6]),
       ...GOLF_SOLIDS.filter((s) => s.kind === 'lampPost').map((s): [number, number, number] => [s.x, s.z, 5]),
     ];
-    const pools = createSheets(spots);
     const map = poolTexture();
     if (map) own(map);
-    // The pools on the floor and the haloes round the floodlight heads are one glow.
-    add('pools', joined(pools, haloes(heads)), new THREE.MeshBasicMaterial({ map, color: map ? 0xffffff : WARM, transparent: true, opacity: map ? 1 : 0.12, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide }));
+    const { x: fx, y: fy } = FRONT_FLOODLIGHT;
+    const wall = back + 0.17;
+    const glows = [
+      tinted(createSheets([...spots, [-3.2, 14.9, 4.5]]), WARM),
+      tinted(createSheets([[0, back + 1, 3.6], [-3.2, back + 1.2, 3.4]], GOLF_WALKWAY.top + 0.02), WARM),
+      tinted(createSheets([[fx, back + 4, 7]]), 0xfff0d0),
+      tinted(haloes(heads), 0xffd7a0),
+      tinted(upright([[fx, fy, 4.4, 4.4]], wall + 0.24), 0xfff2d8),
+      ...signLetters().map((l) => tinted(upright([[l.x + l.width / 2, SIGN.y + SIGN.height / 2, l.width + 1.1, SIGN.height + 1.1]], wall), l.halo)),
+    ];
+    const all = mergeGeometries(glows);
+    for (const part of glows) part.dispose();
+    add('pools', all, new THREE.MeshBasicMaterial({ map, color: 0xffffff, vertexColors: true, transparent: true, opacity: map ? 1 : 0.12, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide }));
     if (!lite && !options.flat) {
       for (const [x, z, power] of [[0, 7, 60], [5.8, 12.4, 26], [-5.9, 13.6, 26]] as const) {
         const light = new THREE.PointLight(WARM, power, 18, 2);
@@ -742,13 +792,39 @@ export function createGolfRange(course: BuiltCourse, options: GolfRangeOptions =
   };
 }
 
-function createSheets(spots: readonly [number, number, number][]): THREE.BufferGeometry {
+// A geometry painted one colour, for a material that colours by vertex.
+function tinted(geometry: THREE.BufferGeometry, hex: number): THREE.BufferGeometry {
+  const { r, g, b } = new THREE.Color(hex);
+  const count = geometry.getAttribute('position').count;
+  const colours = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) colours.set([r, g, b], i * 3);
+  geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+  return geometry;
+}
+
+// Soft glows flat against a wall that faces +z: [x, y, width, height].
+function upright(glows: readonly [number, number, number, number][], z: number): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  for (const [x, y, w, h] of glows) {
+    for (const [dx, dy] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]] as const) {
+      positions.push(x + (dx * w) / 2, y + (dy * h) / 2, z);
+      uvs.push((dx + 1) / 2, (dy + 1) / 2);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  return geometry;
+}
+
+function createSheets(spots: readonly [number, number, number][], y = 0.075): THREE.BufferGeometry {
   const positions: number[] = [];
   const uvs: number[] = [];
   for (const [x, z, size] of spots) {
     const h = size / 2;
     for (const [dx, dz] of [[-1, -1], [-1, 1], [1, 1], [-1, -1], [1, 1], [1, -1]] as const) {
-      positions.push(x + dx * h, 0.075, z + dz * h);
+      positions.push(x + dx * h, y, z + dz * h);
       uvs.push((dx + 1) / 2, (dz + 1) / 2);
     }
   }

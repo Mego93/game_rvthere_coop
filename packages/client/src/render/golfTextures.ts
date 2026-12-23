@@ -60,11 +60,31 @@ export const plankTexture = () =>
     speckle(c, 0, 0, w, h, 700, 'rgba(255, 225, 180, 0.2)', 'rgba(60, 35, 15, 0.25)');
   });
 
-export const asphaltTexture = () =>
-  tile(128, 128, (c, w, h) => {
-    c.fillStyle = '#575a5e';
+// The forecourt: brown gravel, pebbles of several sizes.
+export const gravelTexture = () =>
+  tile(256, 256, (c, w, h) => {
+    c.fillStyle = '#8a6c50';
     c.fillRect(0, 0, w, h);
-    speckle(c, 0, 0, w, h, 1500, 'rgba(210, 210, 210, 0.25)', 'rgba(20, 20, 22, 0.35)');
+    const tones = ['#a98a6a', '#6b5038', '#c0a585', '#7d6049', '#5a4433', '#9b7c5c'];
+    for (let i = 0; i < 2600; i++) {
+      c.fillStyle = tones[i % tones.length]!;
+      c.beginPath();
+      c.ellipse(noise(i) * w, noise(i + 0.31) * h, 1 + noise(i + 7) * 3, 1 + noise(i + 11) * 2, noise(i + 3) * 3, 0, Math.PI * 2);
+      c.fill();
+    }
+  });
+
+// Rough render: pale grain to be tinted by the wall's own colour.
+export const roughcastTexture = () =>
+  tile(256, 256, (c, w, h) => {
+    c.fillStyle = '#d2d2d2';
+    c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 4200; i++) {
+      c.fillStyle = i % 2 === 0 ? 'rgba(255, 255, 255, 0.55)' : 'rgba(60, 40, 30, 0.3)';
+      c.beginPath();
+      c.arc(noise(i) * w, noise(i + 0.53) * h, 0.8 + noise(i + 2) * 1.8, 0, Math.PI * 2);
+      c.fill();
+    }
   });
 
 // One cell of netting.
@@ -84,8 +104,8 @@ export const netTexture = () =>
 export const poolTexture = () =>
   canvasTexture(64, 64, (c, w, h) => {
     const glow = c.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2);
-    glow.addColorStop(0, 'rgba(255, 190, 100, 0.55)');
-    glow.addColorStop(1, 'rgba(255, 190, 100, 0)');
+    glow.addColorStop(0, 'rgba(255, 255, 255, 0.55)');
+    glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
     c.fillStyle = glow;
     c.fillRect(0, 0, w, h);
   });

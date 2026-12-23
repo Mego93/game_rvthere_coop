@@ -1,10 +1,11 @@
 import type { GolfSolid } from '@lodgy/shared';
 import { noise, type Kit } from './golfKit';
+import { FRONT_WINDOW } from './golfLayout';
 
 export const PAINT = {
   green: 0x14543a, greenDark: 0x0d3526, gold: 0xf2b134, cream: 0xeadfc6, plaster: 0xc9744a, plasterDark: 0x9c5236,
   wood: 0x9a6a3c, woodDark: 0x6b4526, metal: 0x8d949c, dark: 0x262a2e, white: 0xf3f1ea, slab: 0x4a4440, leaf: 0x3f7a35, leafLight: 0x548f3c, leafDark: 0x2c5c2d,
-  soil: 0x4a3626, red: 0xb8392e, navy: 0x1f3a5f,
+  soil: 0x4a3626, red: 0xb8392e, navy: 0x1f3a5f, terracotta: 0x76432f, steel: 0x15161a, concrete: 0xa59e91, paleWood: 0xd8bb8a,
 } as const;
 
 type Draw = (kit: Kit, solid: GolfSolid) => void;
@@ -130,9 +131,50 @@ const divider: Draw = (kit, s) => {
   for (let i = 0; i <= posts; i++) kit.box(s.w - 0.08, s.h, 0.12, s.x, s.y + s.h / 2, s.z - s.d / 2 + 0.06 + (i * (s.d - 0.12)) / posts, PAINT.green);
 };
 
+// The wall by the door: plaster inside, dark terracotta outside, with the glazed opening cut out of the west one.
 const facade: Draw = (kit, s) => {
-  kit.box(s.w, 0.5, s.d, s.x, s.y + 0.25, s.z, PAINT.slab);
-  kit.box(s.w, s.h - 0.5, s.d - 0.04, s.x, s.y + 0.5 + (s.h - 0.5) / 2, s.z, PAINT.plaster);
+  const west = s.x - s.w / 2;
+  const east = s.x + s.w / 2;
+  const { x0, x1, y1 } = FRONT_WINDOW;
+  const half = s.d / 2;
+  const piece = (from: number, to: number, y: number, top: number) => {
+    for (const [face, colour] of [[-1, PAINT.plaster], [1, PAINT.terracotta]] as const) kit.box(to - from, top - y, half, (from + to) / 2, (y + top) / 2, s.z + (face * half) / 2, colour);
+  };
+  if (x0 < west || x1 > east) return piece(west, east, s.y, s.y + s.h);
+  piece(west, x0, s.y, s.y + s.h);
+  piece(x1, east, s.y, s.y + s.h);
+  piece(x0, x1, y1, s.y + s.h);
+};
+
+// The reception desk: pale boards under a thick top, with a laptop and a bell on it.
+const desk: Draw = (kit, s) => {
+  const { w, d } = local(s);
+  block(kit, s, w, 0.07, d, 0, s.h - 0.035, 0, PAINT.paleWood);
+  block(kit, s, w - 0.06, s.h - 0.07, 0.05, 0, (s.h - 0.07) / 2, d / 2 - 0.05, PAINT.paleWood);
+  for (let i = 0; i < 9; i++) block(kit, s, 0.07, s.h - 0.15, 0.03, -w / 2 + 0.14 + (i * (w - 0.28)) / 8, (s.h - 0.07) / 2, d / 2 - 0.015, PAINT.wood);
+  for (const u of [-1, 1]) block(kit, s, 0.06, s.h - 0.07, d - 0.04, u * (w / 2 - 0.03), (s.h - 0.07) / 2, 0, PAINT.paleWood);
+  block(kit, s, 0.42, 0.04, 0.3, -w / 5, s.h + 0.02, -0.05, PAINT.dark);
+  block(kit, s, 0.12, 0.05, 0.12, w / 4, s.h + 0.02, 0.05, PAINT.gold);
+};
+
+const chair: Draw = (kit, s) => {
+  const { w, d, at } = local(s);
+  for (const u of [-1, 1]) for (const v of [-1, 1]) kit.rod(at(u * (w / 2 - 0.04), 0, v * (d / 2 - 0.04)), at(u * (w / 2 - 0.07), 0.44, v * (d / 2 - 0.07)), 0.025, PAINT.paleWood);
+  block(kit, s, w, 0.06, d, 0, 0.47, 0, PAINT.paleWood);
+  for (const u of [-1, 1]) block(kit, s, 0.05, s.h - 0.47, 0.05, u * (w / 2 - 0.05), 0.47 + (s.h - 0.47) / 2, -d / 2 + 0.03, PAINT.paleWood);
+  for (const y of [0.72, s.h - 0.07]) block(kit, s, w - 0.08, 0.13, 0.04, 0, y, -d / 2 + 0.03, PAINT.paleWood);
+};
+
+const plant: Draw = (kit, s) => {
+  kit.cylinder(s.w / 2, s.w / 2 - 0.07, 0.45, s.x, s.y + 0.225, s.z, PAINT.cream, 12);
+  kit.cylinder(s.w / 2 - 0.04, s.w / 2 - 0.04, 0.02, s.x, s.y + 0.46, s.z, PAINT.soil, 10);
+  for (let i = 0; i < 16; i++) {
+    const a = i * 2.4;
+    const r = 0.05 + noise(i + 3) * 0.12;
+    const y = s.y + 0.65 + (i / 16) * (s.h - 0.8);
+    kit.rod([s.x, s.y + 0.45, s.z], [s.x + Math.cos(a) * r * 0.6, y, s.z + Math.sin(a) * r * 0.6], 0.012, PAINT.leafDark, 4);
+    kit.blob(0.12, 0.09, 0.12, s.x + Math.cos(a) * r, y + 0.04, s.z + Math.sin(a) * r, i % 3 === 0 ? PAINT.leafLight : PAINT.leaf);
+  }
 };
 
 const deck: Draw = (kit, s) => {
@@ -161,7 +203,7 @@ const lampPost: Draw = (kit, s) => {
 };
 
 // The pieces drawn by code; the others are models, named in GOLF_MODELS.
-export const GOLF_DRAW: Partial<Record<GolfSolid['kind'], Draw>> = { dispenser, rack, bag, bench, shelf, column, divider, facade, deck, planter, lampPost };
+export const GOLF_DRAW: Partial<Record<GolfSolid['kind'], Draw>> = { dispenser, rack, bag, bench, shelf, column, divider, facade, deck, planter, lampPost, desk, chair, plant };
 
 export const GOLF_MODELS = {
   sofa: 'decor.golf.sofa',

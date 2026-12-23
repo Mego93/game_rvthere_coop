@@ -46,4 +46,5 @@ export * from './story/days';
 export * from './story/week';
 export * from './story/primegolf';
 export * from './courses/primegolfSolids';
+export { GOLF_WALKWAY } from './courses/primegolf';
 export * from './story/buggyRace';
