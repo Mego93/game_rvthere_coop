@@ -14,6 +14,7 @@ import { RECONNECT_IDLE, RECONNECT_WINDOW, SOCKET_OPEN_TIMEOUT, reconnectStep, r
 import { socketUrl, type SocketIntent } from './net/socketUrl';
 import { roomFromPath } from './route';
 import { autoReloadAllowed, createMemoryStore, markAutoReload, saveMuted, saveName, savedMuted, savedName, saveRejoin, sessionToken, takeRejoin, type KeyValueStore } from './session';
+import { loadSway, saveSway } from './ui/sway';
 import { createInputSource } from './input/combined';
 import { createKeyboardSource } from './input/keyboard';
 import { createMouseLook } from './input/mouse';
@@ -93,7 +94,7 @@ let texturesProgress = 0;
 let assetsLoading = true;
 let requesting = false;
 const assetsReady = Promise.all([
-  preloadAssets((done, total) => {
+  preloadAssets(drawsLightModels(), (done, total) => {
     modelsProgress = done / total;
     showLoading();
   }),
@@ -110,6 +111,17 @@ const assetsReady = Promise.all([
   // A lobby already on screen gets its pictures now.
   if (phase === 'lobby' && latestLobby) lobby.show(latestLobby, playerId);
 });
+// Touch devices and software GL draw the light files; the renderer is not made yet, so a spare context asks.
+function drawsLightModels(): boolean {
+  if (window.matchMedia('(pointer: coarse)').matches) return true;
+  if (new URLSearchParams(location.search).has('hq')) return false;
+  const gl = document.createElement('canvas').getContext('webgl2');
+  if (!gl) return false;
+  const debug = gl.getExtension('WEBGL_debug_renderer_info');
+  const software = isSoftwareRenderer(debug ? String(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)) : '');
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+  return software;
+}
 function showLoading() {
   if (assetsLoading && requesting) home.setBusy(true, `Loading ${Math.round(((modelsProgress + skiesProgress + texturesProgress) / 3) * 100)}%`);
 }
@@ -488,7 +500,7 @@ function startGame(lobby: LobbyMessage) {
       ? createTouchSource({ surface: canvas, win: window, doc: document, width: () => window.innerWidth, controls })
       : createInputSource(createKeyboardSource(window), createMouseLook(canvas, document, pointerGate));
   touchUi?.setVisible(true);
-  game = createGame({ firstSeq, renderer, overlay, rapier: RAPIER, input, touchUi, pointerGate, audio, muted, softwareGl, firstPerson: loadFirstPerson(fpSearch, storageOrNull()), onViewChange: (on) => saveFirstPerson(on, storageOrNull()), onMute: toggleMute, onHelp: () => helpPanel.open(), onTutorial: () => tutorial.open(), controlsOpen: menuPanelOpen(), chatOpen: chatPanel.isOpen(), emoteOpen: emoteWheel.isOpen(), story: lobby.mode === 'story' ? storyUi : undefined, onChat: () => chatPanel.open(), onEmoteWheel: () => emoteWheel.open(), onEmoteWheelClose: () => emoteWheel.close() }, playerId, lobby, (outgoing) => socket?.send(outgoing));
+  game = createGame({ firstSeq, renderer, overlay, rapier: RAPIER, input, touchUi, pointerGate, audio, muted, softwareGl, firstPerson: loadFirstPerson(fpSearch, storageOrNull()), onViewChange: (on) => saveFirstPerson(on, storageOrNull()), sway: loadSway(storageOrNull()), onSwayChange: (on) => saveSway(on, storageOrNull()), onMute: toggleMute, onHelp: () => helpPanel.open(), onTutorial: () => tutorial.open(), controlsOpen: menuPanelOpen(), chatOpen: chatPanel.isOpen(), emoteOpen: emoteWheel.isOpen(), story: lobby.mode === 'story' ? storyUi : undefined, onChat: () => chatPanel.open(), onEmoteWheel: () => emoteWheel.open(), onEmoteWheelClose: () => emoteWheel.close() }, playerId, lobby, (outgoing) => socket?.send(outgoing));
   warmNextStage(lobby);
 }
 

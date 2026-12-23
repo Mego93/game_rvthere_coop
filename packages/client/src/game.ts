@@ -43,12 +43,12 @@ import { predictionActive } from './prediction/gate';
 import { createReconciler } from './prediction/reconciler';
 import { BUGGY_OFFSET, updateFollowCamera } from './render/followCamera';
 import { createPlayerMesh, disposePlayerMesh, LABEL_RANGE, placePlayerMesh, playEmote, playGetUp, playGolfStroke, playShot, seatPlayerMesh, setFigureDistance, setGolfClub, setNameVisible } from './render/playerMesh';
-import { setLiteHumans } from './render/humanRig';
+import { setLiteHumans, lookFor as figureLookFor } from './render/humanRig';
 import { createCoinMeshes } from './render/coinMesh';
 import { createAnimalMeshes } from './render/animalMeshes';
 import { createEnemyMeshes } from './render/enemyMeshes';
 import { createShotEffects } from './render/shotEffects';
-import { createViewGun } from './render/viewGun';
+import { createHandsFeed, createViewHands } from './render/viewHands';
 import { createPropMesh, disposePropMesh, placePropMesh } from './render/propMesh';
 import { applyConditions, conditionsLook, configureRenderer, toneMappedColour, type Look } from './render/conditions';
 import { createWeatherTracker } from './render/weatherTracker';
@@ -64,7 +64,7 @@ import { disposeScene } from './render/disposeScene';
 import { FIRST_PERSON_FOV, onFootPose, seatedPose } from './render/firstPersonCamera';
 import { cameraPlacement } from './render/shoulderCamera';
 import { createWinchMesh, disposeWinchMesh, placeWinchMesh } from './render/winchMesh';
-import { createSeatRing, createVehicleMesh, disposeSeatRing, placeSeatRing, placeVehicleMesh, seatedFigureAt, seatsShown } from './render/vehicleMesh';
+import { createSeatRing, createVehicleMesh, disposeSeatRing, placeSeatRing, placeVehicleMesh, seatedFigureAt, seatsShown, winchPoint } from './render/vehicleMesh';
 import { worldVehicleId } from './render/worldVehicle';
 import { createAgafayScene } from './render/agafayScene';
 import { createCampScene, type CampScene } from './render/campScene';
@@ -188,6 +188,9 @@ export interface GameView {
   firstPerson?: boolean;
   // The view was switched by V or the View button; the page remembers it for the next run.
   onViewChange?: (firstPerson: boolean) => void;
+  // The remembered "Vehicle sway" choice; off means no body bob and no camera shake.
+  sway: boolean;
+  onSwayChange?: (on: boolean) => void;
   onMute: () => void;
   onHelp: () => void;
   onTutorial: () => void;
@@ -272,7 +275,7 @@ export function createGame(
     prewarmEnvironment(renderer, firstLobby.timeOfDay, 'rain');
   }
   configureRenderer(renderer, look, shadows);
-  const vehicleMesh = createVehicleMesh(vehicleConfig, view.softwareGl);
+  const vehicleMesh = createVehicleMesh(vehicleConfig, view.softwareGl, isTouch);
   vehicleMesh.visible = false;
   scene.add(vehicleMesh);
   const bobVelocity = new THREE.Vector3();
@@ -282,6 +285,7 @@ export function createGame(
   const bobEuler = new THREE.Euler();
   const bobState = { pitch: 0, roll: 0, lift: 0 };
   let bobFresh = true;
+  let sway = view.sway;
   const forwardSpeedOf = (state: VehicleState) => dot(state.linvel, rotate(state.rot, vec3(0, 0, -1)));
   const seatRing = createSeatRing();
   const seatAnnouncer = createSeatAnnouncer();
@@ -297,9 +301,11 @@ export function createGame(
   let firstPerson = view.firstPerson === true;
   const camera = new THREE.PerspectiveCamera(firstPerson ? FIRST_PERSON_FOV : THIRD_PERSON_FOV, 1, 0.1, 1000);
   camera.position.set(0, 6, 14);
-  // The camera carries the first-person handgun, so it is part of the scene.
-  const viewGun = createViewGun();
-  if (viewGun) camera.add(viewGun);
+  // The camera carries the first-person hands, so it is part of the scene.
+  const viewHands = createViewHands();
+  if (viewHands) camera.add(viewHands.group);
+  const handsFeed = createHandsFeed(viewHands, figureLookFor);
+  handsFeed.setSway(sway);
   scene.add(camera);
 
   const predictor = createPredictor(rapier, course, vehicleConfig);
@@ -375,10 +381,17 @@ export function createGame(
     onInfinite: () => closeRun({ type: 'adminTool', tool: 'infinite' }),
     onKick: (target) => closeRun({ type: 'kick', playerId: target }),
     onMute: view.onMute,
+    onSway: () => {
+      sway = !sway;
+      runMenu.setSway(sway);
+      handsFeed.setSway(sway);
+      view.onSwayChange?.(sway);
+    },
     onHelp: view.onHelp,
     onTutorial: view.onTutorial,
   });
   runMenu.setMuted(view.muted);
+  runMenu.setSway(sway);
   const hudRoot = document.createElement('div');
   document.body.append(hudRoot);
   const hud = createHud(hudRoot, { touch: view.touchUi !== null, route: course.route, finish: { x: course.finish.center.x, z: course.finish.center.z }, portrait: facePortrait, onFaces: () => (boardTapped = !boardTapped) });
@@ -636,7 +649,8 @@ export function createGame(
         placePlayerMesh(entry.mesh, player, seconds, clock);
       }
       if (golfScene) setGolfClub(entry.mesh, golfNow !== null && golfNow.turn !== null && info.appearance.characterId === golfNow.turn);
-      setNameVisible(entry.mesh, player.playerId !== playerId && distance <= LABEL_RANGE);
+      // Seated riders carry no tag, as in the other vehicles: the buggy's roof would cut it.
+      setNameVisible(entry.mesh, sitting === null && player.playerId !== playerId && distance <= LABEL_RANGE);
     }
     for (const [id, entry] of playerMeshes) {
       if (present.has(id)) continue;
@@ -716,17 +730,20 @@ export function createGame(
       bobState.lift += (raw.lift - bobState.lift) * follow;
       bobPrev.copy(bobVelocity);
       bobFresh = false;
-      vehicleMesh.quaternion.multiply(bobTilt.setFromEuler(bobEuler.set(bobState.pitch, 0, bobState.roll)));
-      vehicleMesh.position.y += bobState.lift;
+      // Kept running while off, so switching on does not jump.
+      if (sway) {
+        vehicleMesh.quaternion.multiply(bobTilt.setFromEuler(bobEuler.set(bobState.pitch, 0, bobState.roll)));
+        vehicleMesh.position.y += bobState.lift;
+      }
     } else bobFresh = true;
     syncPlayerMeshes(players, frameSeconds, now / 1000);
     const cable = sampled?.cable;
     winchMesh.visible = vehicle !== null && cable !== undefined;
     if (vehicle && cable) {
-      const mount = add(vehicle.pos, rotate(vehicle.rot, vehicleConfig.winchMount));
+      const mount = add(vehicle.pos, rotate(vehicle.rot, winchPoint(vehicleConfig)));
       const holder = cable.state === 'held' ? players.find((player) => player.playerId === cable.holderId) : undefined;
       const hook = cable.state === 'stowed' ? mount : holder ? holdPoseAt(holder.pos, holder.yaw).pos : cable.hookPos;
-      placeWinchMesh(winchMesh, mount, hook, cable.state !== 'stowed');
+      placeWinchMesh(winchMesh, mount, hook, cable.state !== 'stowed', vehicleConfig.id === 'buggy');
     }
     syncPropMeshes(sampled?.props ?? [], players);
     animalMeshes.update(sampled?.animals ?? []);
@@ -735,7 +752,7 @@ export function createGame(
 
     const local = players.find((player) => player.playerId === playerId);
     const onFoot = local !== undefined && local.seat === null;
-    if (viewGun) viewGun.visible = firstPerson && onFoot && local.gun === true && local.downed === null && (local.hands === null || local.hands === 'hook');
+    handsFeed.update(lobby.players.find((candidate) => candidate.playerId === playerId), local, firstPerson, golfScene !== null, frameSeconds);
     if (local && onFoot) {
       const eyeTarget = isCrouchedStance(drawnStance) ? PLAYER_CROUCH_EYE_HEIGHT : PLAYER_EYE_HEIGHT;
       eyeHeight += (eyeTarget - eyeHeight) * (1 - Math.exp(-frameSeconds / EYE_EASE_SECONDS));
@@ -752,7 +769,7 @@ export function createGame(
       } else {
         updateFollowCamera(camera, vehicle, frameSeconds, vehicleConfig.id === 'buggy' ? BUGGY_OFFSET : undefined);
       }
-      if (local?.seat) {
+      if (sway && local?.seat) {
         const shake = cameraShake(now / 1000, forwardSpeedOf(vehicle));
         camera.translateX(shake.x);
         camera.translateY(shake.y);
@@ -1001,6 +1018,7 @@ export function createGame(
       if (sound) audio.play(sound.kind, { ...(sound.positional ? { at: message.pos } : {}), ...(sound.volume === undefined ? {} : { volume: sound.volume }) });
       const actor = message.playerId === undefined ? undefined : playerMeshes.get(message.playerId);
       if (actor && message.kind === 'shot') playShot(actor.mesh);
+      if (message.kind === 'shot' && message.playerId === playerId) viewHands?.shot();
       if (actor && !actor.seated && (message.kind === 'revive' || message.kind === 'respawn')) playGetUp(actor.mesh);
       if (message.kind === 'shot' && message.pos && message.to) shots.fire(message.pos, message.to, message.hit === true, performance.now() / 1000);
       if (toastFor(message, playerId)) eventToast.show(message.kind, performance.now() / 1000, message.item);

@@ -78,7 +78,7 @@ describe.each(HAND)('hand-built stage %s', (id) => {
   it('has its label, theme, corridor and ambient', () => {
     expect(def.label).toBe('2 Bridge and forest');
     expect(def.theme).toBe('valley');
-    expect(def.targetTime).toBe(300);
+    expect(def.targetTime).toBe(260);
     expect(def.corridor).toBe(true);
     expect(def.ambient).toBe(true);
   });

@@ -1,25 +1,9 @@
 import { ENEMY_HALF, ENEMY_SLIP_SECONDS, PLAYER_HEIGHT, PLAYER_RADIUS, type EnemySnapshot, type EnemyState } from '@lodgy/shared';
 import * as THREE from 'three';
-import { holdInRightHand } from './handItem';
+import { ENEMY_LOOKS, enemyOutfit, equipEnemy } from './enemyOutfits';
 import { createAnimator, type Animator } from './humanAnimator';
 import { enemyMotion, type EnemyMotion } from './humanMotion';
-import { createFigureClock, createHuman, disposeHuman, type Human, type HumanLook } from './humanRig';
-import { hasModel, instantiate, shadowed } from './models';
-
-// Local dress: brown jacket, dark trousers, black beanie, red bandana.
-export const ENEMY_LOOK: Omit<HumanLook, 'face'> = {
-  skin: '#a8754f',
-  top: '#4a2f2b',
-  under: '#25252c',
-  trousers: '#25252c',
-  shoes: '#1d1a18',
-  hair: { style: 'short', colour: '#241d1a' },
-  facial: 'beard',
-  outfit: 'jacket',
-  glasses: 'none',
-  hat: 'beanie',
-  bandana: '#8f2b26',
-};
+import { createFigureClock, createHuman, disposeHuman, type Human } from './humanRig';
 
 // The box stand-in when the human did not load: it leans when it runs and lies on its back when felled.
 const RUN_LEAN = -0.2;
@@ -32,14 +16,15 @@ interface Figure {
   animator: Animator | null;
 }
 
-// One enemy, feet at the origin, facing -z, the knife in the right hand; a plain box man when the human did not load.
+// One enemy, feet at the origin, facing -z, the blade in the right hand; a plain box man when the human did not load.
 function createFigure(id: number): Figure {
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
-  const human = createHuman({ ...ENEMY_LOOK, face: id % 6 });
+  const outfit = enemyOutfit(id);
+  const human = createHuman({ ...ENEMY_LOOKS[outfit], face: id % 6 });
   if (!human) {
-    const box = new THREE.Mesh(new THREE.BoxGeometry(PLAYER_RADIUS * 2, PLAYER_HEIGHT, PLAYER_RADIUS * 2), new THREE.MeshStandardMaterial({ color: ENEMY_LOOK.top, flatShading: true, roughness: 1, metalness: 0 }));
+    const box = new THREE.Mesh(new THREE.BoxGeometry(PLAYER_RADIUS * 2, PLAYER_HEIGHT, PLAYER_RADIUS * 2), new THREE.MeshStandardMaterial({ color: ENEMY_LOOKS[outfit].top, flatShading: true, roughness: 1, metalness: 0 }));
     box.position.y = PLAYER_HEIGHT / 2;
     body.add(box);
     return { root, body, human, animator: null };
@@ -47,7 +32,7 @@ function createFigure(id: number): Figure {
   // The file's front is +Z; enemies face -Z.
   human.root.rotation.y = Math.PI;
   body.add(human.root);
-  if (hasModel('enemy.knife')) holdInRightHand(human.bones.handRight, shadowed(instantiate('enemy.knife')!), 'knife');
+  equipEnemy(human, outfit);
   return { root, body, human, animator: createAnimator(human) };
 }
 

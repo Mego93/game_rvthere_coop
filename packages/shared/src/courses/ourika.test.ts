@@ -47,7 +47,7 @@ describe('mountain course (C4)', () => {
 
   it('builds with the registered fields, and the length fits a stage', () => {
     const def = getCourseDef('mountain')!;
-    expect(def).toMatchObject({ id: 'mountain', label: '3 Mountains', theme: 'mountain', targetTime: 300, ambient: true, corridor: true });
+    expect(def).toMatchObject({ id: 'mountain', label: '3 Mountains', theme: 'mountain', targetTime: 280, ambient: true, corridor: true });
     expect(() => buildCourse(def)).not.toThrow();
     expect(getCourse('mountain').id).toBe('mountain');
     expect(length).toBeGreaterThanOrEqual(STAGE_MIN_LENGTH);

@@ -14,3 +14,14 @@ test('the camera settles behind and above the vehicle, nearer for the buggy', ()
   expect(near.position.z).toBeCloseTo(8, 1);
   expect(near.position.z).toBeLessThan(far.position.z);
 });
+
+test('at 42 m/s the camera trails its resting place by under 5.5 m', () => {
+  const camera = new THREE.PerspectiveCamera();
+  let z = 0;
+  updateFollowCamera(camera, state, 10);
+  for (let i = 0; i < 180; i++) {
+    z -= 42 / 60;
+    updateFollowCamera(camera, { ...state, pos: { x: 0, y: 1, z } }, 1 / 60);
+  }
+  expect(camera.position.z - (z + 11)).toBeLessThan(5.5);
+});

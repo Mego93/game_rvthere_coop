@@ -69,7 +69,7 @@ import {
 import type { Box, GroundBox, Placed, ServiceStop } from './course';
 import { DEEP_PIT } from './courses/terrain';
 import { VEHICLES } from './vehicles';
-import { AXIS_X, AXIS_Y, add, degToRad, quatFromAxisAngle, quatMul, rotate, vec3, type Quat, type Vec3 } from './math';
+import { AXIS_X, AXIS_Y, IDENTITY, add, degToRad, quatFromAxisAngle, quatMul, rotate, vec3, type Quat, type Vec3 } from './math';
 
 export interface Placement {
   kind?: string;
@@ -135,6 +135,18 @@ export interface LocalSegment {
   surfaceAt(along: number): SurfacePoint;
   // Road only: the along position of each debris crate.
   debrisAlong?: number[];
+  // Pit and broken bridge only.
+  lowGear?: Box[];
+}
+
+// A pit this deep or more gets the crawl gear; a shallow dip is driven through at speed.
+const LOW_GEAR_PIT_DEPTH = 1;
+
+// The road from PIT_APPROACH before a deep pit to PIT_EXIT after it.
+function pitZone(descentStart: number, climbEnd: number): Box {
+  const from = descentStart - PIT_APPROACH;
+  const to = climbEnd + PIT_EXIT;
+  return { center: vec3(0, 0, -(from + to) / 2), halfExtents: vec3(ROAD_WIDTH, 8, (to - from) / 2), rot: IDENTITY };
 }
 
 export const yawQuat = (yaw: number): Quat => quatFromAxisAngle(AXIS_Y, yaw);
@@ -676,7 +688,8 @@ function buildPit(def: Extract<SegmentDef, { type: 'pit' }>): LocalSegment {
     return { id: id('boulder'), kind: 'boulder', pose: { pos: offsetFrom(surfaceAt(along), side * (ROAD_WIDTH / 2 - BOULDER_EDGE_INSET)), rot: yawQuat(0) } };
   });
   const { anchors: _count, ...extras } = def;
-  return finish(pieces, { ground: [...roadBoxes(pieces, false), ...shoulderBoxes(pieces, 0)], walls: [], props: [], anchors, decor: [], width: ROAD_WIDTH }, extras, id);
+  const built = finish(pieces, { ground: [...roadBoxes(pieces, false), ...shoulderBoxes(pieces, 0)], walls: [], props: [], anchors, decor: [], width: ROAD_WIDTH }, extras, id);
+  return def.depth >= LOW_GEAR_PIT_DEPTH ? { ...built, lowGear: [pitZone(descent[0]!.alongStart, exitStart)] } : built;
 }
 
 function buildRoadworks(def: Extract<SegmentDef, { type: 'roadworks' }>): LocalSegment {
@@ -724,6 +737,7 @@ function buildBridge(def: Extract<SegmentDef, { type: 'bridge' }>): LocalSegment
   const id = idCounter();
   let pieces: Piece[];
   const anchors: Placed[] = [];
+  const lowGear: Box[] = [];
   if (def.broken) {
     const { depth, floor: floorLength, anchors: count } = DEEP_PIT;
     const deepOut = DEEP_PIT.gradientOut ?? DEEP_PIT.gradient;
@@ -739,6 +753,7 @@ function buildBridge(def: Extract<SegmentDef, { type: 'bridge' }>): LocalSegment
     pieces = [...approach, ...descent, ...floor, ...climb, ...exit];
     const at = surfaceOnPieces(pieces);
     const exitStart = exit[0]!.alongStart;
+    lowGear.push(pitZone(descent[0]!.alongStart, exitStart));
     for (let i = 0; i < count; i++) {
       const side = i % 2 === 0 ? -1 : 1;
       const along = exitStart + PIT_ANCHOR_FIRST_ALONG + PIT_ANCHOR_PAIR_SPACING * Math.floor(i / 2);
@@ -748,7 +763,8 @@ function buildBridge(def: Extract<SegmentDef, { type: 'bridge' }>): LocalSegment
     pieces = roadPieces(def.length, 0, 0);
   }
   const { broken: _broken, reversed: _reversed, ...extras } = def;
-  return finish(pieces, { ground: roadBoxes(pieces, false), walls: railBoxes(pieces), props: [], anchors, decor: [], width: ROAD_WIDTH }, extras, id);
+  const built = finish(pieces, { ground: roadBoxes(pieces, false), walls: railBoxes(pieces), props: [], anchors, decor: [], width: ROAD_WIDTH }, extras, id);
+  return lowGear.length > 0 ? { ...built, lowGear } : built;
 }
 
 // The along range (m, horizontal) that the extras of a segment are placed in: the same as the surfaceAt domain of its built segment.

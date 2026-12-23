@@ -10,7 +10,7 @@ const NAMES = [
   'pine', 'broadleaf', 'adobe-house', 'kasbah-abh', 'car-hatchback', 'car-minicab',
   'couch', 'kitchen-island', 'dining-set', 'bed', 'laptop', 'pool-lounger', 'parasol', 'atm', 'shop-kiosk', 'tennis-court-net', 'treadmill',
   'golf-ball', 'golf-driver', 'range-flag', 'range-screen', 'rental-booth', 'terminal',
-  'dune-buggy', 'desert-tent', 'camel', 'low-table', 'floor-cushion',
+  'desert-tent', 'camel', 'low-table', 'floor-cushion',
 ];
 // Step 43a: the airport theme (the A-pose and T-pose people wait for 43b).
 const AIRPORT_NAMES = [
@@ -26,11 +26,17 @@ const DETAIL_NAMES = [
   'taxi-yellow', 'suitcase-brown', 'suitcase-trunk',
 ];
 
-test('T2: the 105 Sketchfab files exist, the first 54 add at most 8 MB, the 38 of step 43a at most 6 MB, and none is over 1.5 MB', () => {
+// Step 46: the first-person arms and what the enemies wear and hold.
+const SHOOTER_NAMES = ['arms', 'karambit', 'vest', 'skimask'];
+// The six-seat buggy, made for this game, in a full and a phone file.
+const BUGGY_NAMES = ['buggy', 'buggy-phone'];
+
+test('T2: the 110 files of models/sketchfab exist, the first 53 add at most 8 MB, the 38 of step 43a at most 6 MB, and none is over 1.5 MB', () => {
   const files = readdirSync(FOLDER).filter((name) => name.endsWith('.glb'));
-  expect(files.sort()).toEqual([...NAMES, ...AIRPORT_NAMES, ...DETAIL_NAMES].map((name) => `${name}.glb`).sort());
+  expect(files.sort()).toEqual([...NAMES, ...AIRPORT_NAMES, ...DETAIL_NAMES, ...SHOOTER_NAMES, ...BUGGY_NAMES].map((name) => `${name}.glb`).sort());
   const sum = (names: readonly string[]) => names.reduce((total, name) => total + statSync(join(FOLDER, `${name}.glb`)).size, 0);
   for (const file of files) expect(statSync(join(FOLDER, file)).size, file).toBeLessThanOrEqual(1.5 * 1024 * 1024);
+  expect(sum(SHOOTER_NAMES)).toBeLessThanOrEqual(1024 * 1024);
   expect(sum(NAMES)).toBeLessThanOrEqual(8 * 1024 * 1024);
   expect(sum(AIRPORT_NAMES)).toBeLessThanOrEqual(6 * 1024 * 1024);
 });

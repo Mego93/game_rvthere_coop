@@ -199,7 +199,7 @@ export function startHudTest(mode: HudTestMode, parts: HudTestParts): void {
   };
   draw();
   // The faces are drawn once the model files are in.
-  void preloadAssets().then(draw);
+  void preloadAssets(parts.touch).then(draw);
 
   if (parts.touch) {
     const root = doc.createElement('div');
@@ -255,7 +255,7 @@ export function startHudTest(mode: HudTestMode, parts: HudTestParts): void {
   parts.chatPanel.setToasts(SAMPLE_CHAT);
 
   if (mode === 'menu') {
-    const menu = createRunMenu(doc, { onResume() {}, onRestartCheckpoint() {}, onRestartCourse() {}, onToLobby() {}, onSkip() {}, onRefill() {}, onFly() {}, onInfinite() {}, onKick() {}, onMute() {}, onHelp() {}, onTutorial() {} });
+    const menu = createRunMenu(doc, { onResume() {}, onRestartCheckpoint() {}, onRestartCourse() {}, onToLobby() {}, onSkip() {}, onRefill() {}, onFly() {}, onInfinite() {}, onKick() {}, onMute() {}, onSway() {}, onHelp() {}, onTutorial() {} });
     menu.update(true, [{ playerId: 'p2', name: 'Badr' }]);
     menu.setOpen(true);
   } else if (mode === 'shop') {

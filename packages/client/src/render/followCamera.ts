@@ -6,7 +6,7 @@ const OFFSET = vec3(0, 4.5, 11);
 export const BUGGY_OFFSET = vec3(0, 3.2, 8);
 const LOOK_HEIGHT = 1.2;
 // Fraction of the remaining distance the camera closes each second.
-const FOLLOW_RATE = 6;
+const FOLLOW_RATE = 8;
 
 // Keeps the camera behind and above the vehicle, following its yaw only so rolls do not spin the view.
 export function updateFollowCamera(camera: THREE.PerspectiveCamera, state: VehicleState, frameSeconds: number, offset = OFFSET): void {
