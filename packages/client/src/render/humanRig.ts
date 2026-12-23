@@ -1,4 +1,4 @@
-import { CHARACTER_IDS, type Appearance } from '@lodgy/shared';
+import { CHARACTER_IDS, OUTFIT_COLOURS, type Appearance, type OutfitPick } from '@lodgy/shared';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CHARACTER_LOOKS, SKIN_TONES, type FacialStyle, type HairStyle, type Outfit } from './characterLooks';
@@ -66,6 +66,20 @@ const SUIT = '#2b2f3a';
 // The accent of each outfit that has no `trim` of its own in the friend's look.
 const TRIMS: Partial<Record<OutfitKey, string>> = { halfzip: '#9a9aa2', hoodie: '#8e8e98', sweatshirt: '#767b84', suit: '#14141a' };
 
+// The tailor's clothes as the figure wears them: the blazer with its tie, the bomber open over the shirt, the dinner jacket with a satin edge.
+const JACKET_CUTS: Readonly<Record<string, { outfit: OutfitKey; trim?: string }>> = { blazer: { outfit: 'suit', trim: '#2a2a33' }, bomber: { outfit: 'jacket' }, velvet: { outfit: 'cardigan', trim: '#0d0d10' } };
+const SHIRTS: Readonly<Record<string, string>> = { oxford: '#b9cdea', linen: '#dfd0a8', silk: '#f4d9d6' };
+const CHINOS = '#a8895c';
+
+// A shade darker, for trousers cut from the jacket's cloth.
+const darker = (hex: string) => `#${[1, 3, 5].map((at) => Math.round(parseInt(hex.slice(at, at + 2), 16) * 0.75).toString(16).padStart(2, '0')).join('')}`;
+
+export function outfitClothes(pick: OutfitPick): Pick<HumanLook, 'outfit' | 'top' | 'under' | 'trim' | 'trousers'> {
+  const cloth = OUTFIT_COLOURS.find((entry) => entry.id === pick.colour)?.hex ?? SUIT;
+  const cut = JACKET_CUTS[pick.jacket] ?? JACKET_CUTS['blazer']!;
+  return { ...cut, top: cloth, under: SHIRTS[pick.shirt] ?? WHITE, trousers: pick.trousers === 'tailored' ? darker(cloth) : CHINOS };
+}
+
 export function lookFor(appearance: Appearance): HumanLook {
   const look = CHARACTER_LOOKS[appearance.characterId];
   const outfit: OutfitKey = appearance.top === 'default' ? look.outfit : appearance.top;
@@ -85,7 +99,13 @@ export function lookFor(appearance: Appearance): HumanLook {
     glasses: appearance.glasses === 'default' ? look.glasses : appearance.glasses,
     hat: appearance.hat,
     face: CHARACTER_IDS.indexOf(appearance.characterId),
+    ...(appearance.outfit === undefined ? {} : dressed(appearance.outfit)),
   };
+}
+
+// The bomber has no edge of its own, so the friend's must not stay.
+function dressed(pick: OutfitPick): Partial<HumanLook> {
+  return { trim: undefined, ...outfitClothes(pick) };
 }
 
 // The part's colour per material of the file, or null to leave the part out. `detail` parts are the small ones that need no shadow.
@@ -194,19 +214,18 @@ function mergeParts(body: THREE.Object3D, look: HumanLook, chosen: readonly Chos
 // Geometry is made once per look and shared by every figure that wears it.
 const geometries = new WeakMap<HumanSources, Map<string, { solid: THREE.BufferGeometry | null; detail: THREE.BufferGeometry | null }>>();
 
-function geometryFor(sources: HumanSources, look: HumanLook) {
+function geometryFor(sources: HumanSources, look: HumanLook, whole: boolean) {
   let cache = geometries.get(sources);
   if (!cache) geometries.set(sources, (cache = new Map()));
-  const key = JSON.stringify(look);
+  const key = `${whole ? 'whole' : ''}${JSON.stringify(look)}`;
   let found = cache.get(key);
   if (!found) {
     const chosen = chosenParts(look);
     // The eyes and brows go with the small parts, the skin with the clothes.
     const small = (entry: Chosen, material: string) => entry.detail === true || (entry.part === 'body' && material !== 'skin');
-    found = {
-      solid: mergeParts(sources.body, look, chosen, (entry, material) => !small(entry, material)),
-      detail: mergeParts(sources.body, look, chosen, small),
-    };
+    found = whole
+      ? { solid: mergeParts(sources.body, look, chosen, () => true), detail: null }
+      : { solid: mergeParts(sources.body, look, chosen, (entry, material) => !small(entry, material)), detail: mergeParts(sources.body, look, chosen, small) };
     cache.set(key, found);
   }
   return found;
@@ -261,7 +280,9 @@ export function createFigureClock(): (seconds: number, distance: number) => numb
 const skeletons = new WeakMap<Human, THREE.Skeleton>();
 
 // A figure with its own skeleton in the rest pose, facing +Z, drawn at the player's height; null when a file did not load.
-export function createHuman(look: HumanLook): Human | null {
+// `whole` is for crowds: one mesh that casts no shadow, so one draw call a figure.
+export function createHuman(look: HumanLook, opts: { whole?: boolean } = {}): Human | null {
+  const whole = opts.whole === true;
   const sources = humanSources();
   if (!sources) return null;
   const source = primitives(sources.body, 'shoes')[0];
@@ -273,8 +294,8 @@ export function createHuman(look: HumanLook): Human | null {
   const skeleton = new THREE.Skeleton(source.skeleton.bones.map((bone) => byName.get(bone.name)!), source.skeleton.boneInverses);
   const root = new THREE.Group();
   root.add(cloned);
-  const { solid, detail } = geometryFor(sources, look);
-  for (const [name, geometry, shadow] of [['solid', solid, true], ['detail', detail, !lite]] as const) {
+  const { solid, detail } = geometryFor(sources, look, whole);
+  for (const [name, geometry, shadow] of [['solid', solid, !whole], ['detail', detail, !lite]] as const) {
     if (!geometry) continue;
     const mesh = new THREE.SkinnedMesh(geometry, material);
     mesh.name = name;

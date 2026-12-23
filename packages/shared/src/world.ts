@@ -8,6 +8,7 @@ import { groundHeightBelow } from './groundProbe';
 import { createItemDirector, markDropped, mixSeed, planItemDrops, rearmItems, stepItemDirector, unfireItem, type ItemDropEvent } from './itemDrops';
 import { createAnimals, type Animals } from './animals';
 import { enemyNavOf } from './enemyNav';
+import { createSellers, type SellerEvent, type SellerSnapshot, type Sellers } from './sellers';
 import { createEnemies, planEnemies, type Enemies, type EnemyEvent, type EnemySnapshot } from './enemies';
 import { hashSeed, planAmbient, type AmbientEvent, type AnimalSnapshot } from './ambient';
 import { boxesOverlap, enteredCheckpoint, insideBox, recordState, type CheckpointRecord } from './checkpoints';
@@ -86,6 +87,8 @@ export interface WorldEvent {
   // 'shot': this hit was the last one; 'revive': the friend who revived.
   killed?: true;
   byId?: string;
+  // 'sellerOffer', 'sellerGone' and 'sellerHostile': the seller, with `playerId` the friend.
+  sellerId?: string;
   // 'spot': the spot used.
   spotId?: string;
   spotKind?: SpotKind;
@@ -126,6 +129,8 @@ export interface WorldSnapshot {
   weather?: Weather;
   // Golf worlds once a game has started.
   golf?: GolfSnapshot;
+  // Sellers and the crowd of a course with a market, hostile ones included. The world lists all; the room sends a partial list except in a full snapshot.
+  sellers?: SellerSnapshot[];
 }
 
 // What a chained run takes from one stage's world into the next; props, items, power-ups and drops stay behind.
@@ -208,6 +213,9 @@ export interface World {
   debugSeat(id: string, seatId: string): void;
   // Tests only: replaces the player's inventory.
   debugSetInventory(id: string, inventory: readonly (ItemKind | null)[]): void;
+  // Courses with a market: a seller turns hostile with two of the crowd (false when he cannot), or goes back to his stall.
+  provokeSeller(sellerId: string, playerId: string): boolean;
+  dismissSeller(sellerId: string): void;
   // Golf worlds: begins the game for the friends of the roster (player id to character) and puts the first on turn at the tee.
   golfStart(roster: ReadonlyMap<string, CharacterId>): void;
   // A shot from the player on turn, accepted only while no ball is in play; false when refused.
@@ -270,7 +278,12 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
   const enemySeed = mixSeed(options.enemySeed ?? options.itemSeed ?? mixSeed(hashSeed(course.id), 1), ENEMY_SEED_SALT);
   const enemyPlan: readonly EnemyEvent[] | undefined =
     options.enemies === true ? (options.enemyPlan ?? course.enemySpawns ?? planEnemies(enemySeed, routeIndex!.length, course.enemyCityShare !== undefined ? routeIndex!.length * (1 - course.enemyCityShare) : null, course.enemyDensity)) : undefined;
-  const enemies: Enemies | null = enemyPlan ? createEnemies(rapier, physics, course.route, enemyPlan, enemySeed, statics.surfaceOf, course.enemyNav ? enemyNavOf(course) : null, course.enemyNav === true && options.enemyPacing !== false) : null;
+  // A market's sellers fight as enemies, so it has the enemies even with no plan.
+  const market = story && course.market ? course.market : null;
+  const enemies: Enemies | null = enemyPlan
+    ? createEnemies(rapier, physics, course.route, enemyPlan, enemySeed, statics.surfaceOf, course.enemyNav ? enemyNavOf(course) : null, course.enemyNav === true && options.enemyPacing !== false)
+    : market ? createEnemies(rapier, physics, course.route, [], enemySeed, statics.surfaceOf, enemyNavOf(course)) : null;
+  const sellers: Sellers | null = market ? createSellers(rapier, physics, market, enemyNavOf(course), enemies!, enemySeed) : null;
   const enemyField = (): { enemies?: EnemySnapshot[] } => {
     const list = enemies?.snapshot();
     return list ? { enemies: list } : {};
@@ -369,6 +382,8 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
     const alive = players.all().filter((player) => player.downed === null && player.respawnIn === null);
     return alive.length > 0 && alive.every((player) => insideBox(player.pos, course.finish));
   };
+
+  const sellerEvent = (event: SellerEvent): WorldEvent => ({ ...event, tick: tick + 1 });
 
   const stepInputsFor = (inputs: ReadonlyMap<string, InputFields>): Map<string, StepInputs> => {
     const result = new Map<string, StepInputs>();
@@ -641,7 +656,13 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
       const shot = castShot(rapier, physics, origin, dir, GUN_RANGE, insideChassis(origin) ? vehicle.chassisHandle : null);
       const to = vec3(origin.x + dir.x * shot.distance, origin.y + dir.y * shot.distance, origin.z + dir.z * shot.distance);
       let killed = false;
-      const hit = shot.handle !== null && enemies !== null && enemies.damage(shot.handle, GUN_DAMAGE * (player.koke > 0 ? KOKE_MULTIPLIER : 1), () => (killed = true));
+      const amount = GUN_DAMAGE * (player.koke > 0 ? KOKE_MULTIPLIER : 1);
+      let hit = shot.handle !== null && enemies !== null && enemies.damage(shot.handle, amount, () => (killed = true));
+      const provoked = !hit && shot.handle !== null ? (sellers?.damage(shot.handle, amount, player.id) ?? null) : null;
+      if (provoked) {
+        hit = true;
+        events.push(...provoked.map(sellerEvent));
+      }
       events.push({ kind: 'shot', tick: tick + 1, playerId: player.id, pos: origin, to, hit, ...(killed ? { killed: true as const } : {}) });
     }
   };
@@ -1063,7 +1084,9 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
           .all()
           .filter((player) => player.seat === null && player.downed === null && player.respawnIn === null && !player.flying)
           .map((player) => ({ id: player.id, feet: player.pos }));
+        if (sellers) events.push(...sellers.step(targets).map(sellerEvent));
         for (const stab of enemies.step(enemyFocus(), targets)) {
+          sellers?.stabbed(stab.by);
           knifeDamage.push({ playerId: stab.playerId, source: 'knife', amount: ENEMY_KNIFE_DAMAGE });
           events.push({ kind: 'stab', tick: tick + 1, playerId: stab.playerId, pos: stab.pos });
         }
@@ -1175,6 +1198,7 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
       ...enemyField(),
       ...(schedule ? { weather } : {}),
       ...(golf?.snapshot() ? { golf: golf.snapshot()! } : {}),
+      ...(sellers ? { sellers: sellers.snapshot() } : {}),
     }),
     restartCheckpoint() {
       if (!won) restartPending = true;
@@ -1329,6 +1353,12 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
       queuedEvents.push({ kind: 'buy', tick: tick + 1, playerId, pos: { ...stop.shopCounter } });
       return 'ok';
     },
+    provokeSeller(sellerId, playerId) {
+      const provoked = sellers?.provoke(sellerId, playerId) ?? null;
+      if (provoked) queuedEvents.push(...provoked.map(sellerEvent));
+      return provoked !== null;
+    },
+    dismissSeller: (sellerId) => sellers?.dismiss(sellerId),
     golfStart: (roster) => golf?.start(roster),
     golfShot: (playerId, shot) => golf?.shot(playerId, shot) ?? false,
     golfSkip: (playerId) => golf?.skip(playerId),

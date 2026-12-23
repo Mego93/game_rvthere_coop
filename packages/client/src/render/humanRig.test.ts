@@ -181,3 +181,28 @@ describe('createHuman with the real files', () => {
     expect(lookFor(appearance).face).toBe(3);
   });
 });
+
+describe('an outfit from the tailor', () => {
+  const base = defaultAppearance('nandan');
+  const pick = { jacket: 'blazer', shirt: 'oxford', trousers: 'chinos', colour: 'emerald' };
+
+  test('takes the place of the top, whatever it was, in the chosen colour', () => {
+    const look = lookFor({ ...base, top: 'sweatshirt', outfit: pick });
+    expect(look).toEqual(lookFor({ ...base, outfit: pick }));
+    expect(look.top).toBe('#136b4f');
+    expect(look.under).toBeDefined();
+  });
+
+  test('every jacket, shirt and trousers looks different', () => {
+    const differ = (key: 'jacket' | 'shirt' | 'trousers', ids: string[]) => expect(new Set(ids.map((id) => JSON.stringify(lookFor({ ...base, outfit: { ...pick, [key]: id } })))).size).toBe(ids.length);
+    differ('jacket', ['blazer', 'bomber', 'velvet']);
+    differ('shirt', ['oxford', 'linen', 'silk']);
+    differ('trousers', ['chinos', 'tailored']);
+  });
+
+  test('keeps the friend\'s own head', () => {
+    const look = lookFor({ ...base, outfit: pick });
+    const own = lookFor(base);
+    expect([look.skin, look.hair, look.face, look.facial, look.glasses, look.hat]).toEqual([own.skin, own.hair, own.face, own.facial, own.glasses, own.hat]);
+  });
+});

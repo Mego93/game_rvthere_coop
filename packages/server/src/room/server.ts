@@ -219,6 +219,10 @@ export function createRoomServer(deps: RoomDeps, options: RoomServerOptions = {}
         return command(session, (room, player) => room.toLobby(player));
       case 'phone':
         return command(session, (room, player) => room.phone(player, message.action));
+      case 'haggle':
+        return command(session, (room, player) => room.haggle(player, message.sellerId, message.action, message.amount));
+      case 'outfit':
+        return command(session, (room, player) => room.outfit(player, 'pick' in message ? message.pick : null));
       case 'complain':
         return command(session, (room, player) => {
           room.complain(player);

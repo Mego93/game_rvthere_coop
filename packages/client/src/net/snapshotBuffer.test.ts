@@ -10,6 +10,7 @@ import {
   type EnemySnapshot,
   type PlayerSnapshot,
   type PropSnapshot,
+  type SellerSnapshot,
   type SnapshotMessage,
 } from '@lodgy/shared';
 import { expect, test } from 'vitest';
@@ -535,4 +536,28 @@ test('step 41b: a ball that appears or goes in the newer snapshot is not blended
   expect(buffer.golfBall(20)).toEqual(vec3(0, 1, -5));
   buffer.push(withBall(12, null), 12 * TICK_DT);
   expect(buffer.golfBall(20)).toBeNull();
+});
+
+const seller = (id: string, x: number, extra: Partial<SellerSnapshot> = {}): SellerSnapshot => ({ id, x, y: 0.72, z: 0, yaw: 0, state: 'walk', ...extra });
+const withSellers = (tick: number, sellers: SellerSnapshot[] | undefined, full = false): SnapshotMessage => ({ ...snapshot(tick, [], [], full), ...(sellers ? { sellers } : {}) });
+
+test('sellers left out of a partial snapshot stay as last told', () => {
+  const buffer = createSnapshotBuffer();
+  buffer.push(withSellers(60, [seller('s0', 1, { state: 'stand' }), seller('w0', 5)], true), 1);
+  buffer.push(withSellers(63, [seller('w0', 6)]), 1.05);
+  buffer.push(withSellers(66, undefined), 1.1);
+  const seen = buffer.sample(100)!.sellers;
+  expect(seen.map((s) => [s.id, s.x])).toEqual([['s0', 1], ['w0', 6]]);
+});
+
+test('sellers are blended between snapshots and a full one without them forgets them', () => {
+  const buffer = createSnapshotBuffer();
+  buffer.push(withSellers(60, [seller('w0', 1, { to: 'p1' })], true), 1);
+  buffer.push(withSellers(66, [seller('w0', 2, { to: 'p1' })]), 1.1);
+  const between = buffer.sample(1.05 + INTERPOLATION_DELAY)!.sellers[0]!;
+  expect(between.x).toBeGreaterThan(1);
+  expect(between.x).toBeLessThan(2);
+  expect(between.to).toBe('p1');
+  buffer.push(withSellers(72, undefined, true), 1.2);
+  expect(buffer.sample(100)!.sellers).toEqual([]);
 });

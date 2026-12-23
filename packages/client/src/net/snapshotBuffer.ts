@@ -10,6 +10,7 @@ import {
   type EnemySnapshot,
   type PlayerSnapshot,
   type PropSnapshot,
+  type SellerSnapshot,
   type SnapshotMessage,
   type VehicleState,
   type CharacterId,
@@ -22,7 +23,7 @@ export interface SnapshotBuffer {
   // Stores a snapshot received at local time `receivedAt` (seconds). Snapshots older than the newest are ignored.
   push(snapshot: SnapshotMessage, receivedAt: number): void;
   // The world as it was INTERPOLATION_DELAY before local time `now`, or null before any snapshot.
-  sample(now: number): { vehicle: VehicleState; players: PlayerSnapshot[]; props: PropSnapshot[]; animals: AnimalSnapshot[]; enemies: EnemySnapshot[]; cable: CableSnapshot } | null;
+  sample(now: number): { vehicle: VehicleState; players: PlayerSnapshot[]; props: PropSnapshot[]; animals: AnimalSnapshot[]; enemies: EnemySnapshot[]; sellers: SellerSnapshot[]; cable: CableSnapshot } | null;
   // The tick of the newest snapshot, or 0 before any.
   latestTick(): number;
   // Every prop as of the newest snapshot, partial snapshots merged in.
@@ -107,6 +108,8 @@ const copyAnimal = (a: AnimalSnapshot): AnimalSnapshot => ({ id: a.id, kind: a.k
 
 const copyEnemy = (e: EnemySnapshot): EnemySnapshot => ({ id: e.id, x: e.x, y: e.y, z: e.z, yaw: e.yaw, state: e.state });
 
+const copySeller = (s: SellerSnapshot): SellerSnapshot => ({ ...s });
+
 // The shorter way round, so a turn across +-pi does not spin the long way.
 function blendYaw(from: number, to: number, t: number): number {
   const yaw = from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * t;
@@ -131,6 +134,15 @@ function blendEnemies(from: readonly EnemySnapshot[] | undefined, to: readonly E
   });
 }
 
+function blendSellers(from: readonly SellerSnapshot[] | undefined, to: readonly SellerSnapshot[] | undefined, t: number): SellerSnapshot[] {
+  const before = new Map((from ?? []).map((s) => [s.id, s]));
+  return (to ?? []).map((s) => {
+    const prev = before.get(s.id);
+    if (!prev) return copySeller(s);
+    return { ...s, x: prev.x + (s.x - prev.x) * t, y: prev.y + (s.y - prev.y) * t, z: prev.z + (s.z - prev.z) * t, yaw: blendYaw(prev.yaw, s.yaw, t) };
+  });
+}
+
 const copyCable = (c: CableSnapshot): CableSnapshot => ({
   state: c.state,
   holderId: c.holderId,
@@ -152,6 +164,7 @@ const copyWorld = (w: WorldSnapshot) => ({
   props: w.props.map(copyProp),
   animals: (w.animals ?? []).map(copyAnimal),
   enemies: (w.enemies ?? []).map(copyEnemy),
+  sellers: (w.sellers ?? []).map(copySeller),
   cable: copyCable(w.cable),
 });
 
@@ -175,6 +188,8 @@ export function createSnapshotBuffer(): SnapshotBuffer {
   let offset: number | null = null;
   // Every prop as last told: a full snapshot replaces it, a partial one updates the props it lists.
   let propMap = new Map<string, PropSnapshot>();
+  // Sellers likewise: a partial snapshot lists only those with news.
+  let sellerMap = new Map<string, SellerSnapshot>();
 
   return {
     push(snapshot, receivedAt) {
@@ -183,11 +198,13 @@ export function createSnapshotBuffer(): SnapshotBuffer {
       if (newest && time <= newest.time) return;
       if (snapshot.full) propMap = new Map();
       for (const prop of snapshot.props) propMap.set(prop.id, copyProp(prop));
+      if (snapshot.full) sellerMap = new Map();
+      for (const seller of snapshot.sellers ?? []) sellerMap.set(seller.id, copySeller(seller));
       const measured = time - receivedAt;
       // A snapshot that arrives early shows the true offset at once; late ones only nudge it,
       // so one delayed packet does not move the clock but a lasting change is followed.
       offset = offset === null || measured > offset ? measured : offset + (measured - offset) * CLOCK_OFFSET_SMOOTHING;
-      entries.push({ time, snapshot: { ...snapshot, props: [...propMap.values()].map(copyProp) } });
+      entries.push({ time, snapshot: { ...snapshot, props: [...propMap.values()].map(copyProp), sellers: [...sellerMap.values()] } });
       if (entries.length > SNAPSHOT_BUFFER_SIZE) entries.shift();
     },
     sample(now) {
@@ -210,6 +227,7 @@ export function createSnapshotBuffer(): SnapshotBuffer {
         props: blendProps(from.snapshot.props, to.snapshot.props, t),
         animals: blendAnimals(from.snapshot.animals, to.snapshot.animals, t),
         enemies: blendEnemies(from.snapshot.enemies, to.snapshot.enemies, t),
+        sellers: blendSellers(from.snapshot.sellers, to.snapshot.sellers, t),
         cable: blendCable(from.snapshot.cable, to.snapshot.cable, t),
       };
     },

@@ -1,10 +1,11 @@
 import type { EventMessage } from '@lodgy/shared';
 
 export type SoundName = 'impact' | 'hookAttach' | 'pickup' | 'use' | 'coin' | 'purchase' | 'hurt' | 'downed' | 'revive' | 'checkpoint' | 'vehicleLost' | 'click' | 'win';
-export type LoopName = 'engine' | 'winch' | 'rain';
+// 'crowd' has no file: it is synthesised.
+export type LoopName = 'engine' | 'winch' | 'rain' | 'crowd';
 
 // Absolute paths under public/; null means no file, and the sound is skipped.
-export const SOUND_FILES: Record<SoundName | LoopName, string | null> = {
+export const SOUND_FILES: Record<SoundName | Exclude<LoopName, 'crowd'>, string | null> = {
   impact: '/sounds/impact.mp3',
   hookAttach: '/sounds/hook.mp3',
   pickup: '/sounds/pickup.mp3',
@@ -46,6 +47,9 @@ const SOUND_OF_EVENT: Record<EventMessage['kind'], SoundName | null> = {
   stab: null,
   golfLand: null,
   golfEnd: null,
+  sellerOffer: null,
+  sellerGone: null,
+  sellerHostile: 'hurt',
 };
 
 // Events whose sound plays quieter than full.
