@@ -1,4 +1,4 @@
-import { CHARACTER_IDS, type Appearance } from '@lodgy/shared';
+import { CHARACTER_IDS, OUTFIT_COLOURS, type Appearance, type OutfitPick } from '@lodgy/shared';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CHARACTER_LOOKS, SKIN_TONES, type FacialStyle, type HairStyle, type Outfit } from './characterLooks';
@@ -66,6 +66,20 @@ const SUIT = '#2b2f3a';
 // The accent of each outfit that has no `trim` of its own in the friend's look.
 const TRIMS: Partial<Record<OutfitKey, string>> = { halfzip: '#9a9aa2', hoodie: '#8e8e98', sweatshirt: '#767b84', suit: '#14141a' };
 
+// The tailor's clothes as the figure wears them: the blazer with its tie, the bomber open over the shirt, the dinner jacket with a satin edge.
+const JACKET_CUTS: Readonly<Record<string, { outfit: OutfitKey; trim?: string }>> = { blazer: { outfit: 'suit', trim: '#2a2a33' }, bomber: { outfit: 'jacket' }, velvet: { outfit: 'cardigan', trim: '#0d0d10' } };
+const SHIRTS: Readonly<Record<string, string>> = { oxford: '#b9cdea', linen: '#dfd0a8', silk: '#f4d9d6' };
+const CHINOS = '#a8895c';
+
+// A shade darker, for trousers cut from the jacket's cloth.
+const darker = (hex: string) => `#${[1, 3, 5].map((at) => Math.round(parseInt(hex.slice(at, at + 2), 16) * 0.75).toString(16).padStart(2, '0')).join('')}`;
+
+export function outfitClothes(pick: OutfitPick): Pick<HumanLook, 'outfit' | 'top' | 'under' | 'trim' | 'trousers'> {
+  const cloth = OUTFIT_COLOURS.find((entry) => entry.id === pick.colour)?.hex ?? SUIT;
+  const cut = JACKET_CUTS[pick.jacket] ?? JACKET_CUTS['blazer']!;
+  return { ...cut, top: cloth, under: SHIRTS[pick.shirt] ?? WHITE, trousers: pick.trousers === 'tailored' ? darker(cloth) : CHINOS };
+}
+
 export function lookFor(appearance: Appearance): HumanLook {
   const look = CHARACTER_LOOKS[appearance.characterId];
   const outfit: OutfitKey = appearance.top === 'default' ? look.outfit : appearance.top;
@@ -85,7 +99,13 @@ export function lookFor(appearance: Appearance): HumanLook {
     glasses: appearance.glasses === 'default' ? look.glasses : appearance.glasses,
     hat: appearance.hat,
     face: CHARACTER_IDS.indexOf(appearance.characterId),
+    ...(appearance.outfit === undefined ? {} : dressed(appearance.outfit)),
   };
+}
+
+// The bomber has no edge of its own, so the friend's must not stay.
+function dressed(pick: OutfitPick): Partial<HumanLook> {
+  return { trim: undefined, ...outfitClothes(pick) };
 }
 
 // The part's colour per material of the file, or null to leave the part out. `detail` parts are the small ones that need no shadow.

@@ -39,7 +39,7 @@ export interface StoryHud {
   update(model: StoryHudModel | null, canComplain: boolean): void;
   setVisible(visible: boolean): void;
   // The villa has no race gauges, so they hide; an outing keeps them; the arrival is on foot, so only the vehicle's gauges hide; on a phone the needs are left out of the buggy race.
-  setVenue(venue: 'villa' | 'outing' | 'foot' | 'race'): void;
+  setVenue(venue: 'villa' | 'outing' | 'foot' | 'race' | 'souk'): void;
   dispose(): void;
 }
 
@@ -149,11 +149,13 @@ export function createStoryHud(doc: Document, opts: { touch: boolean }, handlers
     },
     setVisible: (visible) => void (root.hidden = !visible),
     setVenue(venue) {
-      root.classList.toggle('villa', venue === 'villa');
-      root.classList.toggle('outing', venue !== 'villa');
+      // The souk is walked like the villa, but keeps the compass that points to the car.
+      const walked = venue === 'villa' || venue === 'souk';
+      root.classList.toggle('villa', walked);
+      root.classList.toggle('outing', !walked);
       root.classList.toggle('race', venue === 'race');
       doc.getElementById('hud')?.classList.toggle('story-villa', venue === 'villa');
-      doc.getElementById('hud')?.classList.toggle('story-foot', venue === 'foot');
+      doc.getElementById('hud')?.classList.toggle('story-foot', venue === 'foot' || venue === 'souk');
     },
     dispose() {
       doc.getElementById('hud')?.classList.remove('story-villa', 'story-foot');
