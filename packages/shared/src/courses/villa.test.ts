@@ -10,7 +10,7 @@ import { createWorld, type World } from '../world';
 import { courseIds, getCourse } from './index';
 import { terrainHeightAt } from '../terrain';
 import { villa } from './villa';
-import { VILLA_DOORS, VILLA_GYM_RECT, VILLA_SOLIDS, VILLA_WALLS, solidBox } from './villaSolids';
+import { VILLA_CAPS, VILLA_DOORS, VILLA_GYM_RECT, VILLA_SOLIDS, VILLA_WALLS, solidBox } from './villaSolids';
 
 beforeAll(async () => {
   await RAPIER.init();
@@ -220,6 +220,9 @@ describe('V1: walking in the physics', () => {
 const gapTo = (box: { center: { x: number; z: number }; halfExtents: { x: number; z: number } }, x: number, z: number) =>
   Math.hypot(Math.max(0, Math.abs(x - box.center.x) - box.halfExtents.x), Math.max(0, Math.abs(z - box.center.z) - box.halfExtents.z));
 
+// The boxes a walker can meet: not the caps over the walls and roofs.
+const inTheWay = villa.walls.filter((box) => box.center.y - box.halfExtents.y < 2);
+
 describe('43d: the dressed villa', () => {
   test('keeps every spot\'s id, kind, x, z and radius', () => {
     const now = villa.spots!.map((s) => `${s.id} ${s.kind} ${s.kind === 'couch' || s.kind === 'laptop' || s.kind === 'bed' ? s.pos.x.toFixed(1) : s.pos.x} ${s.pos.z} ${s.radius}`);
@@ -227,13 +230,13 @@ describe('43d: the dressed villa', () => {
   });
 
   test('collides with the structural walls and every solid thing of the one list', () => {
-    expect(villa.walls).toEqual([...VILLA_WALLS, ...VILLA_SOLIDS.map(solidBox)]);
+    expect(villa.walls).toEqual([...VILLA_WALLS, ...VILLA_SOLIDS.map(solidBox), ...VILLA_CAPS]);
     for (const solid of VILLA_SOLIDS) expect(solid.key, JSON.stringify(solid)).toBeTruthy();
   });
 
   test('leaves every spot\'s standing place, 0.5 m round its centre, free', () => {
     for (const spot of villa.spots!)
-      for (const box of villa.walls) expect(gapTo(box, spot.pos.x, spot.pos.z), `${spot.id} at ${box.center.x},${box.center.z}`).toBeGreaterThanOrEqual(0.5 - 1e-9);
+      for (const box of inTheWay) expect(gapTo(box, spot.pos.x, spot.pos.z), `${spot.id} at ${box.center.x},${box.center.z}`).toBeGreaterThanOrEqual(0.5 - 1e-9);
   });
 
   test('keeps 1.2 m of free width through every door', () => {
@@ -241,7 +244,7 @@ describe('43d: the dressed villa', () => {
     for (const door of VILLA_DOORS) {
       // The clear stretches across the opening, 0.8 m either side of its wall.
       const half = door.width / 2;
-      const taken = villa.walls.flatMap((box) => {
+      const taken = inTheWay.flatMap((box) => {
         const across = door.along === 'x' ? box.center.x : box.center.z;
         const acrossHalf = door.along === 'x' ? box.halfExtents.x : box.halfExtents.z;
         const off = door.along === 'x' ? Math.abs(box.center.z - door.at) - box.halfExtents.z : Math.abs(box.center.x - door.at) - box.halfExtents.x;
@@ -316,5 +319,28 @@ describe('the open gym', () => {
     expect(things('proc.blueReturn')).toHaveLength(1);
     expect(things('proc.gazeboTable')).toHaveLength(1);
     expect(things('proc.wickerChair')).toHaveLength(4);
+  });
+});
+
+describe('the villa: nobody climbs out', () => {
+  // From the top of something low, runs and jumps in every direction; returns the places above a man's height where the player comes to rest.
+  const perchesFrom = (x: number, y: number, z: number) => {
+    const world = createWorld(RAPIER, { courseId: 'villa', vehicleId: 'lodgy', story: true });
+    worlds.push(world);
+    world.addPlayer('p1');
+    const perches: string[] = [];
+    for (let d = 0; d < 24; d++) for (const [delay, run] of [[0, 20], [0, 45], [4, 30], [8, 45]] as const) {
+      world.teleportPlayer('p1', vec3(x, y + 0.02, z));
+      for (let i = 0; i < 4; i++) world.step(new Map());
+      for (let i = 0; i < run; i++) world.step(new Map([['p1', { ...NEUTRAL_INPUT, moveY: 1, yaw: (d * Math.PI) / 12, jump: i >= delay && i < delay + 3 }]]));
+      for (let i = 0; i < 50; i++) world.step(new Map());
+      const p = world.snapshot().players[0]!.pos;
+      if (p.y > 2.1) perches.push(`${d} ${delay} ${run}: ${p.x.toFixed(1)} ${p.y.toFixed(1)} ${p.z.toFixed(1)}`);
+    }
+    return perches;
+  };
+
+  test('not from the ice bath onto the garden wall and on over the roofs', () => {
+    expect(perchesFrom(17.2, 0.95, 7.9)).toEqual([]);
   });
 });

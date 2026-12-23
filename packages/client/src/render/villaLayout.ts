@@ -113,7 +113,7 @@ export const PALMS: readonly { key: ModelKey; x: number; z: number }[] = [
   { key: 'decor.palm.tall', x: 11, z: -3 }, { key: 'decor.palm.pair', x: 25, z: 8 }, { key: 'decor.palm.young', x: 25, z: -3 }, { key: 'decor.palm.young', x: 11, z: 11 },
   { key: 'decor.palm.slim', x: -11, z: 27 }, { key: 'decor.palm.tall', x: 11, z: 27 },
   // The feathery palms showing over the garden wall.
-  { key: 'decor.palm.tall', x: 12.5, z: 9.6 }, { key: 'decor.palm.tall', x: 21.5, z: 9.6 },
+  { key: 'decor.palm.tall', x: 12.5, z: 9.6 }, { key: 'decor.palm.tall', x: 21.5, z: 8.6 },
 ];
 
 // Soft plants by the walls and trees: nothing in the way of a walker is in this list.

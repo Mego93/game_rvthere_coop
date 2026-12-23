@@ -202,8 +202,13 @@ const lampPost: Draw = (kit, s) => {
   kit.box(s.w, 0.2, s.d, s.x, s.y + s.h - 0.1, s.z, PAINT.dark);
 };
 
+// The rails of a frameless glass door; its pane is drawn with the other glass.
+const doorLeaf: Draw = (kit, s) => {
+  for (const y of [0.05, s.h - 0.05]) kit.box(s.w, 0.1, s.d, s.x, s.y + y, s.z, PAINT.metal);
+};
+
 // The pieces drawn by code; the others are models, named in GOLF_MODELS.
-export const GOLF_DRAW: Partial<Record<GolfSolid['kind'], Draw>> = { dispenser, rack, bag, bench, shelf, column, divider, facade, deck, planter, lampPost, desk, chair, plant };
+export const GOLF_DRAW: Partial<Record<GolfSolid['kind'], Draw>> = { dispenser, rack, bag, bench, shelf, column, divider, facade, deck, planter, lampPost, desk, chair, plant, doorLeaf };
 
 export const GOLF_MODELS = {
   sofa: 'decor.golf.sofa',

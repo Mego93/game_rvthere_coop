@@ -456,14 +456,6 @@ export const THINGS: Record<string, Draw> = {
   'proc.blueWall': (kit, m, s) => {
     kit.box(m.get('cobalt'), s.w, s.h - 0.08, s.d, 0, 0, 0);
     kit.box(m.get('white'), s.w + 0.08, 0.08, s.d + 0.08, 0, s.h - 0.08, 0, 0.02);
-    // The shower's rose and tap on the mosaic.
-    for (const side of [-1, 1]) {
-      const z = side * (s.d / 2 + 0.02);
-      kit.rod(m.get('black'), 0.02, [0.5, 0.9, z], [0.5, 2.15, z], 8);
-      kit.rod(m.get('black'), 0.02, [0.5, 2.15, z], [0.5, 2.15, z + side * 0.3], 8);
-      kit.cyl(m.get('black'), 0.04, 0.12, 0.05, 0.5, 2.09, z + side * 0.3, 14);
-      kit.box(m.get('black'), 0.14, 0.08, 0.05, 0.5, 1.05, z, 0.015);
-    }
   },
   // A fan palm with the stubs of cut fronds up its trunk.
   'proc.fanPalm': (kit, m, s) => {
@@ -525,6 +517,11 @@ export const THINGS: Record<string, Draw> = {
     kit.rod(m.get('black'), 0.022, [0, s.h - 0.03, 0], [-0.35, s.h - 0.03, 0], 8);
     kit.cyl(m.get('black'), 0.05, 0.13, 0.05, -0.35, s.h - 0.11, 0, 14);
     kit.box(m.get('black'), 0.12, 0.09, 0.09, 0, 1.05, 0, 0.02);
+  },
+  // Rolled towels in a round basket.
+  'proc.towelBasket': (kit, m, s) => {
+    kit.cyl(m.get('woodLight'), s.w / 2, s.w / 2 - 0.05, 0.4, 0, 0, 0, 14);
+    for (let k = 0; k < 4; k++) kit.add(m.get(k % 2 ? 'towelBlue' : 'white'), new THREE.CylinderGeometry(0.09, 0.09, 0.55, 10), (k - 1.5) * 0.13, 0.44 + (k % 2) * 0.07, 0, tilt(Math.PI / 2));
   },
   'proc.net': (kit, m, s) => {
     for (const x of [-1, 1]) kit.cyl(m.get('iron'), 0.04, 0.05, s.h + 0.06, x * (s.w / 2 - 0.05), 0, 0, 10);
