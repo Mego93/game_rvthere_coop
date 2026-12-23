@@ -2,7 +2,7 @@ import { RUDE_REFUSAL_SECONDS, SELLER_RUDE_REACH, type OfferMessage } from '@lod
 import { describe, expect, test } from 'vitest';
 import { CHIP_ARM_SECONDS, createOfferBook, priceLines } from './offerBook';
 
-const offer: OfferMessage = { type: 'offer', sellerId: 's3', itemId: 'rolax', name: 'Rolax Submariner-ish', kind: 'watches', price: 3000, rounds: 3 };
+const offer: OfferMessage = { type: 'offer', sellerId: 's3', itemId: 'rolax', name: 'Rolax Submarinade', kind: 'watches', price: 3000, rounds: 3 };
 const near = () => 2;
 const opened = () => {
   const book = createOfferBook();

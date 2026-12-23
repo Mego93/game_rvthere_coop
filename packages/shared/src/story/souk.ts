@@ -28,7 +28,7 @@ export const SOUK_ITEMS: readonly SoukItem[] = deepFreeze([
   item('vuitoff', 'bags', 'Louie Vuitoff tote', 800, 'The pattern reads "VL", upside down.'),
   item('gooci', 'bags', 'Gooci belt bag', 450, 'The zip is painted on.'),
   item('satchel', 'bags', 'Real Lether satchel', 350, 'The tag says "100 % real lether".'),
-  item('rolax', 'watches', 'Rolax Submariner-ish', 1500, 'The dial says "Rolax".'),
+  item('rolax', 'watches', 'Rolax Submarinade', 1500, 'The dial says "Rolax".'),
   item('omeba', 'watches', 'Omeba Speedster', 1100, 'The hands are printed on the dial.'),
   item('casiyo', 'watches', 'Casiyo gold digital', 200, 'The gold comes off on your wrist.'),
   item('polo', 'clothes', 'Lacroste polo', 250, 'The crocodile is a small gherkin.'),

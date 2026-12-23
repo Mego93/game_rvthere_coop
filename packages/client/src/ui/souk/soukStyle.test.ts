@@ -24,6 +24,12 @@ describe('the tailor picker on a phone', () => {
   });
 });
 
+describe('the area name on a phone', () => {
+  test('keeps left of an open offer card', () => {
+    expect(SOUK_STYLE).toMatch(/body\.souk-offer #souk-ui\.touch \.souk-banner \{ left: 27%;/);
+  });
+});
+
 describe('the offer card on a narrow phone', () => {
   test('its column never grows past the card', () => {
     expect(SOUK_STYLE).toMatch(/\.souk-card \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);

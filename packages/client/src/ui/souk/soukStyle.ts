@@ -43,6 +43,8 @@ export const SOUK_STYLE = `
 #souk-ui.touch .souk-list { left: calc(8px + var(--safe-left)); top: calc(148px + var(--safe-top)); }
 #souk-ui.touch .souk-list ul { display: flex; gap: 4px; }
 #souk-ui.touch .souk-list li { font-size: 0; gap: 0; }
+/* An area's name keeps left of an open card. */
+body.souk-offer #souk-ui.touch .souk-banner { left: 27%; padding: 6px 12px; font-size: 16px; }
 /* The story buttons sit where the card goes. */
 body.souk-offer #story-hud.touch #story-buttons { display: none; }
 /* The picker is wider than the room left of the buttons. */
