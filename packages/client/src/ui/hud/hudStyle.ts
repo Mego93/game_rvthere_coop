@@ -49,7 +49,7 @@ export const STYLE = `
 #hud-team .away { opacity: 0.4; }
 #hud-team .centre { width: max(74px, calc(var(--v) * 14)); align-self: stretch; text-align: center; background: linear-gradient(var(--hud-box), transparent); padding-top: clamp(2px, calc(var(--v) * 0.74), 8px); }
 #hud-clock { font-size: clamp(17px, calc(var(--v) * 3.9), 42px); line-height: 1; white-space: nowrap; }
-#hud-sub { margin-top: 0.4em; color: var(--hud); font-size: clamp(9px, calc(var(--v) * 1.57), 17px); text-transform: uppercase; white-space: nowrap; }
+#hud-sub { margin-top: 0.4em; color: var(--hud); font-size: clamp(9px, calc(var(--v) * 1.57), 17px); text-transform: uppercase; white-space: pre; }
 #hud-sub.warn { color: var(--glass-bad); }
 
 #hud-feed { position: absolute; top: calc(var(--hud-margin) + var(--safe-top)); right: calc(var(--hud-margin) + var(--safe-right)); display: grid; justify-items: end; gap: 0.35em; color: var(--on-glass); font: 700 clamp(12px, calc(var(--v) * 1.76), 19px)/1.4 var(--font-text); }
@@ -157,9 +157,9 @@ body.board-open #chat-toasts, body.board-open #touch-view, body.board-open #stor
 #hud.touch #hud-team .face + .face { margin-left: -1px; }
 #hud.touch #hud-team .name { display: none; }
 #hud.touch #hud-team .down .name { display: block; }
-#hud.touch #hud-team .centre { width: 52px; padding-top: 4px; }
+#hud.touch #hud-team .centre { width: 64px; padding-top: 4px; }
 #hud.touch #hud-clock { font-size: 15px; }
-#hud.touch #hud-sub { font-size: 9px; white-space: normal; }
+#hud.touch #hud-sub { font-size: 9px; white-space: pre-line; }
 #hud.touch #hud-feed { top: calc(60px + var(--safe-top)); right: auto; left: calc(112px + var(--safe-left)); justify-items: start; gap: 0; font-size: 11px; line-height: 1.35; }
 #hud.touch #hud-feed .line { padding: 0 2em 0 0.4em; margin: 0; background: linear-gradient(270deg, transparent, var(--hud-box) 2em); }
 #hud.touch #hud-cash { bottom: calc(8px + var(--safe-bottom)); font-size: 19px; }

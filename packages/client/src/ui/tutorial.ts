@@ -122,6 +122,7 @@ const STYLE = `
 #tutorial-count { color: var(--ink-soft); font-size: 12px; font-weight: 600; }
 #tutorial-title { margin: 0; font-size: 22px; color: var(--teal); }
 #tutorial-text { margin: 0; }
+#tutorial-text .pair { white-space: nowrap; }
 #tutorial-text .sign svg { width: 1.15em; height: 1.15em; margin-left: 3px; vertical-align: -0.22em; }
 #tutorial-caps { display: flex; flex-wrap: wrap; gap: 6px; }
 #tutorial-caps[hidden] { display: none; }
@@ -185,7 +186,12 @@ export function createTutorial(doc: Document, options: { touch: boolean; store: 
           const sign = doc.createElement('span');
           sign.className = 'sign';
           sign.innerHTML = TOUCH_ICONS[part.icon];
-          return [part.text, sign];
+          // The sign stays on the same line as its word.
+          const cut = part.text.lastIndexOf(' ') + 1;
+          const pair = doc.createElement('span');
+          pair.className = 'pair';
+          pair.append(part.text.slice(cut), sign);
+          return [part.text.slice(0, cut), pair];
         }),
       );
     } else text.textContent = step.text;

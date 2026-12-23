@@ -56,7 +56,8 @@ export function createTeamPanel(parent: HTMLElement, write: Writer, portrait: Po
         draw(right[i]!, view?.right[i]);
       }
       write.text(clock, clockText);
-      write.text(sub, subText);
+      // Two facts take two lines: the box between the faces is narrow.
+      write.text(sub, subText.replace(' · ', '\n'));
       write.flag(sub, 'warn', subWarn);
     },
   };
