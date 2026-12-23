@@ -109,7 +109,7 @@ const PATCH_WEST = { x0: -62, z0: -62, cols: 44, rows: 26 };
 const PATCH_EAST = { x0: 16, z0: -62, cols: 24, rows: 26 };
 const patches: GroundPatch[] = [
   makePatch('forecourt-west', PATCH_WEST.x0, PATCH_WEST.z0, 1, PATCH_WEST.cols, PATCH_WEST.rows, mounds([[-50, -45, 1.4, 8], [-30, -52, 1.1, 7], [-52, -56, 1, 5]]), 'gravel'),
-  makePatch('forecourt-east', PATCH_EAST.x0, PATCH_EAST.z0, 1, PATCH_EAST.cols, PATCH_EAST.rows, mounds([[35, -44, 1.2, 5], [27, -55, 1.3, 6]]), 'gravel'),
+  makePatch('forecourt-east', PATCH_EAST.x0, PATCH_EAST.z0, 1, PATCH_EAST.cols, PATCH_EAST.rows, mounds([[25, -44, 1.2, 6], [27, -55, 1.3, 6]]), 'gravel'),
 ];
 const holes = patches.map((p) => ({ x0: p.x0, x1: p.x0 + p.cols * p.cell, z0: p.z0, z1: p.z0 + p.rows * p.cell }));
 
