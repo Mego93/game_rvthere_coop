@@ -19,6 +19,8 @@ const at = (kind: GolfSolidKind, x: number, z: number, w: number, h: number, d: 
 const QUARTER = Math.PI / 2;
 // The building: its upper floor, the bay's half-width and the back wall with the door from the car park.
 export const GOLF_BUILDING = deepFreeze({ deck: 3.4, slab: 0.3, roof: 6.6, bayHalf: 9, halfX: 20, back: 17, door: 3.2, lounge: 11.5, stallFront: -1 });
+// The rail along the bay's open front: its z, and its height as drawn.
+export const GOLF_RAIL = deepFreeze({ z: -3, height: 1.1 });
 
 const { deck, slab, bayHalf, halfX, back, door, lounge, stallFront } = GOLF_BUILDING;
 const sides = [-1, 1] as const;

@@ -2,7 +2,7 @@ import type { Surface } from '../constants';
 import type { Box, BuiltCourse, GroundBox } from '../course';
 import { AXIS_Y, IDENTITY, deepFreeze, quatFromAxisAngle, vec3 } from '../math';
 import { makePatch } from '../terrain';
-import { GOLF_BUILDING, GOLF_SOLIDS } from './primegolfSolids';
+import { GOLF_BUILDING, GOLF_RAIL, GOLF_SOLIDS } from './primegolfSolids';
 
 // The tee is the origin and the field runs toward -z (the field coordinates of GOLF_RINGS): 240 m long and 80 m wide, with the bay and the waiting area behind the tee at z > 0.
 const FIELD_HALF_X = 40;
@@ -13,7 +13,7 @@ const MAT_FLOOR = 0.02;
 const WALL_HEIGHT = 3;
 const HALF_THICKNESS = 0.15;
 // The bay's open front: players on foot stay behind it. The drawn rail is lower than a jump, so its box goes up to the roof.
-const RAIL_Z = -3;
+const RAIL_Z = GOLF_RAIL.z;
 
 const ground = (x0: number, x1: number, z0: number, z1: number, top: number, bottom: number, surface: Surface): GroundBox => ({
   center: vec3((x0 + x1) / 2, (top + bottom) / 2, (z0 + z1) / 2),
