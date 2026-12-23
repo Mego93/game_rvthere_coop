@@ -23,7 +23,7 @@ describe('a course loads only its own models (43c rule 1)', () => {
   });
 
   it('adds what the camp and the villa stand outside their walls', () => {
-    expect(courseModelKeys('camp', [])).toEqual(expect.arrayContaining(['decor.tent', 'decor.camel', 'decor.palm.young', 'decor.rock.groupA']));
+    expect(courseModelKeys('camp', [])).toEqual(expect.arrayContaining(['decor.camel', 'decor.camp.tent', 'decor.street.well']));
     expect(courseModelKeys('villa', [])).toEqual(expect.arrayContaining(['decor.broadleaf', 'decor.palm.pair']));
   });
 
@@ -92,4 +92,11 @@ describe('download per course (43c test 2)', () => {
       for (const file of [entry.far, entry.phone]) if (file) expect(statSync(join(PUBLIC, file)).size, key).toBeGreaterThan(0);
     }
   });
+});
+
+it('43d: the villa downloads at most 8 MB on a desktop and 4 MB on a phone', () => {
+  for (const [light, budget] of [[false, 8e6], [true, 4e6]] as const) {
+    const total = courseModelKeys('villa', [], light).reduce((sum, key) => sum + statSync(join(PUBLIC, modelFile(MODEL_MANIFEST[key], light))).size, 0);
+    expect(total).toBeLessThanOrEqual(budget);
+  }
 });

@@ -5,6 +5,7 @@ import { groundHeightAt } from '../groundProbe';
 import { AXIS_Y, IDENTITY, deepFreeze, quatFromAxisAngle, vec3, type Vec3 } from '../math';
 import { createRouteIndex } from '../routeAlong';
 import { makePatch, terrainHeightAt, withTerrain } from '../terrain';
+import { ARRIVAL_STREET } from './arrivalStreet';
 import { ARRIVAL_WALL_BOXES, CABIN, EXITS, TERMINAL, TERMINAL_GROUND } from './terminalLayout';
 
 export const ARRIVAL_ENEMY_DENSITY = 6;
@@ -103,11 +104,12 @@ const mounds = (list: readonly (readonly [number, number, number, number])[]) =>
     return d >= r ? sum : sum + (h * (1 + Math.cos((Math.PI * d) / r))) / 2;
   }, 0);
 
-const PATCH_WEST = { x0: -62, z0: -62, cols: 44, rows: 38 };
-const PATCH_EAST = { x0: 16, z0: -62, cols: 24, rows: 38 };
+// The gravel gardens stop short of the drop-off lane and the sidewalk along the front.
+const PATCH_WEST = { x0: -62, z0: -62, cols: 44, rows: 26 };
+const PATCH_EAST = { x0: 16, z0: -62, cols: 24, rows: 26 };
 const patches: GroundPatch[] = [
-  makePatch('forecourt-west', PATCH_WEST.x0, PATCH_WEST.z0, 1, PATCH_WEST.cols, PATCH_WEST.rows, mounds([[-50, -38, 1.4, 8], [-30, -52, 1.1, 7], [-52, -56, 1, 5]]), 'gravel'),
-  makePatch('forecourt-east', PATCH_EAST.x0, PATCH_EAST.z0, 1, PATCH_EAST.cols, PATCH_EAST.rows, mounds([[28, -36, 1.2, 7], [27, -55, 1.3, 6]]), 'gravel'),
+  makePatch('forecourt-west', PATCH_WEST.x0, PATCH_WEST.z0, 1, PATCH_WEST.cols, PATCH_WEST.rows, mounds([[-50, -45, 1.4, 8], [-30, -52, 1.1, 7], [-52, -56, 1, 5]]), 'gravel'),
+  makePatch('forecourt-east', PATCH_EAST.x0, PATCH_EAST.z0, 1, PATCH_EAST.cols, PATCH_EAST.rows, mounds([[27, -43, 1.2, 6], [27, -55, 1.3, 6]]), 'gravel'),
 ];
 const holes = patches.map((p) => ({ x0: p.x0, x1: p.x0 + p.cols * p.cell, z0: p.z0, z1: p.z0 + p.rows * p.cell }));
 
@@ -136,6 +138,9 @@ const COVER_HEIGHT = 1;
 // A solid box on the ground (or the deck) standing in for a planter or a parked car.
 const solid = (x: number, z: number, halfX: number, halfZ: number, height: number, base = 0): Box => ({ center: vec3(x, base + height / 2, z), halfExtents: vec3(halfX, height / 2, halfZ), rot: IDENTITY });
 const car = (x: number, z: number, base = 0): Box => solid(x, z, 2.2, 0.95, 1.5, base);
+// The deck's hire cars, sized as their models at a car's height.
+const sedan = (x: number, z: number): Box => solid(x, z, 1.7, 0.8, 1.5, DECK_TOP);
+const hatch = (x: number, z: number): Box => solid(x, z, 1.375, 0.75, 1.5, DECK_TOP);
 
 const walls: Box[] = [
   // The district's boundary.
@@ -145,8 +150,8 @@ const walls: Box[] = [
   wall(WEST, SOUTH, EAST, SOUTH),
   // The terminal, the jet bridge, the airliner and what furnishes them.
   ...Object.values(ARRIVAL_WALL_BOXES).flat(),
-  // Planters on the forecourt, between the mounds.
-  ...[[-14, -56], [-9, -56], [9, -56], [14, -56], [-12, -31], [12, -31]].map(([x, z]) => solid(x!, z!, 1.5, 0.6, COVER_HEIGHT)),
+  // Planters on the forecourt, between the mounds and beside the middle exit.
+  ...[[-14, -56], [-9, -56], [9, -56], [14, -56], [-9, -26.4], [9, -26.4]].map(([x, z]) => solid(x!, z!, 1.5, 0.6, COVER_HEIGHT)),
   // A taxi rank and a minibus on the south edge of the forecourt.
   ...[-40, -33, -26].map((x) => car(x, -66)),
   solid(-48, -71, 3.5, 1.2, 2.2),
@@ -159,9 +164,9 @@ const walls: Box[] = [
   wall(DECK.x1, DECK.z0, DECK.x1, DECK.z1, PARAPET, DECK_TOP),
   ...wallWithGaps('x', DECK.z1, DECK.x0, DECK.x1, [[STAIRS_SOUTH.x0, STAIRS_SOUTH.x1]], PARAPET, DECK_TOP),
   // Parked cars on the deck: two rows along the north and south sides, and two in the middle.
-  ...[64, 72, 80].flatMap((x) => [car(x, -36, DECK_TOP), car(x, -64, DECK_TOP)]),
-  car(72, -47, DECK_TOP),
-  car(82, -55, DECK_TOP),
+  ...[64, 72, 80].flatMap((x) => [sedan(x, -36), hatch(x, -64)]),
+  sedan(72, -47),
+  hatch(82, -55),
   // The rental office beside the stop.
   solid(OFFICE.x, OFFICE.z, OFFICE.halfX, OFFICE.halfZ, OFFICE.height),
 ];
@@ -310,4 +315,7 @@ const enemySpawns: EnemyEvent[] = spawnPoints
   .sort((a, b) => a.along - b.along)
   .map((e, id) => ({ id, along: e.along, side: 1 as const, at: e.at }));
 
-export const arrival: BuiltCourse = deepFreeze({ ...terrained, route: mainRoute, enemySpawns });
+// The street's solid things, added once the ground is known to stand them on.
+const streetBoxes: Box[] = ARRIVAL_STREET.map((s) => ({ center: vec3(s.x, (s.y ?? heightAt(s.x, s.z)) + s.h / 2, s.z), halfExtents: vec3(s.w / 2, s.h / 2, s.d / 2), rot: quatFromAxisAngle(AXIS_Y, s.yaw) }));
+
+export const arrival: BuiltCourse = deepFreeze({ ...terrained, walls: [...terrained.walls, ...streetBoxes], route: mainRoute, enemySpawns });

@@ -110,7 +110,7 @@ describe('Sketchfab credits (step 33)', () => {
       const driver = lines.find((line) => line.includes('`golf-driver.glb`'))!;
       expect(driver).toContain('"Golf driver (modified)" by paulekins2007 (https://sketchfab.com/paulekins2007)');
       expect(driver).toContain('painted out');
-      for (const file of ['golf-ball.glb', 'range-flag.glb', 'range-screen.glb', 'rental-booth.glb', 'terminal.glb']) expect(lines.find((line) => line.includes(`\`${file}\``)), file).toContain('CC BY 4.0');
+      for (const file of ['golf-ball.glb', 'rental-booth.glb', 'terminal.glb']) expect(lines.find((line) => line.includes(`\`${file}\``)), file).toContain('CC BY 4.0');
     }
   });
 

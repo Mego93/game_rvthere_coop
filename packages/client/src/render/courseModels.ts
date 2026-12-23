@@ -1,22 +1,23 @@
-import { OUTSIDE } from './campLayout';
 import type { DecorPlacement } from './decorScatter';
 import type { ModelKey } from './modelManifest';
-import { PALMS } from './villaLayout';
+import { NEIGHBOURS, OLIVES, OUTSIDE_PALMS, PALMS, PHONE_SKIPS, PLACEMENTS, SHADE_TREES, SHRUBS } from './villaLayout';
 
 // Scenery is fetched for the course that draws it; everything else comes with the page.
-export const isCourseModel = (key: ModelKey): boolean => key.startsWith('decor.');
+export const isCourseModel = (key: ModelKey): boolean => key.startsWith('decor.') || key.startsWith('villa.');
 
 // What the mountain's far land is planted and built with.
 export const SCENERY_MODELS: readonly ModelKey[] = ['decor.tree.olive', 'decor.tree.poplarA', 'decor.pine', 'decor.house.mountainA', 'decor.house.mountainC', 'decor.house.mountainB'];
 // What the camp and the villa stand outside their walls, beside the scattered decor.
 const SCENE_KEYS: Record<string, ModelKey[]> = {
   mountain: [...SCENERY_MODELS],
-  camp: ['decor.tent', 'decor.camel', ...OUTSIDE.map((item) => item.key as ModelKey)],
-  villa: ['decor.broadleaf', ...PALMS.map((palm) => palm.key)],
+  camp: (['camel', 'camp.tent', 'camp.firePit', 'camp.firewood', 'camp.jarTall', 'camp.jarVase', 'camp.sack', 'camp.handcart', 'camp.rugA', 'camp.rugB', 'camp.cushionRed', 'camp.cushionTeal', 'camp.lantern', 'street.well'] as const).map((name): ModelKey => `decor.${name}`),
+  villa: [...PLACEMENTS, { key: 'villa.gardenLight' as const }, ...PALMS, ...OUTSIDE_PALMS, ...SHRUBS, ...NEIGHBOURS].map((item) => item.key).concat(OLIVES.length > 0 ? ['decor.tree.olive'] : [], SHADE_TREES.length > 0 ? ['decor.broadleaf'] : []),
+  primegolf: ['decor.golf.sofa', 'decor.golf.bar', 'decor.golf.stool', 'decor.golf.highTable', 'decor.golf.lamp', 'decor.house.ochreA', 'decor.house.ochreC', 'decor.house.mountainB', 'decor.tree.olive', 'decor.tree.poplarA'],
 };
 
-export function courseModelKeys(courseId: string, placements: readonly DecorPlacement[]): ModelKey[] {
-  return [...new Set([...placements.map((placement) => placement.model), ...(SCENE_KEYS[courseId] ?? [])])];
+export function courseModelKeys(courseId: string, placements: readonly DecorPlacement[], light = false): ModelKey[] {
+  const scene = (SCENE_KEYS[courseId] ?? []).filter((key) => !light || !PHONE_SKIPS.has(key));
+  return [...new Set([...placements.map((placement) => placement.model), ...scene])];
 }
 
 // Phones and software GL draw one kind where the full game has two or three alike: fewer draw calls and fewer files.
@@ -27,7 +28,7 @@ const LIGHT_STAND_INS: Partial<Record<ModelKey, ModelKey>> = {
   'decor.house.ochreC': 'decor.house.ochreA', 'decor.house.ochreD': 'decor.house.ochreB', 'decor.house.ochreE': 'decor.house.ochreB', 'decor.house.mountainC': 'decor.house.mountainA',
   'decor.building.shopC': 'decor.building.shopA', 'decor.crop.alfalfa': 'decor.crop.wheat', 'decor.crop.maize': 'decor.crop.wheat', 'decor.street.well': 'decor.street.crates', 'decor.car.minicab': 'decor.car.hatchback',
   // The mountain town makes do with files the page already has.
-  'decor.town.man': 'decor.town.woman', 'decor.town.brick': 'decor.building.modernA', 'decor.town.pickup': 'decor.car.hatchback', 'decor.town.van': 'decor.town.minibus', 'decor.house.ochreA': 'decor.house.mountainA', 'decor.building.modernB': 'decor.building.modernA',
+  'decor.town.man': 'decor.town.woman', 'decor.town.brick': 'decor.building.modernA', 'decor.town.pickup': 'decor.car.hatchback', 'decor.town.van': 'decor.town.minibus',
 };
 
 export function forDevice(placements: readonly DecorPlacement[], light: boolean): readonly DecorPlacement[] {

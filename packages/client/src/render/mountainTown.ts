@@ -17,7 +17,7 @@ type Item = [model: ModelKey, halfWide: number, halfDeep: number, tint?: number]
 const FRONT: Item[] = [
   ['decor.house.mountainA', 5.3, 3.9], ['decor.building.shopA', 3.4, 2.9], ['decor.house.mountainB', 4.3, 3.4, 0xc9b8b0],
   ['decor.building.shopB', 3, 2.6, 0xd8b4a4], ['decor.building.modernA', 7.3, 5, 0xc79080], ['decor.building.shopC', 3.8, 2.9, 0xbfbdb8],
-  ['decor.town.brick', 12.1, 3.7], ['decor.house.mountainC', 4.7, 3.7, 0xbcb6ae], ['decor.building.shopA', 3.4, 2.9, 0xe0a090], ['decor.house.ochreA', 5.3, 4],
+  ['decor.town.brick', 12.1, 3.7], ['decor.house.mountainC', 4.7, 3.7, 0xbcb6ae], ['decor.building.shopA', 3.4, 2.9, 0xe0a090], ['decor.house.mountainA', 5.3, 3.9, 0xe8c8a8],
 ];
 const BACK: Item[] = [
   ['decor.building.modernA', 7.3, 5, 0xc79888], ['decor.town.brick', 12.1, 3.7, 0xc9bdb5], ['decor.building.modernA', 7.3, 5, 0xbab7b0], ['decor.house.mountainA', 5.3, 3.9], ['decor.house.mountainB', 4.3, 3.4, 0xd8c0b0],
@@ -109,7 +109,7 @@ export function mountainTown(course: BuiltCourse): DecorPlacement[] {
     }
   };
   const COATS = [0xffffff, 0x8d7b6a, 0x6a6f78, 0xb59a80, 0x70584c];
-  scatter(9, 10.2, 11.2, () => (random() < 0.55 ? ['decor.stall'] : random() < 0.5 ? ['decor.street.crates'] : random() < 0.5 ? ['decor.street.cart'] : ['decor.street.bin']));
+  scatter(9, 10.2, 11.2, () => (random() < 0.55 ? ['decor.stall'] : random() < 0.5 ? ['decor.street.crates'] : random() < 0.5 ? ['decor.street.crates'] : ['decor.street.bin']));
   scatter(17, 7, 10.5, () => [random() < 0.75 ? 'decor.town.man' : 'decor.town.woman', COATS[Math.floor(random() * COATS.length)]]);
   scatter(30, 10.5, 34, () => [random() < 0.3 ? 'decor.palm.tall' : random() < 0.4 ? 'decor.palm.young' : 'decor.tree.olive']);
   return out;
