@@ -1,6 +1,6 @@
 import { RUDE_REFUSAL_SECONDS, SELLER_RUDE_REACH, type OfferMessage } from '@lodgy/shared';
 import { describe, expect, test } from 'vitest';
-import { createOfferBook } from './offerBook';
+import { CHIP_ARM_SECONDS, createOfferBook } from './offerBook';
 
 const offer: OfferMessage = { type: 'offer', sellerId: 's3', itemId: 'rolax', name: 'Rolax Submariner-ish', kind: 'watches', price: 3000, rounds: 3 };
 const near = () => 2;
@@ -26,11 +26,11 @@ describe('the offer card', () => {
   });
 
   test('accept, counter and refuse say which seller', () => {
+    expect(opened().accept()).toEqual({ type: 'haggle', sellerId: 's3', action: 'accept' });
     const book = opened();
-    expect(book.accept()).toEqual({ type: 'haggle', sellerId: 's3', action: 'accept' });
     book.setAmount(1500);
     expect(book.counter()).toEqual({ type: 'haggle', sellerId: 's3', action: 'counter', amount: 1500 });
-    expect(book.refuse()).toEqual({ type: 'haggle', sellerId: 's3', action: 'refuse' });
+    expect(opened().refuse()).toEqual({ type: 'haggle', sellerId: 's3', action: 'refuse' });
   });
 
   test('with no card there is nothing to send', () => {
@@ -98,5 +98,48 @@ describe('the offer card', () => {
     expect(book.card()!.note).toMatch(/closer/i);
     book.reset();
     expect(book.error()).toBe(false);
+  });
+});
+
+describe('one answer at a time', () => {
+  test('after a refusal the card sends nothing more', () => {
+    const book = opened();
+    expect(book.refuse()).not.toBeNull();
+    expect([book.refuse(), book.accept(), book.counter(), book.refuseAgain(0, near)]).toEqual([null, null, null, null]);
+    expect(book.card()!.waiting).toBe(true);
+  });
+
+  test.each(['accept', 'counter'] as const)('%s waits for his answer before anything else is sent', (action) => {
+    const book = opened();
+    expect(book[action]()).not.toBeNull();
+    expect([book.accept(), book.counter(), book.refuse()]).toEqual([null, null, null]);
+  });
+
+  test('his counter-offer opens the card to the next answer', () => {
+    const book = opened();
+    book.counter();
+    book.result({ type: 'haggleResult', sellerId: 's3', outcome: 'counter', price: 2400, rounds: 2 }, 10);
+    expect(book.card()!.waiting).toBe(false);
+    expect(book.counter()).not.toBeNull();
+  });
+
+  test('a refused purchase can be tried again, a refusal that failed just closes', () => {
+    const buying = opened();
+    buying.accept();
+    buying.error();
+    expect(buying.accept()).not.toBeNull();
+    const leaving = opened();
+    leaving.refuse();
+    leaving.error();
+    expect(leaving.card()).toBeNull();
+  });
+
+  test('the second tap of a quick double tap does not refuse him again', () => {
+    const book = opened();
+    book.refuse();
+    book.result({ type: 'haggleResult', sellerId: 's3', outcome: 'refused' }, 10);
+    expect(book.refuseAgain(10 + CHIP_ARM_SECONDS / 2, near)).toBeNull();
+    expect(book.chip(10 + CHIP_ARM_SECONDS / 2, near)).toBe('s3');
+    expect(book.refuseAgain(10 + CHIP_ARM_SECONDS, near)).not.toBeNull();
   });
 });

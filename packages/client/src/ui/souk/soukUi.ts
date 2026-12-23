@@ -73,7 +73,9 @@ export function createSoukUi(doc: Document, deps: SoukUiDeps): SoukUi {
   const root = el('div', null, deps.touch ? 'touch' : '');
   root.id = 'souk-ui';
   const send = (message: ClientMessage | null) => {
-    if (message) deps.send(message);
+    if (!message) return;
+    deps.send(message);
+    render();
   };
   const now = () => performance.now() / 1000;
   const book = createOfferBook();
@@ -113,7 +115,7 @@ export function createSoukUi(doc: Document, deps: SoukUiDeps): SoukUi {
   const steps = el('div', card, 'souk-steps');
   for (const by of STEPS) button(steps, 'souk-step', `${by > 0 ? '+' : '−'}${Math.abs(by)}`, () => change(() => book.step(by)));
   const actions = el('div', card, 'souk-actions');
-  button(actions, 'souk-no', `${key('N')}No`, () => refuse());
+  const noButton = button(actions, 'souk-no', `${key('N')}No`, () => refuse());
   const counterButton = button(actions, 'souk-counter', `${key('O')}Offer`, () => send(book.counter()));
   const acceptButton = button(actions, 'souk-yes', `${key('Y')}Buy`, () => send(book.accept()));
 
@@ -156,8 +158,9 @@ export function createSoukUi(doc: Document, deps: SoukUiDeps): SoukUi {
     amountLine.textContent = cashText(offer.amount);
     slider.max = String(offer.price);
     slider.value = String(offer.amount);
-    counterButton.disabled = offer.rounds <= 0;
-    acceptButton.disabled = cash < offer.price;
+    close.disabled = noButton.disabled = offer.waiting;
+    counterButton.disabled = offer.waiting || offer.rounds <= 0;
+    acceptButton.disabled = offer.waiting || cash < offer.price;
   };
   const change = (act: () => void) => {
     act();
