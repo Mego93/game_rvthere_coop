@@ -95,7 +95,7 @@ describe('G2 scoreLanding', () => {
     expect(scoreLanding({ x: 0, z: 5 }, GOLF_RINGS)).toEqual({ ring: null, points: 0 });
   });
 
-  it('has the rings of the plan, alternating sides', () => {
+  it('has eight rings, alternating sides up to the jackpot in the middle', () => {
     expect(GOLF_RINGS.map((r) => [r.id, -r.z, r.radius, r.points])).toEqual([
       ['red', 20, 6, 10],
       ['yellow', 50, 6, 15],

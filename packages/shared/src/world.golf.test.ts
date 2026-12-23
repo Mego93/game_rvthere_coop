@@ -162,8 +162,8 @@ describe('landing and score', () => {
     world.golfShot('p1', shot(1, 0));
     const events = until(world, 'golfLand');
     const hit = landing(events);
-    expect(hit.ring === null || typeof hit.ring === 'string').toBe(true);
-    expect(typeof hit.points).toBe('number');
+    expect(hit.ring).toBe('jackpot');
+    expect(hit.points).toBe(300);
     const more = wait(world, GOLF_SETTLE_SECONDS + 1);
     expect(events.concat(more).filter((event) => event.kind === 'golfLand')).toHaveLength(1);
     expect(world.snapshot().golf?.scores.sounile).toEqual([hit.points]);
