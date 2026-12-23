@@ -132,21 +132,35 @@ const RIDER_TROUSERS = 0x3a3a40;
 const RIDER_SKIN = 0xd9a877;
 const RIDER_HELMET = 0x2b2b2b;
 
-// A seated blocky rider in a neutral outfit on a scooter's box: hips on the seat, hands on the bars; -z is forward.
+// A seated rider in a neutral outfit on a scooter's box: hips on the seat, hands on the bars; -z is forward.
 export function createRider(h: { x: number; y: number; z: number }): THREE.Group {
   const rider = new THREE.Group();
   rider.name = 'rider';
-  const top = material(RIDER_TOP);
-  const trousers = material(RIDER_TROUSERS);
-  const skin = material(RIDER_SKIN);
-  const helmet = material(RIDER_HELMET);
-  rider.add(box(h.x * 1.3, h.y * 0.85, h.z * 0.3, top, 0, h.y * 1.25, h.z * 0.15));
-  const head = box(h.x * 0.8, h.y * 0.45, h.x * 0.8, skin, 0, h.y * 2.0, h.z * 0.12);
-  rider.add(head, box(h.x * 0.9, h.y * 0.2, h.x * 0.9, helmet, 0, h.y * 2.2, h.z * 0.12));
+  const top = material(RIDER_TOP, { flatShading: false });
+  const trousers = material(RIDER_TROUSERS, { flatShading: false });
+  const skin = material(RIDER_SKIN, { flatShading: false });
+  const helmet = material(RIDER_HELMET, { flatShading: false, roughness: 0.4 });
+  const limb = (from: [number, number, number], to: [number, number, number], radius: number, mat: THREE.Material) => {
+    const a = new THREE.Vector3(...from);
+    const along = new THREE.Vector3(...to).sub(a);
+    const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(radius, along.length(), 4, 8), mat);
+    mesh.position.copy(a).addScaledVector(along, 0.5);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), along.normalize());
+    rider.add(mesh);
+  };
+  const ball = (radius: number, mat: THREE.Material, y: number, half = false) => {
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 12, 10, 0, Math.PI * 2, 0, half ? Math.PI / 2 : Math.PI), mat);
+    mesh.position.set(0, y, h.z * 0.08);
+    rider.add(mesh);
+  };
+  limb([0, h.y * 0.95, h.z * 0.2], [0, h.y * 1.6, h.z * 0.1], h.x * 0.42, top);
+  ball(h.x * 0.38, skin, h.y * 2.0);
+  ball(h.x * 0.45, helmet, h.y * 2.05, true);
   for (const side of [-1, 1]) {
-    rider.add(box(h.x * 0.5, h.y * 0.25, h.z * 0.55, trousers, side * h.x * 0.4, h.y * 0.85, -h.z * 0.1));
-    rider.add(box(h.x * 0.45, h.y * 0.7, h.z * 0.2, trousers, side * h.x * 0.4, h.y * 0.5, -h.z * 0.45));
-    rider.add(box(h.x * 0.35, h.y * 0.25, h.z * 0.6, top, side * h.x * 0.8, h.y * 1.3, -h.z * 0.3));
+    limb([side * h.x * 0.25, h.y * 0.9, h.z * 0.15], [side * h.x * 0.45, h.y * 0.85, -h.z * 0.4], h.x * 0.2, trousers);
+    limb([side * h.x * 0.45, h.y * 0.85, -h.z * 0.4], [side * h.x * 0.45, h.y * 0.2, -h.z * 0.48], h.x * 0.16, trousers);
+    limb([side * h.x * 0.5, h.y * 1.6, h.z * 0.08], [side * h.x * 0.8, h.y * 1.25, -h.z * 0.25], h.x * 0.14, top);
+    limb([side * h.x * 0.8, h.y * 1.25, -h.z * 0.25], [side * h.x * 0.7, h.y * 1.3, -h.z * 0.55], h.x * 0.11, skin);
   }
   rider.traverse((object) => {
     object.castShadow = true;

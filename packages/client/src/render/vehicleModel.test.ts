@@ -6,24 +6,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { MODEL_MANIFEST } from './modelManifest';
 import { prepareModel } from './models';
-import { createModelMesh, createRealMesh, createVehicleMesh, fitReal, placeVehicleMesh } from './vehicleMesh';
-
-// A van of the Car Kit's shape: a body 1.5 x 1.35 x 2.75 and four wheel nodes of radius 0.3, front at +Z.
-function van(): THREE.Group {
-  const scene = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.2, 2.75).translate(0, 0.75, 0), new THREE.MeshBasicMaterial());
-  body.name = 'body';
-  scene.add(body);
-  for (const [name, x, z] of [['wheel-front-right', -0.3, 0.76], ['wheel-front-left', 0.3, 0.76], ['wheel-back-right', -0.3, -0.76], ['wheel-back-left', 0.3, -0.76]] as const) {
-    const wheel = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.6, 0.6), new THREE.MeshBasicMaterial());
-    wheel.name = name;
-    wheel.position.set(x, 0.3, z);
-    scene.add(wheel);
-  }
-  const root = new THREE.Group();
-  root.add(scene);
-  return root;
-}
+import { createRealMesh, createVehicleMesh, fitReal, placeVehicleMesh } from './vehicleMesh';
 
 // The keys the mocked loader "has", each with a function that makes a fresh model.
 const loaded = new Map<string, () => THREE.Group>();
@@ -34,11 +17,10 @@ vi.mock('./models', async (original) => ({
   instantiate: (key: string) => loaded.get(key)?.() ?? null,
 }));
 
-beforeEach(() => {
-  loaded.clear();
-  loaded.set('vehicle.lodgy', van);
-  loaded.set('vehicle.rv', van);
-});
+beforeEach(() => loaded.clear());
+
+// The files carry textures, which node cannot decode.
+Object.assign(globalThis, { self: globalThis });
 
 async function realModel(key: 'vehicle.lodgy.real' | 'vehicle.rv.real'): Promise<THREE.Group> {
   const entry = MODEL_MANIFEST[key];
@@ -70,38 +52,6 @@ const shadows = (group: THREE.Object3D) => {
 const bottomOf = (config: (typeof VEHICLES)['lodgy']) => config.wheelY - config.suspensionRest - config.wheelRadius;
 
 const state = (z: number): VehicleState => ({ pos: { x: 0, y: 0, z }, rot: { x: 0, y: 0, z: 0, w: 1 }, linvel: { x: 0, y: 0, z: 0 }, throttle: 0, steer: 0, fuel: 1, health: 1 });
-
-test('M3: the Lodgy model fits its collision box and keeps round wheels at the ground', () => {
-  const lodgy = VEHICLES.lodgy;
-  const group = createModelMesh(lodgy)!;
-  group.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(group);
-  const bottom = lodgy.wheelY - lodgy.suspensionRest - lodgy.wheelRadius;
-  expect(box.max.x - box.min.x).toBeCloseTo(lodgy.halfExtents.x * 2, 1);
-  expect(box.min.y).toBeCloseTo(bottom, 1);
-  expect(box.max.z - box.min.z).toBeGreaterThan(lodgy.halfExtents.z * 2 - 0.05);
-  const wheels: THREE.Object3D[] = [];
-  group.traverse((o) => o.name.startsWith('wheel') && wheels.push(o));
-  expect(wheels).toHaveLength(4);
-  for (const wheel of wheels) expect(wheel.scale.x).toBeCloseTo(lodgy.wheelRadius / 0.3);
-});
-
-test('M3: the Lodgy is drawn as the model, turned to face -Z', () => {
-  expect(createVehicleMesh(VEHICLES.lodgy).children[0]!.rotation.y).toBeCloseTo(Math.PI);
-});
-
-test('M3: wheels roll by the distance driven along the nose and ignore a restart jump', () => {
-  const group = createModelMesh(VEHICLES.lodgy)!;
-  const wheels: THREE.Object3D[] = [];
-  group.traverse((o) => o.name.startsWith('wheel') && wheels.push(o));
-  placeVehicleMesh(group, state(0));
-  placeVehicleMesh(group, state(-1));
-  expect(wheels[0]!.rotation.x).toBeCloseTo(1 / VEHICLES.lodgy.wheelRadius);
-  placeVehicleMesh(group, state(-1 - 40));
-  expect(wheels[0]!.rotation.x).toBeCloseTo(1 / VEHICLES.lodgy.wheelRadius);
-  placeVehicleMesh(group, state(-40.5));
-  expect(wheels[0]!.rotation.x).toBeCloseTo(0.5 / VEHICLES.lodgy.wheelRadius);
-});
 
 test('M3: fitReal scales by height, stretches the length by at most 1.3 and never shrinks it', () => {
   expect(fitReal({ x: 2, y: 2, z: 4 }, { height: 3, length: 6 })).toEqual({ scale: 1.5, stretch: 1 });
@@ -139,7 +89,7 @@ test('M3: the real Lodgy sits on the ground under its box, is as long as the box
   expect(shadows(group)).toBe(true);
 });
 
-test('M3: the real camper is as tall as the box, never wider than it, about as long as it, with no wheel nodes to roll', async () => {
+test('M3: the real RV is as tall as the box, never wider than it, about as long as it, and rolls its three axles', async () => {
   const rv = VEHICLES.rv;
   const template = await realModel('vehicle.rv.real');
   loaded.set('vehicle.rv.real', () => template.clone());
@@ -153,10 +103,16 @@ test('M3: the real camper is as tall as the box, never wider than it, about as l
   expect(box.max.z - box.min.z).toBeLessThanOrEqual(h.z * 2 * 1.01);
   expect((box.min.x + box.max.x) / 2).toBeCloseTo(0, 2);
   expect((box.min.z + box.max.z) / 2).toBeCloseTo(0, 2);
-  expect(() => placeVehicleMesh(group, state(-1))).not.toThrow();
+  const axles: THREE.Object3D[] = [];
+  group.traverse((o) => /^wheel-(front|mid|back)$/.test(o.name) && axles.push(o));
+  expect(axles).toHaveLength(3);
+  for (const axle of axles) expect(worldBox(axle).min.y).toBeCloseTo(bottomOf(rv), 1);
+  placeVehicleMesh(group, state(0));
+  placeVehicleMesh(group, state(-0.5));
+  expect(Math.abs(axles[0]!.rotation.x)).toBeGreaterThan(0.1);
 });
 
-test('M3: the real Lodgy rolls its wheels forward and the camper is drawn by default, the Car Kit models after it', async () => {
+test('43c: the real models are drawn on every device, rolling forward, and boxes only when they failed to load', async () => {
   const lodgy = VEHICLES.lodgy;
   const template = await realModel('vehicle.lodgy.real');
   loaded.set('vehicle.lodgy.real', () => template.clone());
@@ -169,14 +125,11 @@ test('M3: the real Lodgy rolls its wheels forward and the camper is drawn by def
   expect(Math.abs(wheel.rotation.x)).toBeGreaterThan(0.5 / lodgy.wheelRadius / 1.3);
   expect(Math.abs(wheel.rotation.x)).toBeLessThan(0.5 / lodgy.wheelRadius * 1.3);
 
-  expect(createVehicleMesh(lodgy, true).children[0]!.rotation.y).toBeCloseTo(Math.PI);
+  expect(createVehicleMesh(lodgy, true).getObjectByName('wheel-front-right')).toBeDefined();
 
-  const camper = await realModel('vehicle.rv.real');
-  loaded.set('vehicle.rv.real', () => camper.clone());
-  expect(createVehicleMesh(VEHICLES.rv).getObjectByName('wheel')).toBeUndefined();
-  expect(worldBox(createVehicleMesh(VEHICLES.rv)).max.y - worldBox(createVehicleMesh(VEHICLES.rv)).min.y).toBeCloseTo(VEHICLES.rv.halfExtents.y * 2, 2);
-  loaded.delete('vehicle.rv.real');
-  expect(createVehicleMesh(VEHICLES.rv).children[0]!.rotation.y).toBeCloseTo(Math.PI);
+  const rv = await realModel('vehicle.rv.real');
+  loaded.set('vehicle.rv.real', () => rv.clone());
+  for (const light of [false, true]) expect(createVehicleMesh(VEHICLES.rv, light).getObjectByName('wheel-mid')).toBeDefined();
   loaded.clear();
   expect(createVehicleMesh(VEHICLES.rv).getObjectByName('cab')).toBeDefined();
 });

@@ -73,8 +73,8 @@ export const OLIVES: readonly { x: number; z: number; size: number }[] = [
   { x: -30, z: 26, size: 5.5 }, { x: 36, z: -12, size: 5 }, { x: 30, z: 3, size: 4.5 }, { x: 14, z: 14, size: 5 }, { x: 14, z: -27, size: 5 }, { x: -20, z: -27, size: 5 },
 ];
 export const PALMS: readonly { key: ModelKey; x: number; z: number }[] = [
-  { key: 'decor.palm.b', x: -38, z: -28 }, { key: 'decor.palm.a', x: 38, z: -28 }, { key: 'decor.palm.e', x: 38, z: 26 }, { key: 'decor.palm.c', x: -38, z: 28 },
-  { key: 'decor.palm.b', x: 11, z: -3 }, { key: 'decor.palm.e', x: 23, z: 8 }, { key: 'decor.palm.a', x: 24, z: -3 }, { key: 'decor.palm.d', x: 11, z: 8 },
+  { key: 'decor.palm.tall', x: -38, z: -28 }, { key: 'decor.palm.young', x: 38, z: -28 }, { key: 'decor.palm.pair', x: 38, z: 26 }, { key: 'decor.palm.slim', x: -38, z: 28 },
+  { key: 'decor.palm.tall', x: 11, z: -3 }, { key: 'decor.palm.pair', x: 23, z: 8 }, { key: 'decor.palm.young', x: 24, z: -3 }, { key: 'decor.palm.young', x: 11, z: 8 },
 ];
 
 export const OLIVE_TINT = 0x8f9c7a;

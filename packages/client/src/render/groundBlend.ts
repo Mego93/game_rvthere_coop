@@ -1,0 +1,251 @@
+import type { CourseDef } from '@lodgy/shared';
+import * as THREE from 'three';
+import { groundTexture } from './groundTextures';
+
+type Theme = NonNullable<CourseDef['theme']>;
+
+export interface GroundPalette {
+  // Far ground, the packed earth between it and the road, the gravel shoulder and the patches, as sRGB colours.
+  far: number;
+  earth: number;
+  shoulder: number;
+  patch: number;
+  // Strength of the wind ripples in sand, 0 to 1.
+  ripples: number;
+  // Strength of the slabs and trodden earth between a town's road and its house fronts, 0 to 1.
+  paving?: number;
+}
+
+export const GROUND_PALETTES: Record<Theme, GroundPalette> = {
+  desert: { far: 0xd9ad72, earth: 0xb98552, shoulder: 0xb08c66, patch: 0xc99763, ripples: 1 },
+  valley: { far: 0x8d8a4a, earth: 0x8c6a42, shoulder: 0x8d7c59, patch: 0xb7a05c, ripples: 0 },
+  mountain: { far: 0x9a7a5e, earth: 0x7d5b45, shoulder: 0x8a6e58, patch: 0x6f6a58, ripples: 0 },
+  city: { far: 0xc59a72, earth: 0xa98668, shoulder: 0xab9379, patch: 0x9d7d60, ripples: 0, paving: 1 },
+  airport: { far: 0xcfae7e, earth: 0xa78b69, shoulder: 0xaf9672, patch: 0x9a9155, ripples: 0.4 },
+};
+
+export interface RoadField {
+  data: Uint8Array;
+  x0: number;
+  z0: number;
+  cell: number;
+  width: number;
+  height: number;
+}
+
+const CELL = 4;
+// m, distances beyond this read as this; a byte holds a quarter metre.
+const REACH = 63.75;
+
+// The distance to the route on a grid over its surroundings, so the shader knows how far from the road a pixel is.
+export function roadField(route: readonly (readonly [number, number])[]): RoadField {
+  const xs = route.map((p) => p[0]);
+  const zs = route.map((p) => p[1]);
+  const x0 = Math.min(...xs) - REACH - CELL;
+  const z0 = Math.min(...zs) - REACH - CELL;
+  const width = Math.ceil((Math.max(...xs) + REACH + CELL - x0) / CELL) + 1;
+  const height = Math.ceil((Math.max(...zs) + REACH + CELL - z0) / CELL) + 1;
+  const data = new Uint8Array(width * height).fill(255);
+  for (let s = 0; s + 1 < route.length; s++) {
+    const [ax, az] = route[s]!;
+    const [bx, bz] = route[s + 1]!;
+    const dx = bx - ax;
+    const dz = bz - az;
+    const length = dx * dx + dz * dz;
+    const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - REACH - x0) / CELL));
+    const i1 = Math.min(width - 1, Math.ceil((Math.max(ax, bx) + REACH - x0) / CELL));
+    const j0 = Math.max(0, Math.floor((Math.min(az, bz) - REACH - z0) / CELL));
+    const j1 = Math.min(height - 1, Math.ceil((Math.max(az, bz) + REACH - z0) / CELL));
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) {
+        const x = x0 + i * CELL;
+        const z = z0 + j * CELL;
+        const t = length === 0 ? 0 : Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / length));
+        const value = Math.min(255, Math.round(Math.hypot(x - ax - t * dx, z - az - t * dz) * 4));
+        if (value < data[j * width + i]!) data[j * width + i] = value;
+      }
+    }
+  }
+  return { data, x0, z0, cell: CELL, width, height };
+}
+
+// The field as the shader reads it: bilinear between the grid points.
+export function roadDistanceAt(field: RoadField, x: number, z: number): number {
+  const u = Math.min(field.width - 1, Math.max(0, (x - field.x0) / field.cell));
+  const v = Math.min(field.height - 1, Math.max(0, (z - field.z0) / field.cell));
+  const i = Math.min(field.width - 2, Math.floor(u));
+  const j = Math.min(field.height - 2, Math.floor(v));
+  const at = (a: number, b: number) => field.data[b * field.width + a]! / 4;
+  const low = at(i, j) + (at(i + 1, j) - at(i, j)) * (u - i);
+  const high = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * (u - i);
+  return low + (high - low) * (v - j);
+}
+
+export interface GroundLook {
+  // Turns a land material into the blended ground; the material keeps its vertex colours and lighting.
+  apply(material: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial;
+  dispose(): void;
+}
+
+function noiseTexture(): THREE.DataTexture {
+  const size = 256;
+  const data = new Uint8Array(size * size * 4);
+  let seed = 0x2f6e2b1;
+  for (let i = 0; i < size * size * 4; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    data[i] = seed >>> 24;
+  }
+  const texture = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+const VERTEX = `
+{
+  vec4 groundWorld = modelMatrix * vec4( transformed, 1.0 );
+  vGroundAt = groundWorld.xz;
+}`;
+
+// Every feature is a function of the world position, so nothing repeats with the texture's tile.
+const FRAGMENT = `
+{
+  vec2 p = vGroundAt;
+  float road = texture2D( uRoadField, ( p - uFieldOrigin ) / uFieldSize + 0.5 / uFieldCells ).r * 63.75;
+  float broad = groundNoise( p / 61.0 );
+  float mid = groundNoise( p / 23.0 + 31.7 );
+  float fine = groundNoise( p / 5.0 + 11.3 );
+  float grit = groundNoise( p / 0.7 );
+  vec3 colour = uFar;
+  // Patch edges are broken up by the finer noise so they do not read as soft blobs.
+  colour = mix( colour, uPatch, smoothstep( 0.6, 0.64, mid * 0.5 + broad * 0.3 + fine * 0.14 + groundNoise( p / 1.6 ) * 0.06 ) * 0.7 );
+  colour = mix( colour, uEarth, ( 1.0 - smoothstep( 13.0, 24.0, road + ( mid - 0.5 ) * 22.0 ) ) * 0.85 );
+  float shoulder = 1.0 - smoothstep( 5.0, 6.6, road + ( fine - 0.5 ) * 4.0 + ( grit - 0.5 ) * 2.5 );
+  colour = mix( colour, uShoulder, shoulder );
+  #ifdef GROUND_TEXTURES
+    // Two turned samples at unrelated scales, mixed by noise, hide the tile.
+    float a = texture2D( uDetail, p / 3.3 ).g;
+    float b = texture2D( uDetail, mat2( 0.8, -0.6, 0.6, 0.8 ) * p / 11.7 ).g;
+    float detail = mix( a, b, smoothstep( 0.35, 0.65, fine ) );
+    float stones = texture2D( uStones, mat2( 0.6, 0.8, -0.8, 0.6 ) * p / 4.1 ).g;
+    float gravelly = max( shoulder, smoothstep( 0.62, 0.75, groundNoise( p / 13.0 + 71.0 ) ) );
+    detail = mix( detail / uDetailMean, stones / uStonesMean, gravelly );
+    colour *= mix( 1.0, detail, 0.75 );
+  #endif
+  // Stone patches and loose pebbles.
+  colour *= 1.0 + ( grit - 0.5 ) * ( 0.16 + 0.3 * smoothstep( 0.6, 0.8, groundNoise( p / 9.0 + 5.0 ) ) );
+  // Dry stream beds: thin winding bands, paler with darker edges.
+  float bed = abs( groundNoise( p / 83.0 + 17.0 ) - 0.5 ) + ( fine - 0.5 ) * 0.012;
+  float away = smoothstep( 9.0, 16.0, road );
+  away *= smoothstep( 0.45, 0.65, groundNoise( p / 140.0 + 29.0 ) );
+  colour = mix( colour, mix( uShoulder, uEarth, 0.5 ) * 1.15, ( 1.0 - smoothstep( 0.006, 0.014, bed ) ) * away * 0.85 );
+  colour *= 1.0 - 0.2 * ( 1.0 - smoothstep( 0.0, 0.006, abs( bed - 0.016 ) ) ) * away;
+  // Tyre tracks that leave the road and wander beside it.
+  float wander = road - 14.0 - ( groundNoise( p / 47.0 + 41.0 ) - 0.5 ) * 16.0;
+  float ruts = 1.0 - smoothstep( 0.18, 0.5, abs( abs( wander ) - 0.85 ) );
+  colour *= 1.0 - 0.2 * ruts * smoothstep( 0.42, 0.55, groundNoise( p / 90.0 + 3.0 ) );
+  float ripple = sin( dot( p, vec2( 1.7, 0.9 ) ) + ( mid + fine ) * 9.0 );
+  colour *= 1.0 + ripple * 0.055 * uRipples * smoothstep( 14.0, 28.0, road );
+  // Slabs up to the house fronts, broken into patches of trodden earth.
+  float street = ( 1.0 - smoothstep( 32.0, 37.0, road + ( fine - 0.5 ) * 4.0 ) ) * smoothstep( 6.5, 8.0, road ) * uPaving;
+  if ( street > 0.0 ) {
+    vec2 slab = abs( fract( p / 1.6 + vec2( step( 0.5, fract( p.y / 3.2 ) ) * 0.5, 0.0 ) ) - 0.5 );
+    float joint = smoothstep( 0.45, 0.49, max( slab.x, slab.y ) ) * ( 1.0 - smoothstep( 60.0, 120.0, length( vViewPosition ) ) );
+    float laid = smoothstep( 0.4, 0.46, groundNoise( p / 8.0 + 83.0 ) * 0.8 + grit * 0.2 );
+    vec3 stone = mix( uEarth, uShoulder * ( 0.82 - 0.2 * joint ), laid );
+    colour = mix( colour, stone, street * 0.9 );
+  }
+  // Soft colour variation over 20 to 80 m.
+  colour *= 0.82 + broad * 0.22 + mid * 0.14;
+  colour.r *= 0.96 + groundNoise( p / 37.0 + 57.0 ) * 0.08;
+  diffuseColor.rgb *= colour;
+}`;
+
+const DECLARE = `
+uniform sampler2D uRoadField;
+uniform sampler2D uNoise;
+uniform sampler2D uDetail;
+uniform sampler2D uStones;
+uniform float uDetailMean;
+uniform float uStonesMean;
+uniform vec2 uFieldOrigin;
+uniform vec2 uFieldSize;
+uniform vec2 uFieldCells;
+uniform vec3 uFar;
+uniform vec3 uEarth;
+uniform vec3 uShoulder;
+uniform vec3 uPatch;
+uniform float uRipples;
+uniform float uPaving;
+varying vec2 vGroundAt;
+float groundNoise( vec2 p ) { return texture2D( uNoise, p / 256.0 ).r; }
+`;
+
+// The average of a texture's green in linear light, so that using it as detail keeps the palette's brightness.
+function meanOf(texture: THREE.Texture | null): number {
+  if (!texture || typeof document === 'undefined') return 0.4;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 16;
+  const context = canvas.getContext('2d');
+  if (!context) return 0.4;
+  context.drawImage(texture.image as CanvasImageSource, 0, 0, 16, 16);
+  const pixels = context.getImageData(0, 0, 16, 16).data;
+  let sum = 0;
+  for (let i = 1; i < pixels.length; i += 4) sum += (pixels[i]! / 255) ** 2.2;
+  return Math.max(0.02, sum / (pixels.length / 4));
+}
+
+export function createGroundLook(route: readonly (readonly [number, number])[], theme: Theme, { flat = false, lite = false } = {}): GroundLook {
+  const field = roadField(route);
+  const fieldTexture = new THREE.DataTexture(field.data, field.width, field.height, THREE.RedFormat);
+  fieldTexture.unpackAlignment = 1;
+  fieldTexture.magFilter = THREE.LinearFilter;
+  fieldTexture.minFilter = THREE.LinearFilter;
+  fieldTexture.needsUpdate = true;
+  const noise = noiseTexture();
+  const detail = flat ? null : groundTexture('sand', 'diffuse');
+  const stones = flat ? null : groundTexture('gravel', 'diffuse');
+  if (detail) detail.anisotropy = lite ? 1 : 4;
+  if (stones) stones.anisotropy = lite ? 1 : 4;
+  const palette = GROUND_PALETTES[theme];
+  const uniforms = {
+    uRoadField: { value: fieldTexture },
+    uNoise: { value: noise },
+    uDetail: { value: detail },
+    uStones: { value: stones },
+    uDetailMean: { value: meanOf(detail) },
+    uStonesMean: { value: meanOf(stones) },
+    uFieldOrigin: { value: new THREE.Vector2(field.x0, field.z0) },
+    uFieldSize: { value: new THREE.Vector2(field.width * field.cell, field.height * field.cell) },
+    uFieldCells: { value: new THREE.Vector2(field.width, field.height) },
+    uFar: { value: new THREE.Color(palette.far) },
+    uEarth: { value: new THREE.Color(palette.earth) },
+    uShoulder: { value: new THREE.Color(palette.shoulder) },
+    uPatch: { value: new THREE.Color(palette.patch) },
+    uRipples: { value: palette.ripples },
+    uPaving: { value: palette.paving ?? 0 },
+  };
+  const textured = detail !== null && stones !== null;
+  return {
+    apply(material) {
+      material.color.set(0xffffff);
+      material.map = null;
+      material.normalMap = null;
+      material.onBeforeCompile = (shader) => {
+        Object.assign(shader.uniforms, uniforms);
+        shader.vertexShader = `varying vec2 vGroundAt;\n${shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n${VERTEX}`)}`;
+        shader.fragmentShader = `${textured ? '#define GROUND_TEXTURES\n' : ''}${DECLARE}${shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n${FRAGMENT}`)}`;
+      };
+      material.customProgramCacheKey = () => `ground:${textured}`;
+      return material;
+    },
+    dispose() {
+      fieldTexture.dispose();
+      noise.dispose();
+    },
+  };
+}

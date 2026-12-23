@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { buildCells, CELL_LENGTH, DESKTOP_DECOR, SOFTWARE_DECOR, TOUCH_DECOR, visibleCells, type DecorCell } from './decorChunks';
 import { scatterDecor, seedFromId, type DecorPlacement } from './decorScatter';
 
-const at = (x: number, z: number): DecorPlacement => ({ model: 'decor.scrub', x, y: 0, z, yaw: 0, scale: 1 });
+const at = (x: number, z: number): DecorPlacement => ({ model: 'decor.bush.dry', x, y: 0, z, yaw: 0, scale: 1 });
 
 // A cell holding `count` placements at (x, z).
 const cell = (id: number, x: number, z: number, count: number): DecorCell => ({ id, minX: x - 10, maxX: x + 10, minZ: z - 10, maxZ: z + 10, placements: Array.from({ length: count }, () => at(x, z)) });

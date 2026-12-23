@@ -1,4 +1,4 @@
-import { getCourse, obstacleWalls } from '@lodgy/shared';
+import { getCourse, obstacleWalls, surfaceYAt } from '@lodgy/shared';
 import * as THREE from 'three';
 import { expect, test, vi } from 'vitest';
 import { disposeScene } from './disposeScene';
@@ -13,9 +13,10 @@ test('T4: no blue checkpoint box, one Souleyman per checkpoint', () => {
   scene.traverse((object) => {
     const material = (object as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined;
     // Service stops use the same blue; they only exist on courses with stops.
-    if (material?.transparent && material.color?.getHex() === OLD_CHECKPOINT_BLUE) blue.push(object);
+    // A stop is marked by one group of flat ring and glow.
+    if (material?.transparent && material.color?.getHex() === OLD_CHECKPOINT_BLUE) blue.push(object.parent!);
   });
-  expect(blue).toHaveLength(course.stops.filter((stop) => stop.kind !== 'fuel').length);
+  expect(new Set(blue).size).toBe(course.stops.filter((stop) => stop.kind !== 'fuel').length);
 });
 
 const souleymanMeshes = (scene: THREE.Scene) => {
@@ -112,4 +113,31 @@ test('without a kerb colour the ground is drawn as before: no mesh in the kerb c
     return false;
   });
   expect(sideways).toBe(true);
+});
+
+test.each(['segment-demo', 'airport', 'desert', 'mountain'])('%s: the finish is a ring on the ground, not a box', (id) => {
+  const finished = getCourse(id);
+  const scene = createScene(finished, { flat: true });
+  const ring = scene.getObjectByName('finish-ring')!;
+  scene.updateMatrixWorld(true);
+  const green: THREE.Mesh[] = [];
+  scene.traverse((o) => { if (((o as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined)?.color?.getHex() === 0x22c55e) green.push(o as THREE.Mesh); });
+  expect(green.every((mesh) => mesh.parent === ring)).toBe(true);
+  expect(green.some((mesh) => mesh.geometry instanceof THREE.BoxGeometry)).toBe(false);
+  // One mesh, so one draw call, as the box was.
+  expect(ring.children).toHaveLength(1);
+  const flat = ring.getObjectByName('pad') as THREE.Mesh;
+  const alpha = flat.geometry.getAttribute('color');
+  const at = flat.geometry.getAttribute('position');
+  const point = new THREE.Vector3();
+  let reach = 0;
+  for (let i = 0; i < at.count; i++) {
+    point.fromBufferAttribute(at, i).applyMatrix4(flat.matrixWorld);
+    const ground = surfaceYAt(finished, point.x, point.z) ?? finished.finish.center.y - finished.finish.halfExtents.y;
+    expect(point.y - ground).toBeGreaterThan(0);
+    // The solid parts lie on the ground; only the fading glow rises.
+    expect(point.y - ground).toBeLessThan(alpha.getW(i) === 0 ? 1.8 : 0.2);
+    reach = Math.max(reach, Math.hypot(point.x - finished.finish.center.x, point.z - finished.finish.center.z));
+  }
+  expect(reach).toBeCloseTo(Math.max(finished.finish.halfExtents.x, finished.finish.halfExtents.z), 1);
 });

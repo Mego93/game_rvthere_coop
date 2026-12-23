@@ -5,10 +5,12 @@ import { AIRPORT_CITY_SHARE, KASBAH_HALF_FOOTPRINT, PARKED_LATERAL, footprintTop
 import { landHeight, routeDistance, terrainHeight } from './terrain';
 import { corridorOf } from '@lodgy/shared';
 
-const place = (id: string) => scatterDecor(getCourse(id), getCourseDef(id), seedFromId(id));
+// The themes' own tables; the dressing has its tests in dressing.test.ts.
+const place = (id: string) => scatterDecor(getCourse(id), getCourseDef(id), seedFromId(id), { dressing: false });
 const count = (list: { model: string }[], prefix: string) => list.filter((p) => p.model.startsWith(prefix)).length;
 const CITY_MODELS = ['decor.building', 'decor.house', 'decor.light', 'decor.pole', 'decor.fence', 'decor.car'];
-const cityCount = (list: { model: string }[]) => CITY_MODELS.reduce((sum, prefix) => sum + count(list, prefix), 0);
+// The mountain's own houses stand beside open road.
+const cityCount = (list: { model: string }[]) => CITY_MODELS.reduce((sum, prefix) => sum + count(list, prefix), 0) - count(list, 'decor.house.mountain');
 
 function alongOf(course: ReturnType<typeof getCourse>, x: number, z: number): number {
   let best = Infinity;
@@ -31,11 +33,11 @@ function alongOf(course: ReturnType<typeof getCourse>, x: number, z: number): nu
 const lengthOf = (course: ReturnType<typeof getCourse>) => course.route.reduce((sum, p, i) => (i === 0 ? 0 : sum + Math.hypot(p[0] - course.route[i - 1]![0], p[1] - course.route[i - 1]![1])), 0);
 
 describe('V3 themes', () => {
-  test('a course with no theme scatters exactly as before step 40', () => {
+  test('a course with no theme scatters exactly as recorded with step 43c\'s models', () => {
     const hash = (id: string) => createHash('sha1').update(JSON.stringify(place(id))).digest('hex');
-    expect(hash('airport')).toBe('bf7f18d5a6e65b22557fd85d1a0cf023bf0d5ada');
-    expect(hash('segment-demo')).toBe('4508257d90ff8c3b53cf9c486d34717f81e8cdae');
-    expect(hash('marrakech')).toBe('57ad3da3311af770a0f1f311602cc62a3d11d899');
+    expect(hash('airport')).toBe('3a2723016b8341bf96633162bfbe600cf8bec03b');
+    expect(hash('segment-demo')).toBe('e9b07c2e3ddce7b9ea451b7d076a01f8ee9871b2');
+    expect(hash('marrakech')).toBe('84d14cfb6e095c62684ef4926040de69ebd7fc60');
   });
 
   test('desert: no city at all, and the new tree and house models stay out', () => {
@@ -43,26 +45,26 @@ describe('V3 themes', () => {
     expect(cityCount(list)).toBe(0);
     expect(count(list, 'decor.palm')).toBeGreaterThan(100);
     expect(count(list, 'decor.cactus')).toBeGreaterThan(20);
-    for (const prefix of ['decor.pine', 'decor.broadleaf', 'decor.adobe', 'decor.kasbah.landmark', 'decor.car']) expect(count(list, prefix), prefix).toBe(0);
+    for (const prefix of ['decor.pine', 'decor.tree.poplar', 'decor.house.mountain', 'decor.kasbah.landmark', 'decor.car']) expect(count(list, prefix), prefix).toBe(0);
   });
 
-  test('valley: dense pines and broadleaf trees, no palms, cacti or city', () => {
+  test('valley: dense poplars and olives, no dead or date palms, cacti or city', () => {
     const list = place('valley');
-    expect(count(list, 'decor.pine')).toBeGreaterThan(200);
-    expect(count(list, 'decor.broadleaf')).toBeGreaterThan(200);
+    expect(count(list, 'decor.tree.poplar')).toBeGreaterThan(200);
+    expect(count(list, 'decor.tree.olive')).toBeGreaterThan(100);
     expect(count(list, 'decor.palm') + count(list, 'decor.cactus')).toBe(0);
     expect(cityCount(list)).toBe(0);
-    expect(count(list, 'decor.tree.')).toBe(0);
+    expect(count(list, 'decor.pine') + count(list, 'decor.tree.acacia')).toBe(0);
   });
 
-  test('mountain: rock and scrub, adobe houses in clusters, one kasbah on the last flat straight and no city', () => {
+  test('mountain: rock and scrub, mountain houses in clusters, one kasbah on the last flat straight and no city', () => {
     const course = getCourse('mountain');
     const def = getCourseDef('mountain')!;
     const list = place('mountain');
     expect(cityCount(list)).toBe(0);
     expect(count(list, 'decor.rock') + count(list, 'decor.stone')).toBeGreaterThan(count(list, 'decor.palm') * 5);
     expect(count(list, 'decor.crop')).toBe(0);
-    const houses = list.filter((p) => p.model === 'decor.adobe');
+    const houses = list.filter((p) => p.model.startsWith('decor.house.mountain'));
     expect(houses.length).toBeGreaterThanOrEqual(12);
     // Clusters: most houses have another within 20 m.
     const near = houses.filter((a) => houses.some((b) => b !== a && Math.hypot(a.x - b.x, a.z - b.z) < 20));

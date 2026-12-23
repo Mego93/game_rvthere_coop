@@ -1,11 +1,13 @@
-import { ANCHOR_HEIGHT, ROAD_WIDTH, ROCK_HALF, SHOP_COUNTER_HALF, STOP_POST_HEIGHT, type Box, type BuiltCourse, type ServiceStop, type Surface } from '@lodgy/shared';
+import { ANCHOR_HEIGHT, ROCK_HALF, SHOP_COUNTER_HALF, STOP_POST_HEIGHT, type Box, type BuiltCourse, type ServiceStop, type Surface, surfaceYAt } from '@lodgy/shared';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { fitted, hasModel, instantiate, shadowed, type FitSize } from './models';
 import { createGroundPatchMeshes } from './groundPatchMesh';
 import { groupBySurface, mergeBoxes, toGeometry } from './groundMerge';
 import { groundTexture, SURFACE_TEXTURE, tinted, type SceneOptions } from './groundTextures';
 import { createSouleymanMeshes, souleymanPlacements } from './souleyman';
 import { bridgeParts, createBridgeMeshes } from './bridgeMesh';
+import { STOP_BUILDING, stopBuildingOffset } from './stopBuilding';
 import { createTerrainMesh } from './terrain';
 import { createWaterMeshes } from './water';
 
@@ -33,13 +35,14 @@ function boxMesh(box: Box, material: THREE.Material): THREE.Mesh {
 }
 
 const solid = (colour: number) => new THREE.MeshStandardMaterial({ color: colour, flatShading: true, roughness: 1, metalness: 0 });
-const ghost = (colour: number) =>
-  new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.25, depthWrite: false });
-
 // A surface with its texture, or its flat colour when the texture did not load.
-export function groundMaterial(surface: Surface, { lite = false, flat = false, tint }: SceneOptions): THREE.MeshStandardMaterial {
+export function groundMaterial(surface: Surface, { lite = false, flat = false, tint, ground }: SceneOptions): THREE.MeshStandardMaterial {
+  if (ground && (surface === 'sand' || surface === 'gravel' || surface === 'dirt')) return ground.apply(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }));
   const set = SURFACE_TEXTURE[surface];
   const map = flat ? null : groundTexture(set, 'diffuse');
+  // On the race stages the sky's light would wash the asphalt blue.
+  const warm = ground && (surface === 'road' || surface === 'riverbed') && map;
+  if (warm) return new THREE.MeshStandardMaterial({ color: 0xf6e9d8, map, normalMap: lite ? null : groundTexture(set, 'normal'), roughness: 1, metalness: 0, envMapIntensity: 0.3 });
   // Mud lies 1 cm above the road: the offset keeps it from z-fighting with the road far away.
   // The road and the mud keep their colour; the land beside the road takes the theme's tint.
   const land = surface === 'gravel' || surface === 'sand' || surface === 'dirt' ? tint : undefined;
@@ -67,33 +70,62 @@ function modelAt(key: string, x: number, y: number, z: number, size: FitSize, ya
   return shadowed(root);
 }
 
-// Metres from the road edge to the front of a stop's building; the stop's pad ends 8 m out and the building stands on the shoulder.
-const STOP_BUILDING_GAP = 8;
-const STOP_BUILDING = { width: 8, height: 5.5, depth: 4.5 };
-
-// The building, awning and parasol of a stop, in the zone's frame: x across the road (outwards), z along it. Purely visual.
+// The building of a stop, in the zone's frame: x across the road (outwards), z along it. Purely visual.
 function stopScenery(stop: ServiceStop): THREE.Group | null {
   const key = stop.kind === 'fuel' ? 'stop.fuel' : 'stop.garage';
   const zone = stop.zone;
   const rot = new THREE.Quaternion(zone.rot.x, zone.rot.y, zone.rot.z, zone.rot.w);
-  const outward = new THREE.Vector3(stop.operatePoint.x - zone.center.x, 0, stop.operatePoint.z - zone.center.z).applyQuaternion(rot.clone().invert());
-  const side = outward.x < 0 ? -1 : 1;
-  // Zone centre to the building's centre: the zone sits 0.5 m off the road and 2.5 m wide, the pad ends at 8 m, then the building's depth.
-  const roadToZoneCentre = ROAD_WIDTH / 2 + 0.5 + zone.halfExtents.x;
-  const centre = (ROAD_WIDTH / 2 + STOP_BUILDING_GAP + STOP_BUILDING.depth / 2) - roadToZoneCentre;
+  const { side, x: offset } = stopBuildingOffset(stop);
   const ground = stop.operatePoint.y;
   const facing = -side * Math.PI / 2;
   const group = new THREE.Group();
-  const building = modelAt(key, side * centre, 0, 0, { x: STOP_BUILDING.depth, y: STOP_BUILDING.height, z: STOP_BUILDING.width }, facing);
+  const building = modelAt(key, offset, 0, 0, { x: STOP_BUILDING.depth, y: STOP_BUILDING.height, z: STOP_BUILDING.width }, facing);
   if (!building) return null;
   group.add(building);
-  const frontX = side * (centre - STOP_BUILDING.depth / 2);
-  const awning = modelAt('stop.awning', frontX - side * 0.5, 2.6, 0, { x: 1.2, y: 1.2, z: 6 }, facing);
-  if (awning) group.add(awning);
-  const parasol = modelAt('stop.parasol', frontX - side * 1.5, 0, zone.halfExtents.z + 1.5, { y: 2.6 });
-  if (parasol) group.add(parasol);
   group.position.set(zone.center.x, ground, zone.center.z);
   group.quaternion.copy(rot);
+  return group;
+}
+
+// m, the height of the glow that rises from a pad's rim, so that it shows from far down the road.
+const GLOW_HEIGHT = 1.6;
+
+// A zone marked on the ground instead of boxed in: a faint disc, a ring and a low glow, each draped over the ground.
+function groundPad(course: BuiltCourse, zone: Box, colour: number, floor: number): THREE.Group {
+  const turn = new THREE.Quaternion(zone.rot.x, zone.rot.y, zone.rot.z, zone.rot.w);
+  const at = new THREE.Vector3();
+  // A geometry on the unit circle, stretched to the zone and set on the ground; `rise` m above it.
+  const drape = (geometry: THREE.BufferGeometry, rise: (i: number) => number) => {
+    const position = geometry.getAttribute('position');
+    for (let i = 0; i < position.count; i++) {
+      at.set(position.getX(i) * zone.halfExtents.x, 0, position.getZ(i) * zone.halfExtents.z).applyQuaternion(turn);
+      const x = zone.center.x + at.x;
+      const z = zone.center.z + at.z;
+      position.setXYZ(i, x, (surfaceYAt(course, x, z) ?? floor) + rise(i), z);
+    }
+    return geometry;
+  };
+  // One mesh and so one draw call: the opacity of each part is in its vertices.
+  const faded = (geometry: THREE.BufferGeometry, alpha: (i: number) => number) => {
+    const colours = new Float32Array(geometry.getAttribute('position').count * 4).fill(1);
+    for (let i = 0; i < colours.length / 4; i++) colours[i * 4 + 3] = alpha(i);
+    geometry.setAttribute('color', new THREE.BufferAttribute(colours, 4));
+    return geometry;
+  };
+  const flat = (inner: number, outer: number, rings: number, opacity: number) => faded(drape(new THREE.RingGeometry(inner, outer, 64, rings).rotateX(-Math.PI / 2), () => 0.06), () => opacity);
+
+  const wall = new THREE.CylinderGeometry(1, 1, 1, 64, 1, true).translate(0, 0.5, 0);
+  const up = wall.getAttribute('position');
+  const high = Array.from({ length: up.count }, (_, i) => up.getY(i));
+  const glow = faded(drape(wall, (i) => 0.05 + high[i]! * GLOW_HEIGHT), (i) => (high[i]! > 0.5 ? 0 : 0.5));
+
+  const parts = [flat(0, 0.82, 4, 0.14), flat(0.82, 1, 1, 0.8), glow];
+  const material = new THREE.MeshBasicMaterial({ color: colour, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+  const mesh = new THREE.Mesh(mergeGeometries(parts)!, material);
+  mesh.name = 'pad';
+  for (const part of parts) part.dispose();
+  const group = new THREE.Group();
+  group.add(mesh);
   return group;
 }
 
@@ -126,7 +158,9 @@ export function createScene(course: BuiltCourse, options: SceneOptions = {}): TH
   // Three logs an error for an add() with nothing in it, which a course without a Souleyman would cause.
   const figures = createSouleymanMeshes(souleymanPlacements(course.checkpoints));
   if (figures.length > 0) scene.add(...figures);
-  scene.add(boxMesh(course.finish, ghost(0x22c55e)));
+  const finish = groundPad(course, course.finish, 0x22c55e, course.finish.center.y - course.finish.halfExtents.y);
+  finish.name = 'finish-ring';
+  scene.add(finish);
 
   for (const water of course.decor) {
     if (water.kind !== 'water' || !water.size) continue;
@@ -140,7 +174,9 @@ export function createScene(course: BuiltCourse, options: SceneOptions = {}): TH
   }
 
   for (const stop of course.stops) {
-    scene.add(boxMesh(stop.zone, ghost(stop.kind === 'fuel' ? 0xf97316 : 0x3b82f6)));
+    const pad = groundPad(course, stop.zone, stop.kind === 'fuel' ? 0xf97316 : 0x3b82f6, stop.operatePoint.y);
+    pad.name = 'stop-ring';
+    scene.add(pad);
     const post = new THREE.Mesh(new THREE.BoxGeometry(0.3, STOP_POST_HEIGHT, 0.3), solid(stop.kind === 'fuel' ? 0xf97316 : 0x3b82f6));
     post.position.set(stop.operatePoint.x, stop.operatePoint.y + STOP_POST_HEIGHT / 2, stop.operatePoint.z);
     scene.add(post);
