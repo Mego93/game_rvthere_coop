@@ -35,9 +35,9 @@ const lengthOf = (course: ReturnType<typeof getCourse>) => course.route.reduce((
 describe('V3 themes', () => {
   test('a course with no theme scatters exactly as recorded with step 43c\'s models', () => {
     const hash = (id: string) => createHash('sha1').update(JSON.stringify(place(id))).digest('hex');
-    expect(hash('airport')).toBe('593993bc28ad609be9d06ddb47d2d52cfa18133d');
-    expect(hash('segment-demo')).toBe('429400751dcd3c22c4cb354ffb3582e3c874a00e');
-    expect(hash('marrakech')).toBe('9bd7f5b061d6f5d0fe807937de4d2245132d7911');
+    expect(hash('airport')).toBe('3a2723016b8341bf96633162bfbe600cf8bec03b');
+    expect(hash('segment-demo')).toBe('e9b07c2e3ddce7b9ea451b7d076a01f8ee9871b2');
+    expect(hash('marrakech')).toBe('84d14cfb6e095c62684ef4926040de69ebd7fc60');
   });
 
   test('desert: no city at all, and the new tree and house models stay out', () => {

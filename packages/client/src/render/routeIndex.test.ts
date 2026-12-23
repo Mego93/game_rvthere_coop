@@ -61,8 +61,8 @@ for (let i = 0; i < 600; i++) {
 }
 
 // Recorded from the brute-force scans before the route index and ground grid existed; placements again with step 43c's models.
-const GOLDEN_COUNT = 2293;
-const GOLDEN_HASH = '97c0b7f7d798b73621fd61070a70d3d3ae62cb9aa828515f0430ab3cb3ffdb21';
+const GOLDEN_COUNT = 2291;
+const GOLDEN_HASH = '8eb34f52c115931f799b2cb6b40fc697d9cd7e117c07c3b4eef3b742b8df4f7b';
 
 describe('route index equals a scan over every segment', () => {
   test('1: routeDistance matches the brute-force distance exactly', () => {

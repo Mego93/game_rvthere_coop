@@ -1,5 +1,6 @@
 import { CORRIDOR_BERM_FADE, CORRIDOR_BERM_MARGIN, CORRIDOR_OUTER, ROAD_WIDTH, STAGE_IDS, corridorOf, rotate, routeFrame, segmentRanges, type BuiltCourse, type Box, type CourseDef, type Placed, type SegmentDef } from '@lodgy/shared';
 import { dressStage } from './dressing';
+import { stopBuildingBox } from './stopBuilding';
 import { waterPlanes } from './water';
 import { MODEL_MANIFEST, type ModelKey } from './modelManifest';
 import { landHeight, routeDistance, surfaceYAt, terrainHeight } from './terrain';
@@ -30,6 +31,8 @@ const STOP_MARGIN = 3;
 const OBJECT_CLEARANCE = 3;
 const WATER_MARGIN = 2;
 export const SHOP_APART = 150;
+// m kept clear round a stop's building.
+const BUILDING_MARGIN = 0.5;
 const MUD_MARGIN = 1;
 const WALL_MARGIN = 1;
 const LIGHT_OFFSET = 7;
@@ -382,10 +385,12 @@ export function* scatterDecorSteps(course: BuiltCourse, def: CourseDef | null, s
     }
   };
 
+  const buildings = course.stops.map(stopBuildingBox);
   // Tries one placement; `reach` is the distance band from the centre line the item's own rules allow.
   const place = (key: ModelKey, x: number, z: number, yaw: number, scale: number, reach: readonly [number, number], radius: number): boolean => {
     const { distance } = routeDistance(course, x, z);
     if (distance < reach[0] || distance > reach[1]) return false;
+    for (const box of buildings) if (inBox(box, x, z, BUILDING_MARGIN)) return false;
     for (const stop of course.stops) {
       const local = localBox(stop.zone, x, z);
       if (Math.abs(local.x) <= stop.zone.halfExtents.x + STOP_MARGIN && Math.abs(local.z) <= stop.zone.halfExtents.z + STOP_MARGIN) return false;
