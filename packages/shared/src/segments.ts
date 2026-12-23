@@ -139,6 +139,9 @@ export interface LocalSegment {
   lowGear?: Box[];
 }
 
+// A pit this deep or more gets the crawl gear; a shallow dip is driven through at speed.
+const LOW_GEAR_PIT_DEPTH = 1;
+
 // The road from PIT_APPROACH before a deep pit to PIT_EXIT after it.
 function pitZone(descentStart: number, climbEnd: number): Box {
   const from = descentStart - PIT_APPROACH;
@@ -686,7 +689,7 @@ function buildPit(def: Extract<SegmentDef, { type: 'pit' }>): LocalSegment {
   });
   const { anchors: _count, ...extras } = def;
   const built = finish(pieces, { ground: [...roadBoxes(pieces, false), ...shoulderBoxes(pieces, 0)], walls: [], props: [], anchors, decor: [], width: ROAD_WIDTH }, extras, id);
-  return { ...built, lowGear: [pitZone(descent[0]!.alongStart, exitStart)] };
+  return def.depth >= LOW_GEAR_PIT_DEPTH ? { ...built, lowGear: [pitZone(descent[0]!.alongStart, exitStart)] } : built;
 }
 
 function buildRoadworks(def: Extract<SegmentDef, { type: 'roadworks' }>): LocalSegment {
