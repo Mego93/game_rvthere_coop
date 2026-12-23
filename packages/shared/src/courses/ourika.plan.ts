@@ -17,6 +17,8 @@ const MOUNTAIN_ROCKS: readonly RocksPlan[] = [
 ];
 // The climbing road is some 500 m shorter than the flat-linked one was; these keep what lay along it.
 const MOUNTAIN_SUPPLIES = { fuelGap: 700, pickupEvery: 1200, coins: 14 };
+// m past the top of a steep straight to its last boulder.
+const PAST_TOP = 8;
 const END_ROAD = 80;
 // rad, the largest bend taken as noise; m, the longest straight made of merged pieces.
 const MOUNTAIN_MERGE_CURVE = 0.05;
@@ -174,6 +176,11 @@ export function planOurika(data: readonly (readonly [number, number, number])[] 
     const [a, b] = s.length >= 60 ? [20, 45] : [round1(s.length / 3), round1((2 * s.length) / 3)];
     s.anchors = [boulder(a, -1), boulder(b, 1)];
   }
+  // Since the bends climb there is no flat run-up: a third boulder just past the top lets the cable bring the RV right over.
+  input.forEach((s, i) => {
+    const before = input[i - 1];
+    if (before && Math.abs(before.slope ?? 0) >= MOUNTAIN_ANCHOR_SLOPE && Math.abs(s.slope ?? 0) < MOUNTAIN_ANCHOR_SLOPE) s.anchors = [boulder(PAST_TOP, -1)];
+  });
 
   const extras = planExtras(input, [], { mud: MOUNTAIN_MUD, rocks: MOUNTAIN_ROCKS, seed: 'mountain', onBends: true, slopesBelow: MOUNTAIN_SOFT_SLOPE, ...MOUNTAIN_SUPPLIES });
   const segments = extras.segments;

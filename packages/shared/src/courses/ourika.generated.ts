@@ -57,10 +57,10 @@ export const OURIKA_SEGMENTS: SegmentDef[] = [
   { type: 'road', length: 119.6, stop: { kind: 'fuel', side: 1, along: 59.8 } },
   { type: 'road', length: 20, curve: 0.0401, slope: 9 },
   { type: 'road', length: 20.1, slope: 13.4, anchors: [{ kind: 'boulder', along: 6.7, lateral: -4 }, { kind: 'boulder', along: 13.4, lateral: 4 }] },
-  { type: 'road', length: 40.1, curve: -0.118, slope: 9 },
+  { type: 'road', length: 40.1, curve: -0.118, slope: 9, anchors: [{ kind: 'boulder', along: 8, lateral: -4 }] },
   { type: 'road', length: 182.6, curve: 3.1865, slope: 9, coins: [{ along: 91.3, lateral: 2.5 }] },
   { type: 'road', length: 59.7, slope: 14, anchors: [{ kind: 'boulder', along: 19.9, lateral: -4 }, { kind: 'boulder', along: 39.8, lateral: 4 }] },
-  { type: 'road', length: 221, curve: -3.883, slope: 9, coins: [{ along: 110.5, lateral: -2.5 }] },
+  { type: 'road', length: 221, curve: -3.883, slope: 9, anchors: [{ kind: 'boulder', along: 8, lateral: -4 }], coins: [{ along: 110.5, lateral: -2.5 }] },
   { type: 'road', length: 32.1, hazards: [{ kind: 'roadblock', along: 16.9 }] },
   { type: 'road', length: 80, coins: [{ along: 40, lateral: 2.5 }] },
 ];

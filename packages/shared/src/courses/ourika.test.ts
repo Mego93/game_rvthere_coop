@@ -92,11 +92,15 @@ describe('mountain course (C4)', () => {
     }
   });
 
-  it('gives straights of 10 degrees or more two boulders, and others none', () => {
+  it('gives straights of 10 degrees or more two boulders, and one past the top for the cable to bring the RV over', () => {
     const steep = roads.filter((s) => Math.abs(s.slope ?? 0) >= MOUNTAIN_ANCHOR_SLOPE);
     expect(steep.length).toBeGreaterThan(0);
     for (const s of steep) expect((s.anchors ?? []).filter((a) => a.kind === 'boulder')).toHaveLength(2);
-    for (const s of roads) if (Math.abs(s.slope ?? 0) < MOUNTAIN_ANCHOR_SLOPE) expect(s.anchors ?? []).toHaveLength(0);
+    roads.forEach((s, i) => {
+      if (Math.abs(s.slope ?? 0) >= MOUNTAIN_ANCHOR_SLOPE) return;
+      const past = Math.abs(roads[i - 1]?.slope ?? 0) >= MOUNTAIN_ANCHOR_SLOPE;
+      expect(s.anchors ?? [], `segment ${i}`).toHaveLength(past ? 1 : 0);
+    });
   });
 
   it('climbs 150 to 230 m in total, bends included', () => {
