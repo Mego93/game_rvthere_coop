@@ -55,7 +55,8 @@ import { applyConditions, conditionsLook, configureRenderer, toneMappedColour, t
 import { createWeatherTracker } from './render/weatherTracker';
 import { applySky, hasSky, prewarmEnvironment } from './render/environment';
 import { createCorridorTerrain } from './render/corridorMesh';
-import { createGroundLook } from './render/groundBlend';
+import { createGroundLook, STONY_PALETTE } from './render/groundBlend';
+import { createStonyDesert } from './render/stonyDesert';
 import { createRoadDecals } from './render/roadDecals';
 import { DESKTOP_DECOR, SOFTWARE_DECOR, TOUCH_DECOR } from './render/decorChunks';
 import { courseModelKeys, forDevice } from './render/courseModels';
@@ -247,20 +248,23 @@ export function createGame(
   const isRace = course.id === 'agafay';
   const sceneCourse = isGolf ? { ...course, ground: [], walls: [] } : isCamp ? { ...course, walls: [] } : isArrival ? { ...course, walls: [], ...(arrivalStory ? { ground: course.ground.filter((box) => !TERMINAL_GROUND.includes(box)) } : {}) } : course;
   const theme = getCourseDef(course.id)?.theme;
-  const ground = theme && !isArrival ? createGroundLook(course.route, theme, { lite: view.touchUi !== null, flat: view.softwareGl === true }) : undefined;
-  const scene = createScene(sceneCourse, { lite: view.touchUi !== null, flat: view.softwareGl === true, tint, ground, ...(isArrival ? { kerb: PODIUM_COLOUR, wholeTerrain: true } : {}) });
+  const ground = theme && !isArrival ? createGroundLook(course.route, theme, { lite: view.touchUi !== null, flat: view.softwareGl === true, palette: isRace ? STONY_PALETTE : undefined }) : undefined;
+  const scene = createScene(sceneCourse, { lite: view.touchUi !== null, flat: view.softwareGl === true, tint, ground, looseRoad: isRace, ...(isArrival ? { kerb: PODIUM_COLOUR, wholeTerrain: true } : {}) });
   // The course's own scenery is usually in from the lobby; when it is not, it appears as soon as it arrives.
   const placements = forDevice(decorFor(course.id), view.touchUi !== null || view.softwareGl === true);
   const sceneryKeys = courseModelKeys(course.id, placements);
   let stopped = false;
   const withScenery = (build: () => void) => withModels(sceneryKeys, () => stopped, build);
-  const decals = theme && !isArrival ? createRoadDecals(course, getCourseDef(course.id)!) : null;
+  const decals = theme && !isArrival && !isRace ? createRoadDecals(course, getCourseDef(course.id)!) : null;
   if (decals) scene.add(decals.group);
   const flags = createFlags(placements);
   scene.add(flags.group);
-  const backdrop = theme && !isArrival ? createStageBackdrop(theme) : null;
+  // The stony desert has its own hills and balloons on the horizon, not the painted snowy range and palm grove.
+  const backdrop = theme && !isArrival && !isRace ? createStageBackdrop(theme) : null;
   const sights = course.id === 'airport-road' ? createAirportSights(course) : null;
   for (const extra of [backdrop, sights]) if (extra) scene.add(extra.group);
+  const desert = isRace ? createStonyDesert(course, { lite: view.touchUi !== null, flat: view.softwareGl === true }) : null;
+  if (desert) scene.add(desert.group);
   let decor: DecorRenderer | null = null;
   withScenery(() => {
     decor = createDecorRenderer(placements, course.route, { touch: view.touchUi !== null, softwareGl: view.softwareGl === true, theme: getCourseDef(course.id)?.theme });
@@ -979,6 +983,7 @@ export function createGame(
     else audio.setLoop('winch', false);
     audio.setLoop('rain', rainOn(weatherTracker.weather()), { volume: 0.3 });
     decor?.update(camera.position, now / 1000);
+    desert?.update(camera.position, now / 1000, frameSeconds, vehicle ? vehicleMesh : null, vehicle);
     arrivalScene?.update(camera.position, local?.pos);
     const shownLook = conditions.setLook(lookFor(weatherTracker.weather()), weatherTracker.blend(now / 1000));
     renderer.toneMappingExposure = shownLook.exposure;
@@ -1125,6 +1130,7 @@ export function createGame(
       golfScene?.dispose();
       raceHud?.dispose();
       camp?.dispose();
+      desert?.dispose();
       view.touchUi?.setFireLabel('Fire');
       villa?.dispose();
       disposeSeatRing(seatRing);
