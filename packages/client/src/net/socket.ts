@@ -42,6 +42,7 @@ export const browserDeps: SocketDeps = {
 };
 
 const OPEN = 1;
+const WAIT_STEP_MS = 1000;
 
 // Opens the game's WebSocket. Pings from the server are answered here and not passed on.
 export function openSocket(url: string, handlers: SocketHandlers, deps: SocketDeps = browserDeps): GameSocket {
@@ -69,9 +70,19 @@ export function openSocket(url: string, handlers: SocketHandlers, deps: SocketDe
       // The socket is already gone.
     }
   };
+  // Counted in steps of at most a second: time the page was too busy to run says nothing about the connection.
   const startTimer = (seconds: number, code: number) => {
     stopTimer();
-    timer = deps.setTimer(() => abandon(code), seconds * 1000);
+    let left = seconds * 1000;
+    const wait = () => {
+      const step = Math.min(left, WAIT_STEP_MS);
+      timer = deps.setTimer(() => {
+        left -= step;
+        if (left <= 0) abandon(code);
+        else wait();
+      }, step);
+    };
+    wait();
   };
 
   startTimer(SOCKET_OPEN_TIMEOUT, 4000);

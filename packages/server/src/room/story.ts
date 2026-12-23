@@ -96,6 +96,8 @@ export interface StoryHost {
   send: (playerId: string, message: ServerMessage) => void;
   // The day ended: the room goes back to its lobby.
   toLobby: () => void;
+  // The day was lost and starts again from its morning.
+  dayRestarted: () => void;
   // The lobby message changed (the week finished loading or was reset).
   changed: () => void;
 }
@@ -360,6 +362,7 @@ export function createStoryDirector(host: StoryHost) {
 
   const dayLost = () => {
     week = loseDay(week!);
+    host.dayRestarted();
     setGoals();
     save();
     if (dayOf(week).opening) startOpening(0);

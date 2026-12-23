@@ -36,6 +36,10 @@ test('accepts a join message and lower-cases the room', () => {
   });
 });
 
+test('accepts loading', () => {
+  expect(parseClientMessage('{"type":"loading","seconds":999}')).toEqual({ type: 'loading' });
+});
+
 test('accepts pong', () => {
   expect(parseClientMessage('{"type":"pong"}')).toEqual({ type: 'pong' });
 });
@@ -1124,5 +1128,35 @@ describe('PrimeGolf messages', () => {
     expect(parseServer({ ...snapshot, golf: { ...golf, ball: { x: 1 } } })).toBeNull();
     expect(parseServer({ ...snapshot, golf: { ...golf, scores: { sounile: 20 } } })).toBeNull();
     expect(parseServer({ ...snapshot, golf: 'x' })).toBeNull();
+  });
+});
+
+describe('step 46: the facts for the scoreboard and the feed', () => {
+  const parse = (message: unknown) => parseServerMessage(JSON.stringify(message));
+  const row = { knockouts: 2, revives: 1, downs: 0, ping: 34 };
+
+  test('the tally message', () => {
+    const tally = { type: 'tally', players: { p1: row, p2: { ...row, ping: 0 } } };
+    expect(parse(tally)).toEqual(tally);
+    expect(parse({ type: 'tally', players: {} })).toEqual({ type: 'tally', players: {} });
+    expect(parse({ type: 'tally' })).toBeNull();
+    expect(parse({ type: 'tally', players: [] })).toBeNull();
+    expect(parse({ type: 'tally', players: { p1: null } })).toBeNull();
+    for (const key of ['knockouts', 'revives', 'downs', 'ping']) {
+      expect(parse({ type: 'tally', players: { p1: { ...row, [key]: undefined } } })).toBeNull();
+      expect(parse({ type: 'tally', players: { p1: { ...row, [key]: -1 } } })).toBeNull();
+      expect(parse({ type: 'tally', players: { p1: { ...row, [key]: 1.5 } } })).toBeNull();
+      expect(parse({ type: 'tally', players: { p1: { ...row, [key]: '1' } } })).toBeNull();
+    }
+  });
+
+  test('byId on a revive and killed on a shot', () => {
+    const revive = { type: 'event', kind: 'revive', tick: 4, playerId: 'p2', byId: 'p1' };
+    expect(parse(revive)).toEqual(revive);
+    expect(parse({ ...revive, byId: 3 })).toBeNull();
+    const shot = { type: 'event', kind: 'shot', tick: 4, playerId: 'p1', hit: true, killed: true };
+    expect(parse(shot)).toEqual(shot);
+    expect(parse({ ...shot, killed: false })).toBeNull();
+    expect(parse({ ...shot, killed: 'yes' })).toBeNull();
   });
 });

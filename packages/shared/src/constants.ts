@@ -44,6 +44,8 @@ export const NEUTRAL_AFTER_TICKS = 15;
 // Seconds between pings, and seconds of silence after which a connection counts as gone.
 export const PING_INTERVAL = 2;
 export const SILENCE_TIMEOUT = 6;
+// Seconds a client may be silent after saying it is loading a stage, which can block its page.
+export const LOAD_SILENCE_GRACE = 30;
 // Messages per second allowed from one connection, and seconds over the limit before it is closed.
 export const RATE_LIMIT_PER_SECOND = 120;
 export const RATE_LIMIT_CLOSE_AFTER = 3;

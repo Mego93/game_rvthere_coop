@@ -59,6 +59,14 @@ function setup() {
     }
     t = end;
   };
+  // The page was busy: time passes and the overdue timers run once, late.
+  const stall = (seconds: number) => {
+    t += seconds * 1000;
+    for (const [id, timer] of [...timers.entries()]) {
+      if (timer.at > t || !timers.delete(id)) continue;
+      timer.fn();
+    }
+  };
   const events: string[] = [];
   const closes: { code: number; byPage: boolean }[] = [];
   const messages: ServerMessage[] = [];
@@ -71,7 +79,7 @@ function setup() {
     },
     deps,
   );
-  return { sock, native: sockets[0]!, advance, events, closes, messages };
+  return { sock, native: sockets[0]!, advance, stall, events, closes, messages };
 }
 
 const ping = '{"type":"ping"}';
@@ -176,5 +184,36 @@ describe('openSocket', () => {
     second.advance(SOCKET_OPEN_TIMEOUT + 0.1);
     expect(second.closes).toEqual([{ code: 4000, byPage: false }]);
     advance(0);
+  });
+
+  it('does not count the time the page was busy as silence', () => {
+    const { native, stall, advance, closes } = setup();
+    native.open();
+    advance(2);
+    stall(20);
+    expect(closes).toEqual([]);
+    // The messages that waited are read after the late timer.
+    native.message(ping);
+    advance(SERVER_SILENCE - 0.5);
+    expect(closes).toEqual([]);
+    expect(native.sent).toEqual(['{"type":"pong"}']);
+  });
+
+  it('still notices a dead connection within about the timeout of running time after a stall', () => {
+    const { native, stall, advance, closes } = setup();
+    native.open();
+    stall(20);
+    advance(SERVER_SILENCE - 1.5);
+    expect(closes).toEqual([]);
+    advance(1.6);
+    expect(closes).toEqual([{ code: 4001, byPage: false }]);
+  });
+
+  it('keeps the open timeout through a busy page', () => {
+    const { native, stall, closes } = setup();
+    stall(30);
+    expect(closes).toEqual([]);
+    native.open();
+    expect(closes).toEqual([]);
   });
 });
