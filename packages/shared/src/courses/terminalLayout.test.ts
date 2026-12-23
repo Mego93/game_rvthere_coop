@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { afterEach, beforeAll, describe, expect, test } from 'vitest';
-import { PLAYER_HEIGHT, TICK_RATE } from '../constants';
+import { GRAVITY, PLAYER_HEIGHT, PLAYER_JUMP_SPEED, TICK_RATE } from '../constants';
 import type { Box } from '../course';
 import { enemyNavOf } from '../enemyNav';
 import { rotate, sub, vec3, type Vec3 } from '../math';
@@ -8,7 +8,7 @@ import { surfaceYAt } from '../surfaceHeight';
 import { createWorld, type World } from '../world';
 import { ARRIVAL_EVENTS_PER_ROUTE, ARRIVAL_ROUTES, arrival } from './arrival';
 import { walkTo } from './soloRig';
-import { ARRIVAL_FURNITURE, ARRIVAL_OPENINGS, ARRIVAL_STAIRS, ARRIVAL_STRUCTURES, ARRIVAL_WALL_BOXES, ARRIVAL_ZONES, BRIDGE, CABIN, LOUNGE_FLOOR, TERMINAL, type ArrivalZone, type Furniture, type FurnitureKind, type ZoneName } from './terminalLayout';
+import { ARRIVAL_FURNITURE, ARRIVAL_OPENINGS, ARRIVAL_STAIRS, ARRIVAL_STRUCTURES, ARRIVAL_WALL_BOXES, ARRIVAL_ZONES, BRIDGE, CABIN, LOUNGE_FLOOR, ROOM_HEIGHT, TERMINAL, type ArrivalZone, type Furniture, type FurnitureKind, type ZoneName } from './terminalLayout';
 
 beforeAll(async () => {
   await RAPIER.init();
@@ -75,6 +75,25 @@ describe('L1: the plan', () => {
         for (const up of [0.1, 1, Math.min(2, o.y1 - o.y0 - 0.05)]) expect(solids.some((b) => inBox(at(s, o.y0 + up), b) && b.center.y + b.halfExtents.y > o.y0 + 0.05), `${o.id} ${s} ${up}`).toBe(false);
       }
       if (!o.id.startsWith('exit')) expect([o.from - 0.05, o.to + 0.05].every((s) => solidAt(at(s, o.y0 + 1))), o.id).toBe(true);
+    }
+  });
+
+  test('a lintel closes each way through from its head to the ceiling, clear of a jumping player', () => {
+    const jump = PLAYER_HEIGHT + PLAYER_JUMP_SPEED ** 2 / (2 * GRAVITY);
+    const heads = (id: string) => ARRIVAL_OPENINGS.find((o) => o.id === id)!.y1;
+    for (const id of ['exit-west', 'exit-centre', 'exit-east']) expect(heads(id)).toBe(3.6);
+    for (const id of ['hall-baggage', 'hall-passport', 'hall-duty-free', 'passport-baggage', 'passport-duty-free']) {
+      expect(heads(id), id).toBe(3);
+      expect(heads(id)).toBeGreaterThan(jump);
+    }
+    expect([heads('staff-door'), heads('gate-door')]).toEqual([2.6, 6.5]);
+    const over = ARRIVAL_OPENINGS.filter((o) => !['cabin-door', 'stair-door'].includes(o.id));
+    expect(ARRIVAL_WALL_BOXES.lintels).toHaveLength(over.length);
+    for (const box of ARRIVAL_WALL_BOXES.lintels) expect(arrival.walls).toContain(box);
+    for (const o of over) {
+      const top = o.id.startsWith('exit') || o.at === TERMINAL.z0 ? TERMINAL.height : ROOM_HEIGHT;
+      const mid = (o.from + o.to) / 2;
+      for (const y of [o.y1 + 0.05, top - 0.05]) expect(solidAt(o.axis === 'x' ? vec3(mid, y, o.at) : vec3(o.at, y, mid)), `${o.id} ${y}`).toBe(true);
     }
   });
 

@@ -9,6 +9,9 @@ export const SLAB_THICKNESS = 0.3;
 // The ceiling of the three rooms under the lounge.
 export const ROOM_HEIGHT = LOUNGE_FLOOR - SLAB_THICKNESS;
 export const RAIL_HEIGHT = 1.1;
+// The heads of the front exits and of the ways between the ground floor's rooms: a jumping player passes under.
+export const EXIT_HEAD = 3.6;
+export const DOOR_HEAD = 3;
 export const EXITS: readonly (readonly [number, number])[] = [[-34, -26], [-4, 4], [26, 34]];
 
 export type ZoneName = 'hall' | 'passport' | 'baggage' | 'duty-free' | 'lounge' | 'bridge+cabin' | 'apron' | 'outside';
@@ -56,12 +59,12 @@ export interface ArrivalOpening {
 const opening = (id: string, axis: 'x' | 'z', at: number, from: number, to: number, y0: number, y1: number, a: ZoneName, b: ZoneName): ArrivalOpening => ({ id, axis, at, from, to, y0, y1, between: [a, b] });
 
 export const ARRIVAL_OPENINGS: readonly ArrivalOpening[] = deepFreeze([
-  ...EXITS.map(([a, b], i) => opening(`exit-${['west', 'centre', 'east'][i]}`, 'x', TERMINAL.z1, a, b, 0, TERMINAL.height, 'hall', 'outside')),
-  opening('hall-baggage', 'x', 4, -29, -23, 0, ROOM_HEIGHT, 'hall', 'baggage'),
-  opening('hall-passport', 'x', 4, -4, 4, 0, ROOM_HEIGHT, 'hall', 'passport'),
-  opening('hall-duty-free', 'x', 4, 23, 29, 0, ROOM_HEIGHT, 'hall', 'duty-free'),
-  opening('passport-baggage', 'z', -12, 17, 21, 0, ROOM_HEIGHT, 'passport', 'baggage'),
-  opening('passport-duty-free', 'z', 12, 17, 21, 0, ROOM_HEIGHT, 'passport', 'duty-free'),
+  ...EXITS.map(([a, b], i) => opening(`exit-${['west', 'centre', 'east'][i]}`, 'x', TERMINAL.z1, a, b, 0, EXIT_HEAD, 'hall', 'outside')),
+  opening('hall-baggage', 'x', 4, -29, -23, 0, DOOR_HEAD, 'hall', 'baggage'),
+  opening('hall-passport', 'x', 4, -4, 4, 0, DOOR_HEAD, 'hall', 'passport'),
+  opening('hall-duty-free', 'x', 4, 23, 29, 0, DOOR_HEAD, 'hall', 'duty-free'),
+  opening('passport-baggage', 'z', -12, 17, 21, 0, DOOR_HEAD, 'passport', 'baggage'),
+  opening('passport-duty-free', 'z', 12, 17, 21, 0, DOOR_HEAD, 'passport', 'duty-free'),
   opening('staff-door', 'x', TERMINAL.z0, -31, -29, 0, 2.6, 'baggage', 'apron'),
   opening('gate-door', 'x', TERMINAL.z0, BRIDGE.x0, BRIDGE.x1, LOUNGE_FLOOR, BRIDGE.ceiling, 'lounge', 'bridge+cabin'),
   opening('cabin-door', 'x', CABIN.z0 - 0.15, BRIDGE.x0, BRIDGE.x1, CABIN.floor, CABIN.ceiling, 'bridge+cabin', 'bridge+cabin'),
@@ -141,6 +144,9 @@ const HALF = 0.15;
 const alongX = (z: number, x0: number, x1: number, bottom: number, top: number): Box => box(x0, x1, z - HALF, z + HALF, bottom, top);
 const alongZ = (x: number, z0: number, z1: number, bottom: number, top: number): Box => box(x - HALF, x + HALF, z0, z1, bottom, top);
 
+// What closes each way through above its head.
+const lintels: Box[] = [];
+
 // A wall from `from` to `to`, from `bottom` to `top`, with the openings of the data cut out of it: solid under and over each.
 function cut(axis: 'x' | 'z', at: number, from: number, to: number, bottom: number, top: number): Box[] {
   const piece = axis === 'x' ? alongX : alongZ;
@@ -150,7 +156,7 @@ function cut(axis: 'x' | 'z', at: number, from: number, to: number, bottom: numb
   for (const gap of gaps) {
     if (gap.from > last) out.push(piece(at, last, gap.from, bottom, top));
     if (gap.y0 > bottom) out.push(piece(at, gap.from, gap.to, bottom, gap.y0));
-    if (gap.y1 < top) out.push(piece(at, gap.from, gap.to, gap.y1, top));
+    if (gap.y1 < top) lintels.push(piece(at, gap.from, gap.to, gap.y1, top));
     last = gap.to;
   }
   if (to > last) out.push(piece(at, last, to, bottom, top));
@@ -375,11 +381,12 @@ export const ARRIVAL_DECOR: readonly ArrivalPlacement[] = deepFreeze([
 const solidOf = (f: Furniture): Box => ({ center: f.center, halfExtents: vec3(f.size.x / 2, f.size.y / 2, f.size.z / 2), rot: f.yaw === 0 ? IDENTITY : quatFromAxisAngle(AXIS_Y, f.yaw) });
 
 // The terminal's collision boxes by what they are, the same objects as in the course's walls.
-export const ARRIVAL_WALL_BOXES: Readonly<Record<'terminal' | 'interior' | 'rails' | 'bridge' | 'plane' | 'furniture', readonly Box[]>> = deepFreeze({
+export const ARRIVAL_WALL_BOXES: Readonly<Record<'terminal' | 'interior' | 'rails' | 'bridge' | 'plane' | 'furniture' | 'lintels', readonly Box[]>> = deepFreeze({
   terminal: terminalWalls,
   interior: interiorWalls,
   rails,
   bridge,
   plane,
   furniture: ARRIVAL_FURNITURE.map(solidOf),
+  lintels,
 });

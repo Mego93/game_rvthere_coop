@@ -112,7 +112,7 @@ describe('A1b (43a fix): the terminal under its glass roof', () => {
     for (const wall of front) expect(wall.center.y + wall.halfExtents.y).toBe(8);
   });
 
-  test('its front wall leaves three exits, each at least 8 m wide and open the whole height, and the taxi and car park routes leave by one', () => {
+  test('its front wall leaves three exits, each at least 8 m wide and open to a lintel at 3.6 m, and the taxi and car park routes leave by one', () => {
     const exits: number[] = [];
     for (let i = 1; i < front.length; i++) {
       const a = front[i - 1]!.center.x + front[i - 1]!.halfExtents.x;
