@@ -16,6 +16,7 @@ import {
   SILENCE_TIMEOUT,
   SOLO_ROOM_TIMEOUT,
   STALL_GRACE,
+  LOAD_SILENCE_GRACE,
   SNAPSHOT_EVERY_TICKS,
   TICK_RATE,
   type ClientMessage,
@@ -886,4 +887,29 @@ test('maxRooms lowers the room cap', () => {
   late.send({ type: 'create', name: 'Badr', token: token(9) });
   expect(reasons(late)).toEqual(['server_full']);
   expect(server.roomCount()).toBe(2);
+});
+
+test('a client that says it is loading may stay silent for the grace, and no longer', () => {
+  const { connect, advance } = setup();
+  const loading = connect();
+  const other = connect();
+  loading.send({ type: 'loading' });
+  advance(SILENCE_TIMEOUT + 1);
+  expect(other.closedByServer).toBe(true);
+  expect(loading.closedByServer).toBe(false);
+  advance(LOAD_SILENCE_GRACE - SILENCE_TIMEOUT - 2);
+  expect(loading.closedByServer).toBe(false);
+  advance(2);
+  expect(loading.closedByServer).toBe(true);
+});
+
+test('a client that loads and then answers again is dropped by the usual silence after the grace', () => {
+  const { connect, advance } = setup();
+  const client = connect();
+  client.send({ type: 'loading' });
+  wait(advance, LOAD_SILENCE_GRACE, client);
+  advance(SILENCE_TIMEOUT - 1.5);
+  expect(client.closedByServer).toBe(false);
+  advance(1);
+  expect(client.closedByServer).toBe(true);
 });

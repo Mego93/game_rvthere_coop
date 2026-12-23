@@ -62,6 +62,7 @@ export type ClientMessage =
   | ({ type: 'input' } & PlayerInput)
   | { type: 'buy'; item: ShopItem }
   | { type: 'pong' }
+  | { type: 'loading' }
   | { type: 'ready'; ready: boolean }
   | ({ type: 'appearance' } & Appearance)
   | ({ type: 'configure' } & RoomSettings)
@@ -479,6 +480,8 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return typeof fields.item === 'string' && (SHOP_ITEMS as readonly string[]).includes(fields.item) ? { type: 'buy', item: fields.item as ShopItem } : null;
     case 'pong':
       return { type: 'pong' };
+    case 'loading':
+      return { type: 'loading' };
     case 'ready':
       return typeof fields.ready === 'boolean' ? { type: 'ready', ready: fields.ready } : null;
     case 'appearance':
