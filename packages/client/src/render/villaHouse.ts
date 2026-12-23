@@ -83,7 +83,7 @@ function window_(kit: Kit, m: VillaMaterials, along: 'x' | 'z', at: number, mid:
     facing(kit, m, 'window', along, at, side, mid, width, 0.95, 1.35, 0.02);
     for (const edge of [-1, 0, 1]) facing(kit, m, 'black', along, at, side, mid + (edge * width) / 2, 0.05, 0.93, 1.39, deep);
     for (const y of [0.91, 2.28]) facing(kit, m, 'black', along, at, side, mid, width + 0.1, y, 0.06, deep);
-    facing(kit, m, 'coping', along, at, side, mid, width + 0.24, 0.84, 0.07, 0.11);
+    facing(kit, m, side === out ? 'coping' : 'white', along, at, side, mid, width + 0.24, 0.84, 0.07, 0.11);
   }
   facing(kit, m, 'render', along, at, out, mid, width + 0.5, 2.42, 0.12, 0.09);
 }

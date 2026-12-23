@@ -330,8 +330,6 @@ function front(kit: Kit, glow: Kit, glass: Kit, night: boolean): void {
     const x = s * (door / 2 - 0.03);
     glass.box(0.04, 2.45, 1.3, x, 1.25, back - 0.82, 0xbfe3f0);
     kit.rod([x - s * 0.06, 0.8, back - 1.3], [x - s * 0.06, 1.7, back - 1.3], 0.022, PAINT.metal);
-    kit.box(0.06, 0.1, 0.16, x, 2.45, back - 0.24, PAINT.metal);
-    kit.box(0.06, 0.1, 0.16, x, 0.1, back - 0.24, PAINT.metal);
   }
   // The glazed wall beside them: three panes, the middle pair a shut door.
   glass.box(x1 - x0, y1, 0.04, (x0 + x1) / 2, y1 / 2, back + 0.1, 0xbfe3f0);

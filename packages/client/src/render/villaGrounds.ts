@@ -90,10 +90,8 @@ function pool(kit: Kit, m: VillaMaterials): void {
   flat(kit, m, 'paving', P.x0, P.x1, -3.6, P.z0, 0.012);
   flat(kit, m, 'paving', P.x0, P.x1, P.z1, 8, 0.012);
   flat(kit, m, 'paving', P.x1, P.x1 + 2.6, -3.6, 8, 0.012);
-  // Towels on the stones, rolled ones in a basket.
+  // Towels on the stones.
   for (const [x, z, a] of [[13, 7.2, 0.2], [20.4, 7.1, -0.4]] as const) kit.box(m.get('towelBlue'), 1.7, 0.025, 0.8, x, 0.012, z, 0.01, tilt(0, a));
-  kit.cyl(m.get('woodLight'), 0.32, 0.26, 0.4, 24.4, 0.012, -0.4, 14);
-  for (let k = 0; k < 4; k++) kit.add(m.get(k % 2 ? 'towelBlue' : 'white'), new THREE.CylinderGeometry(0.09, 0.09, 0.55, 10), 24.4 + (k - 1.5) * 0.13, 0.47 + (k % 2) * 0.07, -0.4, tilt(Math.PI / 2));
 }
 
 // The court's surround, its posts' wires and the balls about.
@@ -202,7 +200,7 @@ function gazebo(kit: Kit, m: VillaMaterials): void {
 function corner(kit: Kit, m: VillaMaterials): void {
   flat(kit, m, 'cobalt', 16.5, 19.8, 6.9, VILLA_GARDEN_WALL.z, 0.022);
   const random = seeded(29);
-  for (const [x, z] of [[15.7, 8.4], [21.5, 9.6]] as const) for (let k = 0; k < 46; k++) {
+  for (const [x, z] of [[15.7, 8.4], [21.5, 8.6]] as const) for (let k = 0; k < 46; k++) {
     const [a, r] = [random() * Math.PI * 2, 0.3 + random() * 0.28];
     kit.ball(m.get('white'), 0.045 + random() * 0.025, x + Math.cos(a) * r, 0.02, z + Math.sin(a) * r, 1, 0.55, 1);
   }

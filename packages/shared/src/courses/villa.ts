@@ -5,7 +5,7 @@ import type { SpotKind } from '../story/days';
 import { makePatch, withTerrain } from '../terrain';
 import {
   VILLA_COURT_RECT, VILLA_FLOOR, VILLA_GYM_RECT, VILLA_HALF_X, VILLA_HOUSE_RECT, VILLA_NORTH, VILLA_POOL_RECT, VILLA_SOLIDS, VILLA_SOUTH,
-  VILLA_WALL_HALF, VILLA_WALLS, solidBox,
+  VILLA_WALL_HALF, VILLA_WALLS, VILLA_CAPS, solidBox,
 } from './villaSolids';
 
 // x east, z south: the grounds run x -40 to 40 and z -30 to 30, the gate is in the south fence at z = 30, and a verge with the ATM and the shop lies outside it to z = 40.
@@ -95,7 +95,7 @@ const draft: BuiltCourse = {
   id: 'villa',
   label: 'Villa',
   ground: groundBoxes,
-  walls: [...VILLA_WALLS, ...VILLA_SOLIDS.map(solidBox)],
+  walls: [...VILLA_WALLS, ...VILLA_SOLIDS.map(solidBox), ...VILLA_CAPS],
   props: [],
   pickups: [],
   anchors: [],

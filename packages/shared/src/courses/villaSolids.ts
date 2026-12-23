@@ -255,6 +255,7 @@ const terrace: VillaSolid[] = [
   // The dining table under the gazebo, its wicker chairs and the striped screen behind.
   at('proc.gazeboTable', 22.6, -2.8, 1.4, 0.8, 0.75, L),
   ...[[-0.4, -0.7], [0.4, -0.7], [-0.4, 0.7], [0.4, 0.7]].map(([u, v]) => at('proc.wickerChair', 22.6 + u!, -2.8 + v!, 0.5, 0.5, 0.9, L)),
+  at('proc.towelBasket', 24.4, -0.4, 0.6, 0.6, 0.6, L),
   at('proc.stripedCover', 22.6, -4.35, 2.2, 0.3, 1.5, L),
   at('proc.pot', -33.3, -1.3, 0.7, 0.7, 0.7, T),
   at('proc.pot', -23.8, -1.4, 0.7, 0.7, 0.7, T),
@@ -315,9 +316,22 @@ const trunks: VillaSolid[] = [
   [-38.01, -28.03, 0.33, 0.33], [38.07, -28.14, 0.7, 0.7], [38.18, 25.94, 0.45, 0.58], [-38.32, 28.36, 0.2, 0.2], [11.02, -3.02, 0.33, 0.33], [25.13, 7.87, 0.36, 0.62],
   [25.13, -3.09, 0.7, 0.7], [11.13, 10.91, 0.7, 0.7], [-10.93, 27.48, 0.2, 0.2], [11.02, 27.02, 0.32, 0.32],
   // The two palms behind the garden wall.
-  [12.5, 9.6, 0.33, 0.33], [21.5, 9.6, 0.33, 0.33],
+  [12.5, 9.6, 0.33, 0.33], [21.5, 8.6, 0.33, 0.33],
 ].map(([x, z, w, d]) => at('tree.trunk', x!, z!, w!, d!, 2.6, L));
 
 export const VILLA_SOLIDS: readonly VillaSolid[] = deepFreeze([...trunks,...paneDoors, ...kitchen, ...living, ...games, ...rooms, ...wing, ...terrace, ...court, ...gym, ...gate, ...garden]);
+
+// Unseen boxes on top of the walls and the roofs, far above any jump: an ice bath or a treadmill must not be a step to the wall tops and out of the grounds.
+const CAP_TOP = 8;
+const capOver = (x0: number, x1: number, z0: number, z1: number, from: number): Box => ({
+  center: vec3((x0 + x1) / 2, (from + CAP_TOP) / 2, (z0 + z1) / 2),
+  halfExtents: vec3((x1 - x0) / 2, (CAP_TOP - from) / 2, (z1 - z0) / 2),
+  rot: IDENTITY,
+});
+export const VILLA_CAPS: readonly Box[] = deepFreeze([
+  ...VILLA_PERIMETER.map((w) => capOver(w.center.x - w.halfExtents.x, w.center.x + w.halfExtents.x, w.center.z - w.halfExtents.z, w.center.z + w.halfExtents.z, VILLA_WALL_HEIGHT)),
+  ...[VILLA_HOUSE_RECT, VILLA_GYM_RECT].map((r) => capOver(r.x0 - VILLA_WALL_HALF, r.x1 + VILLA_WALL_HALF, r.z0 - VILLA_WALL_HALF, r.z1 + VILLA_WALL_HALF, VILLA_WALL_HEIGHT)),
+  ...VILLA_SOLIDS.filter((s) => ['proc.gardenWall', 'proc.blueWall', 'proc.blueReturn', 'proc.shower'].includes(s.key)).map((s) => capOver(s.x - s.w / 2, s.x + s.w / 2, s.z - s.d / 2, s.z + s.d / 2, s.floor + s.h)),
+]);
 
 export const solidBox = (s: VillaSolid): Box => ({ center: vec3(s.x, s.floor + s.h / 2, s.z), halfExtents: vec3(s.w / 2, s.h / 2, s.d / 2), rot: IDENTITY });
