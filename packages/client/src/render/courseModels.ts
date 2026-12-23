@@ -1,4 +1,3 @@
-import { OUTSIDE } from './campLayout';
 import type { DecorPlacement } from './decorScatter';
 import type { ModelKey } from './modelManifest';
 import { NEIGHBOURS, OLIVES, OUTSIDE_PALMS, PALMS, PHONE_SKIPS, PLACEMENTS, SHADE_TREES, SHRUBS } from './villaLayout';
@@ -8,7 +7,7 @@ export const isCourseModel = (key: ModelKey): boolean => key.startsWith('decor.'
 
 // What the camp and the villa stand outside their walls, beside the scattered decor.
 const SCENE_KEYS: Record<string, ModelKey[]> = {
-  camp: ['decor.tent', 'decor.camel', ...OUTSIDE.map((item) => item.key as ModelKey)],
+  camp: (['camel', 'camp.tent', 'camp.firePit', 'camp.firewood', 'camp.jarTall', 'camp.jarVase', 'camp.sack', 'camp.handcart', 'camp.rugA', 'camp.rugB', 'camp.cushionRed', 'camp.cushionTeal', 'camp.lantern', 'street.well'] as const).map((name): ModelKey => `decor.${name}`),
   villa: [...PLACEMENTS, { key: 'villa.gardenLight' as const }, ...PALMS, ...OUTSIDE_PALMS, ...SHRUBS, ...NEIGHBOURS].map((item) => item.key).concat(OLIVES.length > 0 ? ['decor.tree.olive'] : [], SHADE_TREES.length > 0 ? ['decor.broadleaf'] : []),
   primegolf: ['decor.golf.sofa', 'decor.golf.bar', 'decor.golf.stool', 'decor.golf.highTable', 'decor.golf.lamp', 'decor.house.ochreA', 'decor.house.ochreC', 'decor.house.mountainB', 'decor.tree.olive', 'decor.tree.poplarA'],
 };

@@ -1,6 +1,8 @@
 import type { Surface } from '../constants';
-import type { Box, BuiltCourse, GroundBox, Spot } from '../course';
-import { IDENTITY, deepFreeze, vec3 } from '../math';
+import type { Box, BuiltCourse, GroundBox, GroundPatch, Spot } from '../course';
+import { AXIS_Y, IDENTITY, deepFreeze, quatFromAxisAngle, vec3 } from '../math';
+import { makePatch, terrainHeightAt, withTerrain } from '../terrain';
+import { CAMP_SOLIDS } from './campProps';
 
 // x east, z south: a clearing x -20 to 20 and z -15 to 15. The tent stands in the north (z -13 to -3) with its door in the south wall, the table inside it, and the buggy is parked south of the tent facing it.
 const HALF_X = 20;
@@ -11,6 +13,8 @@ const WALL_HALF_THICKNESS = 0.15;
 const TENT = { x0: -8, x1: 8, z0: -13, z1: -3 };
 const DOOR = { x0: -2, x1: 2 };
 const FLOOR = 0.05;
+// The dunes lie in a strip along the west and the east fence; the middle, where the tent stands and the buggy rests, is flat.
+const FLAT_HALF_X = 12;
 
 const ground = (x0: number, x1: number, z0: number, z1: number, top: number, bottom: number, surface: Surface): GroundBox => ({
   center: vec3((x0 + x1) / 2, (top + bottom) / 2, (z0 + z1) / 2),
@@ -33,7 +37,22 @@ function wall(along: 'x' | 'z', at: number, from: number, to: number, gap?: read
   });
 }
 
-const groundBoxes: GroundBox[] = [ground(-HALF_X, HALF_X, NORTH, SOUTH, 0, -1, 'sand'), ground(TENT.x0, TENT.x1, TENT.z0, TENT.z1, FLOOR, 0, 'dirt')];
+// Smooth mounds: each [x, z, height, radius] is a cosine bump, zero beyond its radius.
+const mounds = (list: readonly (readonly [number, number, number, number])[]) => (x: number, z: number): number =>
+  list.reduce((sum, [mx, mz, h, r]) => {
+    const d = Math.hypot(x - mx, z - mz);
+    return d >= r ? sum : sum + (h * (1 + Math.cos((Math.PI * d) / r))) / 2;
+  }, 0);
+
+const dunes = (id: string, x0: number, list: readonly (readonly [number, number, number, number])[]): GroundPatch =>
+  makePatch(id, x0, NORTH, 1, HALF_X - FLAT_HALF_X, SOUTH - NORTH, mounds(list), 'sand');
+
+const patches: GroundPatch[] = [
+  dunes('dunes-west', -HALF_X, [[-19, -11, 1.5, 6.5], [-18, 3, 1.1, 6], [-18.5, 13, 0.9, 5]]),
+  dunes('dunes-east', FLAT_HALF_X, [[19, -12, 1.2, 6], [18.5, 1, 1.5, 6.5], [18, 12, 0.9, 5]]),
+];
+
+const groundBoxes: GroundBox[] = [ground(-FLAT_HALF_X, FLAT_HALF_X, NORTH, SOUTH, 0, -1, 'sand'), ground(TENT.x0, TENT.x1, TENT.z0, TENT.z1, FLOOR, 0, 'dirt')];
 
 const walls: Box[] = [
   // The fence round the clearing.
@@ -50,7 +69,7 @@ const walls: Box[] = [
 
 const spots: Spot[] = [{ id: 'camp-table', kind: 'kitchen', pos: vec3(0, FLOOR, -8), radius: 2.2 }];
 
-export const camp: BuiltCourse = deepFreeze({
+const course: BuiltCourse = {
   id: 'camp',
   label: 'Desert camp',
   ground: groundBoxes,
@@ -78,4 +97,13 @@ export const camp: BuiltCourse = deepFreeze({
   killPlaneY: -20,
   targetTime: 1,
   spots,
+};
+
+const terrained = withTerrain(course, patches);
+const solids: Box[] = CAMP_SOLIDS.map((s) => {
+  const base = (s.lift ?? 0) + (terrainHeightAt(terrained, s.x, s.z) ?? (s.x > TENT.x0 && s.x < TENT.x1 && s.z > TENT.z0 && s.z < TENT.z1 ? FLOOR : 0));
+  return { center: vec3(s.x, base + s.h / 2, s.z), halfExtents: vec3(s.w / 2, s.h / 2, s.d / 2), rot: quatFromAxisAngle(AXIS_Y, s.yaw) };
 });
+
+// The solid things' boxes are the last of the walls.
+export const camp: BuiltCourse = deepFreeze({ ...terrained, walls: [...terrained.walls, ...solids] });

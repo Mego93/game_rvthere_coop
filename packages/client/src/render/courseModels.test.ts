@@ -22,7 +22,7 @@ describe('a course loads only its own models (43c rule 1)', () => {
   });
 
   it('adds what the camp and the villa stand outside their walls', () => {
-    expect(courseModelKeys('camp', [])).toEqual(expect.arrayContaining(['decor.tent', 'decor.camel', 'decor.palm.young', 'decor.rock.groupA']));
+    expect(courseModelKeys('camp', [])).toEqual(expect.arrayContaining(['decor.camel', 'decor.camp.tent', 'decor.street.well']));
     expect(courseModelKeys('villa', [])).toEqual(expect.arrayContaining(['decor.broadleaf', 'decor.palm.pair']));
   });
 

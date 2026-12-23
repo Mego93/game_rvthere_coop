@@ -1,6 +1,6 @@
 import { getCourse, type Box } from '@lodgy/shared';
 import { describe, expect, it } from 'vitest';
-import { CAMELS, CAMP, CUSHION, OUTSIDE, RUG, TABLE, cushions } from './campLayout';
+import { CAMP, CUSHION, FLOOR_PIECES, RUG, TABLE, cushions } from './campLayout';
 
 const camp = getCourse('camp');
 const table = camp.spots!.find((spot) => spot.id === 'camp-table')!;
@@ -38,18 +38,11 @@ describe('camp layout', () => {
     for (const cushion of list) for (const wall of camp.walls) expect(inside(wall, cushion.x, cushion.z, CUSHION.size / 2), 'cushion in a wall').toBe(false);
   });
 
-  it('keeps the camels inside the fence, outside the tent and off the lane between the door and the buggy', () => {
-    expect(CAMELS.length).toBeGreaterThanOrEqual(2);
-    for (const camel of CAMELS) {
-      expect(Math.abs(camel.x)).toBeLessThan(CAMP.half.x - 2);
-      expect(Math.abs(camel.z)).toBeLessThan(CAMP.half.z - 2);
-      expect(camel.x > CAMP.tent.x0 - 2 && camel.x < CAMP.tent.x1 + 2 && camel.z > CAMP.tent.z0 - 2 && camel.z < CAMP.tent.z1 + 2).toBe(false);
-      // The buggy is parked at (0, 8): the camels are more than 8 m away from it.
-      expect(Math.hypot(camel.x, camel.z - 8)).toBeGreaterThan(8);
+  it('lays the rugs and the paving inside the wall, on the flat of the terrace', () => {
+    for (const piece of FLOOR_PIECES) {
+      const reach = Math.hypot(piece.w, piece.d) / 2;
+      expect(Math.abs(piece.x) + Math.min(piece.w, piece.d) / 2, `${piece.kind} ${piece.x},${piece.z}`).toBeLessThanOrEqual(12);
+      expect(Math.abs(piece.z) + reach * 0.5).toBeLessThan(CAMP.half.z);
     }
-  });
-
-  it('stands the palms and rocks outside the fence', () => {
-    for (const item of OUTSIDE) expect(Math.abs(item.x) > CAMP.half.x + 2 || Math.abs(item.z) > CAMP.half.z + 2, `${item.key} ${item.x},${item.z}`).toBe(true);
   });
 });
