@@ -222,7 +222,58 @@ const goods: SoukSolid[] = [
   solid('souk.brass', 45.2, 1.5, 0.8, 1.6, 1),
 ];
 
-export const SOUK_SOLIDS: readonly SoukSolid[] = deepFreeze([...SOUK_STALLS.map(stallSolid), ...shop, ...goods]);
+// The market on the three squares, 1.6 m lanes between them.
+export const SOUK_ISLANDS: readonly SoukSolid[] = deepFreeze([
+  solid('souk.isle.lamp', -35.4, -21.2, 0.4, 0.4, 3),
+  solid('souk.isle.counter', -41.2, -20.7, 2.4, 1, 1.3),
+  solid('souk.isle.baskets', -42.9, -17.1, 2.2, 3, 0.7),
+  solid('souk.isle.crates', -39.7, -16, 1, 0.8, 1),
+  solid('souk.isle.stools', -37.2, -16.4, 0.8, 0.8, 0.45),
+  solid('souk.isle.bagRack', -33.2, -18, 3.2, 0.6, 2),
+  solid('souk.isle.sacks', -34.4, -15, 1.4, 2, 0.8),
+  solid('souk.isle.table', -39.8, -26.7, 1.4, 2.6, 0.65),
+  solid('souk.isle.lidded', -31.5, -14.6, 1, 1.2, 1),
+  solid('souk.isle.baskets', -29.1, -26.5, 2.2, 3, 0.7),
+  solid('souk.isle.lidded', -29, -17.8, 2, 1.6, 1),
+  solid('souk.isle.baskets', -32.7, -25.7, 1.8, 1.4, 0.7),
+  solid('souk.isle.crates', -36.8, -25.8, 1.4, 1.2, 1),
+  solid('souk.isle.stools', -41.1, -23.2, 0.8, 0.8, 0.45),
+  solid('souk.isle.lidded', -30.3, -20.7, 1.2, 1, 1),
+  solid('souk.isle.sacks', 31, -29.6, 2, 1.4, 0.8),
+  solid('souk.isle.table', 45.4, -33.5, 2, 1.2, 0.65),
+  solid('souk.isle.lidded', 39, -33.2, 1.4, 1.6, 1),
+  solid('souk.isle.stools', 30.4, -22.4, 0.8, 0.8, 0.45),
+  solid('souk.isle.crates', 42.1, -32.9, 1.4, 1.2, 1),
+  solid('souk.isle.bagRack', 32.7, -25.2, 0.6, 3.2, 2),
+  solid('souk.isle.sacks', 44.7, -30.2, 1.4, 2, 0.8),
+  solid('souk.isle.lamp', 7, 31, 0.4, 0.4, 3),
+  solid('souk.isle.baskets', -9.7, 41.9, 3, 2.2, 0.7),
+  solid('souk.isle.bagRack', -5, 42.6, 3.2, 0.8, 2),
+  solid('souk.isle.lidded', -0.9, 42.2, 1.8, 1.6, 1),
+  solid('souk.isle.table', 2.9, 42.2, 2.6, 1.6, 0.65),
+  solid('souk.isle.counter', -12.6, 38.3, 2.8, 1, 1.3),
+  solid('souk.isle.sacks', 6.9, 40.6, 2.2, 1.6, 0.8),
+  solid('souk.isle.baskets', 10.9, 37.7, 3, 2.2, 0.7),
+  solid('souk.isle.crates', 11.8, 34.3, 1.2, 1.4, 1),
+  solid('souk.isle.stools', -3.6, 40.2, 0.8, 0.8, 0.45),
+  solid('souk.isle.lidded', -0.7, 39, 1.8, 1.6, 1),
+  solid('souk.isle.baskets', 8.1, 33.9, 3, 2.2, 0.7),
+  solid('souk.isle.bagRack', 12, 30.4, 0.8, 3.2, 2),
+  solid('souk.isle.lidded', 6.9, 37.4, 1.8, 1.6, 1),
+  solid('souk.isle.table', 3.1, 38.2, 2.6, 1.6, 0.65),
+  solid('souk.isle.counter', 9.3, 29.8, 1, 2.8, 1.3),
+  solid('souk.isle.sacks', 3.8, 34.6, 2.2, 1.6, 0.8),
+  solid('souk.isle.baskets', -0.4, 34.8, 3, 2.2, 0.7),
+  solid('souk.isle.crates', 6.5, 28.6, 1.4, 1.2, 1),
+  solid('souk.isle.stools', -0.2, 31.7, 0.8, 0.8, 0.45),
+  solid('souk.isle.lidded', -10.8, 26.5, 1.6, 1.8, 1),
+  solid('souk.isle.baskets', -12.9, 34.7, 2.2, 3, 0.7),
+  solid('souk.isle.bagRack', -10.8, 29.4, 3.2, 0.8, 2),
+  solid('souk.isle.lidded', -7.6, 26.5, 1.6, 1.8, 1),
+  solid('souk.isle.table', 6.4, 24.8, 2.6, 1.6, 0.65),
+]);
+
+export const SOUK_SOLIDS: readonly SoukSolid[] = deepFreeze([...SOUK_STALLS.map(stallSolid), ...shop, ...goods, ...SOUK_ISLANDS]);
 
 export const soukSolidBox = (s: SoukSolid): Box => ({ center: vec3(s.x, s.floor + s.h / 2, s.z), halfExtents: vec3(s.w / 2, s.h / 2, s.d / 2), rot: IDENTITY });
 
@@ -301,6 +352,7 @@ export const soukLayout = deepFreeze({
   ramps: SOUK_RAMPS,
   stalls: SOUK_STALLS,
   solids: SOUK_SOLIDS,
+  islands: SOUK_ISLANDS,
   posts: SOUK_POSTS,
   loops: SOUK_LOOPS,
   spots: SOUK_SPOTS,
