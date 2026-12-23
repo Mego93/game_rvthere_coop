@@ -44,3 +44,5 @@ export * from './story/days';
 export * from './story/week';
 export * from './story/primegolf';
 export * from './story/buggyRace';
+export * from './story/outfit';
+export * from './story/souk';

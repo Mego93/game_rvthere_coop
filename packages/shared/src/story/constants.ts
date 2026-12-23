@@ -69,3 +69,23 @@ export const STORY_FOODS: Readonly<Record<string, { food: number; health: number
   coffee: { food: 5, health: 0, happiness: 2 },
   pizza: { food: 45, health: 0, happiness: 8 },
 });
+
+// Step 41d: the tailor and the souk.
+export const OUTFIT_HAPPINESS = 15;
+export const OUTFIT_DECLINE_HAPPINESS = -5;
+export const HAGGLE_FIRST_FACTOR = 2;
+export const HAGGLE_FIRST_SPREAD = 0.1;
+export const HAGGLE_ROUNDS = 3;
+export const HAGGLE_INSULT_BELOW = 0.3;
+// The chance an offer between fair and his price is taken: the base at fair, the base plus the span at his price.
+export const HAGGLE_ACCEPT_BASE = 0.2;
+export const HAGGLE_ACCEPT_SPAN = 0.7;
+export const RUDE_REFUSAL_SECONDS = 6;
+export const FAKE_CHANCE = 0.2;
+export const FAKE_HAPPINESS = -5;
+export const BUY_HAPPINESS = 5;
+export const BUY_LIKED_HAPPINESS = 10;
+export const BUY_SNEAKERS_HAPPINESS = 15;
+// m, every present friend this close to the car ends the souk walk.
+export const SOUK_CAR_RADIUS = 6;
+export const SOUK_RETURN_SECONDS = 5;

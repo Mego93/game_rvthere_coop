@@ -1,15 +1,17 @@
 import type { CharacterId } from '../characters';
 import type { Vec3 } from '../math';
 import { TOGETHER_RADIUS, type StoryItemKind } from './constants';
+import { OUTFIT_BUYERS } from './outfit';
 
-export const SPOT_KINDS = Object.freeze(['kitchen', 'chef', 'laptop', 'bed', 'couch', 'board', 'atm', 'shop', 'gate'] as const);
+export const SPOT_KINDS = Object.freeze(['kitchen', 'chef', 'laptop', 'bed', 'couch', 'board', 'atm', 'shop', 'gate', 'tailor'] as const);
 export type SpotKind = (typeof SPOT_KINDS)[number];
 
 export interface GoalDef {
   id: string;
   label: string;
   // 'opening' goals are done by finishing their world in the day's opening, never at a spot.
-  kind: 'spot' | 'outing' | 'minigame' | 'opening';
+  // 'tailor' and 'souk' are done by what happens in their venue.
+  kind: 'spot' | 'outing' | 'minigame' | 'opening' | 'tailor' | 'souk';
   spot?: SpotKind;
   courseId?: string;
   minigame?: 'primegolf' | 'buggyRace';
@@ -18,6 +20,8 @@ export interface GoalDef {
   // Completing a together goal gives every present friend this meal for free.
   meal?: StoryItemKind;
   needs?: CharacterId[];
+  // Skipped only when none of these is present.
+  needsAny?: readonly CharacterId[];
   together?: boolean;
   after?: string;
 }
@@ -59,15 +63,18 @@ export const STORY_DAYS: Record<number, DayDef> = {
     goals: [
       { id: 'buggy', label: 'Buggy race in Agafay', kind: 'minigame', spot: 'gate', minigame: 'buggyRace' },
       { id: 'lunch', label: 'Lunch at the desert camp', kind: 'spot', spot: 'kitchen', venue: 'camp', together: true, meal: 'tajine', after: 'buggy' },
+      { id: 'tailor', label: 'See the tailor', kind: 'tailor', venue: 'souk', after: 'lunch', needsAny: OUTFIT_BUYERS },
+      { id: 'souk', label: 'Explore the souk and get back to the car', kind: 'souk', venue: 'souk', after: 'lunch' },
     ],
   },
 };
 
 export const VILLA_VENUE = 'villa';
 
-// Goals needing a friend who is absent are skipped.
+// Goals needing a friend who is absent, or one of several who are all absent, are skipped.
 export function startGoals(day: DayDef, present: readonly CharacterId[]): GoalState[] {
-  return day.goals.map((goal) => ({ id: goal.id, status: goal.needs?.some((id) => !present.includes(id)) ? 'skipped' : 'pending' }));
+  const skipped = (goal: GoalDef): boolean => goal.needs?.some((id) => !present.includes(id)) === true || goal.needsAny?.every((id) => !present.includes(id)) === true;
+  return day.goals.map((goal) => ({ id: goal.id, status: skipped(goal) ? 'skipped' : 'pending' }));
 }
 
 export function goalReady(day: DayDef, states: readonly GoalState[], goalId: string): boolean {

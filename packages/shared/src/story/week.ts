@@ -7,6 +7,8 @@ import {
   RAPH_ANGER_PER_SECOND, RAPH_FOOD_FACTOR, SACHA_SPEND_WINDOW, SLEEP_TIREDNESS, STORY_BANK_START, STORY_FOODS, STORY_PRICES, SUNIL_CODE_FALL_PER_SECOND, SUNIL_CODE_HEALTH_PER_SECOND,
   SUNIL_CODE_REFILL, TIRED_RISE_PER_SECOND, TIRED_SLOW_ABOVE, TIRED_SLOW_FACTOR, TRAIT_WINDOW_HAPPINESS_FALL, VIBECODE_HAPPINESS, VIBECODE_TIREDNESS, type PhoneShopItem, type StoryItemKind, type StoryPriced,
 } from './constants';
+import { isOutfitPick, type OutfitPick } from './outfit';
+import { soukItem } from './souk';
 
 export type Activity = 'idle' | 'vibecoding' | 'exerting';
 
@@ -26,10 +28,14 @@ export interface FriendState {
   lastComplain: number | null;
   fakeRepublicDay: number | null;
   items: StoryItemKind[];
+  // The tailor's outfit, worn for the rest of the week.
+  outfit: OutfitPick | null;
+  // Item ids bought in the souk.
+  souvenirs: string[];
 }
 
 export interface Week {
-  version: 1;
+  version: 2;
   day: number;
   clock: number;
   friends: Record<CharacterId, FriendState>;
@@ -38,7 +44,7 @@ export interface Week {
   morning: Week | null;
 }
 
-export type Refusal = 'not_carried' | 'wrong_food' | 'not_for_sale' | 'not_enough_cash' | 'not_enough_bank' | 'bad_amount' | 'not_alexander' | 'not_luiz' | 'cooldown' | 'not_poor' | 'already_played' | 'bad_pick';
+export type Refusal = 'not_carried' | 'wrong_food' | 'not_for_sale' | 'not_enough_cash' | 'not_enough_bank' | 'bad_amount' | 'not_alexander' | 'not_luiz' | 'cooldown' | 'not_poor' | 'already_played' | 'bad_pick' | 'not_a_buyer' | 'already_bought';
 export type Result<T = unknown> = ({ ok: true; week: Week } & T) | { ok: false; reason: Refusal };
 
 const clamp = (v: number, lo = 0, hi = 100): number => Math.min(hi, Math.max(lo, v));
@@ -56,11 +62,13 @@ const newFriend = (): FriendState => ({
   lastComplain: null,
   fakeRepublicDay: null,
   items: [],
+  outfit: null,
+  souvenirs: [],
 });
 
 export function newWeek(): Week {
   const friends = Object.fromEntries(CHARACTER_IDS.map((id) => [id, newFriend()])) as Record<CharacterId, FriendState>;
-  const week: Week = { version: 1, day: 1, clock: 0, friends, goals: [], finishedDays: [], morning: null };
+  const week: Week = { version: 2, day: 1, clock: 0, friends, goals: [], finishedDays: [], morning: null };
   week.morning = copy(week);
   return week;
 }
@@ -262,11 +270,13 @@ const validFriend = (v: unknown): v is FriendState => {
   const c = v.caffeine;
   if (!isRecord(c) || !isNum(c.fast) || !isNum(c.slow)) return false;
   if (!isNumOrNull(v.lastSpend) || !isNumOrNull(v.lastPhrase) || !isNumOrNull(v.lastComplain) || !isNumOrNull(v.fakeRepublicDay)) return false;
+  if (v.outfit !== null && !isOutfitPick(v.outfit)) return false;
+  if (!Array.isArray(v.souvenirs) || !v.souvenirs.every((i) => typeof i === 'string' && soukItem(i) !== undefined)) return false;
   return Array.isArray(v.items) && v.items.every((i) => typeof i === 'string' && (Object.hasOwn(STORY_FOODS, i) || Object.hasOwn(ITEM_KINDS, i)));
 };
 
 const validWeek = (v: unknown, nested: boolean): v is Week => {
-  if (!isRecord(v) || v.version !== 1 || !Number.isInteger(v.day) || !isNum(v.clock)) return false;
+  if (!isRecord(v) || v.version !== 2 || !Number.isInteger(v.day) || !isNum(v.clock)) return false;
   if (!isRecord(v.friends) || !CHARACTER_IDS.every((id) => validFriend((v.friends as Record<string, unknown>)[id]))) return false;
   if (!Array.isArray(v.goals) || !v.goals.every((g) => isRecord(g) && typeof g.id === 'string' && STATUSES.includes(g.status as string))) return false;
   if (!Array.isArray(v.finishedDays) || !v.finishedDays.every((d) => Number.isInteger(d))) return false;
@@ -274,10 +284,17 @@ const validWeek = (v: unknown, nested: boolean): v is Week => {
   return !nested && validWeek(v.morning, true) && (v.morning as Week).morning === null;
 };
 
-// Null for anything that is not a version 1 week: the caller logs it and starts a new week.
+// A version 1 week, and the morning inside it, gets the fields of version 2; anything else is returned as it is, to be refused.
+const upgrade = (v: unknown, nested: boolean): unknown => {
+  if (!isRecord(v) || v.version !== 1 || !isRecord(v.friends)) return v;
+  const friends = Object.fromEntries(Object.entries(v.friends).map(([id, friend]) => [id, isRecord(friend) ? { ...friend, outfit: null, souvenirs: [] } : friend]));
+  return { ...v, version: 2, friends, morning: !nested && v.morning !== null ? upgrade(v.morning, true) : v.morning };
+};
+
+// Null for anything that is not a week of version 1 or 2: the caller logs it and starts a new week.
 export function parseWeek(json: string): Week | null {
   try {
-    const value: unknown = JSON.parse(json);
+    const value = upgrade(JSON.parse(json), false);
     return validWeek(value, false) ? value : null;
   } catch {
     return null;

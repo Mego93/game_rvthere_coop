@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHARACTER_IDS } from '../characters';
+import { CHARACTER_IDS, type CharacterId } from '../characters';
 import { STORY_DAYS, goalReady, minigameAtGate, outingAtGate, spotGoalsDone, startGoals, togetherNear, type DayDef } from './days';
 
 const day = STORY_DAYS[0]!;
@@ -78,10 +78,12 @@ describe('days', () => {
     expect(spotGoalsDone(sunday, states, 'gate', spot, near, present)).toEqual([]);
   });
 
-  it('day 2 is Monday: the buggy race at the gate, then lunch at the camp after it', () => {
+  it('day 2 is Monday: the race, lunch at the camp, then the tailor and the souk after it', () => {
     const monday = STORY_DAYS[2]!;
     expect(monday.opening).toBeUndefined();
-    expect(monday.goals.map((g) => g.id)).toEqual(['buggy', 'lunch']);
+    expect(monday.goals.map((g) => g.id)).toEqual(['buggy', 'lunch', 'tailor', 'souk']);
+    expect(monday.goals[2]).toMatchObject({ kind: 'tailor', venue: 'souk', after: 'lunch', needsAny: ['nandan', 'alexander'] });
+    expect(monday.goals[3]).toMatchObject({ kind: 'souk', venue: 'souk', after: 'lunch' });
     expect(monday.goals[0]).toMatchObject({ kind: 'minigame', spot: 'gate', minigame: 'buggyRace', label: 'Buggy race in Agafay' });
     expect(monday.goals[1]).toMatchObject({ kind: 'spot', spot: 'kitchen', venue: 'camp', after: 'buggy', together: true, meal: 'tajine', label: 'Lunch at the desert camp' });
     expect(STORY_DAYS[1]!.goals.some((g) => g.venue !== undefined)).toBe(false);
@@ -109,5 +111,14 @@ describe('days', () => {
     const sunday = STORY_DAYS[1]!;
     const sundayStates = startGoals(sunday, present);
     expect(spotGoalsDone(sunday, sundayStates, 'kitchen', spot, near, present, 'camp')).toEqual([]);
+  });
+
+  it('skips the tailor only when both buyers are absent', () => {
+    const monday = STORY_DAYS[2]!;
+    const tailor = (present: readonly CharacterId[]) => startGoals(monday, present).find((s) => s.id === 'tailor')!.status;
+    expect(tailor(['luiz', 'huu'])).toBe('skipped');
+    expect(tailor(['nandan'])).toBe('pending');
+    expect(tailor(['alexander', 'huu'])).toBe('pending');
+    expect(tailor(CHARACTER_IDS)).toBe('pending');
   });
 });

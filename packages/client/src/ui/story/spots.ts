@@ -13,6 +13,7 @@ const PROMPTS: Record<SpotKind, string> = {
   atm: 'F to withdraw 500 dh',
   shop: 'F to shop at the kiosk',
   gate: 'F to go out',
+  tailor: 'F to see the tailor',
 };
 
 // The goal the gate would start today, by its label; null when it starts nothing.
@@ -24,7 +25,7 @@ export function gateGoalLabel(day: number, goals: readonly GoalState[]): string 
 }
 
 // The marker's short label above a spot.
-export const SPOT_LABELS: Record<SpotKind, string> = { kitchen: 'EAT', chef: 'PIZZA', laptop: 'CODE', bed: 'BED', couch: 'SOFA', board: 'GOALS', atm: 'ATM', shop: 'SHOP', gate: 'GO' };
+export const SPOT_LABELS: Record<SpotKind, string> = { kitchen: 'EAT', chef: 'PIZZA', laptop: 'CODE', bed: 'BED', couch: 'SOFA', board: 'GOALS', atm: 'ATM', shop: 'SHOP', gate: 'GO', tailor: 'TAILOR' };
 
 // What the use key does at a spot; a bed does nothing before night and a couch nothing at all, so they have no key.
 export function spotPrompt(kind: SpotKind, night: boolean, gateLabel: string | null = null): string | null {

@@ -24,7 +24,7 @@ const ok = <T extends { ok: boolean }>(r: T): Extract<T, { ok: true }> => {
 describe('W3 newWeek', () => {
   it('starts day 1 with every friend at the start values', () => {
     const w = newWeek();
-    expect(w.version).toBe(1);
+    expect(w.version).toBe(2);
     expect(w.day).toBe(1);
     expect(w.clock).toBe(0);
     for (const id of ALL) {
@@ -319,7 +319,7 @@ describe('W8 serialise and parse', () => {
     expect(parseWeek('null')).toBeNull();
     expect(parseWeek('[]')).toBeNull();
     expect(parseWeek('"x"')).toBeNull();
-    expect(parseWeek(mutate((w) => (w.version = 2)))).toBeNull();
+    expect(parseWeek(mutate((w) => (w.version = 3)))).toBeNull();
     expect(parseWeek(mutate((w) => delete w.version))).toBeNull();
     expect(parseWeek(mutate((w) => delete w.friends.huu))).toBeNull();
     expect(parseWeek(mutate((w) => (w.friends.huu.health = 'lots')))).toBeNull();
@@ -329,5 +329,73 @@ describe('W8 serialise and parse', () => {
     expect(parseWeek(mutate((w) => (w.day = 1.5)))).toBeNull();
     expect(parseWeek(mutate((w) => (w.morning.version = 9)))).toBeNull();
     expect(parseWeek(mutate((w) => (w.morning.morning = clone(w.morning))))).toBeNull();
+  });
+});
+
+describe('week version 2', () => {
+  const v1Friend = () => {
+    const { outfit: _outfit, souvenirs: _souvenirs, ...rest } = newWeek().friends.luiz;
+    return rest;
+  };
+  const v1 = () => {
+    const friends = Object.fromEntries(ALL.map((id) => [id, v1Friend()]));
+    const morning = { version: 1, day: 2, clock: 0, friends: clone(friends), goals: [], finishedDays: [1], morning: null };
+    morning.friends.huu!.bank = 1234;
+    const now = clone(friends);
+    now.luiz!.cash = 77;
+    now.luiz!.items = ['tea'];
+    return { version: 1, day: 2, clock: 42, friends: now, goals: [{ id: 'buggy', status: 'done' }], finishedDays: [1], morning };
+  };
+
+  it('a new week has no outfit and no souvenirs', () => {
+    const week = newWeek();
+    expect(week.version).toBe(2);
+    for (const id of ALL) expect([week.friends[id].outfit, week.friends[id].souvenirs]).toEqual([null, []]);
+  });
+
+  it('a version 1 save opens as version 2 with nothing lost, its morning too', () => {
+    const old = v1();
+    const week = parseWeek(JSON.stringify(old))!;
+    expect(week).not.toBeNull();
+    expect(week.version).toBe(2);
+    expect(week.morning!.version).toBe(2);
+    for (const id of ALL) {
+      expect(week.friends[id]).toEqual({ ...old.friends[id], outfit: null, souvenirs: [] });
+      expect(week.morning!.friends[id]).toEqual({ ...old.morning.friends[id], outfit: null, souvenirs: [] });
+    }
+    expect([week.day, week.clock, week.goals, week.finishedDays]).toEqual([2, 42, old.goals, [1]]);
+    expect(loseDay(week).friends.huu.bank).toBe(1234);
+    expect(parseWeek(serialiseWeek(week))).toEqual(week);
+  });
+
+  it('keeps a bought outfit and souvenirs through a save and into later days', () => {
+    const week = newWeek();
+    week.friends.nandan.outfit = { jacket: 'velvet', shirt: 'silk', trousers: 'tailored', colour: 'emerald' };
+    week.friends.luiz.souvenirs = ['farce-1'];
+    const next = parseWeek(serialiseWeek(endDay(week, [])))!;
+    expect(next.friends.nandan.outfit).toEqual(week.friends.nandan.outfit);
+    expect(next.friends.luiz.souvenirs).toEqual(['farce-1']);
+    expect(next.morning!.friends.nandan.outfit).toEqual(week.friends.nandan.outfit);
+  });
+
+  it('anything else is refused', () => {
+    const bad = (change: (w: ReturnType<typeof v1>) => void) => {
+      const week = v1();
+      change(week);
+      return parseWeek(JSON.stringify(week));
+    };
+    expect(bad((w) => { w.version = 3; })).toBeNull();
+    expect(bad((w) => { w.morning.version = 2; })).toBeNull();
+    expect(bad((w) => { delete (w.friends as Record<string, unknown>).huu; })).toBeNull();
+    expect(bad((w) => { (w.friends as Record<string, unknown>).huu = null; })).toBeNull();
+    const two = (change: (friend: Record<string, unknown>) => void) => {
+      const week = newWeek();
+      change(week.friends.luiz as unknown as Record<string, unknown>);
+      return parseWeek(serialiseWeek(week));
+    };
+    expect(two((f) => { delete f.outfit; })).toBeNull();
+    expect(two((f) => { f.outfit = { jacket: 'cape' }; })).toBeNull();
+    expect(two((f) => { delete f.souvenirs; })).toBeNull();
+    expect(two((f) => { f.souvenirs = ['no-such-thing']; })).toBeNull();
   });
 });
