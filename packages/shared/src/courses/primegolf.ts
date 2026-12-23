@@ -11,9 +11,8 @@ const BAY_BACK = 30;
 const BAY_HALF_X = 20;
 const MAT_FLOOR = 0.02;
 const WALL_HEIGHT = 3;
-const RAIL_HEIGHT = 1.1;
 const HALF_THICKNESS = 0.15;
-// The bay's open front: players on foot stay behind it.
+// The bay's open front: players on foot stay behind it. The drawn rail is lower than a jump, so its box goes up to the roof.
 const RAIL_Z = -3;
 
 const ground = (x0: number, x1: number, z0: number, z1: number, top: number, bottom: number, surface: Surface): GroundBox => ({
@@ -74,7 +73,7 @@ const walls: Box[] = [
   wall('z', -FIELD_HALF_X, FIELD_FAR, BAY_BACK),
   wall('z', FIELD_HALF_X, FIELD_FAR, BAY_BACK),
   // The bay: its open front rail, which the ball passes over (the ball touches only ground), and the sides of the waiting area.
-  wall('x', RAIL_Z, -BAY_HALF_X, BAY_HALF_X, RAIL_HEIGHT),
+  wall('x', RAIL_Z, -BAY_HALF_X, BAY_HALF_X, GOLF_BUILDING.roof),
   wall('z', -BAY_HALF_X, RAIL_Z, BAY_BACK),
   wall('z', BAY_HALF_X, RAIL_Z, BAY_BACK),
   // The gap between the dividers and the upper floor, so nobody jumps from a table into the next bays.

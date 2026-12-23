@@ -103,8 +103,8 @@ describe('G2 scoreLanding', () => {
       ['blue', 110, 6.5, 25],
       ['purple', 140, 6.5, 30],
       ['orange', 170, 7, 40],
-      ['white', 200, 7, 50],
-      ['jackpot', 215, 2, 150],
+      ['white', 180, 7, 50],
+      ['jackpot', 188, 2, 150],
     ]);
     const sides = GOLF_RINGS.filter((r) => r.id !== 'jackpot').map((r) => r.x);
     expect(sides).toEqual([12, -12, 12, -12, 12, -12, 12]);
