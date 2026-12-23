@@ -1,4 +1,4 @@
-import { ANCHOR_HEIGHT, ROCK_HALF, SHOP_COUNTER_HALF, STOP_POST_HEIGHT, type Box, type BuiltCourse, type ServiceStop, type Surface, surfaceYAt } from '@lodgy/shared';
+import { ANCHOR_HEIGHT, ROCK_HALF, SHOP_COUNTER_HALF, STOP_POST_HEIGHT, type Box, type BuiltCourse, type ServiceStop, type Surface, surfaceYAt, getCourseDef } from '@lodgy/shared';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { fitted, hasModel, instantiate, shadowed, type FitSize } from './models';
@@ -52,8 +52,8 @@ export function groundMaterial(surface: Surface, { lite = false, flat = false, t
   return new THREE.MeshStandardMaterial({ color: surface === 'mud' ? MUD_TINT : tinted(0xffffff, land), map, normalMap: lite ? null : groundTexture(set, 'normal'), roughness: 1, metalness: 0, ...offset });
 }
 
-function mergedMesh(boxes: readonly Box[], material: THREE.Material, bottom: boolean, part: 'all' | 'top' | 'sides' = 'all'): THREE.Mesh | null {
-  const merged = mergeBoxes(boxes, undefined, bottom, part);
+function mergedMesh(boxes: readonly Box[], material: THREE.Material, bottom: boolean, part: 'all' | 'top' | 'sides' = 'all', ramps = false): THREE.Mesh | null {
+  const merged = mergeBoxes(boxes, undefined, bottom, part, ramps);
   if (!merged) return null;
   const mesh = new THREE.Mesh(toGeometry(merged), material);
   mesh.receiveShadow = true;
@@ -141,8 +141,10 @@ export function createScene(course: BuiltCourse, options: SceneOptions = {}): TH
   const deck = new Set<unknown>(bridges.deck);
   const rails = new Set<unknown>(bridges.rails);
   const groups = groupBySurface(deck.size > 0 ? course.ground.filter((box) => !deck.has(box)) : course.ground);
+  // The mountain road climbs through its bends in small pitched pieces.
+  const ramps = getCourseDef(course.id)?.theme === 'mountain';
   for (const surface of Object.keys(groups) as Surface[]) {
-    const mesh = mergedMesh(groups[surface]!, groundMaterial(surface, options), false, options.kerb === undefined ? 'all' : 'top');
+    const mesh = mergedMesh(groups[surface]!, groundMaterial(surface, options), false, options.kerb === undefined ? 'all' : 'top', ramps);
     if (mesh) scene.add(mesh);
   }
   if (options.kerb !== undefined) {

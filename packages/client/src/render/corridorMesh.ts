@@ -1,6 +1,8 @@
-import { CORRIDOR_BLEND_START, corridorHeightAt, corridorOf, routeFrame, type BuiltCourse, type Corridor, type CorridorTile } from '@lodgy/shared';
+import { CORRIDOR_BLEND_START, corridorHeightAt, corridorOf, getCourseDef, routeFrame, type BuiltCourse, type Corridor, type CorridorTile } from '@lodgy/shared';
 import * as THREE from 'three';
 import { TEXTURE_METRES_PER_REPEAT } from './groundMerge';
+import { mountainLand } from './mountainLand';
+import { ribbed } from './rockRibs';
 import { groundTexture, tinted, type SceneOptions } from './groundTextures';
 import { terrainShade } from './terrain';
 
@@ -8,6 +10,7 @@ import { terrainShade } from './terrain';
 export const SKIRT = 2;
 const SAND = 0xd9b77a;
 const ROCK: readonly [number, number, number] = [0.55, 0.46, 0.4];
+const RED_ROCK: readonly [number, number, number] = [0.86, 0.74, 0.68];
 const UPDATE_SECONDS = 0.25;
 // A loaded tile is kept until it is this much farther than the radius.
 const KEEP_MARGIN = 64;
@@ -27,8 +30,16 @@ const smoothstep = (t: number) => {
   return c * c * (3 - 2 * c);
 };
 
+// How a theme draws the land other than the physics has it.
+export interface LandLook {
+  height?(x: number, z: number, y: number): number;
+  // Multiplies the colour of the land `d` m from the road.
+  tint?(x: number, z: number, d: number): readonly [number, number, number] | null;
+  rock: readonly [number, number, number];
+}
+
 // The tile's surface vertices in Rapier's layout (index zi + xi * (rows + 1)), then a skirt ring below its edge. Each cell splits along (x1, z0)-(x0, z1), as Rapier and corridorHeightAt do.
-export function buildTileGeometry(course: BuiltCourse, corridor: Corridor, tile: CorridorTile): TileGeometry {
+export function buildTileGeometry(course: BuiltCourse, corridor: Corridor, tile: CorridorTile, look: LandLook = { rock: ROCK }): TileGeometry {
   const frame = routeFrame(course);
   const stride = tile.rows + 1;
   const surface = stride * (tile.cols + 1);
@@ -47,13 +58,17 @@ export function buildTileGeometry(course: BuiltCourse, corridor: Corridor, tile:
     if (maxX[i]! < tile.x0 - reach || minX[i]! > tile.x0 + size + reach || maxZ[i]! < tile.z0 - reach || minZ[i]! > tile.z0 + size + reach) continue;
     near.push(i);
   }
-  const heightOf = (x: number, z: number, own: number): number => corridorHeightAt(corridor, x, z) ?? own;
+  const shape = (x: number, z: number, y: number): number => look.height?.(x, z, y) ?? y;
+  const heightOf = (x: number, z: number, own: number): number => {
+    const y = corridorHeightAt(corridor, x, z);
+    return y === null || y === undefined ? own : shape(x, z, y);
+  };
   for (let xi = 0; xi <= tile.cols; xi++) {
     for (let zi = 0; zi <= tile.rows; zi++) {
       const v = zi + xi * stride;
       const x = tile.x0 + xi * tile.cell;
       const z = tile.z0 + zi * tile.cell;
-      const y = tile.heights[v]!;
+      const y = shape(x, z, tile.heights[v]!);
       const slopeX = (heightOf(x + tile.cell, z, y) - heightOf(x - tile.cell, z, y)) / (2 * tile.cell);
       const slopeZ = (heightOf(x, z + tile.cell, y) - heightOf(x, z - tile.cell, y)) / (2 * tile.cell);
       const length = Math.sqrt(slopeX * slopeX + 1 + slopeZ * slopeZ);
@@ -64,7 +79,8 @@ export function buildTileGeometry(course: BuiltCourse, corridor: Corridor, tile:
       const d = near.length > 0 ? frame.nearestIn(x, z, near).d : Infinity;
       const shade = 1 + (terrainShade(x, z) - 1) * smoothstep((d - CORRIDOR_BLEND_START) / 30);
       const rock = smoothstep((0.9 - length ** -1) / 0.35);
-      for (let c = 0; c < 3; c++) colours[v * 3 + c] = shade * (1 + (ROCK[c]! - 1) * rock);
+      const tint = look.tint?.(x, z, d);
+      for (let c = 0; c < 3; c++) colours[v * 3 + c] = shade * (1 + (look.rock[c]! - 1) * rock) * (tint ? tint[c]! : 1);
     }
   }
   // Skirt ring: up x-ward along z0, then z-ward along the far x edge, back along z1, then down the near x edge; outward is up x travel.
@@ -126,7 +142,17 @@ function sandMaterial({ lite = false, flat = false, tint, ground }: SceneOptions
 export function createCorridorTerrain(course: BuiltCourse, radius: number, options: SceneOptions = {}): CorridorTerrain | null {
   const corridor = corridorOf(course);
   if (!corridor) return null;
-  const material = sandMaterial(options);
+  // The mountain's banks are red eroded earth, and its valley side opens.
+  const mountain = getCourseDef(course.id)?.theme === 'mountain';
+  const material = mountain ? ribbed(sandMaterial(options)) : sandMaterial(options);
+  const land = mountain ? mountainLand(course) : null;
+  // Grass and undergrowth lie on the land of the valley side.
+  const green = (x: number, z: number, d: number): [number, number, number] | null => {
+    if (!land || d < 14) return null;
+    const k = Math.min(1, land.side(x, z) * 4) * Math.min(1, (d - 14) / 30) * Math.max(0, Math.min(1, 0.9 + 0.6 * Math.sin(x * 0.051 + Math.sin(z * 0.037) * 2)));
+    return [1 - 0.56 * k, 1 - 0.08 * k, 1 - 0.38 * k];
+  };
+  const look: LandLook = land ? { height: land.drawn, rock: RED_ROCK, tint: green } : { rock: ROCK };
   const group = new THREE.Group();
   const loaded = new Map<CorridorTile, THREE.Mesh>();
   let last = -Infinity;
@@ -156,7 +182,7 @@ export function createCorridorTerrain(course: BuiltCourse, radius: number, optio
         .filter((entry) => entry.d <= radius)
         .sort((p, q) => p.d - q.d);
       for (const { tile } of wanted.slice(0, force ? wanted.length : MAX_BUILDS)) {
-        const data = buildTileGeometry(course, corridor, tile);
+        const data = buildTileGeometry(course, corridor, tile, look);
         const geometry = new THREE.BufferGeometry();
         geometry.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
         geometry.setAttribute('normal', new THREE.BufferAttribute(data.normals, 3));

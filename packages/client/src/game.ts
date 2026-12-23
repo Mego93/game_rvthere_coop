@@ -62,6 +62,7 @@ import { courseModelKeys, forDevice } from './render/courseModels';
 import { createAirportSights } from './render/airportSights';
 import { createStageBackdrop } from './render/backdrop';
 import { createFlags } from './render/flags';
+import { createMountainScenery } from './render/mountainScenery';
 import { createDecorRenderer, type DecorRenderer } from './render/decorRenderer';
 import { withModels } from './render/models';
 import { decorFor } from './render/warm';
@@ -259,6 +260,8 @@ export function createGame(
   const flags = createFlags(placements);
   scene.add(flags.group);
   const backdrop = theme && !isArrival ? createStageBackdrop(theme) : null;
+  const scenery = theme === 'mountain' ? createMountainScenery(course, { lite: view.touchUi !== null || view.softwareGl === true }) : null;
+  if (scenery) scene.add(scenery.group);
   const sights = course.id === 'airport-road' ? createAirportSights(course) : null;
   for (const extra of [backdrop, sights]) if (extra) scene.add(extra.group);
   let decor: DecorRenderer | null = null;
@@ -983,6 +986,7 @@ export function createGame(
     const shownLook = conditions.setLook(lookFor(weatherTracker.weather()), weatherTracker.blend(now / 1000));
     renderer.toneMappingExposure = shownLook.exposure;
     backdrop?.update(shownLook, frameSeconds);
+    scenery?.update(shownLook.rain, frameSeconds);
     const newSky = weatherTracker.takeSky(now / 1000);
     if (newSky) {
       const lighting = imageLight && hasSky(skyTime, newSky) && hasSky(firstLobby.timeOfDay, newSky);
@@ -1147,6 +1151,7 @@ export function createGame(
       decals?.dispose();
       flags.dispose();
       backdrop?.dispose();
+      scenery?.dispose();
       sights?.dispose();
       corridorTerrain?.dispose();
       arrivalScene?.dispose();

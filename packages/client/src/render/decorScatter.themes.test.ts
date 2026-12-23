@@ -136,6 +136,15 @@ describe('the kasbah landmark stands upright on the highest ground of its footpr
     expect(footprintTop(slope, 10, 0, Math.PI / 2, 20, 10)).toBeCloseTo(0.5 * 20, 6);
   });
 
+  test('no mountain decor stands on or at the lip of a sheer face', () => {
+    const course = getCourse('mountain');
+    for (const p of place('mountain')) {
+      const at = landHeight(course, p.x, p.z);
+      const worst = Math.max(...[[5, 0], [-5, 0], [0, 5], [0, -5]].map(([dx, dz]) => Math.abs(landHeight(course, p.x + dx!, p.z + dz!) - at)));
+      expect(worst, `${p.model} at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`).toBeLessThanOrEqual(5);
+    }
+  });
+
   test('the mountain kasbah sits at the top of the ground under its footprint', () => {
     const course = getCourse('mountain');
     const kasbah = place('mountain').find((p) => p.model === 'decor.kasbah.landmark')!;

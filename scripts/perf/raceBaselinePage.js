@@ -18,6 +18,7 @@ import { decorFor } from '../../packages/client/src/render/warm.ts';
 import * as airportSights from '../../packages/client/src/render/airportSights.ts';
 import * as stageBackdrop from '../../packages/client/src/render/backdrop.ts';
 import * as stageFlags from '../../packages/client/src/render/flags.ts';
+import * as mountain from '../../packages/client/src/render/mountainScenery.ts';
 import { worldVehicleId } from '../../packages/client/src/render/worldVehicle.ts';
 
 const extras = { flags: stageFlags, backdrop: stageBackdrop, sights: airportSights };
@@ -53,6 +54,7 @@ async function measure(courseId, touch) {
   const terrain = createCorridorTerrain(course, (touch ? TOUCH_DECOR : DESKTOP_DECOR).radius, { lite: touch, tint, ground });
   if (terrain) scene.add(terrain.group);
   if (courseId === 'agafay') scene.add(createAgafayScene(course).group);
+  if (theme === 'mountain') scene.add(mountain.createMountainScenery(course, { lite: touch }).group);
   const vehicle = getVehicleConfig(worldVehicleId(courseId, 'lodgy', courseId === 'agafay'));
   const look = conditionsLook('midday', 'clear');
   const conditions = applyConditions(scene, look, touch, vehicle.halfExtents, false, !touch);

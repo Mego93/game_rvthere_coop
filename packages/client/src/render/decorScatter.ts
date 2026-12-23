@@ -3,6 +3,8 @@ import { dressStage } from './dressing';
 import { stopBuildingBox } from './stopBuilding';
 import { waterPlanes } from './water';
 import { MODEL_MANIFEST, type ModelKey } from './modelManifest';
+import { mountainLand } from './mountainLand';
+import { TOWN_LENGTH } from './mountainScenery';
 import { landHeight, routeDistance, surfaceYAt, terrainHeight } from './terrain';
 
 export interface DecorPlacement {
@@ -26,6 +28,10 @@ export interface ScatterOptions {
 export const CITY_LENGTH = 600;
 const NEAR_MIN = 5;
 const NEAR_MAX = 30;
+// m, the least distance round a piece of mountain decor that is checked for a sheer drop.
+const SHEER_REACH = 5;
+// m from the road, within which the mountain's scattered decor gives way to the town.
+const TOWN_REACH = 30;
 const FAR_MIN = 31;
 const STOP_MARGIN = 3;
 const OBJECT_CLEARANCE = 3;
@@ -104,6 +110,12 @@ export const KASBAH_LANDMARK_ZONE: readonly [number, number] = [60, 110];
 export const KASBAH_HALF_FOOTPRINT = { x: 20, z: 16.5 };
 const FOOTPRINT_SAMPLES = 9;
 const KASBAH_DISTANCE_COST = 0.05;
+// m of relief under the kasbah's footprint that its base still hides.
+const KASBAH_MAX_RELIEF = 3;
+// m above the road, higher than which the kasbah is perched on the ridge, out of sight behind its lip.
+const KASBAH_MAX_ABOVE = 6;
+// m from the road, the nearest the kasbah stands.
+const KASBAH_NEAREST = 56;
 
 // The ground heights under a footprint turned by `yaw` (the way the renderer turns a model), sampled on a grid.
 function footprintHeights(groundAt: (x: number, z: number) => number, x: number, z: number, yaw: number, halfX: number, halfZ: number): number[] {
@@ -387,6 +399,10 @@ export function* scatterDecorSteps(course: BuiltCourse, def: CourseDef | null, s
 
   const buildings = course.stops.map(stopBuildingBox);
   // Tries one placement; `reach` is the distance band from the centre line the item's own rules allow.
+  const land = theme === 'mountain' && corridor ? mountainLand(course) : null;
+  const sheer = (x: number, z: number, r: number, ground: number): boolean =>
+    [[r, 0], [-r, 0], [0, r], [0, -r]].some(([dx, dz]) => Math.abs(landHeight(course, x + dx!, z + dz!) - ground) > r);
+
   const place = (key: ModelKey, x: number, z: number, yaw: number, scale: number, reach: readonly [number, number], radius: number): boolean => {
     const { distance } = routeDistance(course, x, z);
     if (distance < reach[0] || distance > reach[1]) return false;
@@ -408,6 +424,12 @@ export function* scatterDecorSteps(course: BuiltCourse, def: CourseDef | null, s
     if (key.startsWith('decor.building.shop') && out.some((o) => o.model === key && Math.hypot(o.x - x, o.z - z) < SHOP_APART)) return false;
     const near = distance <= NEAR_MAX;
     const ground = corridor ? landHeight(course, x, z) : terrainHeight(course, x, z);
+    // The valley side falls away beyond the drawn ridge: nothing of the physics land's height belongs there.
+    if (land && !near && corridor && land.drawn(x, z, landHeight(course, x, z)) < landHeight(course, x, z) - 0.5) return false;
+    // The town at the foot has its own buildings.
+    if (theme === 'mountain' && distance < TOWN_REACH && routeFrame(course).nearest(x, z).along < TOWN_LENGTH) return false;
+    // Nothing stands on, or at the lip of, a sheer face, such as the bank between two legs of a hairpin.
+    if (theme === 'mountain' && corridor && (sheer(x, z, SHEER_REACH, ground) || sheer(x, z, Math.max(SHEER_REACH, radius), ground))) return false;
     const y = near ? (surfaceYAt(course, x, z) ?? ground) : ground;
     out.push({ model: key, x, y, z, yaw, scale });
     claim(x, z, radius);
@@ -712,20 +734,27 @@ export function* scatterDecorSteps(course: BuiltCourse, def: CourseDef | null, s
       const middle = (last.from + last.to) / 2;
       // The road winds, so a spot may be near another stretch of it: try many, the flattest first.
       const ground = (gx: number, gz: number) => (corridor ? landHeight(course, gx, gz) : terrainHeight(course, gx, gz));
-      const spots: { p: ReturnType<typeof spot>; s: 1 | -1; score: number }[] = [];
-      for (let attempt = 0; attempt < 80; attempt++) {
-        yield;
-        const s = attempt % 2 === 0 ? 1 : -1;
-        const lateral = betweenM(KASBAH_LANDMARK_ZONE[0], KASBAH_LANDMARK_ZONE[1]) + attempt;
-        const p = spot(middle + betweenM(-(last.to - last.from) / 2, (last.to - last.from) / 2), lateral, s);
-        const yaw = face(p.f, s);
-        // Each metre of distance from the road costs 5 cm of relief, so the site stays within sight of the road.
-        spots.push({ p, s, score: KASBAH_DISTANCE_COST * lateral + footprintTop(ground, p.x, p.z, yaw, KASBAH_HALF_FOOTPRINT.x, KASBAH_HALF_FOOTPRINT.z) - footprintBottom(ground, p.x, p.z, yaw, KASBAH_HALF_FOOTPRINT.x, KASBAH_HALF_FOOTPRINT.z) });
-      }
-      spots.sort((a, b) => a.score - b.score);
+      const spots: { p: ReturnType<typeof spot>; s: 1 | -1; score: number; rough: boolean }[] = [];
+      const search = function* (near: number, far: number): Generator<void> {
+        for (let attempt = 0; attempt < 80; attempt++) {
+          yield;
+          const s = attempt % 2 === 0 ? 1 : -1;
+          const lateral = betweenM(near, far) + attempt;
+          const p = spot(middle + betweenM(-(last.to - last.from) / 2, (last.to - last.from) / 2), lateral, s);
+          const yaw = face(p.f, s);
+          const relief = footprintTop(ground, p.x, p.z, yaw, KASBAH_HALF_FOOTPRINT.x, KASBAH_HALF_FOOTPRINT.z) - footprintBottom(ground, p.x, p.z, yaw, KASBAH_HALF_FOOTPRINT.x, KASBAH_HALF_FOOTPRINT.z);
+          // Each metre of distance from the road costs 5 cm of relief, so the site stays within sight of the road.
+          const above = footprintTop(ground, p.x, p.z, yaw, KASBAH_HALF_FOOTPRINT.x, KASBAH_HALF_FOOTPRINT.z) - ground(p.f.x, p.f.z);
+          spots.push({ p, s, score: KASBAH_DISTANCE_COST * lateral + relief, rough: relief >= KASBAH_MAX_RELIEF || above > KASBAH_MAX_ABOVE });
+        }
+      };
+      yield* search(KASBAH_LANDMARK_ZONE[0], KASBAH_LANDMARK_ZONE[1]);
+      // Where the whole zone is rough (air under the base, or up on the ridge), look nearer the road too.
+      if (spots.every((c) => c.rough)) yield* search(KASBAH_NEAREST, KASBAH_LANDMARK_ZONE[0]);
+      spots.sort((a, b) => Number(a.rough) - Number(b.rough) || a.score - b.score);
       for (const { p, s } of spots) {
         yield;
-        if (place('decor.kasbah.landmark', p.x, p.z, face(p.f, s), 1, [FAR_MIN, Infinity], 22)) {
+        if (place('decor.kasbah.landmark', p.x, p.z, face(p.f, s), 1, [KASBAH_NEAREST, Infinity], 22)) {
           // Upright, with its base at the highest ground under the footprint.
           out[out.length - 1]!.y = footprintTop(ground, p.x, p.z, face(p.f, s), KASBAH_HALF_FOOTPRINT.x, KASBAH_HALF_FOOTPRINT.z);
           break;
