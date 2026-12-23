@@ -4,6 +4,7 @@ import type { CharacterId } from './characters';
 import { TICK_DT, TICK_RATE } from './constants';
 import type { BuiltCourse } from './course';
 import { getCourse } from './courses/index';
+import { GOLF_BUILDING, GOLF_SOLIDS } from './courses/primegolfSolids';
 import { deepFreeze, vec3 } from './math';
 import { NEUTRAL_INPUT, type PlayerInput } from './protocol';
 import { GOLF_BALL_RADIUS, GOLF_SCOREBOARD_SECONDS, GOLF_SETTLE_SECONDS } from './story/primegolf';
@@ -148,7 +149,7 @@ describe('the flight', () => {
     const world = make(thin);
     world.golfShot('p1', shot());
     const hit = landing(until(world, 'golfLand'));
-    expect(hit.ring).toBeNull();
+    expect(hit.ring).toBe('jackpot');
     expect(hit.pos!.y).toBeGreaterThan(-0.05);
     expect(-hit.pos!.z).toBeGreaterThan(170);
     expect(-hit.pos!.z).toBeLessThan(230);
@@ -158,12 +159,11 @@ describe('the flight', () => {
 describe('landing and score', () => {
   test('scores the first ground contact once, with the ring and points of the position', () => {
     const world = make();
-    // The white ring is 200 m out and 12 m to the right: aim at it by trial, then check the event against scoreLanding.
     world.golfShot('p1', shot(1, 0));
     const events = until(world, 'golfLand');
     const hit = landing(events);
-    expect(hit.ring === null || typeof hit.ring === 'string').toBe(true);
-    expect(typeof hit.points).toBe('number');
+    expect(hit.ring).toBe('jackpot');
+    expect(hit.points).toBe(300);
     const more = wait(world, GOLF_SETTLE_SECONDS + 1);
     expect(events.concat(more).filter((event) => event.kind === 'golfLand')).toHaveLength(1);
     expect(world.snapshot().golf?.scores.sounile).toEqual([hit.points]);
@@ -319,5 +319,32 @@ describe('on foot in the bay', () => {
     const end = walk(world, [[x - side * 1.2, z, false, 90], [x, z, true, 45], [side * 14, z, true, 300]]);
     expect(end.highest).toBeGreaterThan(1.3);
     expect(Math.abs(end.x)).toBeLessThan(9);
+  });
+
+  const RAIL_Z = -3;
+  const start = (x: number, y: number, z: number): World => {
+    const world = createWorld(RAPIER, { courseId: 'primegolf', vehicleId: 'lodgy', story: true });
+    worlds.push(world);
+    world.addPlayer('p1');
+    world.teleportPlayer('p1', vec3(x, y, z));
+    world.step(new Map());
+    return world;
+  };
+
+  test.each([-8.5, -6, -3, 0, 3, 6, 8.5])('nobody jumps over the rail onto the field at x = %d', (x) => {
+    for (const toX of [x - 4, x, x + 4]) {
+      const world = start(x, 0.02, -1);
+      const end = walk(world, [[toX, -20, true, 200]]);
+      expect(end.highest).toBeGreaterThan(1.1);
+      expect(end.z, `toward ${toX}`).toBeGreaterThan(RAIL_Z);
+    }
+  });
+
+  test('nobody jumps from the furniture onto the field', () => {
+    for (const s of GOLF_SOLIDS.filter((solid) => Math.abs(solid.x) < GOLF_BUILDING.bayHalf && solid.z < GOLF_BUILDING.lounge && solid.y + solid.h < 2)) {
+      const world = start(s.x, s.y + s.h + 0.05, s.z);
+      const end = walk(world, [[s.x, -20, true, 200]]);
+      expect(end.z, `${s.kind} at ${s.x},${s.z}`).toBeGreaterThan(RAIL_Z);
+    }
   });
 });

@@ -89,7 +89,7 @@ import { PODIUM_COLOUR } from './render/arrivalLayout';
 import { arrivalLook, arrivalSkyTime, warmHemisphere } from './render/arrivalLighting';
 import { ARRIVAL_CAMERA_CEILING } from './render/terminal/terminalCamera';
 import { createGolfScene, type GolfScene } from './render/golfScene';
-import { BALL_FOLLOW_AHEAD, ballFollowPose, golfAimPose, blendFollow, headingFrom, type Heading } from './render/golfCamera';
+import { BALL_FOLLOW_AHEAD, ballFollowPose, golfAimPose, golfCameraWalls, blendFollow, headingFrom, type Heading } from './render/golfCamera';
 import { createGolfHud, type GolfHud } from './ui/golf/golfHud';
 import { createRaceHud, type RaceHud } from './ui/race/raceHud';
 import { raceHudView } from './ui/race/raceView';
@@ -249,7 +249,7 @@ export function createGame(
   let ownColour = colourIn(firstLobby);
   const course = getCourse(lobby.courseId);
   // The arrival's ceiling is drawn but not solid: the camera stops at it all the same.
-  const cameraBoxes = [...course.ground, ...(course.id === 'villa' ? [...VILLA_WALLS, ...VILLA_CAMERA_BOXES] : course.walls), ...(course.id === 'arrival' ? [ARRIVAL_CAMERA_CEILING] : [])];
+  const cameraBoxes = [...course.ground, ...(course.id === 'villa' ? [...VILLA_WALLS, ...VILLA_CAMERA_BOXES] : course.golf ? golfCameraWalls(course) : course.walls), ...(course.id === 'arrival' ? [ARRIVAL_CAMERA_CEILING] : [])];
   const tint = tintFor(getCourseDef(course.id)?.theme);
   // PrimeGolf and the arrival draw their own ground and walls (the golf scene and the arrival scene below); the collision stays the shared course's.
   const isGolf = course.golf !== undefined;
@@ -939,7 +939,7 @@ export function createGame(
       const feet = local ? local.pos : null;
       const state = story.state();
       story.setPlace(feet, course.spots ?? []);
-      villa?.update({ feet, absent: buffer.latestAbsent(), now: now / 1000, night: state?.night === true, rain: rainOn(weatherTracker.weather()) });
+      villa?.update({ feet, absent: buffer.latestAbsent(), now: now / 1000, night: state?.night === true, sunset: firstLobby.timeOfDay === 'sunset', rain: rainOn(weatherTracker.weather()) });
       camp?.update({ feet, now: now / 1000 });
       for (const text of story.takeToasts()) eventToast.showText(text, now / 1000);
       const friend = story.friend();

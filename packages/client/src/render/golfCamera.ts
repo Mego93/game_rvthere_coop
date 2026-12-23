@@ -1,4 +1,4 @@
-import type { Vec3 } from '@lodgy/shared';
+import { GOLF_BUILDING, GOLF_RAIL, vec3, type Box, type BuiltCourse, type Vec3 } from '@lodgy/shared';
 
 // m behind the ball along its heading, and above it.
 export const BALL_FOLLOW_BEHIND = 16;
@@ -60,4 +60,13 @@ export function golfAimPose(tee: Vec3, yaw: number): { position: Vec3; target: V
     position: { x: tee.x - dx * GOLF_AIM_BEHIND, y: tee.y + GOLF_AIM_HEIGHT, z: tee.z - dz * GOLF_AIM_BEHIND },
     target: { x: tee.x + dx * GOLF_AIM_LOOK, y: tee.y, z: tee.z + dz * GOLF_AIM_LOOK },
   };
+}
+
+// The course's walls as the on-foot camera meets them: the rail's box is taller than the drawn rail, to stop jumps, and the camera sees over it.
+export function golfCameraWalls(course: BuiltCourse): readonly Box[] {
+  return course.walls.map((box) =>
+    box.center.z === GOLF_RAIL.z && box.halfExtents.x === GOLF_BUILDING.halfX
+      ? { ...box, center: vec3(box.center.x, GOLF_RAIL.height / 2, box.center.z), halfExtents: vec3(box.halfExtents.x, GOLF_RAIL.height / 2, box.halfExtents.z) }
+      : box,
+  );
 }

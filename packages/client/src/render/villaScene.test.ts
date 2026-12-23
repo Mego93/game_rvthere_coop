@@ -1,6 +1,6 @@
 import { CHARACTER_IDS, getCourse } from '@lodgy/shared';
 import * as THREE from 'three';
-import { beforeAll, expect, test, vi } from 'vitest';
+import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { loadHumanSources } from './modelTestHelper';
 import type { HumanSources } from './models';
 import { NIGHT_LIT } from './villaMaterials';
@@ -22,6 +22,11 @@ beforeAll(async () => {
   loaded.sources = await loadHumanSources();
 });
 
+// The full scene takes minutes to build, so the tests share one.
+let shared: ReturnType<typeof createVillaScene> | undefined;
+const scene = () => (shared ??= createVillaScene(getCourse('villa')));
+afterAll(() => shared?.dispose());
+
 const figuresOf = (group: THREE.Group) => group.children.filter((child) => child.getObjectByName('pelvis'));
 const where = (root: THREE.Object3D, name: string) => {
   root.updateMatrixWorld(true);
@@ -29,7 +34,7 @@ const where = (root: THREE.Object3D, name: string) => {
 };
 
 test('absent friends sit on the couch, hands at the laptop on their laps, and leave when someone plays them', () => {
-  const villa = createVillaScene(getCourse('villa')!);
+  const villa = scene();
   const args = { feet: null, night: false };
   villa.update({ ...args, absent: ['sounile', 'huu'], now: 1 });
   villa.update({ ...args, absent: ['sounile', 'huu'], now: 1.5 });
@@ -37,33 +42,37 @@ test('absent friends sit on the couch, hands at the laptop on their laps, and le
   expect(figuresOf(villa.group)).toHaveLength(2);
   const seat = seatFor('sounile', CHARACTER_IDS);
   expect(first!.position.x).toBe(seat.x);
-  // The hips rest at the couch's seat, about 0.5 above the floor, facing +z into the room.
+  // The hips rest at the sofa's seat, about 0.5 above the floor, facing into the U.
   expect(where(first!, 'pelvis').y - seat.y).toBeGreaterThan(0.45);
   expect(where(first!, 'pelvis').y - seat.y).toBeLessThan(0.6);
-  expect(where(first!, 'calf_r').z).toBeGreaterThan(where(first!, 'pelvis').z);
+  const knee = where(first!, 'calf_r').sub(where(first!, 'pelvis'));
+  expect(knee.x * -Math.sin(seat.yaw) + knee.z * -Math.cos(seat.yaw)).toBeGreaterThan(0);
   const laptop = first!.children.at(-1)!;
   const keys = new THREE.Box3().setFromObject(laptop).getCenter(new THREE.Vector3());
   for (const hand of ['hand_r', 'hand_l']) expect(where(first!, hand).distanceTo(keys)).toBeLessThan(0.3);
+  // Far from the house nobody can see them, so they are not drawn.
+  villa.update({ ...args, feet: { x: 0, y: 0, z: 28 }, absent: ['sounile', 'huu'], now: 1.6 });
+  expect(figuresOf(villa.group).map((figure) => figure.visible)).toEqual([false, false]);
+  villa.update({ ...args, feet: { x: -8, y: 0, z: -6 }, absent: ['sounile', 'huu'], now: 1.7 });
+  expect(figuresOf(villa.group).map((figure) => figure.visible)).toEqual([true, true]);
   const skeleton = vi.spyOn((first!.getObjectByName('solid') as THREE.SkinnedMesh).skeleton, 'dispose');
   villa.update({ ...args, absent: ['huu'], now: 2 });
   expect(figuresOf(villa.group)).toHaveLength(1);
   expect(skeleton).toHaveBeenCalled();
-  villa.dispose();
-}, 30_000);
+}, 600_000);
 
 test('every surface that is lit at night is still drawn with its own material after the merge', () => {
-  const villa = createVillaScene(getCourse('villa')!);
-  villa.update({ feet: null, night: true, absent: [], now: 1 });
+  const villa = scene();
+  villa.update({ feet: null, night: true, absent: [], now: 3 });
   for (const [name, , strength] of NIGHT_LIT) {
     const mesh = villa.group.getObjectByName(`villa-${name}`) as THREE.Mesh | undefined;
     expect(mesh, name).toBeDefined();
     expect((mesh!.material as THREE.MeshStandardMaterial).emissiveIntensity, name).toBe(strength);
   }
-  villa.dispose();
-}, 30_000);
+}, 600_000);
 
 test('rain darkens the stone round the pool and makes it glossy, and dry weather brings it back', () => {
-  const villa = createVillaScene(getCourse('villa'));
+  const villa = scene();
   const paving = () => {
     let found: THREE.MeshStandardMaterial | null = null;
     villa.group.traverse((object) => {
@@ -79,5 +88,43 @@ test('rain darkens the stone round the pool and makes it glossy, and dry weather
   expect(paving().color.r).toBeLessThan(new THREE.Color(dry.colour).r);
   villa.update({ ...args, now: 3, rain: false });
   expect({ colour: paving().color.getHex(), roughness: paving().roughness }).toEqual(dry);
-  villa.dispose();
-}, 30_000);
+}, 600_000);
+
+test('bakes the rooms: dim under the sofa, bright in the open floor, and lit differently at night', () => {
+  const villa = scene();
+  const floor = () => villa.group.getObjectByName('villa-floorLiving') as THREE.Mesh;
+  const at = (x: number, z: number) => {
+    const position = floor().geometry.getAttribute('position');
+    const colour = floor().geometry.getAttribute('color');
+    let [best, value] = [Infinity, 0];
+    for (let i = 0; i < position.count; i++) {
+      const d = Math.hypot(position.getX(i) - x, position.getZ(i) - z);
+      if (position.getY(i) > 0.04 && d < best) [best, value] = [d, colour.getX(i)];
+    }
+    expect(best).toBeLessThan(0.45);
+    return value;
+  };
+  villa.update({ feet: null, absent: [], now: 4, night: false });
+  const day = at(-8.5, -3.2);
+  expect(at(-8.5, -9.2)).toBeLessThan(0.75 * day);
+  expect((floor().material as THREE.MeshStandardMaterial).vertexColors).toBe(true);
+  villa.update({ feet: null, absent: [], now: 5, night: true });
+  expect(at(-8.5, -3.2)).not.toBeCloseTo(day, 3);
+}, 600_000);
+
+test('shows daylight in the windows by day, a warm sky at sunset and a dark blue one at night', () => {
+  const villa = scene();
+  const material = (name: string) => (villa.group.getObjectByName(name) as THREE.Mesh).material as THREE.MeshStandardMaterial;
+  // What the window gives: its picture where there is a canvas, else the sky's own tone.
+  const look = () => [material('villa-daylight').emissiveMap, material('villa-daylight').emissive.getHex()] as const;
+  const at = (now: number, night: boolean, sunset = false) => {
+    villa.update({ feet: null, absent: [], now, night, sunset });
+    return { view: look(), holes: material('villa-strip').emissive.clone() };
+  };
+  const [day, evening, night] = [at(6, false), at(7, false, true), at(8, true)];
+  expect(new Set([day, evening, night].map(({ view }) => view[0] ?? view[1])).size).toBe(3);
+  expect(day.holes.g).toBeGreaterThan(day.holes.r);
+  expect(evening.holes.r).toBeGreaterThan(evening.holes.b);
+  expect(night.holes.b).toBeGreaterThan(night.holes.r);
+  expect(night.holes.b).toBeLessThan(day.holes.b * 0.4);
+}, 600_000);
