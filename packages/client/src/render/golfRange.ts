@@ -243,11 +243,14 @@ function nets(kit: Kit, glow: Kit, night: boolean, heads: [number, number, numbe
   return geometry;
 }
 
+const HEDGE_X = halfX + 0.6;
+
 // The hedges and fences round the whole ground, following the banks where they rise.
 function boundary(kit: Kit, course: BuiltCourse, lite: boolean): void {
-  const hedge = (ax: number, az: number, bx: number, bz: number, height: number) => {
+  // `near`: beside the car park, slim and dense, so no bush leans over the ground players walk on.
+  const hedge = (ax: number, az: number, bx: number, bz: number, height: number, near = false) => {
     const length = Math.hypot(bx - ax, bz - az);
-    const count = Math.ceil(length / (lite ? 1.6 : 0.9));
+    const count = Math.ceil(length / (near ? 0.7 : lite ? 1.6 : 0.9));
     for (let i = 0; i < count; i++) {
       const t = (i + 0.5) / count;
       const x = ax + (bx - ax) * t;
@@ -263,10 +266,11 @@ function boundary(kit: Kit, course: BuiltCourse, lite: boolean): void {
   };
   for (const s of SIDES) {
     hedge(s * 40.1, FIELD_FAR, s * 40.1, PARK_END, 1.7);
-    hedge(s * (halfX + 0.2), back + 0.4, s * (halfX + 0.2), PARK_END, 1.6);
+    hedge(s * HEDGE_X, back + 0.4, s * HEDGE_X, PARK_END + 0.6, 1.6, true);
+    hedge(s * HEDGE_X, PARK_END + 0.2, s * 40, PARK_END + 0.2, 1.6);
   }
   hedge(-40, FIELD_FAR, 40, FIELD_FAR, 2);
-  hedge(-40, PARK_END + 0.2, 40, PARK_END + 0.2, 1.6);
+  hedge(-HEDGE_X, PARK_END + 0.6, HEDGE_X, PARK_END + 0.6, 1.6, true);
 }
 
 function railing(kit: Kit, glass: Kit, ax: number, az: number, bx: number, bz: number, y: number): void {
@@ -482,10 +486,10 @@ function ourBay(kit: Kit, glow: Kit, night: boolean): void {
     kit.box(0.68, 0.93, 0.04, x, 1.9, back - 0.23, colour);
     kit.blob(0.16, 0.16, 0.02, x, 2.05, back - 0.25, PAINT.cream);
   }
-  kit.box(2.2, 0.07, 0.28, -2.4, 1.05, back - 0.32, PAINT.woodDark);
+  kit.box(2.2, 0.07, 0.1, -2.4, 1.05, back - 0.2, PAINT.woodDark);
   for (let i = 0; i < 4; i++) {
     const x = -3.2 + i * 0.52;
-    kit.cylinder(0.1, 0.05, 0.16 + (i % 2) * 0.08, x, 1.21 + (i % 2) * 0.04, back - 0.32, PAINT.gold, 8);
+    kit.cylinder(0.05, 0.03, 0.16 + (i % 2) * 0.08, x, 1.165 + (i % 2) * 0.04, back - 0.2, PAINT.gold, 8);
   }
   // Lamp shades of the standing lamps glow.
   for (const s of GOLF_SOLIDS) if (s.kind === 'lamp') glow.box(0.22, 0.05, 0.22, s.x, 1.62, s.z, lamp);
@@ -697,7 +701,7 @@ export function createGolfRange(course: BuiltCourse, options: GolfRangeOptions =
     if (map) own(map);
     // The pools on the floor and the haloes round the floodlight heads are one glow.
     add('pools', joined(pools, haloes(heads)), new THREE.MeshBasicMaterial({ map, color: map ? 0xffffff : WARM, transparent: true, opacity: map ? 1 : 0.12, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide }));
-    if (!lite) {
+    if (!lite && !options.flat) {
       for (const [x, z, power] of [[0, 7, 60], [5.8, 12.4, 26], [-5.9, 13.6, 26]] as const) {
         const light = new THREE.PointLight(WARM, power, 18, 2);
         light.position.set(x, 3, z);

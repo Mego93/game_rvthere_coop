@@ -2,7 +2,7 @@ import type { Surface } from '../constants';
 import type { Box, BuiltCourse, GroundBox } from '../course';
 import { AXIS_Y, IDENTITY, deepFreeze, quatFromAxisAngle, vec3 } from '../math';
 import { makePatch } from '../terrain';
-import { GOLF_SOLIDS } from './primegolfSolids';
+import { GOLF_BUILDING, GOLF_SOLIDS } from './primegolfSolids';
 
 // The tee is the origin and the field runs toward -z (the field coordinates of GOLF_RINGS): 240 m long and 80 m wide, with the bay and the waiting area behind the tee at z > 0.
 const FIELD_HALF_X = 40;
@@ -72,6 +72,8 @@ const walls: Box[] = [
   wall('x', RAIL_Z, -BAY_HALF_X, BAY_HALF_X, RAIL_HEIGHT),
   wall('z', -BAY_HALF_X, RAIL_Z, BAY_BACK),
   wall('z', BAY_HALF_X, RAIL_Z, BAY_BACK),
+  // The gap between the dividers and the upper floor, so nobody jumps from a table into the next bays.
+  ...GOLF_SOLIDS.filter((s) => s.kind === 'divider').map((s): Box => ({ center: vec3(s.x, (s.h + GOLF_BUILDING.deck + GOLF_BUILDING.slab) / 2, s.z), halfExtents: vec3(s.w / 2, (GOLF_BUILDING.deck + GOLF_BUILDING.slab - s.h) / 2, s.d / 2), rot: IDENTITY })),
   ...GOLF_SOLIDS.map((s): Box => ({ center: vec3(s.x, s.y + s.h / 2, s.z), halfExtents: vec3(s.w / 2, s.h / 2, s.d / 2), rot: IDENTITY })),
 ];
 
