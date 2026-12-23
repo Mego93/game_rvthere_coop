@@ -1,5 +1,6 @@
 import { WINCH_WARN_LENGTH, type Vec3 } from '@lodgy/shared';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const HOOK_SIZE = 0.16;
 const ROPE_COLOR = 0x1f2937;
@@ -9,11 +10,23 @@ export function ropeColor(distance: number): number {
   return distance >= WINCH_WARN_LENGTH ? ROPE_WARN_COLOR : ROPE_COLOR;
 }
 
-// A small box for the hook and a line for the rope; the rope's first point is the mount, its second the hook.
+// A forged hook hanging from the rope: eye, shank and an open bend with its point, HOOK_SIZE tall.
+function hookGeometry(): THREE.BufferGeometry {
+  const bend = HOOK_SIZE * 0.28;
+  const wire = HOOK_SIZE * 0.08;
+  const eye = new THREE.TorusGeometry(HOOK_SIZE * 0.14, wire, 6, 12).translate(0, HOOK_SIZE * 0.34, 0);
+  const shank = new THREE.CylinderGeometry(wire, wire, HOOK_SIZE * 0.4, 8).translate(bend, 0, 0);
+  const curve = new THREE.TorusGeometry(bend, wire, 6, 16, Math.PI * 1.35).rotateZ(Math.PI * 0.65 + Math.PI).translate(0, -HOOK_SIZE * 0.2, 0);
+  const geometry = mergeGeometries([eye.translate(bend, 0, 0), shank, curve])!;
+  for (const part of [eye, shank, curve]) part.dispose();
+  return geometry;
+}
+
+// The hook and a line for the rope; the rope's first point is the mount, its second the hook.
 export function createWinchMesh(): THREE.Group {
   const group = new THREE.Group();
   const hook = new THREE.Mesh(
-    new THREE.BoxGeometry(HOOK_SIZE, HOOK_SIZE, HOOK_SIZE),
+    hookGeometry(),
     new THREE.MeshStandardMaterial({ color: 0xf59e0b, flatShading: true, roughness: 1, metalness: 0 }),
   );
   hook.name = 'hook';
