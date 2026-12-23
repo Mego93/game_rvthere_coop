@@ -119,6 +119,13 @@ describe('mountain course (C4)', () => {
     for (let i = 1; i < at.length; i++) expect(at[i]! - at[i - 1]!).toBeLessThanOrEqual(FUEL_MAX_GAP);
   });
 
+  it('keeps the fuel stops, coins and pickups it had before it climbed, on the shorter road', () => {
+    const { report } = planOurika();
+    expect(report.fuel).toHaveLength(3);
+    expect(report.extras.coins).toBe(14);
+    expect(report.extras.pickups).toHaveLength(9);
+  });
+
   it('starts with the three start pickups', () => {
     expect((OURIKA_SEGMENTS[0] as RoadDef).pickups).toHaveLength(3);
   });

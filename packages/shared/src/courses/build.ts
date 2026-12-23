@@ -1,4 +1,4 @@
-import { AMBIENT_ENDS, AMBIENT_MARGIN, CORRIDOR_BERM_FADE, CORRIDOR_BERM_MARGIN, CORRIDOR_RELIEF, CORRIDOR_RIDGE_END, CORRIDOR_RIDGE_HEIGHT, OBSTACLE_WALL_HEIGHT, OBSTACLE_WALL_LATERAL, OBSTACLE_WALL_PIECE, OBSTACLE_WALL_THICKNESS, CHECKPOINT_TRIGGER, SOULEYMAN_SPACING, FINISH_PAD, FINISH_TRIGGER, KILL_PLANE_BELOW, ROAD_WIDTH, SEGMENT_SPAWN_INSET } from '../constants';
+import { AMBIENT_ENDS, AMBIENT_MARGIN, AMBIENT_STEEP_SLOPE, CORRIDOR_BERM_FADE, CORRIDOR_BERM_MARGIN, CORRIDOR_RELIEF, CORRIDOR_RIDGE_END, CORRIDOR_RIDGE_HEIGHT, OBSTACLE_WALL_HEIGHT, OBSTACLE_WALL_LATERAL, OBSTACLE_WALL_PIECE, OBSTACLE_WALL_THICKNESS, CHECKPOINT_TRIGGER, SOULEYMAN_SPACING, FINISH_PAD, FINISH_TRIGGER, KILL_PLANE_BELOW, ROAD_WIDTH, SEGMENT_SPAWN_INSET } from '../constants';
 import type { Box, BuiltCourse, Checkpoint, GroundBox, Placed } from '../course';
 import { add, deepFreeze, quatMul, rotate, vec3, type Pose, type Vec3 } from '../math';
 import { routeFrame } from '../corridor';
@@ -265,7 +265,8 @@ export function buildCourse(def: CourseDef): BuiltCourse {
     }
     if (def.corridor) for (const [a, b] of obstacleSpans(segmentDef, routeAt - from)) obstacles.push({ from: from + a, to: from + b });
     if (def.ambient) {
-      const terrain = segmentDef.type !== 'road' || Boolean(segmentDef.slope);
+      // Where the bends climb, nearly all the road slopes: only the steep of it is closed to animals and drops.
+      const terrain = segmentDef.type !== 'road' || (sloped ? Math.abs(segmentDef.slope ?? 0) >= AMBIENT_STEEP_SLOPE : Boolean(segmentDef.slope));
       if (terrain) raw.push({ from: from - AMBIENT_MARGIN, to: routeAt + AMBIENT_MARGIN });
       const marks: [number, number][] = [];
       if (segmentDef.stop) marks.push([segmentDef.stop.along, segmentDef.stop.along]);

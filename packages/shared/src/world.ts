@@ -261,8 +261,10 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
   // Out-of-bounds checks: the last nearest segment of each player and of the vehicle, as hints.
   const boundsHints = new Map<string, number>();
   let vehicleHint: number | undefined;
+  // Only corridor courses climb far; elsewhere a higher ray could land on a roof.
+  const roadHeight = bounded ? (along: number) => routeFrame(course).heightAtAlong(along) : undefined;
   const ambientPlan = options.ambient === true ? (options.ambientPlan ?? (course.ambient ? planAmbient(hashSeed(course.id), routeIndex!.length, course.ambient.blocked) : undefined)) : undefined;
-  const animals: Animals | null = ambientPlan ? createAnimals(rapier, physics, course.route, ambientPlan) : null;
+  const animals: Animals | null = ambientPlan ? createAnimals(rapier, physics, course.route, ambientPlan, roadHeight) : null;
   const animalField = (): { animals?: AnimalSnapshot[] } => {
     const list = animals?.snapshot();
     return list ? { animals: list } : {};
@@ -270,7 +272,7 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
   const enemySeed = mixSeed(options.enemySeed ?? options.itemSeed ?? mixSeed(hashSeed(course.id), 1), ENEMY_SEED_SALT);
   const enemyPlan: readonly EnemyEvent[] | undefined =
     options.enemies === true ? (options.enemyPlan ?? course.enemySpawns ?? planEnemies(enemySeed, routeIndex!.length, course.enemyCityShare !== undefined ? routeIndex!.length * (1 - course.enemyCityShare) : null, course.enemyDensity)) : undefined;
-  const enemies: Enemies | null = enemyPlan ? createEnemies(rapier, physics, course.route, enemyPlan, enemySeed, statics.surfaceOf, course.enemyNav ? enemyNavOf(course) : null, course.enemyNav === true && options.enemyPacing !== false) : null;
+  const enemies: Enemies | null = enemyPlan ? createEnemies(rapier, physics, course.route, enemyPlan, enemySeed, statics.surfaceOf, course.enemyNav ? enemyNavOf(course) : null, course.enemyNav === true && options.enemyPacing !== false, roadHeight) : null;
   const enemyField = (): { enemies?: EnemySnapshot[] } => {
     const list = enemies?.snapshot();
     return list ? { enemies: list } : {};

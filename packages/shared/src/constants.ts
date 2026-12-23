@@ -608,6 +608,8 @@ export const AMBIENT_ENDS = 150;
 // m of margin either side of a stop, hazard or terrain group with no events.
 export const AMBIENT_MARGIN = 60;
 // Share of events that are goats; the rest are scooters.
+// degrees, on a course with sloped bends: no animals or item drops on road this steep.
+export const AMBIENT_STEEP_SLOPE = 7;
 export const AMBIENT_GOAT_SHARE = 0.7;
 // m, how far ahead of the vehicle an animal appears.
 export const AMBIENT_SPAWN_AHEAD = 120;

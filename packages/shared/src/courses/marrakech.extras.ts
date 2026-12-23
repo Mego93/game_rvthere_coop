@@ -71,6 +71,10 @@ export interface ExtrasOptions {
   onBends?: boolean;
   // Mud, rocks and dirt may also lie on a slope under this many degrees (the mountain, which has few flat roads).
   slopesBelow?: number;
+  // m the fuel chain aims to keep between stops, m of road per pickup of a kind, and coins in all, where not the usual.
+  fuelGap?: number;
+  pickupEvery?: number;
+  coins?: number;
 }
 
 export interface ExtrasReport {
@@ -219,7 +223,7 @@ export function planExtras(input: readonly SegmentDef[], inserted: readonly numb
 
   // Fuel stops: the chain of stop segments whose gaps stay nearest the target and never pass the maximum.
   const best = new Map<number, { cost: number; prev: number }>();
-  const gapCost = (g: number): number => (g - FUEL_TARGET_GAP) ** 2;
+  const gapCost = (g: number): number => (g - (options.fuelGap ?? FUEL_TARGET_GAP)) ** 2;
   for (const i of stopCandidates) {
     if (mid(i) <= FUEL_MAX_GAP) best.set(i, { cost: gapCost(mid(i)), prev: -1 });
     for (const j of stopCandidates) {
@@ -294,7 +298,8 @@ export function planExtras(input: readonly SegmentDef[], inserted: readonly numb
   const pickupAt = (i: number): number => start[i]! + advance[i]! / 4;
   // Each kind steps about 1.5 km from its last pickup (never more than 1.8 km), the kinds starting 250 to 500 m apart.
   const lastAt: Record<string, number> = { jerrycan: 35, toolbox: -500, healthKit: -250 };
-  const queue = PICKUP_KINDS.map((kind) => ({ kind, next: lastAt[kind]! + PICKUP_EVERY }));
+  const pickupGap = options.pickupEvery ?? PICKUP_EVERY;
+  const queue = PICKUP_KINDS.map((kind) => ({ kind, next: lastAt[kind]! + pickupGap }));
   for (;;) {
     queue.sort((x, y) => x.next - y.next);
     const entry = queue[0]!;
@@ -312,14 +317,14 @@ export function planExtras(input: readonly SegmentDef[], inserted: readonly numb
     def.pickups = [{ kind: entry.kind, along: round1(def.length / 4), lateral: pickupSegments.size % 2 === 0 ? -3 : 3 }];
     report.pickups.push({ kind: entry.kind, index: pick, at: pickupAt(pick) });
     lastAt[entry.kind] = pickupAt(pick);
-    entry.next = lastAt[entry.kind]! + PICKUP_EVERY;
+    entry.next = lastAt[entry.kind]! + pickupGap;
   }
   for (const kind of PICKUP_KINDS) report.pickups.unshift({ kind, index: 0, at: kind === 'healthKit' ? 40 : 30 });
 
   // Coins: on straights of 30 m or more (not on hazard segments), about one per 250 m of course; the villa lane gets two.
   first.coins = coinsAlong(2, first.length, { next: 1 });
   const coinPool = segments.map((_, i) => i).filter((i) => i > 0 && (options.onBends ? roadAt(i) !== null : straight(i)) && !hazardSegments.has(i) && roadAt(i)!.length >= COIN_MIN_SEGMENT);
-  const wanted = Math.round(total / COIN_EVERY) - 2;
+  const wanted = (options.coins ?? Math.round(total / COIN_EVERY)) - 2;
   const counts = spreadCount(coinPool.map((i) => roadAt(i)!.length), wanted);
   const side = { next: -1 as -1 | 1 };
   coinPool.forEach((i, n) => {
