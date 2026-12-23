@@ -138,6 +138,52 @@ describe('L1: the plan', () => {
 });
 
 describe('L2: widths and headroom', () => {
+  test('no enemy spot or pickup lies in a solid, and every spot has a way to the start', () => {
+    const nav = enemyNavOf(arrival);
+    const field = nav.field(arrival.playerStart!.pos, Infinity)!;
+    for (const e of arrival.enemySpawns!) {
+      const at = vec3(e.at!.x, e.at!.y!, e.at!.z);
+      for (const up of [0.2, 0.7, 1.3]) expect(solidAt(vec3(at.x, at.y + up, at.z)), `event ${e.id}`).toBe(false);
+      expect(nav.distance(field, at), `event ${e.id}`).not.toBeNull();
+    }
+    for (const { id, pose: { pos } } of arrival.pickups) expect(solidAt(vec3(pos.x, pos.y + 0.2, pos.z)), id).toBe(false);
+  });
+
+  // A slot a player can slip into and barely fits is where one catches: every gap is too narrow to enter, or a way through.
+  test('no two pieces, and no piece and wall, stand 0.5 to 0.9 m apart', () => {
+    const plain = (b: Box) => Math.abs(b.rot.x) + Math.abs(b.rot.z) < 1e-6;
+    const extent = (b: Box) => {
+      const side = Math.abs(b.rot.y) > 0.5 && Math.abs(b.rot.y) < 0.9;
+      const hx = side ? b.halfExtents.z : b.halfExtents.x;
+      const hz = side ? b.halfExtents.x : b.halfExtents.z;
+      return { x0: b.center.x - hx, x1: b.center.x + hx, y0: b.center.y - b.halfExtents.y, y1: b.center.y + b.halfExtents.y, z0: b.center.z - hz, z1: b.center.z + hz };
+    };
+    const all = arrival.walls.filter(plain).map(extent);
+    const bad: string[] = [];
+    for (const [i, box] of ARRIVAL_WALL_BOXES.furniture.entries()) {
+      // The plane's rows are its legroom, open onto the aisle.
+      if (ARRIVAL_FURNITURE[i]!.kind === 'plane-seats') continue;
+      const a = extent(box);
+      for (const b of all) {
+        if (Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) < 0.3) continue;
+        for (const [u, v] of [['x', 'z'], ['z', 'x']] as const) {
+          const low = Math.max(a[`${v}0`], b[`${v}0`]);
+          const high = Math.min(a[`${v}1`], b[`${v}1`]);
+          if (high - low < 0.05) continue;
+          const from = Math.min(a[`${u}1`], b[`${u}1`]);
+          const to = Math.max(a[`${u}0`], b[`${u}0`]);
+          if (to - from < 0.5 || to - from >= 0.9 - 1e-6) continue;
+          // Something else may stand in it.
+          const mid = { [u]: (from + to) / 2, [v]: (low + high) / 2 } as Record<'x' | 'z', number>;
+          if (all.some((c) => mid.x >= c.x0 && mid.x <= c.x1 && mid.z >= c.z0 && mid.z <= c.z1 && c.y0 < a.y0 + 1 && c.y1 > a.y0 + 0.3)) continue;
+          const f = ARRIVAL_FURNITURE[i]!;
+          bad.push(`${f.kind} ${f.center.x},${f.center.z} y${a.y0}: ${(to - from).toFixed(2)} m along ${u} to ${((b.x0 + b.x1) / 2).toFixed(2)},${((b.z0 + b.z1) / 2).toFixed(2)}`);
+        }
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
   test('passport lanes are 1.6 m or more', () => {
     for (const z of [13, 16]) {
       const across = of('passport-booth', 'queue-belt').filter((f) => f.z0 < z && f.z1 > z).sort((a, b) => a.x0 - b.x0);

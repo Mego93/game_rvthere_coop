@@ -68,6 +68,7 @@ Enemies run straight at a friend today, through walls. That cannot stay indoors.
 - The crate stacks stand at z 33; the roadblock stays at x 60.
 - The check-in desks are at x -18, z -8 and -16.
 - Pickups added: ammo-3, ammo-4 and health-1.
+- 148 more solid pieces fill the big rooms and serve as cover (from the look, task 3), with new kinds kiosk, planter, ad-pillar, rug-display, exchange-counter, hire-counter, info-board, partition, pastry-case, column, lost-desk, case-pile, charge-bar and belt-loader. No two pieces, and no piece and wall, stand 0.5 to 0.9 m apart; the plane's seat rows are the one exception.
 
 ## Tests
 
