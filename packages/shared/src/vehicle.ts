@@ -72,8 +72,8 @@ const FORWARD = vec3(0, 0, -1);
 // m/s over which the drive force goes from engineForce to rollingForce.
 const ROLLING_FROM = 6;
 const ROLLING_FULL = 11;
-// The crawl gear applies in the course's low-gear boxes and on ground pitched more than this (sine of 10 degrees).
-const CRAWL_PITCH = 0.17;
+// The crawl gear applies in the course's low-gear boxes and on ground pitched more than this (sine of 11 degrees, over a shallow pit's 10).
+const CRAWL_PITCH = 0.19;
 // m/s² at which speed is shed on entering it, down to this far under the crawl speed, about where its drive force runs out.
 const CRAWL_SHED = 20;
 const CRAWL_MARGIN = 2;
