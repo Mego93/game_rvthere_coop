@@ -502,11 +502,48 @@ describe('a whole Monday by script', () => {
     expect(summary.skipped).toEqual(['tailor']);
   });
 
-  test('with one buyer who never sees the tailor: the goal is missed', async () => {
+  test('with one buyer who never sees the tailor: the souk waits, and both are missed at the end of the day', async () => {
     const ctx = await setup(['alexander']);
     await ctx.toSouk();
-    const summary = await finish(ctx);
-    expect(summary.missed).toEqual(['tailor']);
+    ctx.explore();
+    ctx.seconds(6);
+    expect(ctx.course()).toBe('souk');
+    expect(ctx.status('souk')).toBe('pending');
+    expect(ctx.lastOf('storyState').goals.find((g) => g.id === 'souk')!.label).toContain('tailor');
+    ctx.endDay();
+    expect(ctx.lastOf('daySummary').missed.sort()).toEqual(['souk', 'tailor']);
+  });
+
+  test('the souk waits for every present buyer to buy or say no, then takes the group home', async () => {
+    const ctx = await setup(['nandan', 'alexander', 'luiz']);
+    await ctx.toSouk();
+    const goal = () => ctx.lastOf('storyState').goals.find((g) => g.id === 'souk')!.label;
+    expect(goal()).not.toContain('tailor');
+    ctx.put(ctx.by('nandan'), TAILOR.x, TAILOR.z);
+    ctx.run(1);
+    expect(ctx.room.outfit(ctx.by('nandan'), PICK)).toBeNull();
+    ctx.explore();
+    ctx.seconds(1.5);
+    expect(ctx.status('souk')).toBe('pending');
+    expect(goal()).toContain('tailor');
+    ctx.put(ctx.by('alexander'), TAILOR.x, TAILOR.z);
+    ctx.run(1);
+    expect(ctx.room.outfit(ctx.by('alexander'), null)).toBeNull();
+    for (const [i, player] of ctx.players.entries()) ctx.put(player, -4, 33 + i * 0.7);
+    ctx.seconds(1.5);
+    expect(ctx.status('souk')).toBe('done');
+    expect(goal()).not.toContain('tailor');
+  });
+
+  test('a buyer who leaves no longer holds the souk back', async () => {
+    const ctx = await setup(['luiz', 'nandan']);
+    await ctx.toSouk();
+    ctx.explore();
+    ctx.seconds(1.5);
+    expect(ctx.status('souk')).toBe('pending');
+    ctx.room.hold(ctx.by('nandan'), ctx.time());
+    ctx.seconds(1.5);
+    expect(ctx.status('souk')).toBe('done');
   });
 
   test('with a buyer who drops before deciding: the goal is skipped', async () => {

@@ -3,7 +3,7 @@ import type { SoundName } from '../../audio/soundMap';
 import { cashText } from '../story/needsView';
 import { checklist, createAreaEntries } from './areas';
 import { itemPicture } from './itemPictures';
-import { createOfferBook, type OfferNews } from './offerBook';
+import { createOfferBook, priceLines, type OfferNews } from './offerBook';
 import { OUTFIT_ROWS, createOutfitChoice } from './outfitChoice';
 import { createOutfitPreview, type OutfitPreview } from './outfitPreview';
 import { SOUK_STYLE } from './soukStyle';
@@ -73,7 +73,9 @@ export function createSoukUi(doc: Document, deps: SoukUiDeps): SoukUi {
   const root = el('div', null, deps.touch ? 'touch' : '');
   root.id = 'souk-ui';
   const send = (message: ClientMessage | null) => {
-    if (message) deps.send(message);
+    if (!message) return;
+    deps.send(message);
+    render();
   };
   const now = () => performance.now() / 1000;
   const book = createOfferBook();
@@ -96,6 +98,7 @@ export function createSoukUi(doc: Document, deps: SoukUiDeps): SoukUi {
   const title = el('div', head, 'souk-title');
   const nameLine = el('b', title);
   const priceLine = el('span', title, 'souk-price');
+  const cashLine = el('span', title, 'souk-cash');
   const close = button(head, 'souk-close', '×', () => refuse());
   close.title = 'No thanks';
   const noteLine = el('p', card, 'souk-note');
@@ -113,7 +116,7 @@ export function createSoukUi(doc: Document, deps: SoukUiDeps): SoukUi {
   const steps = el('div', card, 'souk-steps');
   for (const by of STEPS) button(steps, 'souk-step', `${by > 0 ? '+' : '−'}${Math.abs(by)}`, () => change(() => book.step(by)));
   const actions = el('div', card, 'souk-actions');
-  button(actions, 'souk-no', `${key('N')}No`, () => refuse());
+  const noButton = button(actions, 'souk-no', `${key('N')}No`, () => refuse());
   const counterButton = button(actions, 'souk-counter', `${key('O')}Offer`, () => send(book.counter()));
   const acceptButton = button(actions, 'souk-yes', `${key('Y')}Buy`, () => send(book.accept()));
 
@@ -151,13 +154,14 @@ export function createSoukUi(doc: Document, deps: SoukUiDeps): SoukUi {
     drawn = signature;
     art.innerHTML = itemPicture(offer.kind);
     nameLine.textContent = offer.name;
-    priceLine.textContent = `${cashText(offer.price)} · you have ${cashText(cash)}`;
+    [priceLine.textContent, cashLine.textContent] = priceLines(offer.price, cash);
     noteLine.textContent = offer.note || (offer.rounds > 0 ? `${offer.rounds} ${offer.rounds === 1 ? 'counter-offer' : 'counter-offers'} left` : 'His last word');
     amountLine.textContent = cashText(offer.amount);
     slider.max = String(offer.price);
     slider.value = String(offer.amount);
-    counterButton.disabled = offer.rounds <= 0;
-    acceptButton.disabled = cash < offer.price;
+    close.disabled = noButton.disabled = offer.waiting;
+    counterButton.disabled = offer.waiting || offer.rounds <= 0;
+    acceptButton.disabled = offer.waiting || cash < offer.price;
   };
   const change = (act: () => void) => {
     act();
@@ -174,6 +178,7 @@ export function createSoukUi(doc: Document, deps: SoukUiDeps): SoukUi {
   const closePicker = () => {
     if (picker.hidden) return;
     picker.hidden = true;
+    doc.body.classList.remove('souk-picking');
     preview?.dispose();
     preview = null;
     buying = false;
@@ -234,6 +239,7 @@ export function createSoukUi(doc: Document, deps: SoukUiDeps): SoukUi {
     });
     pickerError = '';
     picker.hidden = false;
+    doc.body.classList.add('souk-picking');
     preview = createOutfitPreview(canvas);
     renderPicker();
     dress();
@@ -345,7 +351,7 @@ export function createSoukUi(doc: Document, deps: SoukUiDeps): SoukUi {
       listed = '';
       visible = false;
       for (const node of [card, chip, banner, list]) node.hidden = true;
-      doc.body.classList.remove('souk-offer');
+      doc.body.classList.remove('souk-offer', 'souk-picking');
     },
   };
 }

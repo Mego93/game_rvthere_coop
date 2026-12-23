@@ -516,7 +516,7 @@ export function createEnemies(
     clock += 1;
     if (targets.length === 0) return;
     for (const entry of [...entries.values()]) {
-      if (entry.state === 'down' || entry.state === 'dead') continue;
+      if (entry.eventId === KEPT || entry.state === 'down' || entry.state === 'dead') continue;
       const feet = { x: entry.x, y: entry.y - ENEMY_HALF.y, z: entry.z };
       entry.stood = entry.state === 'idle' ? entry.stood + TICK_DT : 0;
       const useless = entry.stood >= ENEMY_PACE_IDLE_SECONDS && !targets.some((t) => seen(feet, t));
@@ -648,7 +648,7 @@ export function createEnemies(
     rearm(vehiclePos) {
       vehicleHint = undefined;
       friends.clear();
-      for (const entry of [...entries.values()]) remove(entry);
+      for (const entry of [...entries.values()]) if (entry.eventId !== KEPT) remove(entry);
       const along = index.project(vehiclePos.x, vehiclePos.z).along;
       clock = 0;
       latest = -Infinity;

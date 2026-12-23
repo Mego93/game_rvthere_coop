@@ -1,9 +1,14 @@
 import { RUDE_REFUSAL_SECONDS, SELLER_RUDE_REACH, type ClientMessage, type HaggleResultMessage, type OfferMessage, type SoukKind } from '@lodgy/shared';
 import type { SoundName } from '../../audio/soundMap';
+import { cashText } from '../story/needsView';
 
 export const AMOUNT_STEP = 5;
 // The counter first shown, as a part of his price.
+export const priceLines = (price: number, cash: number): [string, string] => [cashText(price), `you have ${cashText(cash)}`];
+
 const OPENING = 0.6;
+// A new chip ignores presses this long, so that the second tap of a double tap is not a second refusal.
+export const CHIP_ARM_SECONDS = 0.6;
 
 export interface OfferCard {
   sellerId: string;
@@ -14,6 +19,8 @@ export interface OfferCard {
   rounds: number;
   amount: number;
   note: string;
+  // An answer is on its way: nothing more is sent until he replies.
+  waiting: boolean;
 }
 
 export interface OfferNews {
@@ -44,15 +51,21 @@ const fit = (amount: number, price: number) => Math.min(price, Math.max(AMOUNT_S
 
 export function createOfferBook(): OfferBook {
   let card: OfferCard | null = null;
-  let refused: { sellerId: string; until: number } | null = null;
+  let refused: { sellerId: string; from: number; until: number } | null = null;
+  let sent: 'accept' | 'counter' | 'refuse' | null = null;
 
   const chip = (now: number, distanceTo: (sellerId: string) => number) =>
     refused && !card && now <= refused.until && distanceTo(refused.sellerId) <= SELLER_RUDE_REACH ? refused.sellerId : null;
-  const answer = (action: 'accept' | 'refuse'): ClientMessage | null => (card ? { type: 'haggle', sellerId: card.sellerId, action } : null);
+  const answer = (action: 'accept' | 'counter' | 'refuse'): ClientMessage | null => {
+    if (!card || card.waiting) return null;
+    sent = action;
+    card = { ...card, waiting: true };
+    return { type: 'haggle', sellerId: card.sellerId, action, ...(action === 'counter' ? { amount: card.amount } : {}) };
+  };
 
   return {
     offer({ sellerId, itemId, name, kind, price, rounds }) {
-      card = { sellerId, itemId, name, kind, price, rounds, amount: fit(price * OPENING, price), note: '' };
+      card = { sellerId, itemId, name, kind, price, rounds, amount: fit(price * OPENING, price), note: '', waiting: false };
       refused = null;
     },
     result(message, now) {
@@ -60,11 +73,11 @@ export function createOfferBook(): OfferBook {
       const say = (toast: string | null, sound: SoundName | null = null): OfferNews => ({ toast, sound });
       if (message.outcome === 'counter') {
         if (!mine || message.price === undefined) return say(null);
-        card = { ...mine, price: message.price, rounds: message.rounds ?? mine.rounds, amount: fit(mine.amount, message.price), note: `“For you, ${message.price} dh.”` };
+        card = { ...mine, price: message.price, rounds: message.rounds ?? mine.rounds, amount: fit(mine.amount, message.price), note: `“For you, ${message.price} dh.”`, waiting: false };
         return say(null, 'click');
       }
       if (message.outcome === 'noCash') {
-        if (mine) card = { ...mine, note: 'You do not carry that much cash.' };
+        if (mine) card = { ...mine, note: 'You do not carry that much cash.', waiting: false };
         return say(null);
       }
       if (mine) card = null;
@@ -80,7 +93,7 @@ export function createOfferBook(): OfferBook {
         case 'rude':
           return say('That was rude. He does not take it well.', 'hurt');
         case 'refused':
-          refused = { sellerId: message.sellerId, until: now + RUDE_REFUSAL_SECONDS };
+          refused = { sellerId: message.sellerId, from: now, until: now + RUDE_REFUSAL_SECONDS };
           return say(null);
       }
     },
@@ -93,11 +106,11 @@ export function createOfferBook(): OfferBook {
     card: () => card,
     chip,
     accept: () => answer('accept'),
-    counter: () => (card ? { type: 'haggle', sellerId: card.sellerId, action: 'counter', amount: card.amount } : null),
+    counter: () => answer('counter'),
     refuse: () => answer('refuse'),
     refuseAgain(now, distanceTo) {
       const sellerId = chip(now, distanceTo);
-      if (sellerId === null) return null;
+      if (sellerId === null || now < refused!.from + CHIP_ARM_SECONDS) return null;
       refused = null;
       return { type: 'haggle', sellerId, action: 'refuse' };
     },
@@ -107,7 +120,8 @@ export function createOfferBook(): OfferBook {
     },
     error() {
       if (!card) return false;
-      card = { ...card, note: 'Step closer to him.' };
+      // A refusal that failed has nothing left to say: the offer is already over.
+      card = card.waiting && sent === 'refuse' ? null : { ...card, note: 'Step closer to him.', waiting: false };
       return true;
     },
     reset() {
