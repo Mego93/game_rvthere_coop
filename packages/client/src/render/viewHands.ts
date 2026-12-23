@@ -254,3 +254,24 @@ export function createViewHands(options: { sway?: boolean } = {}): ViewHands | n
   };
   return hands;
 }
+
+// Feeds the hands each frame without allocating; the look is rebuilt only when the appearance changes.
+export function createHandsFeed<A>(hands: ViewHands | null, lookOf: (appearance: A) => Parameters<ViewHands['setLook']>[0]) {
+  const view = { firstPerson: false, golf: false };
+  let shown: A | undefined;
+  return {
+    setSway(on: boolean): void {
+      if (hands) hands.sway = on;
+    },
+    update(me: { appearance: A } | undefined, local: (Parameters<typeof heldBy>[0] & { pos: { x: number; z: number } }) | undefined, firstPerson: boolean, golf: boolean, seconds: number): void {
+      if (!hands) return;
+      if (me && me.appearance !== shown) {
+        shown = me.appearance;
+        hands.setLook(lookOf(shown));
+      }
+      view.firstPerson = firstPerson;
+      view.golf = golf;
+      hands.update(heldBy(local, view), local?.pos ?? null, seconds);
+    },
+  };
+}

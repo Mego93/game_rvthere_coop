@@ -193,8 +193,14 @@ export function instantiate(key: string): THREE.Group | null {
   return templates.get(key as ModelKey)?.clone() ?? null;
 }
 
-async function load(onProgress?: (done: number, total: number) => void): Promise<void> {
-  const files = [...new Set(MODEL_KEYS.map((key) => MODEL_MANIFEST[key].file))];
+// The files a device fetches: the buggy comes in a full and a light one, and it draws only one of them.
+export function modelFiles(light: boolean): string[] {
+  const unused: ModelKey = light ? 'vehicle.buggy' : 'vehicle.buggy.phone';
+  return [...new Set(MODEL_KEYS.filter((key) => key !== unused).map((key) => MODEL_MANIFEST[key].file))];
+}
+
+async function load(light: boolean, onProgress?: (done: number, total: number) => void): Promise<void> {
+  const files = modelFiles(light);
   const loader = new GLTFLoader();
   let done = 0;
   const parsed = new Map<string, THREE.Object3D | null>();
@@ -244,7 +250,7 @@ async function load(onProgress?: (done: number, total: number) => void): Promise
 }
 
 // Never rejects: a failed file logs once and its keys stay without a model.
-export function preloadAssets(onProgress?: (done: number, total: number) => void): Promise<void> {
-  preloading ??= load(onProgress).catch((error) => console.warn('model preload failed', error));
+export function preloadAssets(light: boolean, onProgress?: (done: number, total: number) => void): Promise<void> {
+  preloading ??= load(light, onProgress).catch((error) => console.warn('model preload failed', error));
   return preloading;
 }

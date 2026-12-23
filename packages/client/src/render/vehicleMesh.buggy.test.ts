@@ -99,6 +99,14 @@ test('46: phones and software GL draw the lighter file', () => {
   expect(triangles(createVehicleMesh(config, true))).toBeLessThan(full / 2);
 });
 
+test('46b: whichever buggy file was fetched is drawn, boxes only without both', () => {
+  loaded.delete('vehicle.buggy');
+  expect(createVehicleMesh(config).getObjectByName('footwell')).toBeDefined();
+  loaded.set('vehicle.buggy', loaded.get('vehicle.buggy.phone')!);
+  loaded.delete('vehicle.buggy.phone');
+  expect(createVehicleMesh(config, false, true).getObjectByName('footwell')).toBeDefined();
+});
+
 test('8: a seated figure sits at its seat, below the seat height, and all six places differ', () => {
   const places = config.seats.map((seat) => seatedFigureAt(config, seat.id)!);
   for (const [index, seat] of config.seats.entries()) {

@@ -50,7 +50,7 @@ Scooter Motorcycle by NORBERTO-3D
 https://sketchfab.com/3d-models/scooter-motorcycle-53474287ff1045e49f82819f50b8736f
 Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
 File: scooter.glb
-Modified: textures resized to at most 256 px and re-encoded; simplified to 3000 triangles, the materials packed into one texture; unused data removed.
+Modified: textures resized to at most 256 px and re-encoded; brand badge painted out, simplified to 3000 triangles, the materials packed into one texture; unused data removed.
 
 Low-poly Goat by Zafflex
 https://sketchfab.com/3d-models/low-poly-goat-e08bb2e734004870b1ed4c21f111a854
@@ -164,7 +164,7 @@ Tactical Plate Carrier Vest - Game Ready by Exactly
 https://sketchfab.com/3d-models/tactical-plate-carrier-vest-game-ready-3b51e6329dbb4b0aa14e43f12eb6c42a
 Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
 File: vest.glb
-Modified: textures resized to at most 384 px and re-encoded; the flag patch painted out, simplified to 3000 triangles; unused data removed.
+Modified: textures resized to at most 384 px and re-encoded; the flag patch and a crest painted out, simplified to 3000 triangles; unused data removed.
 
 Balaclava by Alexander Kurmanin
 https://sketchfab.com/3d-models/balaclava-da7ccabba333455db76ecf22c39e341f

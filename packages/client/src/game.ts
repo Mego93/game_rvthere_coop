@@ -47,7 +47,7 @@ import { createCoinMeshes } from './render/coinMesh';
 import { createAnimalMeshes } from './render/animalMeshes';
 import { createEnemyMeshes } from './render/enemyMeshes';
 import { createShotEffects } from './render/shotEffects';
-import { createViewHands, heldBy } from './render/viewHands';
+import { createHandsFeed, createViewHands } from './render/viewHands';
 import { createPropMesh, disposePropMesh, placePropMesh } from './render/propMesh';
 import { applyConditions, conditionsLook, configureRenderer, toneMappedColour, type Look } from './render/conditions';
 import { createWeatherTracker } from './render/weatherTracker';
@@ -294,6 +294,8 @@ export function createGame(
   // The camera carries the first-person hands, so it is part of the scene.
   const viewHands = createViewHands();
   if (viewHands) camera.add(viewHands.group);
+  const handsFeed = createHandsFeed(viewHands, figureLookFor);
+  handsFeed.setSway(sway);
   scene.add(camera);
 
   const predictor = createPredictor(rapier, course, vehicleConfig);
@@ -372,6 +374,7 @@ export function createGame(
     onSway: () => {
       sway = !sway;
       runMenu.setSway(sway);
+      handsFeed.setSway(sway);
       view.onSwayChange?.(sway);
     },
     onHelp: view.onHelp,
@@ -718,9 +721,7 @@ export function createGame(
     const local = players.find((player) => player.playerId === playerId);
     const onFoot = local !== undefined && local.seat === null;
     crosshair.hidden = !onFoot || golfScene !== null;
-    const me = viewHands && lobby.players.find((candidate) => candidate.playerId === playerId);
-    if (me) viewHands.setLook(figureLookFor(me.appearance));
-    viewHands?.update(heldBy(local, { firstPerson, golf: golfScene !== null }), local?.pos ?? null, frameSeconds);
+    handsFeed.update(lobby.players.find((candidate) => candidate.playerId === playerId), local, firstPerson, golfScene !== null, frameSeconds);
     if (local && onFoot) {
       const eyeTarget = isCrouchedStance(drawnStance) ? PLAYER_CROUCH_EYE_HEIGHT : PLAYER_EYE_HEIGHT;
       eyeHeight += (eyeTarget - eyeHeight) * (1 - Math.exp(-frameSeconds / EYE_EASE_SECONDS));

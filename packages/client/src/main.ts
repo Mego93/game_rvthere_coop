@@ -93,7 +93,7 @@ let texturesProgress = 0;
 let assetsLoading = true;
 let requesting = false;
 const assetsReady = Promise.all([
-  preloadAssets((done, total) => {
+  preloadAssets(drawsLightModels(), (done, total) => {
     modelsProgress = done / total;
     showLoading();
   }),
@@ -108,6 +108,17 @@ const assetsReady = Promise.all([
 ]).then(() => {
   assetsLoading = false;
 });
+// Touch devices and software GL draw the light files; the renderer is not made yet, so a spare context asks.
+function drawsLightModels(): boolean {
+  if (window.matchMedia('(pointer: coarse)').matches) return true;
+  if (new URLSearchParams(location.search).has('hq')) return false;
+  const gl = document.createElement('canvas').getContext('webgl2');
+  if (!gl) return false;
+  const debug = gl.getExtension('WEBGL_debug_renderer_info');
+  const software = isSoftwareRenderer(debug ? String(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)) : '');
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+  return software;
+}
 function showLoading() {
   if (assetsLoading && requesting) home.setBusy(true, `Loading ${Math.round(((modelsProgress + skiesProgress + texturesProgress) / 3) * 100)}%`);
 }

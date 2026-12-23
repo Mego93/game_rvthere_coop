@@ -1,10 +1,11 @@
 import { ITEM_KINDS, type ItemKind, type PlayerSnapshot } from '@lodgy/shared';
 import * as THREE from 'three';
 import { beforeAll, expect, test, vi } from 'vitest';
+import { lookFor } from './humanRig';
 import type { ModelKey } from './modelManifest';
 import { loadManifestModel } from './modelTestHelper';
 import { ITEM_MODEL_KEYS } from './propMesh';
-import { armColours, createViewHands, heldBy, RECOIL_SECONDS, recoilAt } from './viewHands';
+import { armColours, createHandsFeed, createViewHands, heldBy, RECOIL_SECONDS, recoilAt } from './viewHands';
 
 const loaded = new Map<string, THREE.Group>();
 vi.mock('./models', async (original) => ({
@@ -201,4 +202,56 @@ test('a tee leaves the hands where they are: only what was slimmed or tucked mov
   }
   expect(worst).toBeLessThan(0.06);
   expect(still).toBeGreaterThan(600);
+});
+
+const standing = { pos: { x: 0, y: 0, z: 0 } };
+const appearance = { characterId: 'karim', skin: 'default', top: 'default', hair: 'default', glasses: 'default', hat: 'none' } as unknown as Parameters<typeof lookFor>[0];
+
+test('the look is set only when the local player\'s appearance changes', () => {
+  const hands = createViewHands()!;
+  const setLook = vi.spyOn(hands, 'setLook');
+  const look = vi.fn(() => ({ skin: '#d9a877', top: '#1b1b1f', outfit: 'tee' as const }));
+  const feed = createHandsFeed(hands, look);
+  const local = me({ gun: true, ...standing });
+  feed.update({ appearance }, local, true, false, 0.016);
+  feed.update({ appearance }, local, true, false, 0.016);
+  expect(look).toHaveBeenCalledTimes(1);
+  expect(setLook).toHaveBeenCalledTimes(1);
+  expect(hands.group.visible).toBe(true);
+  feed.update({ appearance: { ...appearance, top: 'suit' } }, local, true, false, 0.016);
+  expect(setLook).toHaveBeenCalledTimes(2);
+  feed.update(undefined, undefined, true, false, 0.016);
+  expect(setLook).toHaveBeenCalledTimes(2);
+  expect(hands.group.visible).toBe(false);
+});
+
+test('the "Vehicle sway" option stills the hands\' walk sway, live in both directions', () => {
+  const hands = createViewHands()!;
+  const feed = createHandsFeed(hands, lookFor);
+  let z = 0;
+  const walk = () => {
+    let moved = 0;
+    let first: THREE.Vector3 | null = null;
+    for (let i = 0; i < 40; i++) {
+      z -= 0.07;
+      feed.update(undefined, me({ gun: true, pos: { x: 0, y: 0, z } }), true, false, 0.016);
+      const at = hands.group.children[0]!.position;
+      first ??= at.clone();
+      moved = Math.max(moved, at.distanceTo(first));
+    }
+    return moved;
+  };
+  expect(walk()).toBeGreaterThan(0.005);
+  feed.setSway(false);
+  expect(walk()).toBeLessThan(1e-9);
+  feed.setSway(true);
+  expect(walk()).toBeGreaterThan(0.005);
+});
+
+test('the feed does nothing without the arms model', () => {
+  const feed = createHandsFeed(null, lookFor);
+  expect(() => {
+    feed.setSway(false);
+    feed.update({ appearance }, me(standing), true, false, 0.016);
+  }).not.toThrow();
 });

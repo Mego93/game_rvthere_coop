@@ -150,7 +150,7 @@ export const winchPoint = (config: VehicleConfig): Vec3 =>
 export const seatsShown = (config: VehicleConfig): boolean => config.id === 'buggy';
 
 // m, how far the cushion's top is below the seat position; how high the seated human's thighs are above its feet origin, and how far behind it (the sit and drive clips at the player's height).
-const CUSHION_DROP = 0.246;
+const CUSHION_DROP = 0.203;
 const SEATED_HIPS = 0.37;
 const SEATED_BACK = 0.23;
 const SEAT_STEEL = 0xaab1b8;
@@ -270,8 +270,10 @@ function createRvMesh(config: VehicleConfig): THREE.Group {
 // Software GL is bound by triangle count, so it keeps the light Car Kit models (the e2e frame rate depends on it).
 export function createVehicleMesh(config: VehicleConfig, light = false, phone = false): THREE.Group {
   if (config.id === 'buggy') {
-    const key = light || phone ? 'vehicle.buggy.phone' : 'vehicle.buggy';
-    return (hasModel(key) ? createBuggyMesh(config, key) : null) ?? createBoxMesh(config);
+    const keys = light || phone ? (['vehicle.buggy.phone', 'vehicle.buggy'] as const) : (['vehicle.buggy', 'vehicle.buggy.phone'] as const);
+    // Only one file is fetched; the other key covers a guess at load that differs from the renderer.
+    const key = keys.find((candidate) => hasModel(candidate));
+    return (key ? createBuggyMesh(config, key) : null) ?? createBoxMesh(config);
   }
   const real = !light && (config.id === 'lodgy' || RV_MODEL === 'camper');
   const kit = config.id === 'lodgy' || RV_MODEL !== 'boxes';
