@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SPOT_LABELS, markerShown } from '../ui/story/spots';
 import { createBackdrop } from './arrivalBackdrop';
+import { BAKED, bakeRooms } from './villaBake';
 import { createGroundPatchMeshes } from './groundPatchMesh';
 import type { SceneOptions } from './groundTextures';
 import { atlasPictures, mergeStatic } from './mergeStatic';
@@ -19,12 +20,15 @@ import { createPoolWater } from './water';
 export interface VillaScene {
   group: THREE.Group;
   // Moves the markers' visibility, bobs them, and seats the absent friends on the couch.
-  update(args: { feet: Vec3 | null; absent: readonly CharacterId[]; now: number; night: boolean; rain?: boolean }): void;
+  update(args: { feet: Vec3 | null; absent: readonly CharacterId[]; now: number; night: boolean; rain?: boolean; sunset?: boolean }): void;
   dispose(): void;
 }
 
 // m above the floor that a seated figure's feet are placed, so that its thighs lie on the couch's seat (0.45 high).
 export const SEAT_DROP = 0.08;
+// The absent friends are drawn only this close to the sofa, metres.
+const SOFA_MIDDLE = { x: -8.5, z: -7.5 };
+const SEEN_WITHIN = 24;
 // The laptop on a seated figure's thighs, in the figure's frame (front -Z), at its hands.
 const LAP = { y: 0.47, z: -0.09 };
 // The glow of the lamps by day and by night, in the order of the materials' `lamps`.
@@ -173,10 +177,20 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
   const built = new THREE.Group();
   kit.flush(built);
   group.add(built);
+  // The baked colours dim both the daylight on a surface and the light it gives back at night.
+  for (const name of BAKED) {
+    const material = materials.get(name);
+    material.vertexColors = true;
+    material.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb;');
+    };
+    material.customProgramCacheKey = () => 'villa-baked';
+  }
+  const relight = bakeRooms(built.children);
   // The plain-coloured things are drawn together, but for those whose glow the night turns up.
   const stillBuilt = new THREE.Group();
   // What changes at night keeps its own material, which the merge of plain colours would swap for another.
-  const ownMaterial = new Set(['lamp', 'poolLamp', 'window', ...NIGHT_LIT.map(([name]) => name)].map((name) => `villa-${name}`));
+  const ownMaterial = new Set(['lamp', 'poolLamp', 'window', 'daylight', 'strip', ...BAKED, ...NIGHT_LIT.map(([name]) => name)].map((name) => `villa-${name}`));
   for (const mesh of [...built.children]) if (!ownMaterial.has(mesh.name)) stillBuilt.add(mesh);
   group.add(stillBuilt);
   mergeStatic(group, [stillBuilt]);
@@ -263,6 +277,23 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
     markers.push({ spot, sprite });
   }
 
+  // The rooms' lamps are baked into the rooms, not the air, so the seated figures are given their share of that light.
+  const fill = { value: 0 };
+  const filled = new Map<THREE.Material, THREE.Material>();
+  const fillLit = (source: THREE.Material) => {
+    let material = filled.get(source);
+    if (!material) {
+      material = source.clone();
+      material.userData = { shared: true };
+      material.onBeforeCompile = (shader) => {
+        shader.uniforms.fill = fill;
+        shader.fragmentShader = `uniform float fill;\n${shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * fill;')}`;
+      };
+      material.customProgramCacheKey = () => 'villa-figure';
+      filled.set(source, material);
+    }
+    return material;
+  };
   // Friends nobody plays sit on the couch with a laptop on their knees.
   const absentFigures = new Map<CharacterId, THREE.Group>();
   const seat = (id: CharacterId, index: number) => {
@@ -271,30 +302,41 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
     seatPlayerMesh(figure, 'sit');
     const place = seatFor(id, CHARACTER_IDS);
     figure.position.set(place.x, place.y + SEAT_DROP, place.z);
-    // The figures face south, into the room.
-    figure.rotation.set(0, Math.PI, 0);
+    figure.rotation.set(0, place.yaw, 0);
+    // Under a roof their shadows are not worth the draws.
+    figure.traverse((object) => {
+      object.castShadow = false;
+      if (object instanceof THREE.Mesh && object.material instanceof THREE.MeshStandardMaterial) object.material = fillLit(object.material);
+    });
     const laptop = modelAt('villa.laptop', 0, LAP.y, LAP.z, { x: 0.34, y: 0.23, z: 0.32 }, Math.PI);
-    if (laptop) figure.add(laptop);
+    if (laptop) {
+      laptop.traverse((object) => (object.castShadow = false));
+      figure.add(laptop);
+    }
     return figure;
   };
 
   // The stone outdoors, which rain darkens and makes shine.
   const stone = (['paving', 'poolStone', 'coping', 'flag'] as const).map((name) => {
     const material = materials.get(name);
-    return { material, colour: material.color.clone(), roughness: material.roughness };
+    return { material, colour: material.color.clone(), roughness: material.roughness, metalness: material.metalness };
   });
   let wet = false;
   let last: number | null = null;
   let lit: boolean | null = null;
+  let sky: 'day' | 'sunset' | 'night' | null = null;
   return {
     group,
-    update({ feet, absent, now, night, rain = false }) {
+    update({ feet, absent, now, night, rain = false, sunset = false }) {
+      const time = night ? 'night' : sunset ? 'sunset' : 'day';
+      if (time !== sky) materials.setSky((sky = time));
       if (rain !== wet) {
         wet = rain;
-        for (const { material, colour, roughness } of stone) {
-          material.color.copy(colour).multiplyScalar(rain ? 0.28 : 1);
-          material.roughness = rain ? 0.22 : roughness;
-          material.envMapIntensity = rain ? 0.7 : 1;
+        for (const { material, colour, roughness, metalness } of stone) {
+          material.color.copy(colour).multiplyScalar(rain ? 0.16 : 1);
+          // A film of water: smooth enough to mirror the sky.
+          material.roughness = rain ? 0.05 : roughness;
+          material.metalness = rain ? 0.2 : metalness;
         }
       }
       if (night !== lit) {
@@ -303,6 +345,8 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
         // The underwater lamps light the basin from inside.
         materials.get('poolTile').emissiveIntensity = night ? 1.5 : 0.16;
         materials.setNight(night);
+        relight(night);
+        fill.value = night ? (lite ? 0.55 : 0.3) : lite ? 0.25 : 0.12;
         for (const material of furnishings) material.emissiveIntensity = night ? 0.3 : 0;
         materials.lamps.forEach((lamp, i) => (lamp.emissiveIntensity = (night ? NIGHT_GLOW : DAY_GLOW)[i]!));
       }
@@ -326,11 +370,17 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
         absentFigures.set(id, figure);
         group.add(figure);
       }
-      for (const figure of absentFigures.values()) seatPlayerMesh(figure, 'sit', seconds, now);
+      // Six figures are too many draws to spend on what walls and distance hide.
+      const near = feet === null || Math.hypot(feet.x - SOFA_MIDDLE.x, feet.z - SOFA_MIDDLE.z) < SEEN_WITHIN;
+      for (const figure of absentFigures.values()) {
+        figure.visible = near;
+        if (near) seatPlayerMesh(figure, 'sit', seconds, now);
+      }
     },
     dispose() {
       for (const figure of absentFigures.values()) disposePlayerMesh(figure);
       absentFigures.clear();
+      for (const material of filled.values()) material.dispose();
     },
   };
 }

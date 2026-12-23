@@ -1,6 +1,7 @@
-import { CHARACTER_IDS, VILLA_SOLIDS, VILLA_WALLS, getCourse, type Box } from '@lodgy/shared';
+import { CHARACTER_IDS, PLAYER_EYE_HEIGHT, PLAYER_RADIUS, VILLA_FLOOR, VILLA_SOLIDS, VILLA_WALLS, getCourse, solidBox, vec3, type Box } from '@lodgy/shared';
 import { describe, expect, it } from 'vitest';
-import { COUCH_Z, OLIVES, PALMS, PLACEMENTS, SHADE_TREES, VILLA_COURT, VILLA_POOL, seatFor } from './villaLayout';
+import { cameraPlacement } from './shoulderCamera';
+import { VILLA_CAMERA_BOXES, OLIVES, PALMS, PLACEMENTS, SHADE_TREES, SOFA_SEATS, VILLA_COURT, VILLA_POOL, seatFor } from './villaLayout';
 import { THINGS } from './villaThings';
 
 const villa = getCourse('villa');
@@ -19,16 +20,17 @@ describe('villa layout', () => {
     }
   });
 
-  it('draws two three-seat couches, each centred under the middle of three couch spots and clear of the walls', () => {
+  it('has a seat on the sofa for each couch spot, facing into the U and within a step of it', () => {
     const couch = villa.spots!.filter((spot) => spot.kind === 'couch');
-    const placed = PLACEMENTS.filter((p) => p.key === 'villa.couch');
-    expect(placed).toHaveLength(2);
-    placed.forEach((p, i) => {
-      expect(p.x).toBeCloseTo(couch[i * 3 + 1]!.pos.x);
-      for (const spot of couch.slice(i * 3, i * 3 + 3)) expect(Math.abs(spot.pos.x - p.x)).toBeLessThanOrEqual(p.size.x! / 2);
-      for (const wall of walls) expect(inside(wall, p.x - p.size.x! / 2, p.z, 0)).toBe(false);
+    const sofa = VILLA_SOLIDS.filter((s) => s.key === 'proc.sofa');
+    expect(SOFA_SEATS).toHaveLength(6);
+    SOFA_SEATS.forEach((seat, i) => {
+      expect(sofa.some((s) => Math.abs(seat.x - s.x) <= s.w / 2 && Math.abs(seat.z - s.z) <= s.d / 2), `seat ${i}`).toBe(true);
+      // The figure's front is -z, turned by yaw: its spot lies that way.
+      const ahead = (couch[i]!.pos.x - seat.x) * -Math.sin(seat.yaw) + (couch[i]!.pos.z - seat.z) * -Math.cos(seat.yaw);
+      expect(ahead, `seat ${i}`).toBeGreaterThan(0.5);
+      expect(Math.hypot(couch[i]!.pos.x - seat.x, couch[i]!.pos.z - seat.z), `seat ${i}`).toBeLessThan(1.1);
     });
-    expect(placed[0]!.x + placed[0]!.size.x! / 2).toBeLessThan(placed[1]!.x - placed[1]!.size.x! / 2);
   });
 
   it('puts a bed and a laptop on every spot of those kinds', () => {
@@ -42,18 +44,8 @@ describe('villa layout', () => {
     }
   });
 
-  it('turns the couches so the backrest, on the model\'s +z side, is away from the room', () => {
-    for (const couch of PLACEMENTS.filter((p) => p.key === 'villa.couch')) expect(couch.yaw).toBeCloseTo(Math.PI);
-  });
-
-  it('seats each friend on the couch spot with his index in the cast', () => {
-    const couch = villa.spots!.filter((spot) => spot.kind === 'couch');
-    CHARACTER_IDS.forEach((id, index) => {
-      const seat = seatFor(id, CHARACTER_IDS);
-      expect(seat.x).toBeCloseTo(couch[index]!.pos.x);
-      expect(Math.abs(seat.z - couch[index]!.pos.z)).toBeLessThan(1);
-    });
-    expect(COUCH_Z).toBeLessThan(couch[0]!.pos.z + 1);
+  it('seats each friend on the seat with his index in the cast', () => {
+    CHARACTER_IDS.forEach((id, index) => expect(seatFor(id, CHARACTER_IDS)).toMatchObject(SOFA_SEATS[index]!));
   });
 
   it('spans the pickleball net across its court and keeps the pool inside its hole', () => {
@@ -95,5 +87,25 @@ describe('villa layout', () => {
 
   it('draws a hand-made thing for every other solid', () => {
     for (const solid of VILLA_SOLIDS.filter((s) => s.key.startsWith('proc.'))) expect(THINGS[solid.key], solid.key).toBeTypeOf('function');
+  });
+});
+
+describe('the third-person camera in the living room and kitchen', () => {
+  const boxes = [...villa.ground, ...walls, ...VILLA_CAMERA_BOXES];
+  const solidThings = VILLA_SOLIDS.filter((s) => s.key === 'proc.sofa').map(solidBox);
+  const within = (box: Box, p: { x: number; y: number; z: number }) => inside(box, p.x, p.z) && Math.abs(p.y - box.center.y) < box.halfExtents.y;
+
+  it('never sits in a wall, the ceiling or the sofa, wherever a player stands and however he looks', () => {
+    const blocked = VILLA_SOLIDS.map(solidBox);
+    const bad: string[] = [];
+    for (let x = -12.4; x <= -4.4; x += 0.4) for (let z = -17; z <= -2.6; z += 0.4) {
+      if ([...blocked, ...walls].some((b) => b.center.y - b.halfExtents.y < 1.5 && inside(b, x, z, PLAYER_RADIUS - 0.01))) continue;
+      const head = vec3(x, VILLA_FLOOR.house + PLAYER_EYE_HEIGHT, z);
+      for (let yaw = 0; yaw < 6.2; yaw += Math.PI / 6) for (const pitch of [-1.5, -0.9, -0.3, 0, 0.3, 0.7, 1.1, 1.5]) {
+        const { position } = cameraPlacement(head, yaw, pitch, boxes);
+        if ([...walls, ...VILLA_CAMERA_BOXES, ...solidThings].some((b) => within(b, position))) bad.push(`${x.toFixed(1)},${z.toFixed(1)} yaw ${yaw.toFixed(1)} pitch ${pitch}`);
+      }
+    }
+    expect(bad.length, bad.slice(0, 5).join(' | ')).toBe(0);
   });
 });
