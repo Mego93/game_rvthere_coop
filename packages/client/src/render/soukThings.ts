@@ -1,7 +1,7 @@
-import { SOUK_SHOP, SOUK_SOLIDS, SOUK_STALLS, type SoukSolid, type SoukStall } from '@lodgy/shared';
+import { SOUK_ISLANDS, SOUK_SHOP, SOUK_SOLIDS, SOUK_STALLS, type SoukSolid, type SoukStall } from '@lodgy/shared';
 import * as THREE from 'three';
 import { basketHeap, conicalBasket, wovenPlate } from './soukCraft';
-import { hash, seeded, walkHeight } from './soukDressing';
+import { hash, seeded, soukOpen, walkHeight } from './soukDressing';
 import { draped } from './soukStreet';
 import { drawIsland } from './soukIsles';
 import { DYES, LEATHER, SPICES, jar, lantern, pick, pouffe, roll, spiceCone, teaTray, type Souk } from './soukGoods';
@@ -357,12 +357,34 @@ function basketCorners(souk: Souk): void {
   const mats = ([[-9.5, 25.2, 4.2, 1.6], [8.6, 25.2, 4.2, 1.6], [-33, -26.9, 3.6, 1.6], [-40.5, -16, 2.2, 2.6], [-42.6, -20.5, 1.6, 4], [-29.6, -23, 1.6, 4]] as const).filter(([x, z, w, d]) => clear(x, z, w, d));
   shoeSpreads(souk);
   bunting(souk);
+  overflow(souk);
   for (const [x, z, w, d] of mats) {
     draped(souk, 'art', 0xffffff, x, z, w, d, 0.016, `mat${Math.floor(random() * 2)}`);
     for (let i = 0; i < w * d * 2.2; i++) {
       const px = x + (random() - 0.5) * (w - 0.5);
       const pz = z + (random() - 0.5) * (d - 0.5);
       kit.softly(() => wovenPlate(souk, px, walkHeight(px, pz) + 0.02 + (i % 3) * 0.004, pz, 0.13 + random() * 0.14, pick(DYES, random), 0.05));
+    }
+  }
+}
+
+// Wares spread flat on mats beside the islands, as far as the neighbouring goods allow.
+function overflow(souk: Souk): void {
+  const random = seeded(5150);
+  for (const s of SOUK_ISLANDS) {
+    if (s.key === 'souk.isle.lamp' || (s.x > 20 && s.z > -40)) continue;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const [w, d] = dx ? [0.62, s.d * 0.9] : [s.w * 0.9, 0.62];
+      const x = s.x + dx * (s.w / 2 + 0.36);
+      const z = s.z + dz * (s.d / 2 + 0.36);
+      const open = [-1, 1].every((i) => [-1, 1].every((j) => soukOpen(x + (i * w) / 2, z + (j * d) / 2)));
+      if (random() < 0.35 || !open || !clear(x, z, w, d)) continue;
+      draped(souk, 'art', 0xffffff, x, z, w, d, 0.015, `mat${Math.floor(random() * 2)}`);
+      souk.kit.softly(() => {
+        for (let px = x - w / 2 + 0.17; px < x + w / 2 - 0.1; px += 0.31) {
+          for (let pz = z - d / 2 + 0.17; pz < z + d / 2 - 0.1; pz += 0.31) wovenPlate(souk, px + (random() - 0.5) * 0.06, walkHeight(px, pz) + 0.022, pz + (random() - 0.5) * 0.06, 0.1 + random() * 0.07, pick(DYES, random), 0.045);
+        }
+      });
     }
   }
 }

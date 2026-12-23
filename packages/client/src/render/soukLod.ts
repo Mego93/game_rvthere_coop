@@ -6,7 +6,7 @@ import * as THREE from 'three';
 // Metres of the squares that change detail together.
 export const SOUK_CHUNK = 10;
 // Metres from the eye to a square: full detail within `near`, nothing small beyond `sight`.
-export const SOUK_DETAIL = { full: { near: 16, sight: 75 }, lite: { near: 9, sight: 45 } };
+export const SOUK_DETAIL = { full: { near: 30, sight: 95 }, lite: { near: 14, sight: 60 } };
 export const NEAR = 0;
 export const FAR = 1;
 export const BOTH = 2;

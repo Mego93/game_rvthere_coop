@@ -7,13 +7,14 @@ import { DYES, LEATHER, jar, lantern, pick, pouffe, roll, spiceCone, SPICES, typ
 export const CORNER = 0.22;
 const BOTTOM = -1.5;
 
+// Every quarter mixes dark pink, ochre and faded terracotta with its own colour.
 export const PLASTER: Record<Theme, readonly number[]> = {
-  spice: [0xd9844a, 0xc46c3c, 0xdf9a5c, 0xb55e38],
-  leather: [0xb8603f, 0xa04e36, 0xc4714a, 0x8f4430],
-  lantern: [0xa85040, 0x944038, 0xb86048, 0xa85844],
-  shoe: [0xd09060, 0xb87048, 0xdca870, 0xa8603c],
-  jewellery: [0xc07868, 0xac6458, 0xd09884, 0x9c544c],
-  entrance: [0xc87450, 0xd49064, 0xb46040, 0xdca478],
+  spice: [0xd9844a, 0xc8913c, 0xb0605c, 0xc08a70],
+  leather: [0xb8603f, 0x9c4c52, 0xb8843c, 0xb88068],
+  lantern: [0xa85040, 0x98485a, 0xb47c40, 0xb07a68],
+  shoe: [0xd0a05c, 0xb8686a, 0xc87448, 0xcc9c84],
+  jewellery: [0xc07868, 0xa8566a, 0xcc9448, 0xc89880],
+  entrance: [0xc87450, 0xd09c48, 0xb45c60, 0xd0a084],
   shop: [0xf6e6c8, 0xf0dcbc],
 };
 const WOODS = [0x8a5a34, 0x6f4426, 0x9a6b40] as const;
@@ -118,6 +119,38 @@ function openingOf(bay: Bay, floor: number): Opening | null {
 export const bayFloor = (bay: Bay): number =>
   Math.min(...[-0.5, 0, 0.5].map((k) => walkHeight(bay.run.x0 + bay.run.tx * (bay.u + k * bay.width) + bay.run.nx * 0.05, bay.run.z0 + bay.run.tz * (bay.u + k * bay.width) + bay.run.nz * 0.05)));
 
+// Age at the foot of a house front: mended patches, damp stains and cracks, between its openings.
+function wear(souk: Souk, span: Span, openings: readonly Opening[]): void {
+  const { kit } = souk;
+  const { run, from, to, tone } = span;
+  const random = seeded(hash(run.x0 + from, run.z0) ^ 41);
+  for (let u = from + 0.5; u < to - 0.4; u += 0.7 + random() * 0.7) {
+    const half = 0.22 + random() * 0.3;
+    if (u - half < from + 0.05 || u + half > to - 0.05 || openings.some((o) => u + half > o.left - 0.08 && u - half < o.right + 0.08)) continue;
+    const floor = walkHeight(run.x0 + run.tx * u + run.nx * 0.05, run.z0 + run.tz * u + run.nz * 0.05);
+    const kind = random();
+    if (kind < 0.4) {
+      const shape = new THREE.Shape();
+      const [high, n] = [0.35 + random() * 0.6, 9];
+      shape.moveTo(-half, -0.1);
+      for (let i = 0; i <= n; i++) shape.lineTo(-half + (2 * half * i) / n, high * (0.55 + 0.45 * random()) * (i === 0 || i === n ? 0.6 : 1));
+      shape.lineTo(half, -0.1);
+      const shade = new THREE.Color(tone).multiplyScalar(random() < 0.5 ? 0.74 : 1.22);
+      kit.add('plaster', new THREE.ShapeGeometry(shape), shade.getHex(), u, floor, 0.004);
+    } else if (kind < 0.75) kit.add('decal', new THREE.PlaneGeometry(half * 2.4, 0.9 + random() * 0.7), 0xffffff, u, floor + 0.42, 0.007, undefined, `stain${Math.floor(random() * 4)}`);
+    // A crack climbing from the paving or running down from the roof line.
+    if (random() < 0.45) {
+      const down = random() < 0.4;
+      let [x, y] = [u, down ? span.height - 0.25 : floor];
+      for (let i = 0; i < 6; i++) {
+        const [nx, ny] = [x + (random() - 0.5) * 0.16, y + (down ? -1 : 1) * (0.09 + random() * 0.14)];
+        kit.box('plain', 0x4a2a20, 0.011, Math.hypot(nx - x, ny - y) + 0.008, 0.006, (x + nx) / 2, (y + ny) / 2 - Math.hypot(nx - x, ny - y) / 2, 0.006, 0, new THREE.Euler(0, 0, Math.atan2(x - nx, ny - y)));
+        [x, y] = [nx, ny];
+      }
+    }
+  }
+}
+
 export function buildWalls(souk: Souk): void {
   const { kit } = souk;
   const all = bays();
@@ -129,7 +162,9 @@ export function buildWalls(souk: Souk): void {
         return { bay, floor, opening: openingOf(bay, floor) };
       });
       for (const span of houses(run, own)) {
-        face(souk, span, openings.filter(({ bay }) => bay.u > span.from && bay.u < span.to).flatMap(({ opening, bay }) => (opening && recessDepth(bay) > 0 ? [opening] : [])));
+        const inSpan = openings.filter(({ bay }) => bay.u > span.from && bay.u < span.to);
+        face(souk, span, inSpan.flatMap(({ opening, bay }) => (opening && recessDepth(bay) > 0 ? [opening] : [])));
+        if (run.theme !== 'shop') wear(souk, span, inSpan.flatMap(({ opening }) => (opening ? [opening] : [])));
       }
       // The back of the ramparts, seen from above and from the roofs.
       if (run.outer) kit.add('plaster', new THREE.PlaneGeometry(run.length + 0.6, SOUK_PERIMETER_HEIGHT + 1.6), PLASTER[run.theme][1]!, run.length / 2, (SOUK_PERIMETER_HEIGHT - 1.6) / 2, -0.4, new THREE.Euler(0, Math.PI, 0));

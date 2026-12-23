@@ -3,11 +3,11 @@ import type { Paint } from './soukPaint';
 // Every picture of the souk's own making, on one sheet of square cells, so that they are drawn together.
 export const SHEET_COLUMNS = 8;
 
-export const SIGNS = ['BABOUCHES', 'ÉPICES ZAHRA', 'LANTERNES', 'BIJOUX', 'CUIR & SACS', 'NAIKE SPORT', 'ADIDOS', 'THÉ À LA MENTHE', 'TAILLEUR', 'GUICHET', "JUS D'ORANGE", 'PARFUMS', 'HAMMAM', 'CHEZ HASSAN', 'WI-FI GRATOS', 'RAYBANE'] as const;
+export const SIGNS = ['BABOUCHES', 'ÉPICES ZAHRA', 'LANTERNES', 'BIJOUX', 'CUIR & SACS', 'NAIKE SPORT', 'ADIDOS', 'THÉ À LA MENTHE', 'TAILLEUR', 'GUICHET', "JUS D'ORANGE", 'PARFUMS', 'HAMMAM', 'CHEZ HASSAN', 'WI-FI GRATOS', 'RAYBANE', 'باب السوق · BAB SOUK'] as const;
 
 const many = <T extends string>(name: T, count: number) => Array.from({ length: count }, (_, i) => `${name}${i}` as `${T}${number}`);
 
-export const TILES: readonly string[] = [...many('rug', 8), ...many('door', 4), ...many('zellige', 4), ...many('sign', 16), ...many('stain', 4), ...many('mat', 2), 'drain', 'lattice', 'hide0', 'hide1', 'shutter', 'arch', 'cloth', 'mirror', 'label', 'menu'];
+export const TILES: readonly string[] = [...many('rug', 8), ...many('door', 4), ...many('zellige', 4), ...many('sign', 17), ...many('stain', 4), ...many('mat', 2), 'drain', 'lattice', 'hide0', 'hide1', 'shutter', 'arch', 'cloth', 'mirror', 'label', 'menu'];
 
 // The cell's rectangle in texture coordinates; a sign is its cell's middle band.
 export function tileUv(name: string): [number, number, number, number] {

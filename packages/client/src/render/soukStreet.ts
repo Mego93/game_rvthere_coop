@@ -238,7 +238,7 @@ function wallLamps(souk: Souk): void {
 function gates(souk: Souk): void {
   const { kit } = souk;
   const mouths = [
-    { x: -2, z: 24.02, w: 4, yaw: 0, sign: 'sign13' },
+    { x: -2, z: 24.02, w: 4, yaw: 0, sign: 'sign16' },
     { x: -15.8, z: 29.9, w: 3.6, yaw: 0, sign: 'sign7' },
     { x: 14.05, z: 25.5, w: 3, yaw: -Math.PI / 2, sign: 'sign12' },
   ];
