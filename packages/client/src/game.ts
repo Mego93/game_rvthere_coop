@@ -406,9 +406,10 @@ export function createGame(
   let lastFeet: Vec3 | null = null;
   const feed = createFeed();
   const goalNotice = createGoalNotice();
+  let lastPlace: string | null = null;
   const placeHere = () => {
     const at = lastPlayers.find((player) => player.playerId === playerId)?.pos ?? null;
-    return placeName(course.id, courseLabel(course.id).replace(/^\d+\s+/, ''), course.spots ?? [], at);
+    return (lastPlace = placeName(course.id, courseLabel(course.id).replace(/^\d+\s+/, ''), course.spots ?? [], at, lastPlace));
   };
   const boardData = createBoardCache(() => {
     const storyState = story?.state() ?? null;
