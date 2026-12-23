@@ -239,7 +239,7 @@ export function createGame(
   const isCamp = course.id === 'camp';
   const isRace = course.id === 'agafay';
   const sceneCourse = isGolf ? { ...course, ground: [], walls: [] } : isCamp ? { ...course, walls: [] } : isArrival ? { ...course, walls: [], ...(arrivalStory ? { ground: course.ground.filter((box) => !TERMINAL_GROUND.includes(box)) } : {}) } : course;
-  const scene = createScene(sceneCourse, { lite: view.touchUi !== null, flat: view.softwareGl === true, tint, ...(isArrival ? { kerb: PODIUM_COLOUR } : {}) });
+  const scene = createScene(sceneCourse, { lite: view.touchUi !== null, flat: view.softwareGl === true, tint, ...(isArrival ? { kerb: PODIUM_COLOUR, wholeTerrain: true } : {}) });
   const decor = createDecorRenderer(decorFor(course.id), course.route, { touch: view.touchUi !== null, softwareGl: view.softwareGl === true });
   scene.add(decor.group);
   const decorLimits = view.softwareGl === true ? SOFTWARE_DECOR : view.touchUi !== null ? TOUCH_DECOR : DESKTOP_DECOR;

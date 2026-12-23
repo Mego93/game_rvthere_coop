@@ -6,7 +6,7 @@ import { createFaceMeshes } from './arrivalFacesMesh';
 import { groupAvoids, groupItemsFor, groupPlacements, nearTerminal } from './arrivalGroups';
 import { createGroundDetail } from './arrivalGround';
 import { signsLit } from './arrivalLighting';
-import { flattenPictures, mergeStatic } from './mergeStatic';
+import { atlasPictures, flattenPictures, mergeStatic } from './mergeStatic';
 import { PROP_BUDGET, dressMap, groundYAt } from './dressMap';
 import { mergeBoxes, toGeometry } from './groundMerge';
 import type { SceneOptions } from './groundTextures';
@@ -29,6 +29,8 @@ export interface ArrivalScene {
 
 export const ARRIVAL_SEED = 4301;
 const PROP_SQUARE = 128;
+// The side of a picture on the sheet the district's models share.
+const SHEET_CELL = { desktop: 256, phone: 128 };
 
 export interface ArrivalSceneOptions extends SceneOptions {
   // The room's time of day: the signs and the lamps are lit at dusk and at night on a desktop.
@@ -205,12 +207,14 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
     group.add(backdrop);
   }
 
-  // The models that only stand there, drawn as few meshes.
-  mergeStatic(group, group.children.filter((child) => (child as THREE.Group).isGroup && !roofParts.includes(child)));
-
   const budget = phone ? PROP_BUDGET.phone : PROP_BUDGET.desktop;
   const placements = placementsOf(course, phone);
   const props = createPropLayer(group, placements, MODEL_MANIFEST, { drawDistance: budget.drawDistance, shadows });
+
+  // The district's models put their pictures on one sheet, so that different models are drawn together.
+  const standing = group.children.filter((child) => (child as THREE.Group).isGroup && !roofParts.includes(child) && child !== props.group);
+  atlasPictures([...standing, props.group], phone ? SHEET_CELL.phone : SHEET_CELL.desktop);
+  mergeStatic(group, standing);
 
   // The glass roof is hundreds of parts in one look: few meshes too, hidden with the roof.
   flattenPictures(roofParts);

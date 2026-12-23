@@ -97,6 +97,104 @@ export function flattenPictures(roots: readonly THREE.Object3D[]): void {
   }
 }
 
+// Draws the pictures (null for the white patch of the plain parts) on one square sheet, cell by cell from the top left; null where there is no canvas.
+export type PaintSheet = (images: readonly (CanvasImageSource | null)[], columns: number, cell: number) => THREE.Texture | null;
+
+const paintSheet: PaintSheet = (images, columns, cell) => {
+  const context = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
+  if (!context) return null;
+  context.canvas.width = context.canvas.height = columns * cell;
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, columns * cell, columns * cell);
+  images.forEach((image, i) => image && context.drawImage(image, (i % columns) * cell, Math.floor(i / columns) * cell, cell, cell));
+  const texture = new THREE.CanvasTexture(context.canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.flipY = false;
+  texture.anisotropy = 4;
+  return texture;
+};
+
+// A UV may stray this far over the edge of its tile and still be taken as inside it.
+const UV_SLACK = 0.02;
+
+// The geometry's UVs as they fall on one tile of the picture, within 0 to 1; null when the picture repeats across it.
+function tileUv(geometry: THREE.BufferGeometry, map: THREE.Texture | null): Float32Array | null {
+  const uv = geometry.getAttribute('uv');
+  const count = geometry.getAttribute('position').count;
+  const out = new Float32Array(count * 2);
+  if (!map) return out.fill(0.5);
+  if (!uv) return null;
+  map.updateMatrix();
+  const point = new THREE.Vector2();
+  const low = [Infinity, Infinity];
+  const high = [-Infinity, -Infinity];
+  for (let i = 0; i < count; i++) {
+    point.set(uv.getX(i), uv.getY(i)).applyMatrix3(map.matrix);
+    if (map.flipY) point.y = 1 - point.y;
+    point.toArray(out, i * 2);
+    for (let k = 0; k < 2; k++) {
+      low[k] = Math.min(low[k]!, out[i * 2 + k]!);
+      high[k] = Math.max(high[k]!, out[i * 2 + k]!);
+    }
+  }
+  const tile = low.map((v) => Math.floor(v + UV_SLACK));
+  if (high.some((v, k) => v > tile[k]! + 1 + UV_SLACK)) return null;
+  for (let i = 0; i < out.length; i++) out[i] = THREE.MathUtils.clamp(out[i]! - tile[i % 2]!, 0, 1);
+  return out;
+}
+
+// Puts the colour pictures of the meshes under the roots on one sheet, the plain colours in the vertices, so that mergeStatic can draw different models together. A picture that repeats, or a see-through or glowing-picture material, is left as it is; normal and roughness maps are dropped, being too fine to see on clutter.
+export function atlasPictures(roots: readonly THREE.Object3D[], cell: number, paint: PaintSheet = paintSheet): void {
+  const found: { mesh: THREE.Mesh; material: THREE.MeshStandardMaterial; uv: Float32Array }[] = [];
+  const sources = new Map<THREE.Texture['source'], CanvasImageSource>();
+  for (const root of roots) {
+    root.traverse((object) => {
+      const mesh = object as THREE.Mesh & { isSkinnedMesh?: boolean };
+      const material = mesh.material as THREE.MeshStandardMaterial | THREE.MeshStandardMaterial[] | undefined;
+      if (!mesh.isMesh || mesh.isSkinnedMesh || !material || Array.isArray(material) || !material.isMeshStandardMaterial) return;
+      if (material.transparent || material.emissiveMap || material.alphaMap || (material.map && !material.map.image)) return;
+      const uv = tileUv(mesh.geometry, material.map);
+      if (!uv) return;
+      if (material.map) sources.set(material.map.source, material.map.image as CanvasImageSource);
+      found.push({ mesh, material, uv });
+    });
+  }
+  if (sources.size < 2) return;
+  const cells = [null, ...sources.keys()];
+  const columns = Math.ceil(Math.sqrt(cells.length));
+  const sheet = paint(cells.map((source) => (source ? sources.get(source)! : null)), columns, cell);
+  if (!sheet) return;
+  // Half a texel in from each cell's edge, so that a neighbour does not bleed in.
+  const inset = 0.5 / cell;
+  const materials = new Map<string, THREE.MeshStandardMaterial>();
+  const geometries = new Map<string, THREE.BufferGeometry>();
+  for (const { mesh, material, uv } of found) {
+    const look = lookOf(Object.assign(material.clone(), { map: null, normalMap: null, roughnessMap: null, metalnessMap: null, aoMap: null, color: new THREE.Color(), roughness: 0.8, metalness: 0.05, vertexColors: true }));
+    let shared = materials.get(look);
+    if (!shared) {
+      shared = new THREE.MeshStandardMaterial({ map: sheet, vertexColors: true, roughness: 0.8, metalness: 0.05, side: material.side, alphaTest: material.alphaTest, emissive: material.emissive.clone(), emissiveIntensity: material.emissiveIntensity, clippingPlanes: material.clippingPlanes, clipShadows: material.clipShadows });
+      materials.set(look, shared);
+    }
+    const key = `${mesh.geometry.uuid} ${material.uuid}`;
+    let geometry = geometries.get(key);
+    if (!geometry) {
+      geometry = baked(mesh, new THREE.Matrix4());
+      geometry.deleteAttribute('uv1');
+      const index = material.map ? cells.indexOf(material.map.source) : 0;
+      const placed = uv.map((v, i) => ((i % 2 === 0 ? index % columns : Math.floor(index / columns)) + THREE.MathUtils.clamp(v, inset, 1 - inset)) / columns);
+      const own = material.vertexColors ? geometry.getAttribute('color') : undefined;
+      const colours = new Float32Array(uv.length / 2 * 3);
+      const { r, g, b } = material.color;
+      for (let i = 0; i < uv.length / 2; i++) colours.set([r * (own?.getX(i) ?? 1), g * (own?.getY(i) ?? 1), b * (own?.getZ(i) ?? 1)], i * 3);
+      geometry.setAttribute('uv', new THREE.BufferAttribute(placed, 2));
+      geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+      geometries.set(key, geometry);
+    }
+    mesh.geometry = geometry;
+    mesh.material = shared;
+  }
+}
+
 // Draws the still meshes under the roots that share a material as one mesh each, added to the target; the originals are taken out. With `cell`, only meshes within the same square of that many metres are put together, so that far ones can still be left out.
 export function mergeStatic(target: THREE.Object3D, roots: readonly THREE.Object3D[], cell = 0): THREE.Mesh[] {
   const groups = new Map<string, THREE.Mesh[]>();
