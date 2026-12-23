@@ -16,6 +16,8 @@ const DAYLIGHT: readonly (readonly [number, number])[] = [
 const THINGS_ON_FLOOR = VILLA_SOLIDS.filter((s) => s.h > 0.3 && s.floor === VILLA_FLOOR.house && s.x > H.x0 && s.x < H.x1 && s.z > H.z0 && s.z < H.z1);
 
 const smooth = (d: number, reach: number) => Math.exp(-Math.max(0, d) / reach);
+// Math.hypot is several times slower, and this is asked millions of times.
+const across = (dx: number, dz: number) => Math.sqrt(dx * dx + dz * dz);
 const inHouse = (x: number, y: number, z: number) => x > H.x0 - 0.2 && x < H.x1 + 0.2 && z > H.z0 - 0.2 && z < H.z1 + 0.05 && y < VILLA_WALL_HEIGHT + 0.01;
 
 // What can matter to a point is looked up by the 2 m square it stands in, not searched for among everything.
@@ -46,7 +48,7 @@ function toWall(x: number, z: number, nx: number, nz: number): number {
     const alongX = e.x > e.z;
     if (Math.abs(nx) > 0.7 && !alongX) continue;
     if (Math.abs(nz) > 0.7 && alongX) continue;
-    near = Math.min(near, Math.hypot(Math.max(0, Math.abs(x - c.x) - e.x), Math.max(0, Math.abs(z - c.z) - e.z)));
+    near = Math.min(near, across(Math.max(0, Math.abs(x - c.x) - e.x), Math.max(0, Math.abs(z - c.z) - e.z)));
   }
   return near;
 }
@@ -66,7 +68,7 @@ export function lightAt(p: THREE.Vector3, n: THREE.Vector3, material: MaterialNa
   // Contact shadows under and round the furniture.
   if (!furniture && flat && n.y > 0 && p.y < 0.3) {
     for (const s of thingsNear(p.x, p.z)) {
-      const d = Math.hypot(Math.max(0, Math.abs(p.x - s.x) - s.w / 2), Math.max(0, Math.abs(p.z - s.z) - s.d / 2));
+      const d = across(Math.max(0, Math.abs(p.x - s.x) - s.w / 2), Math.max(0, Math.abs(p.z - s.z) - s.d / 2));
       if (d < 0.8) shade *= 1 - 0.48 * smooth(d, 0.2);
     }
   }
@@ -80,7 +82,7 @@ export function lightAt(p: THREE.Vector3, n: THREE.Vector3, material: MaterialNa
   if (night) {
     level = 0.95;
     if (!loose) for (const [x, y, z] of lampsNear(p.x, p.z)) {
-      const r = Math.hypot(p.x - x, p.z - z);
+      const r = across(p.x - x, p.z - z);
       if (r > 2.2) continue;
       if (n.y < -0.7) level += 0.45 * Math.exp(-((r / 0.33) ** 2)) * (Math.abs(p.y - y) < 0.1 ? 1 : 0);
       // The scallop a spotlight throws down the wall beside it.
@@ -93,11 +95,11 @@ export function lightAt(p: THREE.Vector3, n: THREE.Vector3, material: MaterialNa
   } else {
     level = 0.58;
     if (kitchen && !flat) for (const [x, y, z] of lampsNear(p.x, p.z)) {
-      const r = Math.hypot(p.x - x, p.z - z);
+      const r = across(p.x - x, p.z - z);
       if (r < 2.2 && p.y < y) level += 0.45 * Math.exp(-((r / (0.35 + 0.4 * (y - p.y))) ** 2)) * smooth(y - p.y, 1.3);
     }
     for (const [x, z] of DAYLIGHT) {
-      const d = Math.hypot(p.x - x, p.z - z);
+      const d = across(p.x - x, p.z - z);
       if (d < 7) level += 0.42 * Math.exp(-((d / 2.8) ** 2));
     }
     level = Math.min(level, 1) * (n.y < -0.7 ? 0.9 : 1);
