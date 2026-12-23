@@ -76,6 +76,8 @@ import { createSeatRing, createVehicleMesh, disposeSeatRing, placeSeatRing, plac
 import { worldVehicleId } from './render/worldVehicle';
 import { createAgafayScene } from './render/agafayScene';
 import { createCampScene, type CampScene } from './render/campScene';
+import { soukLook } from './render/soukLook';
+import { createSoukScene, stripPlainGround, type SoukScene } from './render/soukScene';
 import { createVillaScene, type VillaScene } from './render/villaScene';
 import { createArrivalScene } from './render/arrivalScene';
 import { PODIUM_COLOUR } from './render/arrivalLayout';
@@ -245,7 +247,9 @@ export function createGame(
   // The camp draws its own walls (the fence and the tent); the collision stays the shared course's.
   const isCamp = course.id === 'camp';
   const isRace = course.id === 'agafay';
-  const sceneCourse = isGolf ? { ...course, ground: [], walls: [] } : isCamp ? { ...course, walls: [] } : isArrival ? { ...course, walls: [], ...(arrivalStory ? { ground: course.ground.filter((box) => !TERMINAL_GROUND.includes(box)) } : {}) } : course;
+  // The souk draws its own paving, walls and everything in them.
+  const isSouk = course.id === 'souk';
+  const sceneCourse = isGolf ? { ...course, ground: [], walls: [] } : isSouk ? { ...course, ground: [], walls: [], terrain: [], checkpoints: [] } : isCamp ? { ...course, walls: [] } : isArrival ? { ...course, walls: [], ...(arrivalStory ? { ground: course.ground.filter((box) => !TERMINAL_GROUND.includes(box)) } : {}) } : course;
   const theme = getCourseDef(course.id)?.theme;
   const ground = theme && !isArrival ? createGroundLook(course.route, theme, { lite: view.touchUi !== null, flat: view.softwareGl === true }) : undefined;
   const scene = createScene(sceneCourse, { lite: view.touchUi !== null, flat: view.softwareGl === true, tint, ground, ...(isArrival ? { kerb: PODIUM_COLOUR, wholeTerrain: true } : {}) });
@@ -283,6 +287,7 @@ export function createGame(
     if (!found) {
       found = conditionsLook(firstLobby.timeOfDay, weather);
       if (arrivalStory) found = arrivalLook(found, firstLobby.timeOfDay);
+      if (isSouk) found = soukLook(found, firstLobby.timeOfDay);
       looks.set(weather, found);
     }
     return found;
@@ -487,6 +492,14 @@ export function createGame(
     withScenery(() => {
       camp = createCampScene(course, { lite: view.touchUi !== null, flat: view.softwareGl === true });
       scene.add(camp.group);
+    });
+  }
+  let souk: SoukScene | null = null;
+  if (isSouk) {
+    stripPlainGround(scene);
+    withScenery(() => {
+      souk = createSoukScene(course, { lite: view.touchUi !== null, flat: view.softwareGl === true });
+      scene.add(souk.group);
     });
   }
   // PrimeGolf: the range, the golf HUD, and the shot being made.
@@ -897,6 +910,7 @@ export function createGame(
     if (raceHud) hudModel = { ...hudModel, timerHidden: true };
     let spotAt: ReturnType<typeof usableSpot> = null;
     let gateLabel: string | null = null;
+    souk?.update({ feet: local ? local.pos : null, night: firstLobby.timeOfDay === 'night' || story?.state()?.night === true, now: now / 1000 });
     if (story && storyHud) {
       const feet = local ? local.pos : null;
       const state = story.state();
@@ -1125,6 +1139,7 @@ export function createGame(
       golfScene?.dispose();
       raceHud?.dispose();
       camp?.dispose();
+      souk?.dispose();
       view.touchUi?.setFireLabel('Fire');
       villa?.dispose();
       disposeSeatRing(seatRing);

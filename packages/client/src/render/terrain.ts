@@ -345,6 +345,7 @@ export function createTerrainMesh(course: BuiltCourse, { lite = false, flat = fa
   ground?.apply(material);
   if (map) map.anisotropy = lite ? 1 : 4;
   const group = new THREE.Group();
+  group.name = 'terrain';
   if (wholeTerrain && grid.chunks.length > 0) {
     const geometry = new THREE.BufferGeometry();
     for (const [name, attribute] of Object.entries(attributes)) geometry.setAttribute(name, attribute);
