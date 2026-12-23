@@ -109,7 +109,7 @@ describe('scatterDecor', () => {
     expect(placements.length).toBeLessThan(9000);
     for (const count of counts.values()) expect(count).toBeLessThan(900);
     const group = (prefix: string) => [...counts].filter(([k]) => k.startsWith(prefix)).reduce((sum, [, c]) => sum + c, 0);
-    for (const prefix of ['decor.palm', 'decor.rock', 'decor.scrub', 'decor.grass', 'decor.cliff']) expect(group(prefix)).toBeGreaterThan(5);
+    for (const prefix of ['decor.palm', 'decor.rock', 'decor.bush', 'decor.grass', 'decor.cliff']) expect(group(prefix)).toBeGreaterThan(5);
   });
 
   test('buildings appear only in the last 600 m, and there are some', () => {

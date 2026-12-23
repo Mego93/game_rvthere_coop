@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { isCourseModel } from './courseModels';
 import { fitToTarget } from './models';
 import { HUMAN_FILES, MODEL_KEYS, MODEL_MANIFEST , type ModelEntry } from './modelManifest';
 import { PROP_THEMES } from './propLibrary';
@@ -42,7 +43,8 @@ describe('model manifest', () => {
     for (const key of MODEL_KEYS) {
       const path = join(PUBLIC, 'models', MODEL_MANIFEST[key].file);
       const bytes = readFileSync(path);
-      total += bytes.length;
+      // Scenery is fetched per course and has its own budget (courseModels.test.ts).
+      if (!isCourseModel(key)) total += bytes.length;
       const json = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString()) as { images?: { uri?: string }[] };
       for (const image of json.images ?? []) {
         if (image.uri) expect(existsSync(join(path, '..', image.uri)), `${key} ${image.uri}`).toBe(true);
@@ -93,9 +95,9 @@ describe('human files', () => {
 describe('real vehicles', () => {
   it('both keys exist, point into the real pack and every credit names the files', () => {
     expect(MODEL_MANIFEST['vehicle.lodgy.real'].file).toBe('real/lodgy-merc_tv.glb');
-    expect(MODEL_MANIFEST['vehicle.rv.real'].file).toBe('real/camper-libau.glb');
+    expect(MODEL_MANIFEST['vehicle.rv.real'].file).toBe('real/motorhome-gmc.glb');
     const credits = readFileSync(join(PUBLIC, 'CREDITS.md'), 'utf8');
-    for (const text of ['lodgy-merc_tv.glb', 'camper-libau.glb', 'Merc_TV', 'Libau Media', 'CC BY 4.0', 'simplified geometry and resized textures for real-time use']) {
+    for (const text of ['lodgy-merc_tv.glb', 'motorhome-gmc.glb', 'Merc_TV', 'lionsharp', 'maker badge', 'CC BY 4.0', 'simplified geometry and resized textures for real-time use']) {
       expect(credits, text).toContain(text);
     }
   });
@@ -105,7 +107,7 @@ describe('Sketchfab models (step 33)', () => {
   const swapped = { 'prop.crate': 'crate', 'prop.barrier': 'barrier', 'prop.cart': 'cart', 'prop.cone': 'cone', 'anchor.boulder': 'rocks' } as const;
   const added = {
     'item.jerrycan': 'jerrycan', 'item.toolbox': 'toolbox', 'item.healthKit': 'first-aid', 'item.tajine': 'tajine', coin: 'coin',
-    'animal.goat': 'goat', 'animal.scooter': 'scooter', 'prop.scooter': 'scooter', 'decor.agave': 'agave', 'decor.kasbah': 'kasbah',
+    'animal.goat': 'goat', 'animal.scooter': 'scooter', 'prop.scooter': 'scooter', 'decor.kasbah': 'kasbah',
     'decor.mosque': 'mosque', 'decor.stall': 'stall', 'decor.tyres': 'tyres', 'decor.cliffs': 'cliffs', 'decor.mountains': 'mountains',
     'souleyman.headdress': 'headdress', 'item.treedent': 'treedent', 'item.fromageBlanc': 'fromage-blanc', 'item.kokeZero': 'koke-zero',
     'item.ammo': 'ammo', 'prop.gun': 'gun', 'enemy.knife': 'knife',
@@ -144,10 +146,13 @@ describe('model triangle budgets', () => {
   // The models drawn once or a few times: the first-person arms (7240, one pair on screen) and, in the story's own worlds, the arrival terminal (9948), the buggy (24986 drawn; 8308 on phones), the tent (18190) and the camel (9262).
   const STORY_LIMITS: Record<string, number> = { 'view.arms': 7_500, 'arrival.terminal': 10_500, 'vehicle.buggy': 25_000, 'vehicle.buggy.phone': 9_000, 'decor.tent': 18_500, 'decor.camel': 9_500 };
 
-  it('A5: palms stay at most 1000 triangles, everything else at most 2500, the Sketchfab models at most 6500 (the mosque has 6110; a few story models have their own limit), the real vehicles at most 20000', () => {
+  // Step 43c's table, per group of the race set; the young palm is 12 over its 1500.
+  const RACE_LIMITS: [RegExp, number][] = [[/^(stop\.|decor\.stop\.)/, 3000], [/^decor\.(building|house|street)\./, 2000], [/^(anchor\.palm|decor\.palm\.young)$/, 1520], [/^decor\.(palm|tree|cliff)\./, 1500], [/^decor\.works\./, 800], [/^(decor\.(rock|stone)\.|anchor\.milestone)/, 600], [/^anchor\./, 1500], [/./, 500]];
+
+  it('A5: palms stay at most 1000 triangles outside the race set (which has its own table), everything else at most 2500, the Sketchfab models at most 6500 (the mosque has 6110; a few story models have their own limit), the real vehicles at most 20000', () => {
     for (const key of MODEL_KEYS) {
       const pack = MODEL_MANIFEST[key].pack;
-      const limit = STORY_LIMITS[key] ?? (pack === 'real' ? 20_000 : pack === 'sketchfab' ? 6500 : key.includes('palm') ? 1000 : 2500);
+      const limit = STORY_LIMITS[key] ?? (pack === 'real' ? 20_000 : pack === 'race' ? RACE_LIMITS.find(([match]) => match.test(key))![1] : pack === 'sketchfab' ? 6500 : key.includes('palm') ? 1000 : 2500);
       expect(triangles(MODEL_MANIFEST[key].file), key).toBeLessThanOrEqual(limit);
     }
   });

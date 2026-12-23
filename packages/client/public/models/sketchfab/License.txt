@@ -76,12 +76,6 @@ Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
 File: cone.glb
 Modified: textures resized to at most 256 px and re-encoded; one cone kept, simplified to 1700 triangles, the normal map dropped; unused data removed.
 
-Stylised Agave Plant by SunsetScorpion
-https://sketchfab.com/3d-models/stylised-agave-plant-705fed6ebab542f8acf6016c70edea35
-Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
-File: agave.glb
-Modified: textures resized to at most 512 px and re-encoded; unused data removed.
-
 [Free] Modular Cliffs by SimplePolygon
 https://sketchfab.com/3d-models/free-modular-cliffs-954738987a9443a99bc5a0e4825dce04
 Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/

@@ -70,6 +70,15 @@ test('T4: every prop model fits its hit box within 10 % on each axis, rests on i
   }
 });
 
+test('43c test 7: every solid prop model covers its collider within 10 cm', async () => {
+  for (const kind of Object.keys(PROP_KINDS) as PropKind[]) {
+    const fit = fitPropModel(await loadManifestModel(PROP_MODEL_KEYS[kind] as never), kind);
+    const size = new THREE.Box3().setFromObject(fit).getSize(new THREE.Vector3());
+    const half = PROP_KINDS[kind].halfExtents;
+    for (const axis of ['x', 'y', 'z'] as const) expect(Math.abs(size[axis] - half[axis] * 2), `${kind} ${axis}`).toBeLessThanOrEqual(0.1);
+  }
+});
+
 test('T4: every item model fits its hit box within 10 % on each axis and is stretched at most 1.6x between axes', async () => {
   for (const kind of Object.keys(ITEM_KINDS) as ItemKind[]) {
     const model = await loadManifestModel(ITEM_MODEL_KEYS[kind] as never);

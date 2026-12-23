@@ -4,43 +4,51 @@ export type ModelTarget = number | { x: number; y: number; z: number };
 
 // targetSize: a number is the longest side in metres (uniform scale); an object gives each axis in metres (non-uniform).
 export interface ModelEntry {
+  // The near version.
   file: string;
-  // A lighter version for phones and software GL.
+  // Drawn past the switch distance; without one the near version is drawn at every distance.
+  far?: string;
+  // A lighter near version for phones and software GL.
   phone?: string;
   targetSize: ModelTarget;
   pack: string;
 }
-
-export const modelFile = (entry: ModelEntry, light: boolean): string => (light && entry.phone) || entry.file;
 
 // The longest side of a collision box in metres; the prop, item and animal code stretches the model to the other sides.
 const longest = (half: { x: number; y: number; z: number }) => 2 * Math.max(half.x, half.y, half.z);
 
 const model = (pack: string, name: string, targetSize: ModelTarget): ModelEntry => ({ file: `${pack}/${name}.glb`, targetSize, pack });
 
+// The race maps' own set (step 43c): near/, far/ and phone/ hold a model under the same file name.
+const race = (name: string, targetSize: ModelTarget, far: boolean): ModelEntry => ({
+  file: `race/near/${name}.glb`,
+  phone: `race/phone/${name}.glb`,
+  ...(far ? { far: `race/far/${name}.glb` } : {}),
+  targetSize,
+  pack: 'race',
+});
+// A file another theme already ships, with a far version of its own.
+const reused = (name: string, targetSize: ModelTarget): ModelEntry => ({ ...model('sketchfab', name, targetSize), far: `race/far/reuse-${name}.glb` });
+
 export const MODEL_MANIFEST = {
   // vehicle
-  'vehicle.lodgy': model('car-kit', 'van', 4.5),
-  'vehicle.rv': model('car-kit', 'delivery', 6.8),
   // CC BY models; the vehicle fit measures them again, so the size is only a starting scale
   'vehicle.lodgy.real': model('real', 'lodgy-merc_tv', 4.5),
-  'vehicle.rv.real': model('real', 'camper-libau', 6.8),
+  'vehicle.rv.real': { ...model('real', 'motorhome-gmc', 6.8), phone: 'real/motorhome-gmc-phone.glb' },
   // prop
   'prop.crate': model('sketchfab', 'crate', longest(PROP_KINDS.crate.halfExtents)),
   'prop.cart': model('sketchfab', 'cart', longest(PROP_KINDS.cart.halfExtents)),
   'prop.barrier': model('sketchfab', 'barrier', longest(PROP_KINDS.barrier.halfExtents)),
   'prop.cone': model('sketchfab', 'cone', 0.7),
   'prop.scooter': model('sketchfab', 'scooter', longest(PROP_KINDS.scooter.halfExtents)),
-  'prop.fence': model('city-roads', 'construction-fence', 2),
-  'prop.light': model('city-roads', 'construction-light', 1.2),
   // the handgun: in a player's hand, and as the gun item; the longest side in metres
   'prop.gun': model('sketchfab', 'gun', 0.4),
   // first person: both forearms posed round the handgun, in its frame (muzzle +z, an empty node 'grip' at the pistol grip); the size is the file's own, so it is not rescaled
   'view.arms': model('sketchfab', 'arms', 0.659),
   // anchor
-  'anchor.palm': model('nature', 'tree_palm', 6),
   'anchor.boulder': model('sketchfab', 'rocks', 2.2),
-  'anchor.milestone': model('nature', 'statue_obelisk', 2),
+  'anchor.palm': race('palm-young', 6, false),
+  'anchor.milestone': race('boulder-3', 1.6, false),
   // item
   'item.jerrycan': model('sketchfab', 'jerrycan', longest(ITEM_KINDS.jerrycan.halfExtents)),
   'item.toolbox': model('sketchfab', 'toolbox', longest(ITEM_KINDS.toolbox.halfExtents)),
@@ -62,19 +70,88 @@ export const MODEL_MANIFEST = {
   // souleyman
   'souleyman.headdress': model('sketchfab', 'headdress', 0.74),
   // stop
-  'stop.fuel': model('city-commercial', 'low-detail-building-wide-a', 12),
-  'stop.garage': model('city-commercial', 'low-detail-building-wide-b', 12),
-  'stop.awning': model('city-commercial', 'detail-awning-wide', 5),
-  'stop.overhang': model('city-commercial', 'detail-overhang-wide', 5),
-  'stop.parasol': model('city-commercial', 'detail-parasol-a', 3),
+  'stop.fuel': race('stop-station', 16.02, false),
+  'stop.garage': race('stop-garage', 10.28, false),
+  'decor.stop.food': race('stop-food', 5.42, true),
   // decor (the longest side in metres; placed in step 33 task 2)
-  'decor.agave': model('sketchfab', 'agave', 1.2),
+  // Race scenery (the longest side in metres).
+  'decor.palm.young': race('palm-young', 5.5, true),
+  'decor.palm.dead': race('palm-dead', 4.5, true),
+  'decor.palm.tall': reused('palm-tall', 8),
+  'decor.palm.slim': reused('palm-slim', 7),
+  'decor.palm.pair': reused('palm-pair', 7),
+  'decor.tree.acaciaA': race('tree-acacia-a', 10, true),
+  'decor.tree.acaciaB': race('tree-acacia-b', 7.5, true),
+  'decor.tree.olive': race('tree-olive', 5, true),
+  'decor.tree.poplarA': race('tree-poplar-a', 12, true),
+  'decor.tree.poplarB': race('tree-poplar-b', 10, true),
+  'decor.bush.dry': race('shrub-dry', 1.25, false),
+  'decor.bush.thorn': race('shrub-thorn', 1.1, false),
+  'decor.bush.sage': race('shrub-sage', 1.3, false),
+  'decor.grass.dry': race('grass-dry', 0.76, false),
+  'decor.grass.green': race('grass-green', 0.69, false),
+  'decor.grass.tall': race('grass-tall', 0.89, false),
+  'decor.grass.reeds': race('reeds', 1.71, false),
+  'decor.grass.poppy': race('flowers-poppy', 0.76, false),
+  'decor.stone.a': race('stones-a', 2.08, true),
+  'decor.stone.b': race('stones-b', 2.08, true),
+  'decor.rock.boulderA': race('boulder-1', 2.8, true),
+  'decor.rock.boulderB': race('boulder-2', 2.6, true),
+  'decor.rock.boulderC': race('boulder-3', 2.4, true),
+  'decor.rock.boulderD': race('boulder-4', 2.2, true),
+  'decor.rock.groupA': race('rocks-group-a', 5, true),
+  'decor.rock.groupB': race('rocks-group-b', 5, true),
+  'decor.cactus.pear': race('cactus-pear', 1.4, true),
+  'decor.cactus.tall': race('cactus-tall', 2.8, true),
+  'decor.agave': race('agave', 2.14, true),
+  'decor.crop.wheat': race('field-wheat', 4, false),
+  'decor.crop.maize': race('field-maize', 4, false),
+  'decor.crop.alfalfa': race('field-alfalfa', 4, false),
+  'decor.cliff.a': race('cliff-a', 24, true),
+  'decor.cliff.b': race('cliff-b', 24, true),
+  'decor.cliff.c': race('cliff-c', 24, true),
+  'decor.house.ochreA': race('house-ochre-a', 10.64, true),
+  'decor.house.ochreB': race('house-ochre-b', 11.47, true),
+  'decor.house.ochreC': race('house-ochre-c', 7.72, true),
+  'decor.house.ochreD': race('house-ochre-d', 9.5, true),
+  'decor.house.ochreE': race('house-ochre-e', 9.08, true),
+  'decor.house.mountainA': race('house-mountain-a', 10.64, true),
+  'decor.house.mountainB': race('house-mountain-b', 8.64, true),
+  'decor.house.mountainC': race('house-mountain-c', 9.46, true),
+  'decor.building.modernA': race('house-modern-a', 15.22, true),
+  'decor.building.modernB': race('house-modern-b', 20.2, true),
+  'decor.building.shopA': race('shop-a', 7.5, true),
+  'decor.building.shopB': race('shop-b', 5.88, true),
+  'decor.building.shopC': race('shop-c', 7.48, true),
+  'decor.ruin': race('ruin-wall', 8.8, true),
+  'decor.light.single': race('lamp-single', 7.06, false),
+  'decor.light.double': race('lamp-double', 7.06, false),
+  'decor.pole': race('pole-power', 20, true),
+  'decor.fence.iron': race('fence-iron', 3.14, false),
+  'decor.fence.wall': race('wall-low', 4.54, false),
+  'decor.sign.bend': race('sign-bend', 3, false),
+  'decor.sign.direction': race('sign-direction', 2.6, false),
+  'decor.sign.speed': race('sign-speed', 2.92, false),
+  'decor.works.barrier': race('works-barrier', 2, false),
+  'decor.works.cone': race('works-cone', 0.75, false),
+  'decor.works.light': race('works-light', 1.26, false),
+  'decor.works.fence': race('works-fence', 2.56, false),
+  'decor.works.gravel': race('works-gravel', 3.2, true),
+  'decor.works.digger': race('works-digger', 6.3, true),
+  'decor.street.bin': race('bin-wheelie', 1.1, true),
+  'decor.street.crates': race('market-crates', 3.13, false),
+  'decor.street.cart': race('cart-mule', 4.6, true),
+  'decor.street.hay': race('hay-bales', 2.2, true),
+  'decor.street.well': race('well', 2.4, true),
+  'decor.moped': reused('scooter', 2),
+  'decor.car.taxi': reused('taxi', 4.6),
+  'decor.stop.garage': race('stop-garage', 10.28, true),
   'decor.kasbah': model('sketchfab', 'kasbah', 24),
   'decor.mosque': model('sketchfab', 'mosque', 30),
   // Step 40 models. The pine, the hatchback and the kasbah come in the author's units, so the size is the real one in metres (the longest side: pine height, car length, kasbah width).
-  'decor.pine': model('sketchfab', 'pine', 12),
-  'decor.broadleaf': model('sketchfab', 'broadleaf', 9),
-  'decor.adobe': model('sketchfab', 'adobe-house', 9),
+  'decor.pine': reused('pine', 12),
+  'decor.broadleaf': reused('broadleaf', 9),
+  'decor.adobe': reused('adobe-house', 9),
   'decor.kasbah.landmark': model('sketchfab', 'kasbah-abh', 40),
   'decor.car.hatchback': model('sketchfab', 'car-hatchback', 4),
   'decor.car.minicab': model('sketchfab', 'car-minicab', 3.6),
@@ -82,72 +159,6 @@ export const MODEL_MANIFEST = {
   'decor.tyres': model('sketchfab', 'tyres', 1),
   'decor.cliffs': model('sketchfab', 'cliffs', 10),
   'decor.mountains': model('sketchfab', 'mountains', 30),
-  'decor.palm.a': model('nature', 'tree_palm', 7),
-  'decor.palm.b': model('nature', 'tree_palmTall', 9),
-  'decor.palm.c': model('nature', 'tree_palmBend', 7),
-  'decor.palm.d': model('nature', 'tree_palmShort', 5.5),
-  'decor.palm.e': model('nature', 'tree_palmDetailedTall', 9),
-  'decor.cactus.short': model('nature', 'cactus_short', 1.2),
-  'decor.cactus.tall': model('nature', 'cactus_tall', 2.8),
-  'decor.rock.large.a': model('nature', 'rock_largeB', 2.5),
-  'decor.rock.large.b': model('nature', 'rock_largeC', 2.5),
-  'decor.rock.large.c': model('nature', 'rock_largeD', 2.5),
-  'decor.rock.small.a': model('nature', 'rock_smallA', 0.8),
-  'decor.rock.small.b': model('nature', 'rock_smallD', 0.8),
-  'decor.rock.small.c': model('nature', 'rock_smallFlatA', 0.8),
-  'decor.rock.tall.a': model('nature', 'rock_tallA', 4),
-  'decor.rock.tall.b': model('nature', 'rock_tallC', 3.5),
-  'decor.stone.large.a': model('nature', 'stone_largeA', 2),
-  'decor.stone.large.b': model('nature', 'stone_largeC', 2),
-  'decor.stone.small.a': model('nature', 'stone_smallA', 0.7),
-  'decor.stone.small.b': model('nature', 'stone_smallE', 0.7),
-  'decor.stone.tall': model('nature', 'stone_tallB', 3),
-  'decor.bush.a': model('nature', 'plant_bush', 1.2),
-  'decor.bush.large': model('nature', 'plant_bushLarge', 1.8),
-  'decor.bush.small': model('nature', 'plant_bushSmall', 0.8),
-  'decor.bush.detailed': model('nature', 'plant_bushDetailed', 1.4),
-  'decor.scrub': model('nature', 'plant_flatTall', 0.8),
-  'decor.grass.a': model('nature', 'grass', 0.7),
-  'decor.grass.large': model('nature', 'grass_large', 1),
-  'decor.grass.leafs': model('nature', 'grass_leafs', 0.6),
-  'decor.crop.wheatA': model('nature', 'crops_wheatStageA', 1),
-  'decor.crop.wheatB': model('nature', 'crops_wheatStageB', 1),
-  'decor.crop.cornC': model('nature', 'crops_cornStageC', 1.4),
-  'decor.crop.cornD': model('nature', 'crops_cornStageD', 1.6),
-  'decor.tree.small': model('city-suburban', 'tree-small', 5),
-  'decor.tree.large': model('city-suburban', 'tree-large', 8),
-  'decor.tree.oak': model('nature', 'tree_oak', 7),
-  'decor.building.a': model('city-commercial', 'low-detail-building-a', 10),
-  'decor.building.b': model('city-commercial', 'low-detail-building-b', 10),
-  'decor.building.c': model('city-commercial', 'low-detail-building-c', 10),
-  'decor.building.d': model('city-commercial', 'low-detail-building-d', 10),
-  'decor.building.e': model('city-commercial', 'low-detail-building-e', 10),
-  'decor.building.h': model('city-commercial', 'low-detail-building-h', 10),
-  'decor.building.k': model('city-commercial', 'low-detail-building-k', 10),
-  'decor.building.n': model('city-commercial', 'low-detail-building-n', 10),
-  'decor.house.a': model('city-suburban', 'building-type-a', 9),
-  'decor.house.c': model('city-suburban', 'building-type-c', 9),
-  'decor.house.h': model('city-suburban', 'building-type-h', 9),
-  'decor.house.m': model('city-suburban', 'building-type-m', 9),
-  'decor.fence.suburban': model('city-suburban', 'fence', 3),
-  'decor.fence.low': model('city-suburban', 'fence-low', 3),
-  'decor.fence.simple': model('nature', 'fence_simple', 2),
-  'decor.fence.planks': model('nature', 'fence_planks', 2),
-  'decor.pole': model('city-roads', 'electricity-pole', 9),
-  'decor.pole.wide': model('city-roads', 'electricity-pole-wide', 9),
-  'decor.pole.wires': model('city-roads', 'electricity-wires', 6),
-  'decor.light.square': model('city-roads', 'light-square', 6),
-  'decor.light.curved': model('city-roads', 'light-curved', 6),
-  'decor.light.double': model('city-roads', 'light-square-double', 6),
-  'decor.sign.warning': model('city-roads', 'road-sign-warning', 3),
-  'decor.sign.highway': model('city-roads', 'sign-highway', 6),
-  'decor.cliff.large': model('nature', 'cliff_large_rock', 40),
-  'decor.cliff.plain': model('nature', 'cliff_rock', 40),
-  'decor.cliff.half': model('nature', 'cliff_half_rock', 30),
-  'decor.cliff.block': model('nature', 'cliff_block_rock', 30),
-  'decor.cliff.top': model('nature', 'cliff_top_rock', 30),
-  'decor.cliff.diagonal': model('nature', 'cliff_blockDiagonal_rock', 30),
-  'decor.cliff.corner': model('nature', 'cliff_cornerLarge_rock', 40),
   // Step 41 villa models (the longest side in metres; the villa fits each to its place).
   'villa.couch': model('sketchfab', 'couch', 2.4),
   'villa.kitchenIsland': model('sketchfab', 'kitchen-island', 4),
@@ -233,6 +244,8 @@ export const MODEL_MANIFEST = {
 export type ModelKey = keyof typeof MODEL_MANIFEST;
 
 export const MODEL_KEYS = Object.keys(MODEL_MANIFEST) as ModelKey[];
+
+export const modelFile = (entry: ModelEntry, light: boolean): string => (light ? (entry.phone ?? entry.file) : entry.file);
 
 export const MODELS_BASE_URL = '/models/';
 

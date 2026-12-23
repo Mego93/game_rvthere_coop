@@ -17,28 +17,47 @@ Both fonts are licensed under the SIL Open Font License 1.1 (https://openfontlic
 
 Both models are licensed CC BY 4.0 (Creative Commons Attribution 4.0 International, http://creativecommons.org/licenses/by/4.0/). Each was modified: simplified geometry and resized textures for real-time use. The licence text and these notes also sit in the folder's `License.txt`.
 
-- "Dacia Lodgy 2012-2022" by Merc_TV. Source: https://sketchfab.com/3d-models/dacia-lodgy-2012-2022-2949cd4dce264bb79b8180248b6754ec . Licence: CC BY 4.0. Used as `lodgy-merc_tv.glb`. Modified: simplified geometry and resized textures for real-time use (interior parts removed, colours assigned (white paint), wheels made separate nodes).
+- "Dacia Lodgy 2012-2022" by Merc_TV. Source: https://sketchfab.com/3d-models/dacia-lodgy-2012-2022-2949cd4dce264bb79b8180248b6754ec . Licence: CC BY 4.0. Used as `lodgy-merc_tv.glb`. Modified: simplified geometry and resized textures for real-time use (interior parts removed, colours assigned (white paint), wheels made separate nodes, maker badge and rear lettering removed).
 - "Free Low-poly Vintage Hippy Camper Van" by Libau Media. Source: https://sketchfab.com/3d-models/free-low-poly-vintage-hippy-camper-van-931d18f3e94b4cd580440bdc85436734 . Licence: CC BY 4.0. Used as `camper-libau.glb`. Modified: simplified geometry and resized textures for real-time use (rescaled, turned to face -Z, lengthened between the axles).
+- "FREE GMC Motorhome reimagined low poly" by lionsharp. Source: https://sketchfab.com/3d-models/6hiH0iyDqXqtdD9wbqSbyLLhKmz . Licence: CC BY 4.0. Used as `motorhome-gmc.glb` and `motorhome-gmc-phone.glb`. Modified: decimated to 12,000 triangles (4,000 for phones); the maker badge, plate, studio mark and stickers removed; own glass and trim materials.
 
-## models/car-kit
+## models/race
 
-Kenney, Car Kit 3.1. Source: https://kenney.nl/assets/car-kit (mirrored on https://opengameart.org). Licence: CC0 1.0. The pack's own `License.txt` sits in the folder.
+Race-map scenery. `near/` is drawn close by, `far/` past the switch distance and `phone/` in place of `near/` on phones and software GL; a model keeps its file name in all three. Models by others are licensed CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) and were modified as noted: simplified, textures resized and re-encoded, names and brands removed.
 
-## models/city-commercial
+- "Trash Can" by longtail. Source: https://sketchfab.com/3d-models/f61aeec14ff441abb0f6add5485a2e90 . Licence: CC BY 4.0. Used as `bin-wheelie.glb`. Modified: one of the four bins, decimated.
+- "Eroded Desert Rock" by bilgehan.korkmaz. Source: https://sketchfab.com/3d-models/b6f6b255971d4b91bb708e406671535a . Licence: CC BY 4.0. Used as `boulder-1.glb`. Modified: decimated, ochre tint; far = closed convex hull.
+- "HQ Big Rock" by not_lonely. Source: https://sketchfab.com/3d-models/38090ffb26b345c185c615b51fb1beb6 . Licence: CC BY 4.0. Used as `boulder-2.glb`. Modified: as boulder-1.
+- "Rocks Set Stone Collection Scan" by perz_scans. Source: https://sketchfab.com/3d-models/b45a40fd145c4b9ba7bc5351d344db17 . Licence: CC BY 4.0. Used as `boulder-3.glb`. Modified: one rock of the scan set, decimated, ochre tint.
+- "Rocks Set Stone Collection Scan" by perz_scans. Source: https://sketchfab.com/3d-models/b45a40fd145c4b9ba7bc5351d344db17 . Licence: CC BY 4.0. Used as `boulder-4.glb`. Modified: as boulder-3.
+- "Realistic HD Barbary fig (14/54)" by PlantCatalog. Source: https://sketchfab.com/3d-models/43e979c879b5432096e5aadde5961a6f . Licence: CC BY 4.0. Used as `cactus-pear.glb`. Modified: needles and most fruit dropped, paddles decimated.
+- "Cart and horse" by depro777ru. Source: https://sketchfab.com/3d-models/1c130992d2d64b4ba127ba1df6735229 . Licence: CC BY 4.0. Used as `cart-mule.glb`. Modified: floor, barrels, hay, reins removed; horse scaled .82 and recoloured as a mule; decimated; far = two crossed cards rendered from the near model.
+- "Desert Cliff 6" by WireframeArt. Source: https://sketchfab.com/3d-models/ed2e9c7e976e4768868481e4a5c63f6f . Licence: CC BY 4.0. Used as `cliff-a.glb`. Modified: own geometry (three pieces share edge profile, 12 m wide, 8 m high, tile side by side); texture cropped, made seamless, strata added.
+- "Desert Cliff 6" by WireframeArt. Source: https://sketchfab.com/3d-models/ed2e9c7e976e4768868481e4a5c63f6f . Licence: CC BY 4.0. Used as `cliff-b.glb`. Modified: own geometry (three pieces share edge profile, 12 m wide, 8 m high, tile side by side); texture cropped, made seamless, strata added.
+- "Desert Cliff 6" by WireframeArt. Source: https://sketchfab.com/3d-models/ed2e9c7e976e4768868481e4a5c63f6f . Licence: CC BY 4.0. Used as `cliff-c.glb`. Modified: own geometry (three pieces share edge profile, 12 m wide, 8 m high, tile side by side); texture cropped, made seamless, strata added.
+- "Maize Corn Plant" by gilles.schaeck. Source: https://sketchfab.com/3d-models/5fd3b104d8104519b061469c365d4974 . Licence: CC BY 4.0. Used as `field-maize.glb`. Modified: rendered into row cards.
+- "Wheat" by KillTheSaint. Source: https://sketchfab.com/3d-models/8d2edddda3104aab8108dffa1bbab6b2 . Licence: CC BY 4.0. Used as `field-wheat.glb`. Modified: rendered into row cards.
+- "Hay bales" by zbrojmistrz. Source: https://sketchfab.com/3d-models/d6e087f9a2a9416c94918f0503943c17 . Licence: CC BY 4.0. Used as `hay-bales.glb`. Modified: decimated.
+- "LOW POLY - SOVIET  APARTMENT BUILDING 8K" by Colin.Greenall. Source: https://sketchfab.com/3d-models/05229ac1d1f94e6c8cacaad91110c602 . Licence: CC BY 4.0. Used as `house-modern-b.glb`. Modified: decimated 10k to 2k, beige tint.
+- "Young Palm" by The_Structure_World. Source: https://sketchfab.com/3d-models/2517eb623aea48c4b4cc5e96e1e3f971 . Licence: CC BY 4.0. Used as `palm-dead.glb`. Modified: derived from the young palm: fronds thinned, drooped and recoloured brown.
+- "Young Palm" by The_Structure_World. Source: https://sketchfab.com/3d-models/2517eb623aea48c4b4cc5e96e1e3f971 . Licence: CC BY 4.0. Used as `palm-young.glb`. Modified: fronds/trunk kept, textures 256, scaled 3.6 m.
+- "Reed Plants Pack" by Nicholas01. Source: https://sketchfab.com/3d-models/bc77ea5218e44f2dbc23b2a4aef0c898 . Licence: CC BY 4.0. Used as `reeds.glb`. Modified: rendered into one card texture, recoloured, 3 cards.
+- Rocks composed from "Eroded Desert Rock" by bilgehan.korkmaz (https://sketchfab.com/3d-models/b6f6b255971d4b91bb708e406671535a), "HQ Big Rock" by not_lonely (https://sketchfab.com/3d-models/38090ffb26b345c185c615b51fb1beb6), "Rocks Set Stone Collection Scan" by perz_scans (links in the boulder rows) (https://sketchfab.com/3d-models/b45a40fd145c4b9ba7bc5351d344db17). Licence: CC BY 4.0. Used as `rocks-group-a.glb`. Modified: arranged by us; far = closed hulls.
+- Rocks composed from "Eroded Desert Rock" by bilgehan.korkmaz (https://sketchfab.com/3d-models/b6f6b255971d4b91bb708e406671535a), "HQ Big Rock" by not_lonely (https://sketchfab.com/3d-models/38090ffb26b345c185c615b51fb1beb6), "Rocks Set Stone Collection Scan" by perz_scans (links in the boulder rows) (https://sketchfab.com/3d-models/b45a40fd145c4b9ba7bc5351d344db17). Licence: CC BY 4.0. Used as `rocks-group-b.glb`. Modified: arranged by us; far = closed hulls.
+- "Dry bush" by Luissantos2. Source: https://sketchfab.com/3d-models/1c2983644d6243f7993c3d8cbd11fe0d . Licence: CC BY 4.0. Used as `shrub-dry.glb`. Modified: tinted.
+- Rocks composed from "Eroded Desert Rock" by bilgehan.korkmaz (https://sketchfab.com/3d-models/b6f6b255971d4b91bb708e406671535a), "HQ Big Rock" by not_lonely (https://sketchfab.com/3d-models/38090ffb26b345c185c615b51fb1beb6), "Rocks Set Stone Collection Scan" by perz_scans (links in the boulder rows) (https://sketchfab.com/3d-models/b45a40fd145c4b9ba7bc5351d344db17). Licence: CC BY 4.0. Used as `stones-a.glb`. Modified: arranged by us; far = closed hulls.
+- Rocks composed from "Eroded Desert Rock" by bilgehan.korkmaz (https://sketchfab.com/3d-models/b6f6b255971d4b91bb708e406671535a), "HQ Big Rock" by not_lonely (https://sketchfab.com/3d-models/38090ffb26b345c185c615b51fb1beb6), "Rocks Set Stone Collection Scan" by perz_scans (links in the boulder rows) (https://sketchfab.com/3d-models/b45a40fd145c4b9ba7bc5351d344db17). Licence: CC BY 4.0. Used as `stones-b.glb`. Modified: arranged by us; far = closed hulls.
+- "Acacia tree" by evolveduk. Source: https://sketchfab.com/3d-models/bb14c2bb679b4d0bb1c578a27e2ddabf . Licence: CC BY 4.0. Used as `tree-acacia-a.glb`. Modified: leaf cards thinned, bark decimated, olive tint; far = stippled crossed cards.
+- Made from `sketchfab/broadleaf.glb`, credited under models/sketchfab. Used as `tree-olive.glb`. Modified: decimated to 1500, grey-green tint.
+- "POPLAR TREE - HIGHT TEXTURE LOW-POLY MODEL" by evseevdaniil0011. Source: https://sketchfab.com/3d-models/ec7c1d301bbc43dca5fe5f0650148d13 . Licence: CC BY 4.0. Used as `tree-poplar-a.glb`. Modified: cards thinned, 12 m.
+- "POPLAR TREE 1 - HIGHT TEXTURE LOW-POLY MODEL" by evseevdaniil0011. Source: https://sketchfab.com/3d-models/efe675c4ebc843bfa7a5cf1f1ae2f0eb . Licence: CC BY 4.0. Used as `tree-poplar-b.glb`. Modified: cards thinned, 10 m.
+- "Stone well" by longtail. Source: https://sketchfab.com/3d-models/885951c7fc0646f4bb5b136475ee2f6c . Licence: CC BY 4.0. Used as `well.glb`. Modified: rope removed, decimated, warm tint.
+- "Photoscan Low-poly Construction Sand Pile" by martin.topolski. Source: https://sketchfab.com/3d-models/7a7533e1ecab4b1d96da55cc3ad9ad98 . Licence: CC BY 4.0. Used as `works-gravel.glb`. Modified: decimated, warm tint.
+- "Desert Cliff 6" by WireframeArt. Source: https://sketchfab.com/3d-models/ed2e9c7e976e4768868481e4a5c63f6f . Licence: CC BY 4.0. Used as `cliff-tex.jpg`. Modified: texture of the cliffs: cropped, made seamless, strata added.
 
-Kenney, City Kit Commercial 2.1. Source: https://kenney.nl/assets/city-kit-commercial. Licence: CC0 1.0. The pack's own `License.txt` sits in the folder.
+Made for this game, no third-party source: `agave.glb`, `cactus-tall.glb`, `fence-iron.glb`, `field-alfalfa.glb`, `flowers-poppy.glb`, `grass-dry.glb`, `grass-green.glb`, `grass-tall.glb`, `house-modern-a.glb`, `house-mountain-a.glb`, `house-mountain-b.glb`, `house-mountain-c.glb`, `house-ochre-a.glb`, `house-ochre-b.glb`, `house-ochre-c.glb`, `house-ochre-d.glb`, `house-ochre-e.glb`, `lamp-double.glb`, `lamp-single.glb`, `market-crates.glb`, `pole-power.glb`, `ruin-wall.glb`, `shop-a.glb`, `shop-b.glb`, `shop-c.glb`, `shrub-sage.glb`, `shrub-thorn.glb`, `sign-bend.glb`, `sign-direction.glb`, `sign-speed.glb`, `stop-food.glb`, `stop-garage.glb`, `stop-station.glb`, `tree-acacia-b.glb`, `wall-low.glb`, `works-barrier.glb`, `works-cone.glb`, `works-digger.glb`, `works-fence.glb`, `works-light.glb`, `kit-atlas.jpg`, `kit-atlas-256.jpg`. The signs, shop, station and stall names are invented.
 
-## models/city-roads
-
-Kenney, City Kit Roads 2.2. Source: https://kenney.nl/assets/city-kit-roads. Licence: CC0 1.0. The pack's own `License.txt` sits in the folder.
-
-## models/city-suburban
-
-Kenney, City Kit Suburban 2.0. Source: https://kenney.nl/assets/city-kit-suburban. Licence: CC0 1.0. The pack's own `License.txt` sits in the folder.
-
-## models/nature
-
-Kenney, Nature Kit 2.1. Source: https://kenney.nl/assets/nature-kit (https://opengameart.org/content/nature-kit). Licence: CC0 1.0. The pack's own `License.txt` sits in the folder.
+Far versions of files already credited under models/sketchfab, rendered or simplified from them: `far/reuse-palm-tall.glb`, `far/reuse-palm-slim.glb`, `far/reuse-palm-pair.glb`, `far/reuse-pine.glb`, `far/reuse-broadleaf.glb`, `far/reuse-adobe-house.glb`, `far/reuse-taxi.glb`, `far/reuse-car-sedan.glb`, `far/reuse-car-hatch.glb`, `far/reuse-scooter.glb`.
 
 ## models/characters
 
@@ -61,7 +80,6 @@ These models come from Sketchfab and are licensed CC BY 4.0 (Creative Commons At
 - "Low poly Desert Rocks asset pack" by Gibbonsoft (https://sketchfab.com/toastandthecity). Source: https://sketchfab.com/3d-models/low-poly-desert-rocks-asset-pack-f4200e8f693e49a28b59dd7f18e8dc65 . Licence: CC BY 4.0. Used as `rocks.glb`. Modified: textures resized to at most 256 px and re-encoded; unused data removed.
 - "Racetrack tire stack standard (v2)" by mira9 (https://sketchfab.com/mira9). Source: https://sketchfab.com/3d-models/racetrack-tire-stack-standard-v2-65cc7bcf581646a3bc42cf31d0580bcb . Licence: CC BY 4.0. Used as `tyres.glb`. Modified: textures resized to at most 256 px and re-encoded; unused data removed.
 - "Traffic cone (Game ready)" by PT34 (https://sketchfab.com/PT34). Source: https://sketchfab.com/3d-models/traffic-cone-game-ready-8cdac192abd044988c314eeb6377a3a0 . Licence: CC BY 4.0. Used as `cone.glb`. Modified: textures resized to at most 256 px and re-encoded; one cone kept, simplified to 1700 triangles, the normal map dropped; unused data removed.
-- "Stylised Agave Plant" by SunsetScorpion (https://sketchfab.com/sunsetscorpion). Source: https://sketchfab.com/3d-models/stylised-agave-plant-705fed6ebab542f8acf6016c70edea35 . Licence: CC BY 4.0. Used as `agave.glb`. Modified: textures resized to at most 512 px and re-encoded; unused data removed.
 - "[Free] Modular Cliffs" by SimplePolygon (https://sketchfab.com/SimplePolygon). Source: https://sketchfab.com/3d-models/free-modular-cliffs-954738987a9443a99bc5a0e4825dce04 . Licence: CC BY 4.0. Used as `cliffs.glb`. Modified: textures resized to at most 512 px and re-encoded; unused data removed.
 - "Desert Village" by Lucas Philippe (https://sketchfab.com/lucasphilippe). Source: https://sketchfab.com/3d-models/desert-village-cf52f4fcba9f493284fbcc1d446f7446 . Licence: CC BY 4.0. Used as `kasbah.glb`. Modified: textures resized to at most 512 px and re-encoded; unused data removed.
 - "Arabic mosque" by milkmanfromhell (https://sketchfab.com/milkmanfromhell). Source: https://sketchfab.com/3d-models/arabic-mosque-e04f80ea13a94f879e7a26b1628e1a21 . Licence: CC BY 4.0. Used as `mosque.glb`. Modified: textures resized to at most 512 px and re-encoded; unused data removed.

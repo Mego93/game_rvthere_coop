@@ -60,9 +60,9 @@ for (let i = 0; i < 600; i++) {
   samples.push([x + Math.sin(i * 1.7) * spread, z + Math.cos(i * 2.3) * spread]);
 }
 
-// Recorded from the brute-force scans before the route index and ground grid existed.
-const GOLDEN_COUNT = 2328;
-const GOLDEN_HASH = 'e6fd33253b3ccefc6bb8ac9bce050437acf84215293e1cdda6b58a07c9d95099';
+// Recorded from the brute-force scans before the route index and ground grid existed; placements again with step 43c's models.
+const GOLDEN_COUNT = 2291;
+const GOLDEN_HASH = '8eb34f52c115931f799b2cb6b40fc697d9cd7e117c07c3b4eef3b742b8df4f7b';
 
 describe('route index equals a scan over every segment', () => {
   test('1: routeDistance matches the brute-force distance exactly', () => {
@@ -78,7 +78,7 @@ describe('route index equals a scan over every segment', () => {
     }
     expect(new Map(buildCells(placements, route).map((c) => [c.id, c.placements.length]))).toEqual(expected);
     for (const [x, z] of samples) {
-      const [cell] = buildCells([{ model: 'decor.scrub', x, y: 0, z, yaw: 0, scale: 1 }], route);
+      const [cell] = buildCells([{ model: 'decor.bush.dry', x, y: 0, z, yaw: 0, scale: 1 }], route);
       expect(cell!.id).toBe(Math.floor(bruteAlong(x, z) / CELL_LENGTH));
     }
   });
