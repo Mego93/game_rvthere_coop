@@ -507,6 +507,13 @@ export const ENEMY_PACE_REMOVE = 60;
 export const ENEMY_PACE_CALM_SECONDS = 20;
 export const ENEMY_PACE_CALM_ALIVE = 3;
 export const ENEMY_PACE_GAP_SECONDS = 1;
+// Up to GROUP friends on foot get a gentler start: nobody before FIRST s, one at a time until CALM s.
+export const ENEMY_PACE_SMALL_GROUP = 2;
+export const ENEMY_PACE_SMALL_FIRST_SECONDS = 12;
+export const ENEMY_PACE_SMALL_CALM_SECONDS = 30;
+// s an enemy stands with no way to anyone before it is taken away, once nobody sees it; a friend moves this far before pacing asks for a new field.
+export const ENEMY_PACE_IDLE_SECONDS = 6;
+export const ENEMY_PACE_FIELD_MOVE = 3;
 // Items eaten, drunk or loaded by the player himself on foot, with the self hold.
 export const SELF_ITEMS = Object.freeze(['tajine', 'treedent', 'fromageBlanc', 'kokeZero', 'ammo'] as const satisfies readonly ItemKind[]);
 export const DEFAULT_TIME_OF_DAY: TimeOfDay = 'midday';

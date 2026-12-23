@@ -20,6 +20,11 @@ import {
   ENEMY_NAV_TURN_RATE,
   ENEMY_PACE_CALM_ALIVE,
   ENEMY_PACE_CALM_SECONDS,
+  ENEMY_PACE_FIELD_MOVE,
+  ENEMY_PACE_IDLE_SECONDS,
+  ENEMY_PACE_SMALL_CALM_SECONDS,
+  ENEMY_PACE_SMALL_FIRST_SECONDS,
+  ENEMY_PACE_SMALL_GROUP,
   ENEMY_PACE_GAP_SECONDS,
   ENEMY_PACE_MIN,
   ENEMY_PACE_RANGE,
@@ -110,6 +115,8 @@ interface Entry {
   slip: number;
   // Seconds left before a downed or dead enemy is removed.
   linger: number;
+  // Seconds it has stood idle, on a paced course.
+  stood: number;
   slickDone: boolean;
   hint: number | undefined;
   // The direction it runs in on a walk grid, which turns smoothly.
@@ -218,6 +225,7 @@ export function createEnemies(
       knife: 0,
       slip: 0,
       linger: 0,
+      stood: 0,
       slickDone: false,
       hint: undefined,
       heading: undefined,
@@ -294,6 +302,20 @@ export function createEnemies(
   };
 
   // At most one friend's field is rebuilt per tick: a new friend first, else the longest stale one that moved.
+  const stale = (t: EnemyTarget): boolean => {
+    const known = friends.get(t.id);
+    if (known && (tick - known.tick < ENEMY_NAV_FIELD_SECONDS * TICK_RATE || Math.hypot(t.feet.x - known.x, t.feet.y - known.y, t.feet.z - known.z) < ENEMY_PACE_FIELD_MOVE)) return false;
+    return plan.some((e) => !fired[e.id] && (!e.at || Math.hypot(t.feet.x - e.at.x, t.feet.z - e.at.z) <= ENEMY_PACE_RANGE));
+  };
+
+  // Whether an enemy at the spot would have a way to this friend that it takes: no longer than it sees.
+  const walkable = (spot: Vec3, t: EnemyTarget): boolean => {
+    const field = friends.get(t.id)?.field;
+    const walked = field ? nav!.distance(field, spot) : null;
+    // The field may be from where the friend stood a moment ago.
+    return walked !== null && walked + apart(nav!.position(field!.source), t.feet) <= ENEMY_SIGHT;
+  };
+
   const refresh = (targets: readonly EnemyTarget[]) => {
     tick += 1;
     for (const id of friends.keys()) if (!targets.some((t) => t.id === id)) friends.delete(id);
@@ -315,6 +337,8 @@ export function createEnemies(
       pick = t;
       pickTick = builtAt;
     }
+    // No enemy asks: pacing wants to know the walk from any event that could fire for a friend.
+    if (!pick && paced) pick = targets.find(stale) ?? null;
     if (!pick) return;
     const known = friends.get(pick.id);
     // A friend in the air or off the grid keeps the last field.
@@ -480,14 +504,22 @@ export function createEnemies(
     for (const entry of [...entries.values()]) {
       if (entry.state === 'down' || entry.state === 'dead') continue;
       const feet = { x: entry.x, y: entry.y - ENEMY_HALF.y, z: entry.z };
-      if (targets.every((t) => apart(feet, t.feet) > ENEMY_PACE_REMOVE)) {
+      entry.stood = entry.state === 'idle' ? entry.stood + TICK_DT : 0;
+      const useless = entry.stood >= ENEMY_PACE_IDLE_SECONDS && !targets.some((t) => seen(feet, t));
+      if (useless || targets.every((t) => apart(feet, t.feet) > ENEMY_PACE_REMOVE)) {
         remove(entry);
         fired[entry.eventId] = false;
       }
     }
     if (clock - latest < ENEMY_PACE_GAP_SECONDS * TICK_RATE || entries.size >= ENEMY_MAX_ALIVE) return;
     const alive = [...entries.values()].filter((e) => e.state !== 'down' && e.state !== 'dead');
-    if (clock <= ENEMY_PACE_CALM_SECONDS * TICK_RATE && alive.length >= ENEMY_PACE_CALM_ALIVE) return;
+    // One that has long stood with no way to anyone takes no calm place.
+    const busy = alive.filter((e) => e.stood < ENEMY_PACE_IDLE_SECONDS).length;
+    if (targets.length <= ENEMY_PACE_SMALL_GROUP) {
+      if (clock < ENEMY_PACE_SMALL_FIRST_SECONDS * TICK_RATE) return;
+      if (clock <= ENEMY_PACE_SMALL_CALM_SECONDS * TICK_RATE && busy >= 1) return;
+    }
+    if (clock <= ENEMY_PACE_CALM_SECONDS * TICK_RATE && busy >= ENEMY_PACE_CALM_ALIVE) return;
     let pick: EnemyEvent | null = null;
     let pickCrowd = Infinity;
     let pickDistance = Infinity;
@@ -506,6 +538,7 @@ export function createEnemies(
         }
       }
       if (distance > ENEMY_PACE_RANGE || distance < ENEMY_PACE_MIN) continue;
+      if (!targets.some((t) => walkable(spot, t))) continue;
       if (targets.some((t) => apart(spot, t.feet) < ENEMY_PACE_SIGHT && seen(spot, t))) continue;
       const crowd = alive.filter((e) => apart({ x: e.x, y: e.y - ENEMY_HALF.y, z: e.z }, near!.feet) <= ENEMY_PACE_RANGE).length;
       if (crowd < pickCrowd || (crowd === pickCrowd && distance < pickDistance)) {
