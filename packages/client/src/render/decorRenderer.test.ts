@@ -13,7 +13,16 @@ for (const { geometry, material } of Object.values(shared)) {
   material.userData.shared = true;
 }
 
+const farShape = { geometry: new THREE.BoxGeometry(1, 1, 1), material: new THREE.MeshStandardMaterial() };
+
 vi.mock('./models', () => ({
+  // Only the broadleaf has a far version here.
+  instantiateFar: (key: string) => {
+    if (key !== 'decor.broadleaf') return null;
+    const root = new THREE.Group();
+    root.add(new THREE.Mesh(farShape.geometry, farShape.material));
+    return root;
+  },
   hasModel: (key: string) => key !== 'decor.palm.e',
   instantiate: (key: string) => {
     if (key === 'decor.palm.e') return null;
@@ -32,6 +41,7 @@ const route: [number, number][] = [
   [0, 0],
   [0, -1000],
 ];
+const plain = [p('decor.building.a', 20, -10)];
 const placements = [p('decor.palm.a', 20, -10), p('decor.scrub', 5, -20), p('decor.palm.e', 5, -30), p('decor.scrub', 30, -800)];
 const meshes = (group: THREE.Group) => group.children as THREE.InstancedMesh[];
 
@@ -93,15 +103,78 @@ describe('createDecorRenderer', () => {
   });
 
   test('instances share the loaded geometry and disposeScene leaves it alone', () => {
-    const decor = createDecorRenderer(placements, route, { touch: false, softwareGl: false });
+    const decor = createDecorRenderer(plain, route, { touch: false, softwareGl: false });
     const scene = new THREE.Scene();
     scene.add(decor.group);
-    const geometryDispose = vi.spyOn(shared.tall.geometry, 'dispose');
-    const materialDispose = vi.spyOn(shared.tall.material, 'dispose');
-    expect(meshes(decor.group).some((m) => m.geometry === shared.tall.geometry && m.material === shared.tall.material)).toBe(true);
+    const geometryDispose = vi.spyOn(shared.low.geometry, 'dispose');
+    const materialDispose = vi.spyOn(shared.low.material, 'dispose');
+    expect(meshes(decor.group).some((m) => m.geometry === shared.low.geometry && m.material === shared.low.material)).toBe(true);
     decor.dispose();
     disposeScene(scene);
     expect(geometryDispose).not.toHaveBeenCalled();
     expect(materialDispose).not.toHaveBeenCalled();
+  });
+});
+
+describe('far versions, sway and tint (43c)', () => {
+  const desktop = { touch: false, softwareGl: false };
+  const trees = [10, 50, 58, 64, 90].map((x) => p('decor.broadleaf', x, 0));
+  const xs = (mesh: THREE.InstancedMesh) => Array.from({ length: mesh.count }, (_, i) => mesh.instanceMatrix.array[i * 16 + 12]!).sort((a, b) => a - b);
+  const material = (mesh: THREE.InstancedMesh) => mesh.material as THREE.MeshStandardMaterial;
+  const compiled = (mesh: THREE.InstancedMesh) => {
+    const shader = { uniforms: {} as Record<string, { value: number }>, vertexShader: '#include <common>\n#include <project_vertex>', fragmentShader: '#include <common>\n#include <clipping_planes_fragment>' };
+    material(mesh).onBeforeCompile(shader as never, undefined as never);
+    return shader;
+  };
+
+  test('6: each distance draws its own version, both inside the fading band', () => {
+    const decor = createDecorRenderer(trees, route, desktop);
+    decor.update({ x: 0, z: 0 }, 1);
+    const [near, far] = meshes(decor.group);
+    expect(xs(near!)).toEqual([10, 50, 58, 64]);
+    expect(xs(far!)).toEqual([58, 64, 90]);
+    expect(far!.castShadow).toBe(false);
+    expect(compiled(near!).uniforms.decorFade!.value).toBe(60);
+    expect(compiled(far!).fragmentShader).toContain('discard');
+    expect(material(near!).customProgramCacheKey()).not.toBe(material(far!).customProgramCacheKey());
+  });
+
+  test('6: the switch follows the camera between cell updates', () => {
+    const decor = createDecorRenderer(trees, route, desktop);
+    decor.update({ x: 0, z: 0 }, 1);
+    const [near] = meshes(decor.group);
+    decor.update({ x: 30, z: 0 }, 1.01);
+    expect(xs(near!)).toEqual([10, 50, 58, 64, 90]);
+    const version = near!.instanceMatrix.version;
+    decor.update({ x: 31, z: 0 }, 1.02);
+    expect(near!.instanceMatrix.version).toBe(version);
+  });
+
+  test('6: phones switch at 35 m', () => {
+    const decor = createDecorRenderer(trees, route, { touch: true, softwareGl: false });
+    decor.update({ x: 0, z: 0 }, 1);
+    const [near, far] = meshes(decor.group);
+    expect(xs(near!)).toEqual([10]);
+    expect(xs(far!)).toEqual([50, 58, 64, 90]);
+  });
+
+  test('rule 4: plants sway on a desktop only, and time runs every frame', () => {
+    const decor = createDecorRenderer(trees, route, desktop);
+    decor.update({ x: 0, z: 0 }, 1);
+    const shader = compiled(meshes(decor.group)[0]!);
+    expect(shader.vertexShader).toContain('decorTime');
+    decor.update({ x: 0, z: 0 }, 1.1);
+    expect(shader.uniforms.decorTime!.value).toBe(1.1);
+    for (const options of [{ touch: true, softwareGl: false }, { touch: false, softwareGl: true }]) {
+      const still = createDecorRenderer(trees, route, options);
+      expect(compiled(meshes(still.group)[0]!).vertexShader).not.toContain('decorTime');
+    }
+  });
+
+  test('rule 5: plants and rocks take the course\'s tint on copies; buildings keep the loaded material', () => {
+    const colour = (theme: string | undefined) => material(meshes(createDecorRenderer([p('decor.rock.large.a', 40, 0)], route, { ...desktop, theme }).group)[0]!).color.getHex();
+    expect(colour('valley')).not.toBe(colour('mountain'));
+    expect(shared.low.material.color.getHex()).toBe(0xffffff);
+    expect(meshes(createDecorRenderer(plain, route, desktop).group)[0]!.material).toBe(shared.low.material);
   });
 });

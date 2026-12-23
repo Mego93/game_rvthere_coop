@@ -246,7 +246,7 @@ export function createGame(
   const withScenery = (build: () => void) => withModels(sceneryKeys, () => stopped, build);
   let decor: DecorRenderer | null = null;
   withScenery(() => {
-    decor = createDecorRenderer(placements, course.route, { touch: view.touchUi !== null, softwareGl: view.softwareGl === true });
+    decor = createDecorRenderer(placements, course.route, { touch: view.touchUi !== null, softwareGl: view.softwareGl === true, theme: getCourseDef(course.id)?.theme });
     scene.add(decor.group);
   });
   const decorLimits = view.softwareGl === true ? SOFTWARE_DECOR : view.touchUi !== null ? TOUCH_DECOR : DESKTOP_DECOR;

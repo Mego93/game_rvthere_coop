@@ -1,14 +1,20 @@
 import * as THREE from 'three';
 import { buildCells, DESKTOP_DECOR, SOFTWARE_DECOR, TOUCH_DECOR, visibleCells, type DecorCell, type DecorLimits } from './decorChunks';
 import type { DecorPlacement } from './decorScatter';
-import { hasModel, instantiate } from './models';
+import { decorKind, decorTint, FADE_HALF_WIDTH, fadeDistance, swayReach } from './decorLook';
+import { decorMaterial, needsPlace, type DecorShading } from './decorMaterial';
+import { hasModel, instantiate, instantiateFar } from './models';
 
 export const DECOR_UPDATE_SECONDS = 0.5;
 const SHADOW_MIN_HEIGHT = 3;
+// m the camera may move before the near and far versions are dealt out again; both lists reach this much past the fading band.
+const SPLIT_STEP = 4;
 
 export interface DecorOptions {
   touch: boolean;
   softwareGl: boolean;
+  // The course's theme, for the tint of its plants and rocks.
+  theme?: string;
 }
 
 export interface DecorRenderer {
@@ -25,6 +31,10 @@ interface Primitive {
   castShadow: boolean;
   mesh: THREE.InstancedMesh | null;
   capacity: number;
+  // Which side of the switch distance it draws; null is drawn at every distance.
+  side: 'near' | 'far' | null;
+  // Each shown instance's foot, for the shader; null when nothing there needs it.
+  place: THREE.InstancedBufferAttribute | null;
 }
 
 interface ModelParts {
@@ -32,37 +42,69 @@ interface ModelParts {
   parts: { primitive: number; local: THREE.Matrix4 }[];
 }
 
+interface Instances {
+  matrices: Float32Array;
+  places: Float32Array;
+}
+
+// Shares the loaded buffers, with its own list of where each instance stands.
+function withPlaces(source: THREE.BufferGeometry, place: THREE.InstancedBufferAttribute): THREE.BufferGeometry {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setIndex(source.index);
+  for (const [name, attribute] of Object.entries(source.attributes)) geometry.setAttribute(name, attribute);
+  for (const group of source.groups) geometry.addGroup(group.start, group.count, group.materialIndex);
+  geometry.boundingSphere = source.boundingSphere;
+  geometry.setAttribute('instancePlace', place);
+  geometry.userData.shared = true;
+  return geometry;
+}
+
 const materialId = (material: THREE.Material | THREE.Material[]) => (Array.isArray(material) ? material.map((m) => m.uuid).join(',') : material.uuid);
 
-export function createDecorRenderer(placements: readonly DecorPlacement[], route: readonly (readonly [number, number])[], { touch, softwareGl }: DecorOptions): DecorRenderer {
+export function createDecorRenderer(placements: readonly DecorPlacement[], route: readonly (readonly [number, number])[], { touch, softwareGl, theme }: DecorOptions): DecorRenderer {
   const limits: DecorLimits = softwareGl ? SOFTWARE_DECOR : touch ? TOUCH_DECOR : DESKTOP_DECOR;
   const shadows = !touch && !softwareGl;
+  const distance = fadeDistance({ touch, softwareGl });
+  const tint = decorTint(theme);
+  const time = { value: 0 };
   const group = new THREE.Group();
   const primitives: Primitive[] = [];
-  const byGeometry = new Map<string, number>();
+  const byId = new Map<string, number>();
   const models = new Map<string, ModelParts>();
+  const copies: THREE.Material[] = [];
+  const shadings: DecorShading[] = [];
 
   const partsOf = (key: string): ModelParts | null => {
     const known = models.get(key);
     if (known) return known;
     const root = instantiate(key);
     if (!root) return null;
-    root.updateMatrixWorld(true);
+    const farRoot = instantiateFar(key);
+    const tinted = decorKind(key) === null ? null : tint;
+    const sway = shadows ? swayReach(key) : 0;
     const parts: ModelParts['parts'] = [];
-    root.traverse((object) => {
-      const mesh = object as THREE.Mesh;
-      if (!mesh.isMesh) return;
-      const id = `${mesh.geometry.uuid}|${materialId(mesh.material)}`;
-      let index = byGeometry.get(id);
-      if (index === undefined) {
-        index = primitives.length;
-        byGeometry.set(id, index);
-        primitives.push({ geometry: mesh.geometry, material: mesh.material, castShadow: false, mesh: null, capacity: 0 });
-      }
-      parts.push({ primitive: index, local: mesh.matrixWorld.clone() });
-    });
-    const height = new THREE.Box3().setFromObject(root).max.y;
-    for (const part of parts) if (height > SHADOW_MIN_HEIGHT && shadows) primitives[part.primitive]!.castShadow = true;
+    let height = 0;
+    for (const [object, side] of [[root, farRoot ? 'near' : null], [farRoot, 'far']] as const) {
+      if (!object) continue;
+      object.updateMatrixWorld(true);
+      const top = new THREE.Box3().setFromObject(object).max.y;
+      if (side !== 'far') height = top;
+      object.traverse((node) => {
+        const mesh = node as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const id = `${mesh.geometry.uuid}|${materialId(mesh.material)}|${side}|${tinted}|${sway}`;
+        let index = byId.get(id);
+        if (index === undefined) {
+          index = primitives.length;
+          byId.set(id, index);
+          primitives.push({ geometry: mesh.geometry, material: mesh.material, castShadow: false, mesh: null, capacity: 0, side, place: null });
+          shadings.push({ tint: tinted, sway, fade: side ? { side, distance } : null, time });
+        }
+        parts.push({ primitive: index, local: mesh.matrixWorld.clone() });
+        // The far version is only ever seen from beyond the sun's shadows.
+        if (side !== 'far' && top > SHADOW_MIN_HEIGHT && shadows) primitives[index]!.castShadow = true;
+      });
+    }
     const entry = { height, parts };
     models.set(key, entry);
     return entry;
@@ -73,7 +115,7 @@ export function createDecorRenderer(placements: readonly DecorPlacement[], route
   const cells = buildCells(usable, route);
 
   // Each cell's instance matrices per primitive, composed once here.
-  const matrices = new Map<number, Float32Array[]>();
+  const instances = new Map<number, Instances[]>();
   const compose = new THREE.Matrix4();
   const place = new THREE.Matrix4();
   const euler = new THREE.Quaternion();
@@ -81,23 +123,40 @@ export function createDecorRenderer(placements: readonly DecorPlacement[], route
   const at = new THREE.Vector3();
   const size = new THREE.Vector3();
   for (const cell of cells) {
-    const lists: number[][] = primitives.map(() => []);
+    const matrices: number[][] = primitives.map(() => []);
+    const places: number[][] = primitives.map(() => []);
     for (const p of cell.placements) {
       euler.setFromAxisAngle(up, p.yaw);
       place.compose(at.set(p.x, p.y, p.z), euler, size.set(p.scale, p.scale, p.scale));
       for (const part of models.get(p.model)!.parts) {
         compose.multiplyMatrices(place, part.local);
-        const list = lists[part.primitive]!;
+        const list = matrices[part.primitive]!;
         for (const value of compose.elements) list.push(value);
+        places[part.primitive]!.push(p.x, p.y, p.z);
         primitives[part.primitive]!.capacity++;
       }
     }
-    matrices.set(cell.id, lists.map((list) => Float32Array.from(list)));
+    instances.set(cell.id, matrices.map((list, i) => ({ matrices: Float32Array.from(list), places: Float32Array.from(places[i]!) })));
   }
 
-  for (const primitive of primitives) {
-    if (primitive.capacity === 0) continue;
-    const mesh = new THREE.InstancedMesh(primitive.geometry, primitive.material, primitive.capacity);
+  primitives.forEach((primitive, i) => {
+    if (primitive.capacity === 0) return;
+    const shading = shadings[i]!;
+    let { geometry, material } = primitive;
+    if (shading.tint !== null || shading.fade) {
+      const copy = (source: THREE.Material) => {
+        const made = decorMaterial(source, shading);
+        copies.push(made);
+        return made;
+      };
+      material = Array.isArray(material) ? material.map(copy) : copy(material);
+    }
+    if (needsPlace(shading)) {
+      primitive.place = new THREE.InstancedBufferAttribute(new Float32Array(primitive.capacity * 3), 3);
+      primitive.place.setUsage(THREE.DynamicDrawUsage);
+      geometry = withPlaces(geometry, primitive.place);
+    }
+    const mesh = new THREE.InstancedMesh(geometry, material, primitive.capacity);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.count = 0;
     mesh.visible = false;
@@ -106,43 +165,70 @@ export function createDecorRenderer(placements: readonly DecorPlacement[], route
     mesh.castShadow = primitive.castShadow;
     primitive.mesh = mesh;
     group.add(mesh);
-  }
+  });
 
   let lastUpdate = -Infinity;
   let shown: DecorCell[] = [];
   let shownAny = false;
+  const split = { x: 0, z: 0 };
+  const faded = primitives.some((primitive) => primitive.side !== null);
 
-  const rebuild = (visible: DecorCell[]) => {
-    for (let i = 0; i < primitives.length; i++) {
-      const mesh = primitives[i]!.mesh;
-      if (!mesh) continue;
+  const rebuild = (only: (primitive: Primitive) => boolean) => {
+    primitives.forEach((primitive, i) => {
+      const mesh = primitive.mesh;
+      if (!mesh || !only(primitive)) return;
       const target = mesh.instanceMatrix.array as Float32Array;
-      let offset = 0;
-      for (const cell of visible) {
-        const block = matrices.get(cell.id)![i]!;
-        target.set(block, offset);
-        offset += block.length;
+      const feet = primitive.place?.array as Float32Array | undefined;
+      // A near version is kept up to the far end of the band, a far one from its near end.
+      const limit = distance + (primitive.side === 'far' ? -1 : 1) * (FADE_HALF_WIDTH + SPLIT_STEP);
+      let count = 0;
+      for (const cell of shown) {
+        const block = instances.get(cell.id)![i]!;
+        if (primitive.side === null) {
+          target.set(block.matrices, count * 16);
+          feet?.set(block.places, count * 3);
+          count += block.matrices.length / 16;
+          continue;
+        }
+        for (let k = 0; k < block.places.length; k += 3) {
+          const away = Math.hypot(block.places[k]! - split.x, block.places[k + 2]! - split.z);
+          if (primitive.side === 'near' ? away > limit : away < limit) continue;
+          target.set(block.matrices.subarray((k / 3) * 16, (k / 3) * 16 + 16), count * 16);
+          feet!.set(block.places.subarray(k, k + 3), count * 3);
+          count++;
+        }
       }
-      mesh.count = offset / 16;
-      mesh.visible = mesh.count > 0;
+      mesh.count = count;
+      mesh.visible = count > 0;
       mesh.instanceMatrix.needsUpdate = true;
-    }
+      if (primitive.place) primitive.place.needsUpdate = true;
+    });
   };
 
   return {
     group,
     update(camera, nowSeconds) {
-      if (nowSeconds - lastUpdate < DECOR_UPDATE_SECONDS) return;
-      lastUpdate = nowSeconds;
-      const visible = visibleCells(cells, camera, limits.radius, limits.cap);
-      if (shownAny && visible.length === shown.length && visible.every((cell, i) => cell === shown[i])) return;
-      shown = visible;
-      shownAny = true;
-      rebuild(visible);
+      time.value = nowSeconds;
+      const moved = faded && Math.hypot(camera.x - split.x, camera.z - split.z) >= SPLIT_STEP;
+      let changed = false;
+      if (nowSeconds - lastUpdate >= DECOR_UPDATE_SECONDS) {
+        lastUpdate = nowSeconds;
+        const visible = visibleCells(cells, camera, limits.radius, limits.cap);
+        changed = !shownAny || visible.length !== shown.length || !visible.every((cell, i) => cell === shown[i]);
+        shown = visible;
+        shownAny = true;
+      }
+      if (changed || moved) {
+        split.x = camera.x;
+        split.z = camera.z;
+      }
+      if (changed) rebuild(() => true);
+      else if (moved) rebuild((primitive) => primitive.side !== null);
     },
     dispose() {
-      // Geometry and materials belong to the loaded models; only the instance buffers are ours.
+      // Geometry and textures belong to the loaded models; the instance buffers and the tinted copies are ours.
       for (const primitive of primitives) primitive.mesh?.dispose();
+      for (const copy of copies) copy.dispose();
       group.clear();
     },
   };
