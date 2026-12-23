@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
-import { getCourse, getCourseDef, ROAD_WIDTH, segmentRanges, TOWN_LENGTH } from '@lodgy/shared';
+import { getCourse, getCourseDef, ROAD_WIDTH, segmentRanges } from '@lodgy/shared';
 import { describe, expect, test } from 'vitest';
 import { AIRPORT_CITY_SHARE, KASBAH_HALF_FOOTPRINT, PARKED_LATERAL, footprintTop, scatterDecor, seedFromId } from './decorScatter';
+import { mountainTown } from './mountainTown';
 import { landHeight, routeDistance, terrainHeight } from './terrain';
 import { corridorOf } from '@lodgy/shared';
 
@@ -62,7 +63,9 @@ describe('V3 themes', () => {
     const def = getCourseDef('mountain')!;
     const list = place('mountain');
     // The town at the foot is the one built-up stretch.
-    expect(cityCount(list.filter((p) => alongOf(course, p.x, p.z) > TOWN_LENGTH + 40))).toBe(0);
+    const town = new Set(mountainTown(course).map((p) => `${p.model} ${p.x} ${p.z}`));
+    expect(town.size).toBeGreaterThan(100);
+    expect(cityCount(list.filter((p) => !town.has(`${p.model} ${p.x} ${p.z}`)))).toBe(0);
     expect(count(list, 'decor.rock') + count(list, 'decor.stone')).toBeGreaterThan(count(list, 'decor.palm') * 5);
     expect(count(list, 'decor.crop')).toBe(0);
     const houses = list.filter((p) => p.model.startsWith('decor.house.mountain'));

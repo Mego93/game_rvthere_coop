@@ -1,5 +1,6 @@
 import { routeFrame, TOWN_LENGTH, type BuiltCourse } from '@lodgy/shared';
 import type { DecorPlacement } from './decorScatter';
+import { SOLID_FROM } from './dressing';
 import type { ModelKey } from './modelManifest';
 import { mountainLand } from './mountainLand';
 import { noise2 } from './mountainRelief';
@@ -82,7 +83,8 @@ export function mountainPlants(course: BuiltCourse): DecorPlacement[] {
         const top = drawn(cx, cz);
         const sheer = [[5, 0], [-5, 0], [0, 5], [0, -5]].some(([dx, dz]) => Math.abs(landHeight(course, cx + dx!, cz + dz!) - ground) > 4);
         if (frame.nearest(cx, cz).d < 22 || Math.abs(top - ground) > 0.6 || sheer || noise2(cx / 17, cz / 17) < 0.3) break;
-        const roll = random();
+        // Trees keep the same distance from the road as everywhere else.
+        const roll = frame.nearest(cx, cz).d < SOLID_FROM ? 1 : random();
         if (roll < 0.2) put('decor.pine', cx, top - 0.3, cz, 0.25 + random() * 0.4);
         else if (roll < 0.45) put('decor.tree.olive', cx, top - 0.2, cz, 0.5 + random() * 0.4);
         else put('decor.bush.sage', cx, top - 0.1, cz, 1 + random() * 0.6);
