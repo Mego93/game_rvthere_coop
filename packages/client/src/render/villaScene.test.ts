@@ -89,3 +89,25 @@ test('rain darkens the stone round the pool and makes it glossy, and dry weather
   villa.update({ ...args, now: 3, rain: false });
   expect({ colour: paving().color.getHex(), roughness: paving().roughness }).toEqual(dry);
 }, 600_000);
+
+test('bakes the rooms: dim under the sofa, bright in the open floor, and lit differently at night', () => {
+  const villa = scene();
+  const floor = () => villa.group.getObjectByName('villa-floorLiving') as THREE.Mesh;
+  const at = (x: number, z: number) => {
+    const position = floor().geometry.getAttribute('position');
+    const colour = floor().geometry.getAttribute('color');
+    let [best, value] = [Infinity, 0];
+    for (let i = 0; i < position.count; i++) {
+      const d = Math.hypot(position.getX(i) - x, position.getZ(i) - z);
+      if (position.getY(i) > 0.04 && d < best) [best, value] = [d, colour.getX(i)];
+    }
+    expect(best).toBeLessThan(0.45);
+    return value;
+  };
+  villa.update({ feet: null, absent: [], now: 4, night: false });
+  const day = at(-8.5, -3.2);
+  expect(at(-8.5, -9.2)).toBeLessThan(0.75 * day);
+  expect((floor().material as THREE.MeshStandardMaterial).vertexColors).toBe(true);
+  villa.update({ feet: null, absent: [], now: 5, night: true });
+  expect(at(-8.5, -3.2)).not.toBeCloseTo(day, 3);
+}, 600_000);

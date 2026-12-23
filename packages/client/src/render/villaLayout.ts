@@ -55,7 +55,7 @@ export const DESK_TOP = FLOOR + 0.75;
 const laptop = (x: number, y: number, z: number, yaw: number) => at('villa.laptop', x, y, z, yaw, { x: 0.34, y: 0.23, z: 0.32 });
 const laptops = Array.from({ length: 6 }, (_, i) => laptop(-2.5 + 1.8 * i, DESK_TOP, -23.05, 0));
 // A few left open on the round coffee table.
-const onTables = [[-11.85, -12.45, 2.6], [-11.2, -12.9, -0.3], [-11.35, -12.2, 0.9]].map(([x, z, yaw]) => laptop(x!, FLOOR + 0.42, z!, yaw!));
+const onTables = [[-8.75, -6.75, 2.6], [-8.3, -7.1, -0.3], [-8.4, -6.65, 0.9]].map(([x, z, yaw]) => laptop(x!, FLOOR + 0.42, z!, yaw!));
 
 // Things that stand on the furniture, hang, lie flat or are mounted: nothing a walker runs into.
 const soft = (key: ModelKey, x: number, y: number, z: number, yaw: number, height?: number) => at(key, x, y, z, yaw, height ? { y: height } : {});
@@ -76,11 +76,11 @@ export const PLACEMENTS: readonly Placement[] = [
 ];
 export const TABLE_LAPTOPS: readonly Placement[] = onTables;
 
-// The sofa's six seats, in the order of the couch spots: the south arm, the back, the north arm; `yaw` turns a figure to face into the U.
+// The sofa's six seats, in the order of the couch spots: the west arm, the back, the east arm; `yaw` turns a figure to face into the U.
 export const SOFA_SEATS: readonly { x: number; z: number; yaw: number }[] = [
-  { x: -10.7, z: -9.25, yaw: 0 }, { x: -12.5, z: -9.25, yaw: 0 },
-  { x: -15.05, z: -11.4, yaw: -Math.PI / 2 }, { x: -15.05, z: -13.8, yaw: -Math.PI / 2 },
-  { x: -12.5, z: -15.95, yaw: Math.PI }, { x: -10.7, z: -15.95, yaw: Math.PI },
+  { x: -10.15, z: -6.2, yaw: -Math.PI / 2 }, { x: -10.15, z: -7.3, yaw: -Math.PI / 2 },
+  { x: -9.1, z: -9.0, yaw: Math.PI }, { x: -7.9, z: -9.0, yaw: Math.PI },
+  { x: -6.85, z: -7.3, yaw: Math.PI / 2 }, { x: -6.85, z: -6.4, yaw: Math.PI / 2 },
 ];
 // Where each friend sits while nobody plays him: the seat with his index in the cast.
 export const seatFor = (id: CharacterId, cast: readonly CharacterId[]): { x: number; y: number; z: number; yaw: number } => ({ ...SOFA_SEATS[Math.max(0, cast.indexOf(id))]!, y: FLOOR });
@@ -124,6 +124,8 @@ export const OUTSIDE_PALMS: readonly { key: ModelKey; x: number; z: number }[] =
 // What the third-person camera stops at besides the walls and the ground: the two roofs and the wall over each doorway.
 const solidBox = (x: number, y: number, z: number, hx: number, hy: number, hz: number): Box => ({ center: vec3(x, y, z), halfExtents: vec3(hx, hy, hz), rot: IDENTITY });
 export const VILLA_CAMERA_BOXES: readonly Box[] = [
+  // The living room's and kitchen's dropped ceiling.
+  solidBox(-8.5, VILLA_WALL_HEIGHT - 0.125, -10, 4.35, 0.125, 7.85),
   ...[VILLA_HOUSE, VILLA_GYM].map((r) => solidBox((r.x0 + r.x1) / 2, VILLA_WALL_HEIGHT + 0.15, (r.z0 + r.z1) / 2, (r.x1 - r.x0) / 2 + VILLA_WALL_HALF, 0.15, (r.z1 - r.z0) / 2 + VILLA_WALL_HALF)),
   ...VILLA_DOORS.map((d) => {
     const hy = (VILLA_WALL_HEIGHT - VILLA_DOOR_HEIGHT) / 2;

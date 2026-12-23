@@ -30,9 +30,9 @@ const floorAt = (x: number, z: number): number | null => {
 };
 // Every spot as it stood before the dressing of step 43d: id, kind, x, z, radius.
 const SPOTS_BEFORE = [
-  'kitchen kitchen -31 -20 2.2', 'chef chef -26 -20 2.2',
-  // Since the living room's photo the couch spots stand inside the U of the sofa.
-  'couch-0 couch -10.7 -10.2 0.8', 'couch-1 couch -12.5 -10.2 0.8', 'couch-2 couch -14.1 -11.4 0.8', 'couch-3 couch -14.1 -13.8 0.8', 'couch-4 couch -12.5 -15 0.8', 'couch-5 couch -10.7 -15 0.8',
+  // The kitchen and the sofa moved with the rooms, to the size of the photos.
+  'kitchen kitchen -7 -16 2.2', 'chef chef -11 -16 2.2',
+  'couch-0 couch -9.5 -6.2 0.4', 'couch-1 couch -9.5 -7.3 0.4', 'couch-2 couch -9.1 -8.2 0.4', 'couch-3 couch -7.9 -8.2 0.4', 'couch-4 couch -7.5 -7.3 0.4', 'couch-5 couch -7.5 -6.4 0.4',
   'board board -12 -4 2',
   ...Array.from({ length: 6 }, (_, i) => `laptop-${i} laptop ${(-2.5 + 1.8 * i).toFixed(1)} -21.5 0.8`),
   ...Array.from({ length: 6 }, (_, i) => `bed-${i} bed ${(-2.5 + 1.8 * i).toFixed(1)} -12 0.8`),
@@ -214,7 +214,7 @@ describe('V1: walking in the physics', () => {
     world.teleportPlayer('p1', vec3(-7.5, 0.12, 3));
     world.step(new Map());
     const pos = walk(world, 0, 4);
-    expect(pos.z).toBeLessThan(-6);
+    expect(pos.z).toBeLessThan(-3);
   });
 });
 
@@ -238,7 +238,7 @@ describe('43d: the dressed villa', () => {
   });
 
   test('keeps 1.2 m of free width through every door', () => {
-    expect(VILLA_DOORS.length).toBe(7);
+    expect(VILLA_DOORS.length).toBe(12);
     for (const door of VILLA_DOORS) {
       // The clear stretches across the opening, 0.8 m either side of its wall.
       const half = door.width / 2;
@@ -323,26 +323,51 @@ describe('the open gym', () => {
 describe('the inside of the photos', () => {
   const things = (key: string) => VILLA_SOLIDS.filter((s) => s.key === key);
 
-  test('opens the living room wide to the kitchen', () => {
-    const opening = VILLA_DOORS.find((d) => d.along === 'z' && d.at === -20)!;
-    expect(opening.width).toBeGreaterThanOrEqual(12);
+  const cuts = (along: 'x' | 'z', at: number, from: number, to: number) =>
+    VILLA_WALLS.some((b) => (along === 'x' ? Math.abs(b.center.z - at) < 0.01 && b.center.x + b.halfExtents.x > from && b.center.x - b.halfExtents.x < to : Math.abs(b.center.x - at) < 0.01 && b.center.z + b.halfExtents.z > from && b.center.z - b.halfExtents.z < to));
+
+  test('makes the living room and open kitchen one room 9 m wide, the size of the photos', () => {
+    expect(cuts('z', -13, -17, -3)).toBe(true);
+    expect(cuts('x', -18, -12, -5)).toBe(true);
+    for (const z of [-11, -13, -15]) expect(cuts('x', z, -12, -5), `${z}`).toBe(false);
   });
 
-  test('has one U-shaped sofa round a low table, a couch spot in front of each of its six seats', () => {
+  test('has a sofa about 5 by 4 m, a low table inside its U and a couch spot in front of each of six seats', () => {
     const sofa = things('proc.sofa');
     expect(sofa).toHaveLength(4);
-    const [table] = things('proc.coffeeTable');
+    const span = (lo: (s: (typeof sofa)[number]) => number, hi: (s: (typeof sofa)[number]) => number) => Math.max(...sofa.map(hi)) - Math.min(...sofa.map(lo));
+    expect(span((s) => s.x - s.w / 2, (s) => s.x + s.w / 2)).toBeCloseTo(5, 1);
+    expect(span((s) => s.z - s.d / 2, (s) => s.z + s.d / 2)).toBeGreaterThan(4);
+    expect(span((s) => s.z - s.d / 2, (s) => s.z + s.d / 2)).toBeLessThan(5);
     expect(things('proc.coffeeTable')).toHaveLength(1);
+    const [table] = things('proc.coffeeTable');
     for (const spot of villa.spots!.filter((s) => s.kind === 'couch')) {
-      expect(Math.min(...sofa.map((s) => gapTo(solidBox(s), spot.pos.x, spot.pos.z))), spot.id).toBeLessThanOrEqual(1);
-      expect(Math.hypot(spot.pos.x - table!.x, spot.pos.z - table!.z), spot.id).toBeLessThan(3.5);
+      expect(Math.min(...sofa.map((s) => gapTo(solidBox(s), spot.pos.x, spot.pos.z))), spot.id).toBeLessThanOrEqual(0.6);
+      expect(Math.hypot(spot.pos.x - table!.x, spot.pos.z - table!.z), spot.id).toBeLessThan(2);
     }
+  });
+
+  test('stands the dining table right behind the sofa and the island just behind that', () => {
+    const back = Math.min(...things('proc.sofa').map((s) => s.z - s.d / 2));
+    const [dining] = things('proc.diningTable');
+    const [island] = things('proc.island');
+    expect(back - (dining!.z + dining!.d / 2)).toBeLessThan(1.5);
+    expect(dining!.z - island!.z).toBeLessThan(3.5);
+    expect(island!.z).toBeLessThan(dining!.z);
+  });
+
+  test('can be walked through: the games room, the library, the breakfast room, the pantry and the store', () => {
+    const can = reachable(gateSpot().pos);
+    for (const [x, z] of [[-15, -8], [-18, -16], [-27, -5], [-29, -18], [-9, -21], [-11, -13], [-5, -12]] as const) expect([x, z, can(x, z)]).toEqual([x, z, true]);
+    expect(things('proc.foosball')).toHaveLength(1);
+    expect(things('villa.tvUnit')).toHaveLength(1);
+    expect(things('proc.pouf').filter((s) => s.x < -13).length).toBeGreaterThanOrEqual(3);
   });
 
   test('has a long black dining table with eight chairs in the kitchen, and none of the old furniture', () => {
     expect(things('proc.diningTable')).toHaveLength(1);
     expect(things('proc.wingChair')).toHaveLength(8);
-    for (const key of ['villa.couch', 'villa.cornerSofa', 'villa.longTable', 'villa.velvetChair', 'villa.tvUnit', 'villa.barStool', 'villa.dresser', 'proc.foosball']) expect(things(key).filter((s) => s.x < -4), key).toHaveLength(0);
+    for (const key of ['villa.couch', 'villa.cornerSofa', 'villa.longTable', 'villa.velvetChair', 'villa.tvUnit', 'villa.barStool', 'villa.dresser', 'proc.foosball', 'proc.bookcase']) expect(things(key).filter((s) => s.x > -13 && s.x < -4), key).toHaveLength(0);
   });
 
   test('has a squat rack and an adjustable bench in the gym', () => {

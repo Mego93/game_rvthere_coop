@@ -78,10 +78,10 @@ const row = (kind: SpotKind, count: number, x0: number, dx: number, y: number, z
   Array.from({ length: count }, (_, i) => spot(`${kind}-${i}`, kind, x0 + dx * i, y, z, radius));
 
 const spots: Spot[] = [
-  spot('kitchen', 'kitchen', -31, HOUSE_FLOOR, -20, 2.2),
-  spot('chef', 'chef', -26, HOUSE_FLOOR, -20, 2.2),
-  // Inside the U of the sofa, which opens east: from the south arm round to the north arm.
-  ...([[-10.7, -10.2], [-12.5, -10.2], [-14.1, -11.4], [-14.1, -13.8], [-12.5, -15], [-10.7, -15]] as const).map(([x, z], i) => spot(`couch-${i}`, 'couch', x, HOUSE_FLOOR, z, 0.8)),
+  spot('kitchen', 'kitchen', -7, HOUSE_FLOOR, -16, 2.2),
+  spot('chef', 'chef', -11, HOUSE_FLOOR, -16, 2.2),
+  // Inside the U of the sofa: the west arm, the back, the east arm.
+  ...([[-9.5, -6.2], [-9.5, -7.3], [-9.1, -8.2], [-7.9, -8.2], [-7.5, -7.3], [-7.5, -6.4]] as const).map(([x, z], i) => spot(`couch-${i}`, 'couch', x, HOUSE_FLOOR, z, 0.4)),
   spot('board', 'board', -12, HOUSE_FLOOR, -4, 2),
   ...row('laptop', 6, -2.5, 1.8, HOUSE_FLOOR, -21.5, 0.8),
   ...row('bed', 6, -2.5, 1.8, HOUSE_FLOOR, -12, 0.8),

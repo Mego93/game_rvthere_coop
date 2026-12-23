@@ -124,8 +124,8 @@ function shelf(kit: Kit, m: VillaMaterials, w: number, d: number, h: number): vo
 }
 
 // A run of kitchen units along its long side; `front` is the direction the doors face.
-function units(kit: Kit, m: VillaMaterials, length: number, depth: number, front: 'south' | 'east', extras: (at: number) => void): void {
-  kit.with(0, 0, 0, front === 'south' ? 0 : Math.PI / 2, () => {
+function units(kit: Kit, m: VillaMaterials, length: number, depth: number, front: 'south' | 'west', extras: (at: number) => void): void {
+  kit.with(0, 0, 0, front === 'south' ? 0 : -Math.PI / 2, () => {
     kit.box(m.get('black'), length, 0.1, depth - 0.1, 0, 0, -0.05);
     kit.box(m.get('cabinet'), length, 0.76, depth - 0.04, 0, 0.1, -0.02);
     const doors = Math.round(length / 0.62);
@@ -134,10 +134,9 @@ function units(kit: Kit, m: VillaMaterials, length: number, depth: number, front
       const x = -length / 2 + step * (i + 0.5);
       kit.box(m.get('cabinet'), step - 0.03, 0.54, 0.025, x, 0.12, depth / 2 - 0.028, 0.008);
       kit.box(m.get('cabinet'), step - 0.03, 0.15, 0.025, x, 0.69, depth / 2 - 0.028, 0.008);
-      kit.box(m.get('chrome'), step * 0.45, 0.018, 0.02, x, 0.755, depth / 2 - 0.008);
-      kit.box(m.get('chrome'), 0.018, 0.16, 0.02, x + (i % 2 ? -1 : 1) * step * 0.34, 0.45, depth / 2 - 0.008);
+      kit.box(m.get('coping'), step * 0.55, 0.022, 0.024, x, 0.755, depth / 2 - 0.006);
+      kit.box(m.get('coping'), 0.022, 0.24, 0.024, x + (i % 2 ? -1 : 1) * step * 0.34, 0.38, depth / 2 - 0.006);
     }
-    kit.box(m.get('stoneTop'), length, 0.05, depth, 0, 0.87, 0, 0.008);
     extras(length);
   });
 }
@@ -157,7 +156,12 @@ function wallTiles(kit: Kit, m: VillaMaterials, long: number, z: number): void {
   for (let i = 0; i < across; i++) for (let y = 0.92, k = 0; k < 6; y += 0.345, k++) kit.box(m.get('linen'), long / across - 0.006, 0.339, 0.012, -long / 2 + (i + 0.5) * (long / across), y, z);
 }
 
-// Anthracite wall cupboards with slim steel handles, from `from` to `to` against the back of a unit `depth` deep.
+// Black granite with a bright line along the edges facing the room.
+function worktop(kit: Kit, m: VillaMaterials, long: number, depth: number, y: number, edges: readonly number[]): void {
+  kit.box(m.get('stoneTop'), long, 0.05, depth, 0, y, 0, 0.008);
+  for (const side of edges) kit.box(m.get('coping'), long - 0.02, 0.008, 0.008, 0, y + 0.04, side * (depth / 2));
+}
+
 function cupboards(kit: Kit, m: VillaMaterials, from: number, to: number, depth: number): void {
   const doors = Math.max(1, Math.round((to - from) / 0.7));
   const step = (to - from) / doors;
@@ -165,15 +169,15 @@ function cupboards(kit: Kit, m: VillaMaterials, from: number, to: number, depth:
   for (let i = 0; i < doors; i++) {
     const x = from + step * (i + 0.5);
     kit.box(m.get('cabinet'), step - 0.02, 0.9, 0.02, x, 1.53, -depth / 2 + 0.36, 0.006);
-    kit.box(m.get('chrome'), 0.016, 0.22, 0.025, x + (i % 2 ? -1 : 1) * step * 0.4, 1.58, -depth / 2 + 0.38);
+    kit.box(m.get('coping'), 0.022, 0.3, 0.028, x + (i % 2 ? -1 : 1) * step * 0.38, 1.6, -depth / 2 + 0.385);
   }
 }
 
 // A black-framed window with a laser-cut screen behind the glass, its leaf-shaped holes showing the light outside.
 function screenWindow(kit: Kit, m: VillaMaterials, x: number, wide: number, z: number, random: () => number): void {
   kit.box(m.get('black'), wide, 1.34, 0.02, x, 1.08, z);
-  for (let u = -wide / 2 + 0.14; u < wide / 2 - 0.08; u += 0.17) for (let y = 1.18; y < 2.36; y += 0.15) {
-    const leaf = blade(0.055 + random() * 0.045);
+  for (let u = -wide / 2 + 0.14; u < wide / 2 - 0.08; u += 0.22) for (let y = 1.2; y < 2.34; y += 0.19) {
+    const leaf = blade(0.085 + random() * 0.035);
     kit.add(m.get('strip'), leaf, x + u + (random() - 0.5) * 0.08, y + (random() - 0.5) * 0.06, z + 0.013, tilt(0, 0, random() * 6.3));
   }
   for (const dx of [-wide / 2, 0, wide / 2]) kit.box(m.get('black'), 0.06, 1.42, 0.07, x + dx, 1.04, z + 0.04);
@@ -190,22 +194,27 @@ export const THINGS: Record<string, Draw> = {
     for (const side of [-1, 1]) for (let i = 0; i < doors; i++) {
       const x = -(s.w - 0.14) / 2 + step * (i + 0.5);
       kit.box(m.get('cabinet'), step - 0.025, s.h - 0.22, 0.02, x, 0.13, side * (s.d / 2 - 0.11), 0.008);
-      kit.box(m.get('chrome'), 0.018, 0.2, 0.025, x + (i % 2 ? -1 : 1) * step * 0.36, s.h - 0.4, side * (s.d / 2 - 0.092));
+      kit.box(m.get('coping'), 0.022, 0.26, 0.025, x + (i % 2 ? -1 : 1) * step * 0.36, s.h - 0.45, side * (s.d / 2 - 0.092));
     }
-    kit.box(m.get('stoneTop'), s.w, 0.06, s.d, 0, s.h - 0.06, 0, 0.012);
-    kit.box(m.get('chrome'), 0.95, 0.015, 0.56, -0.1, s.h, 0, 0.004);
-    for (const x of [-0.32, 0.14]) {
-      for (const turn of [0, Math.PI / 2]) kit.box(m.get('black'), 0.36, 0.035, 0.022, x - 0.1 + 0.1, s.h + 0.02, 0, 0, tilt(0, turn));
-      kit.add(m.get('black'), new THREE.TorusGeometry(0.12, 0.014, 5, 16), x, s.h + 0.04, 0, tilt(Math.PI / 2));
+    worktop(kit, m, s.w, s.d, s.h - 0.06, [1, -1]);
+    kit.box(m.get('chrome'), 0.86, 0.015, 0.54, -0.1, s.h, 0, 0.004);
+    for (const x of [-0.3, 0.12]) {
+      for (const turn of [0, Math.PI / 2]) kit.box(m.get('black'), 0.34, 0.035, 0.022, x, s.h + 0.02, 0, 0, tilt(0, turn));
+      kit.add(m.get('black'), new THREE.TorusGeometry(0.11, 0.014, 5, 16), x, s.h + 0.04, 0, tilt(Math.PI / 2));
     }
-    kit.cyl(m.get('black'), 0.2, 0.15, 0.07, -0.32, s.h + 0.055, 0, 18);
-    kit.rod(m.get('black'), 0.018, [-0.14, s.h + 0.11, -0.03], [0.14, s.h + 0.14, -0.18]);
-    // A tissue box, a red shopping bag and a pack of water bottles.
-    kit.box(m.get('linen'), 0.26, 0.11, 0.15, -1.25, s.h, 0.15, 0.015);
-    kit.add(m.get('white'), new THREE.ConeGeometry(0.06, 0.1, 5), -1.25, s.h + 0.16, 0.15);
-    kit.ball(m.get('fabricRed'), 0.24, 1.05, s.h + 0.13, 0.08, 1.3, 0.65, 0.9);
-    kit.ball(m.get('fabricRed'), 0.1, 1.28, s.h + 0.22, 0.02);
-    for (let i = 0; i < 6; i++) bottle(kit, m, 1.55 + (i % 3) * 0.1, s.h, -0.3 + Math.floor(i / 3) * 0.1, 'glass');
+    kit.cyl(m.get('copper'), 0.2, 0.15, 0.07, -0.3, s.h + 0.055, 0, 18);
+    kit.rod(m.get('black'), 0.018, [-0.12, s.h + 0.11, -0.03], [0.16, s.h + 0.14, -0.2]);
+    // A tissue box, a red shopping bag, packs of water, a bottle of oil, a bowl and a tray.
+    kit.box(m.get('linen'), 0.24, 0.11, 0.14, -0.95, s.h, 0.22, 0.015);
+    kit.add(m.get('white'), new THREE.ConeGeometry(0.07, 0.12, 5), -0.95, s.h + 0.17, 0.22);
+    kit.ball(m.get('fabricRed'), 0.22, 0.78, s.h + 0.12, 0.16, 1.3, 0.65, 0.9);
+    kit.ball(m.get('fabricRed'), 0.11, 0.98, s.h + 0.22, 0.1);
+    for (let i = 0; i < 8; i++) bottle(kit, m, 0.95 + (i % 4) * 0.105, s.h, -0.3 + Math.floor(i / 4) * 0.11, 'glass');
+    bottle(kit, m, -0.68, s.h, 0.02, 'glass');
+    kit.cyl(m.get('lemon'), 0.036, 0.036, 0.16, -0.68, s.h + 0.02, 0.02, 8);
+    kit.cyl(m.get('terracotta'), 0.1, 0.07, 0.07, -0.72, s.h, -0.28, 14);
+    kit.box(m.get('white'), 0.32, 0.03, 0.22, -1.15, s.h, -0.2, 0.008);
+    for (let i = 0; i < 5; i++) kit.ball(m.get('bread'), 0.045, -1.24 + i * 0.045, s.h + 0.06, -0.22 + (i % 2) * 0.06);
   },
   // A slatted screen with shelves low down, or a low one you can see over.
   'proc.divider': (kit, m, s) => {
@@ -222,6 +231,20 @@ export const THINGS: Record<string, Draw> = {
     kit.cyl(m.get('white'), 0.09, 0.07, 0.12, s.w / 4, s.h - 0.01, 0, 12);
   },
   // A round leather pouf with a stitched seam.
+  'proc.foosball': (kit, m, s) => {
+    legs(kit, m.get('woodDark'), s.w - 0.1, s.d - 0.15, 0.6, 0.05, 0.05);
+    kit.box(m.get('woodDark'), s.w, 0.2, s.d - 0.12, 0, 0.6, 0, 0.02);
+    kit.box(m.get('court'), s.w - 0.12, 0.01, s.d - 0.24, 0, 0.8, 0);
+    for (const z of [-1, 1]) kit.box(m.get('woodLight'), s.w, 0.12, 0.05, 0, 0.8, z * (s.d / 2 - 0.09), 0.01);
+    for (const x of [-1, 1]) kit.box(m.get('woodLight'), 0.05, 0.12, s.d - 0.12, x * (s.w / 2 - 0.025), 0.8, 0, 0.01);
+    for (let k = 0; k < 8; k++) {
+      const x = -0.6 + k * 0.17;
+      kit.rod(m.get('chrome'), 0.008, [x, 0.9, -s.d / 2], [x, 0.9, s.d / 2], 6);
+      kit.cyl(m.get('black'), 0.018, 0.018, 0.09, x, 0.882, (k % 2 ? 1 : -1) * (s.d / 2 - 0.05), 8, tilt(Math.PI / 2));
+      for (const z of [-0.18, 0, 0.18]) kit.box(m.get(k % 3 ? 'fabricRed' : 'towelBlue'), 0.03, 0.1, 0.045, x, 0.83, z + (k % 2) * 0.04, 0.008);
+    }
+    kit.ball(m.get('white'), 0.018, 0.08, 0.828, 0.1);
+  },
   'proc.pouf': (kit, m, s) => {
     const colour = (['fabricMustard', 'terracotta', 'fabricRed', 'velvet'] as const)[Math.abs(Math.round(s.x * 3 + s.z)) % 4]!;
     kit.cyl(m.get(colour), s.w / 2 - 0.05, s.w / 2 - 0.05, s.h * 0.3, 0, 0, 0, 16);
@@ -234,51 +257,62 @@ export const THINGS: Record<string, Draw> = {
     kit.cyl(m.get('brass'), 0.014, 0.014, s.h - 0.34, 0, 0.035, 0, 8);
     kit.cyl(m.get('lamp'), s.w * 0.3, s.w / 2, 0.32, 0, s.h - 0.32, 0, 16);
   },
-  // Along the north wall: the sink, the dishwasher and washing machine built in, tiles to the ceiling, cupboards, and the screened windows.
+  // Along the far wall: the sink, the two machines built in, tiles to the ceiling, cupboards and the screened windows, and a worktop in use.
   'proc.counterNorth': (kit, m, s) =>
     units(kit, m, s.w, s.d, 'south', () => {
-      const x = (at: number) => at - s.x;
       wallTiles(kit, m, s.w, -s.d / 2 + 0.006);
-      for (const [from, to] of [[-33.45, -31.65], [-29.45, -26.75], [-24.65, -22.35]] as const) cupboards(kit, m, x(from), x(to), s.d);
-      for (const at of [-30.55, -25.7]) screenWindow(kit, m, x(at), 1.75, -s.d / 2 + 0.03, seeded(Math.round(-at * 10)));
-      // The sink, with the dish rack and the teal basin beside it.
-      kit.box(m.get('chrome'), 0.85, 0.012, 0.45, x(-30.9), 0.92, 0, 0.004);
-      kit.box(m.get('black'), 0.66, 0.005, 0.34, x(-30.9), 0.933, 0.01);
-      kit.rod(m.get('chrome'), 0.018, [x(-30.9), 0.92, -0.23], [x(-30.9), 1.2, -0.23], 8);
-      kit.rod(m.get('chrome'), 0.015, [x(-30.9), 1.2, -0.23], [x(-30.9), 1.16, -0.05], 8);
-      kit.cyl(m.get('poolTile'), 0.24, 0.18, 0.14, x(-32.75), 0.92, 0.03, 18);
-      for (let k = 0; k < 7; k++) kit.box(m.get('white'), 0.02, 0.2, 0.2, x(-32.2) + k * 0.055, 0.96, -0.06, 0);
-      for (const y of [0.95, 1.14]) kit.box(m.get('black'), 0.46, 0.014, 0.26, x(-32.03), y, -0.06);
-      // Tagines, the kettle, a silver teapot, the grill and the vegetables.
-      for (const [at, r] of [[-24.0, 0.17], [-23.45, 0.2]] as const) {
-        kit.cyl(m.get('terracotta'), r + 0.02, r, 0.05, x(at), 0.92, 0, 18);
-        if (r < 0.19) kit.cyl(m.get('terracotta'), 0.03, r - 0.01, 0.19, x(at), 0.97, 0, 18);
+      for (const [from, to] of [[-3.95, -2.7], [-0.65, 0.75], [2.75, 3.95]] as const) cupboards(kit, m, from, to, s.d);
+      for (const at of [-1.65, 1.75]) screenWindow(kit, m, at, 1.75, -s.d / 2 + 0.03, seeded(Math.round(at * 10) + 40));
+      worktop(kit, m, s.w, s.d, 0.87, [1]);
+      // The sink with the dish rack and the teal basin beside it.
+      kit.box(m.get('chrome'), 0.75, 0.012, 0.45, -2.5, 0.92, 0, 0.004);
+      kit.box(m.get('black'), 0.58, 0.005, 0.34, -2.5, 0.933, 0.01);
+      kit.rod(m.get('chrome'), 0.018, [-2.5, 0.92, -0.23], [-2.5, 1.2, -0.23], 8);
+      kit.rod(m.get('chrome'), 0.015, [-2.5, 1.2, -0.23], [-2.5, 1.16, -0.05], 8);
+      kit.cyl(m.get('poolTile'), 0.26, 0.19, 0.16, -3.55, 0.92, 0.02, 18);
+      for (let k = 0; k < 7; k++) kit.cyl(m.get('white'), 0.11, 0.11, 0.016, -3.15 + k * 0.045, 1.02, -0.1, 14, tilt(0, 0, Math.PI / 2));
+      for (const y of [0.95, 1.14]) kit.box(m.get('black'), 0.4, 0.014, 0.28, -3.01, y, -0.1);
+      // Pots, the teapot, the kettle, the grill and two tagines.
+      kit.cyl(m.get('chrome'), 0.15, 0.14, 0.2, -1.75, 0.92, -0.02, 18);
+      kit.cyl(m.get('chrome'), 0.16, 0.16, 0.015, -1.75, 1.12, -0.02, 18);
+      kit.ball(m.get('chrome'), 0.1, -0.15, 1.02, -0.08);
+      kit.rod(m.get('chrome'), 0.015, [-0.08, 1.0, -0.08], [0.08, 1.11, -0.08]);
+      kit.cyl(m.get('chrome'), 0.09, 0.11, 0.25, 1.5, 0.92, -0.1, 14);
+      kit.box(m.get('black'), 0.44, 0.12, 0.3, 0.95, 0.92, -0.05, 0.03);
+      kit.box(m.get('chrome'), 0.44, 0.03, 0.3, 0.95, 1.03, -0.05, 0.01);
+      for (const [at, r] of [[2.25, 0.18], [2.75, 0.16]] as const) {
+        kit.cyl(m.get('terracotta'), r + 0.02, r, 0.05, at, 0.92, 0, 18);
+        kit.cyl(m.get('terracotta'), 0.03, r - 0.01, 0.2, at, 0.97, 0, 18);
+        kit.ball(m.get('terracotta'), 0.033, at, 1.19, 0);
       }
-      kit.cyl(m.get('chrome'), 0.08, 0.1, 0.23, x(-24.55), 0.92, -0.08, 14);
-      kit.ball(m.get('chrome'), 0.095, x(-28.3), 1.01, -0.05);
-      kit.rod(m.get('chrome'), 0.015, [x(-28.23), 1.0, -0.05], [x(-28.1), 1.09, -0.05]);
-      kit.box(m.get('black'), 0.42, 0.11, 0.3, x(-25.2), 0.92, -0.02, 0.03);
-      kit.box(m.get('chrome'), 0.42, 0.025, 0.3, x(-25.2), 1.02, -0.02, 0.01);
+      // Vegetables everywhere, on a board and loose, with bags and bottles.
+      kit.box(m.get('woodLight'), 0.55, 0.03, 0.36, -1.05, 0.92, 0.04, 0.008);
       const random = seeded(77);
-      for (let i = 0; i < 26; i++) kit.box(m.get(i % 7 === 0 ? 'orange' : i % 11 === 0 ? 'fabricRed' : 'leaf'), 0.2, 0.025, 0.035, x(-27.6) + random() * 0.8 - 0.4, 0.925 + random() * 0.04, random() * 0.3 - 0.15, 0, tilt(0, random() * 3));
+      for (let i = 0; i < 46; i++) kit.box(m.get(i % 7 === 0 ? 'orange' : i % 9 === 0 ? 'fabricRed' : 'leaf'), 0.19, 0.03, 0.04, -0.85 + random() * 0.8 - 0.4, 0.95 + random() * 0.07, random() * 0.34 - 0.17, 0, tilt(0, random() * 3, random() * 0.4 - 0.2));
+      for (let i = 0; i < 9; i++) kit.ball(m.get(i % 3 ? 'orange' : 'fabricRed'), 0.055, 0.35 + random() * 0.35, 0.975, random() * 0.3 - 0.15);
+      for (const [at, colour] of [[-1.35, 'linen'], [3.2, 'white'], [0.42, 'glass']] as const) kit.ball(m.get(colour), 0.13, at, 1.0, -0.12, 1.1, 0.8, 0.9);
+      for (const at of [-2.02, -0.35, 1.25, 3.55, 3.68]) bottle(kit, m, at, 0.92, -0.18, at > 0 ? 'glass' : 'white');
+      kit.box(m.get('fabricRed'), 0.24, 0.05, 0.3, 3.3, 0.92, 0.08, 0.02);
       // The white fronts of the two machines.
-      for (const [at, washer] of [[-32.4, false], [-27, true]] as const) {
-        kit.box(m.get('white'), 0.6, 0.76, 0.03, x(at), 0.1, s.d / 2 - 0.01, 0.01);
-        kit.box(m.get('black'), 0.2, 0.045, 0.012, x(at) + 0.12, 0.76, s.d / 2 + 0.008);
-        kit.cyl(m.get('chrome'), 0.03, 0.03, 0.025, x(at) - 0.18, 0.77, s.d / 2 + 0.01, 10, tilt(Math.PI / 2));
-        if (washer) kit.add(m.get('black'), new THREE.TorusGeometry(0.19, 0.035, 8, 24), x(at), 0.42, s.d / 2 + 0.012);
+      for (const [at, washer] of [[-3.4, false], [-0.9, true]] as const) {
+        kit.box(m.get('white'), 0.6, 0.76, 0.03, at, 0.1, s.d / 2 - 0.01, 0.01);
+        kit.box(m.get('black'), 0.2, 0.045, 0.012, at + 0.12, 0.76, s.d / 2 + 0.008);
+        kit.cyl(m.get('chrome'), 0.03, 0.03, 0.025, at - 0.18, 0.77, s.d / 2 + 0.01, 10, tilt(Math.PI / 2));
+        if (washer) kit.add(m.get('black'), new THREE.TorusGeometry(0.19, 0.035, 8, 24), at, 0.42, s.d / 2 + 0.012);
       }
     }),
-  'proc.counterWest': (kit, m, s) =>
-    units(kit, m, s.d, s.w, 'east', () => {
+  // The short leg of the L, along the east wall.
+  'proc.counterEast': (kit, m, s) =>
+    units(kit, m, s.d, s.w, 'west', () => {
       wallTiles(kit, m, s.d, -s.w / 2 + 0.006);
-      cupboards(kit, m, -s.d / 2 + 0.1, -0.2, s.w);
-      cupboards(kit, m, 1.9, s.d / 2 - 0.1, s.w);
-      screenWindow(kit, m, 0.85, 1.75, -s.w / 2 + 0.03, seeded(19));
-      for (let k = 0; k < 5; k++) bottle(kit, m, -2.9 + k * 0.1, 0.92, -0.1, 'glass');
-      kit.box(m.get('black'), 0.3, 0.36, 0.3, -1.4, 0.92, -0.08, 0.05);
-      for (const at of [1.6, 2.1]) { kit.cyl(m.get('terracotta'), 0.03, 0.17, 0.18, at, 0.96, -0.02, 16); kit.cyl(m.get('terracotta'), 0.19, 0.16, 0.05, at, 0.92, -0.02, 16); }
-      bottle(kit, m, 3.1, 0.92, 0.05, 'glass');
+      cupboards(kit, m, -s.d / 2 + 0.05, s.d / 2 - 0.9, s.w);
+      worktop(kit, m, s.d, s.w, 0.87, [1]);
+      for (let k = 0; k < 4; k++) bottle(kit, m, -1.6 + k * 0.1, 0.92, -0.05, 'glass');
+      kit.box(m.get('black'), 0.3, 0.36, 0.3, -0.6, 0.92, -0.08, 0.05);
+      kit.cyl(m.get('terracotta'), 0.03, 0.17, 0.18, 0.3, 0.96, -0.02, 16);
+      kit.cyl(m.get('terracotta'), 0.19, 0.16, 0.05, 0.3, 0.92, -0.02, 16);
+      fruitBowl(kit, m, 1.2, 0.92, 0);
+      bottle(kit, m, 1.9, 0.92, 0.1, 'glass');
     }),
   'proc.tallUnit': (kit, m, s) => {
     kit.box(m.get('cabinet'), s.w, s.h, s.d - 0.02, 0, 0, -0.01, 0.01);
@@ -290,54 +324,63 @@ export const THINGS: Record<string, Draw> = {
   'proc.diningTable': (kit, m, s) => {
     legs(kit, m.get('blackWood'), s.w, s.d, s.h - 0.05, 0.045, 0.14);
     kit.box(m.get('blackWood'), s.w, 0.05, s.d, 0, s.h - 0.05, 0, 0.012);
-    for (const x of [-1.5, -0.5, 0.5, 1.5]) for (const z of [-1, 1]) {
-      kit.box(m.get('linen'), 0.46, 0.008, 0.32, x, s.h, z * 0.32);
-      for (let k = -2; k <= 2; k++) kit.box(m.get('black'), 0.46, 0.002, 0.012, x, s.h + 0.008, z * 0.32 + k * 0.055);
+    for (const x of [-1.2, -0.4, 0.4, 1.2]) for (const z of [-1, 1]) {
+      kit.box(m.get('linen'), 0.44, 0.008, 0.3, x, s.h, z * 0.27);
+      for (let k = -2; k <= 2; k++) kit.box(m.get('black'), 0.44, 0.002, 0.012, x, s.h + 0.008, z * 0.27 + k * 0.05);
     }
     bottle(kit, m, 0.05, s.h, 0.05, 'glass');
   },
   // A black wing chair, its wings on the side away from the table.
   'proc.wingChair': (kit, m, s) => {
-    const back = s.z < -10.6 ? -1 : 1;
+    const back = s.z < -11.4 ? -1 : 1;
     legs(kit, m.get('blackWood'), s.w - 0.04, s.d - 0.04, 0.4, 0.025, 0.04);
     kit.box(m.get('shag'), s.w - 0.03, 0.1, s.d - 0.03, 0, 0.4, 0, 0.04);
     kit.box(m.get('shag'), s.w - 0.1, s.h - 0.46, 0.09, 0, 0.46, back * (s.d / 2 - 0.06), 0.05);
     for (const side of [-1, 1]) kit.box(m.get('shag'), 0.07, s.h - 0.52, 0.2, side * (s.w / 2 - 0.05), 0.5, back * (s.d / 2 - 0.12), 0.035);
   },
-  // The brown velvet U: its back, its two arms and the broad end of the east one, with black and taupe cushions.
-  'proc.sofa': (kit, m, solid) => kit.with(0, 0, 0, Math.PI / 2, () => {
-    // Drawn as if it opened south, then turned to open east: w is then its length north to south.
-    const s = { w: solid.d, d: solid.w, h: solid.h };
+  // The brown velvet U: its back, its two arms and the broad end of the east one, each of seat and back cushions with seams between.
+  'proc.sofa': (kit, m, s) => {
     const velvet = m.get('velvet');
-    const throwOn = (x: number, y: number, z: number, yaw: number, dark: boolean) => kit.with(x, y, z, yaw, () => kit.box(m.get(dark ? 'shag' : 'curtain'), 0.52, 0.42, 0.16, 0, 0, 0, 0.07, tilt(-0.2)));
-    if (s.w === 2) {
-      slab(kit, velvet, s.w, 0.43, s.d, 0, 0.02, 0, 0.55);
-      slab(kit, velvet, 0.36, s.h - 0.45, s.d - 0.1, s.w / 2 - 0.18, 0.45, -0.05, 0.16);
-      throwOn(s.w / 2 - 0.45, 0.45, -0.2, -Math.PI / 2, true);
-      throwOn(s.w / 2 - 0.42, 0.45, 0.3, -Math.PI / 2 + 0.3, true);
+    const puff = (w: number, h: number, d: number, x: number, y: number, z: number) => kit.add(velvet, new RoundedBoxGeometry(w, h, d, 3, Math.min(0.1, h / 2 - 0.01)), x, y + h / 2, z);
+    const throwOn = (x: number, z: number, yaw: number, dark: boolean) => kit.with(x, 0.45, z, yaw, () => kit.add(m.get(dark ? 'shag' : 'curtain'), new RoundedBoxGeometry(0.46, 0.38, 0.14, 3, 0.065), 0, 0.19, 0, tilt(-0.22)));
+    const chaise = s.w === 1.6;
+    slab(kit, velvet, s.w, 0.2, s.d, 0, 0.02, 0, chaise ? 0.45 : 0.12);
+    if (chaise) {
+      puff(s.w - 0.02, 0.24, s.d - 0.02, 0, 0.21, 0);
+      puff(0.3, s.h - 0.42, s.d - 0.1, s.w / 2 - 0.16, 0.4, 0);
+      throwOn(s.w / 2 - 0.4, 0.1, -Math.PI / 2, true);
     } else if (s.w > s.d) {
-      slab(kit, velvet, s.w, 0.43, s.d, 0, 0.02, 0, 0.45);
-      slab(kit, velvet, s.w - 0.1, s.h - 0.45, 0.36, 0, 0.45, -s.d / 2 + 0.18, 0.16);
-      for (const x of [-3.5, -2.4, 0, 2.4, 3.3]) throwOn(x, 0.45, -s.d / 2 + 0.47, x * 0.08, x !== -2.4 && x !== 2.4);
+      const seats = Math.round(s.w / 1.2);
+      const each = s.w / seats;
+      for (let i = 0; i < seats; i++) {
+        const x = -s.w / 2 + (i + 0.5) * each;
+        puff(each - 0.025, 0.24, s.d - 0.02, x, 0.21, 0);
+        puff(each - 0.04, s.h - 0.43, 0.3, x, 0.43, -s.d / 2 + 0.16);
+      }
+      for (const [x, dark] of [[-1.9, true], [-1.35, false], [0.25, true], [1.5, false], [2.0, true]] as const) throwOn(x, -s.d / 2 + 0.4, x * 0.1, dark);
     } else {
-      const out = solid.z > -12.6 ? -1 : 1;
-      slab(kit, velvet, s.w, 0.43, s.d, 0, 0.02, 0, 0.45);
-      slab(kit, velvet, 0.36, s.h - 0.45, s.d - 0.5, out * (s.w / 2 - 0.18), 0.45, -0.2, 0.16);
-      for (const z of [-2.0, -0.9, 0.9, 2.2]) throwOn(out * (s.w / 2 - 0.47), 0.45, z, -out * (Math.PI / 2), z < 0);
+      const out = s.x < -8.5 ? -1 : 1;
+      const each = s.d / 2;
+      for (let i = 0; i < 2; i++) {
+        const z = -s.d / 2 + (i + 0.5) * each;
+        puff(s.w - 0.02, 0.24, each - 0.025, 0, 0.21, z);
+        puff(0.3, s.h - 0.43, each - 0.04, out * (s.w / 2 - 0.16), 0.43, z);
+      }
+      for (const [z, dark] of [[-0.9, false], [0.35, true]] as const) throwOn(out * (s.w / 2 - 0.4), z, -out * (Math.PI / 2), dark);
     }
-  }),
+  },
   // The round marble top on its brass drum, on the black shaggy rug, with cans, a cap and a remote.
   'proc.coffeeTable': (kit, m, s) => {
-    const r = s.w / 2 + 0.065;
-    slab(kit, m.get('shag'), 3.6, 0.012, 4.6, 0.25, 0, 0, 0.05);
+    const r = s.w / 2 + 0.06;
+    slab(kit, m.get('shag'), 3.1, 0.012, 2.9, 0, 0, 0, 0.05);
     const random = seeded(23);
-    for (let i = 0; i < 700; i++) kit.add(m.get('shag'), blade(0.035), random() * 3.6 - 1.55, 0.025, random() * 4.6 - 2.3, tilt(random() * 2 - 1, random() * 6.3, random() * 2 - 1));
-    kit.cyl(m.get('brass'), 0.36, 0.4, s.h - 0.07, 0, 0.012, 0, 24);
+    for (let i = 0; i < 500; i++) kit.add(m.get('shag'), blade(0.035), random() * 3.0 - 1.5, 0.025, random() * 2.8 - 1.4, tilt(random() * 2 - 1, random() * 6.3, random() * 2 - 1));
+    kit.cyl(m.get('brass'), 0.24, 0.27, s.h - 0.07, 0, 0.012, 0, 24);
     kit.cyl(m.get('floorLiving'), r, r, 0.07, 0, s.h - 0.058, 0, 32);
-    for (const [x, z] of [[0.45, -0.15], [0.3, 0.42], [-0.5, 0.05]] as const) kit.cyl(m.get('fabricRed'), 0.033, 0.033, 0.12, x, s.h, z, 10);
-    kit.ball(m.get('white'), 0.12, 0.05, s.h + 0.03, 0.45, 1, 0.55, 1);
-    kit.box(m.get('white'), 0.13, 0.012, 0.09, 0.05, s.h + 0.01, 0.56, 0);
-    kit.box(m.get('black'), 0.05, 0.02, 0.17, 0.12, s.h, -0.45, 0.006, tilt(0, 0.7));
+    for (const [x, z] of [[0.33, -0.1], [0.18, 0.3], [-0.36, 0.04]] as const) kit.cyl(m.get('fabricRed'), 0.033, 0.033, 0.12, x, s.h, z, 10);
+    kit.ball(m.get('white'), 0.1, -0.05, s.h + 0.03, 0.3, 1, 0.55, 1);
+    kit.box(m.get('white'), 0.11, 0.012, 0.08, -0.05, s.h + 0.01, 0.39, 0);
+    kit.box(m.get('black'), 0.05, 0.02, 0.17, 0.08, s.h, -0.33, 0.006, tilt(0, 0.7));
   },
   'proc.ironing': (kit, m, s) => {
     for (const x of [-1, 1]) {
@@ -409,9 +452,11 @@ export const THINGS: Record<string, Draw> = {
     kit.box(m.get('woodDark'), s.w - 0.2, 0.03, 0.1, 0, s.h - 1.24, -0.08);
   },
   'proc.bookcase': (kit, m, s) => {
-    const face = s.x < -10 || (s.x < 0 && s.x > -4) ? Math.PI / 2 : -Math.PI / 2;
+    // One along a north wall faces south; the others face away from their side wall.
+    const along = s.w > s.d;
+    const face = along ? 0 : s.x < -10 || (s.x < 0 && s.x > -4) ? Math.PI / 2 : -Math.PI / 2;
     kit.with(0, 0, 0, face, () => {
-      const [w, d] = [s.d, s.w];
+      const [w, d] = along ? [s.w, s.d] : [s.d, s.w];
       kit.box(m.get('woodDark'), w, s.h, 0.03, 0, 0, -d / 2 + 0.015);
       for (let k = 0; k <= 4; k++) kit.box(m.get('woodDark'), 0.035, s.h, d, -w / 2 + 0.018 + (k * (w - 0.036)) / 4, 0, 0);
       const random = seeded(Math.round(s.z * 11) >>> 0);

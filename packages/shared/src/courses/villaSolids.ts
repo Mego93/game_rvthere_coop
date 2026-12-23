@@ -43,16 +43,24 @@ export interface VillaDoor {
 }
 
 const door = (along: 'x' | 'z', at: number, centre: number, leaf: VillaDoor['leaf'], width: number = VILLA_DOOR_WIDTH): VillaDoor => ({ along, at, centre, width, leaf });
-const KITCHEN_WALL_X = -20;
+// The living room and its open kitchen are x -13 to -4, up to the wall at z -18; the other rooms of the west end open off it.
+const LIVING_WALL_X = -13;
+const HALL_WALL_X = -24;
+const MIDDLE_WALL_Z = -13;
+const STORE_WALL_Z = -18;
 const WING_WALL_X = -4;
 
 export const VILLA_DOORS: readonly VillaDoor[] = deepFreeze([
   door('x', VILLA_HOUSE_RECT.z1, -27.5, 'half'),
-  door('x', VILLA_HOUSE_RECT.z1, -7.5, 'open'),
+  door('x', VILLA_HOUSE_RECT.z1, -7.5, 'open', 4),
   door('x', VILLA_HOUSE_RECT.z1, 2.5, 'half'),
   door('z', VILLA_HOUSE_RECT.x1, -7.5, 'open'),
-  // The living room and the kitchen are one room.
-  door('z', KITCHEN_WALL_X, -13, 'none', 14),
+  door('z', LIVING_WALL_X, -10.2, 'none', 1.6),
+  door('z', LIVING_WALL_X, -21, 'none', 1.6),
+  door('z', HALL_WALL_X, -7.5, 'none', 1.6),
+  door('z', HALL_WALL_X, -18.5, 'none', 1.6),
+  door('x', MIDDLE_WALL_Z, -29, 'none', 1.6),
+  door('x', MIDDLE_WALL_Z, -16.5, 'none', 1.6),
   door('z', WING_WALL_X, -7.5, 'none'),
   door('z', VILLA_GYM_RECT.x0, 15.5, 'none'),
 ]);
@@ -76,7 +84,7 @@ function wall(along: 'x' | 'z', at: number, from: number, to: number, gaps: read
   return boxes;
 }
 
-const gaps = (along: 'x' | 'z', at: number) => VILLA_DOORS.filter((d) => d.along === along && d.at === at).map((d) => [d.centre - d.width / 2, d.centre + d.width / 2] as const);
+const gaps = (along: 'x' | 'z', at: number) => VILLA_DOORS.filter((d) => d.along === along && d.at === at).map((d) => [d.centre - d.width / 2, d.centre + d.width / 2] as const).sort((a, b) => a[0] - b[0]);
 const holed = (along: 'x' | 'z', at: number, from: number, to: number) => wall(along, at, from, to, gaps(along, at));
 
 const { x0: HX0, x1: HX1, z0: HZ0, z1: HZ1 } = VILLA_HOUSE_RECT;
@@ -96,7 +104,10 @@ export const VILLA_BUILDING_WALLS: readonly Box[] = deepFreeze([
   ...holed('x', HZ1, HX0, HX1),
   ...wall('z', HX0, HZ0, HZ1),
   ...holed('z', HX1, HZ0, HZ1),
-  ...holed('z', KITCHEN_WALL_X, HZ0, HZ1),
+  ...holed('z', LIVING_WALL_X, HZ0, HZ1),
+  ...holed('z', HALL_WALL_X, HZ0, HZ1),
+  ...holed('x', MIDDLE_WALL_Z, HX0, LIVING_WALL_X),
+  ...wall('x', STORE_WALL_Z, LIVING_WALL_X, WING_WALL_X),
   ...holed('z', WING_WALL_X, HZ0, HZ1),
   // The gym's front is open to the pool but for the end where the striped cloth hangs.
   ...wall('x', GZ0, GX0, GX0 + VILLA_GYM_CLOTH),
@@ -116,35 +127,68 @@ const { house: H, terrace: T, gym: G, court: C, lawn: L } = VILLA_FLOOR;
 // The half-shut doors: one glass leaf fills the opening's west half, the other is slid behind it.
 const paneDoors = VILLA_DOORS.filter((d) => d.leaf === 'half').map((d) => at('proc.glassLeaf', d.centre - d.width / 4, d.at, d.width / 2, 0.1, VILLA_DOOR_HEIGHT, T));
 
+// The open kitchen, its long black table and the island just behind the sofa.
 const kitchen: VillaSolid[] = [
-  at('proc.counterNorth', -27.9, -23.52, 11.4, 0.65, 0.92),
-  at('proc.tallUnit', -21.6, -23.47, 1.0, 0.75, 2.3),
-  at('proc.counterWest', -33.52, -19.2, 0.65, 7.4, 0.92),
-  at('proc.island', -27, -14.5, 4.2, 1.5, 1.0),
-  // The long black table behind the island, four wing chairs a side.
-  at('proc.diningTable', -27, -10.6, 4.2, 1.1, 0.78),
-  ...[-28.5, -27.5, -26.5, -25.5].flatMap((x) => [at('proc.wingChair', x, -11.5, 0.6, 0.6, 1.05), at('proc.wingChair', x, -9.7, 0.6, 0.6, 1.05)]),
-  at('villa.monstera', -20.7, -3.0, 0.8, 0.8, 1.35),
-  at('proc.pot', -33.3, -3.0, 0.6, 0.6, 0.7),
+  at('proc.counterNorth', -8.1, -17.52, 7.9, 0.65, 0.92),
+  at('proc.tallUnit', -12.45, -17.5, 0.8, 0.7, 2.3),
+  at('proc.counterEast', -4.47, -14.9, 0.65, 4.55, 0.92),
+  at('proc.island', -8.5, -14.4, 2.8, 1.1, 1.0),
+  at('proc.diningTable', -8.5, -11.4, 3.2, 0.95, 0.78),
+  ...[-9.7, -8.9, -8.1, -7.3].flatMap((x) => [at('proc.wingChair', x, -10.52, 0.55, 0.55, 1.05), at('proc.wingChair', x, -12.35, 0.55, 0.55, 1.05)]),
 ];
 
 const living: VillaSolid[] = [
-  // The U-shaped sofa, open to the windows in the east: its back, its two arms and the broad end of the north one.
-  at('proc.sofa', -15.45, -12.6, 1.1, 8.6, 0.9),
-  at('proc.sofa', -12.2, -8.85, 5.4, 1.1, 0.9),
-  at('proc.sofa', -12.2, -16.35, 5.4, 1.1, 0.9),
-  at('proc.sofa', -8.7, -15.9, 1.6, 2.0, 0.6),
-  at('proc.coffeeTable', -11.5, -12.6, 1.35, 1.35, 0.42),
-  at('proc.ironing', -7.0, -7.0, 1.3, 0.45, 0.95),
-  at('proc.partySpeaker', -10.2, -20.2, 0.55, 0.5, 1.1),
-  at('proc.console', -4.5, -20.4, 0.55, 2.2, 0.8),
-  at('proc.stems', -4.6, -22.0, 0.6, 0.6, 1.2),
+  // The U-shaped sofa, open toward the sliding door: its back, its two arms and the broad end of the east one.
+  at('proc.sofa', -8.5, -9.2, 5.0, 1.0, 0.9),
+  at('proc.sofa', -10.5, -7.3, 1.0, 2.8, 0.9),
+  at('proc.sofa', -6.5, -7.3, 1.0, 2.8, 0.9),
+  at('proc.sofa', -6.8, -5.35, 1.6, 1.1, 0.6),
+  at('proc.coffeeTable', -8.5, -6.9, 0.9, 0.9, 0.42),
+  at('proc.ironing', -11.8, -5.2, 1.2, 0.45, 0.95),
+  at('proc.console', -12.55, -7.3, 0.55, 1.6, 0.8),
+  at('proc.stems', -12.5, -8.6, 0.5, 0.5, 1.2),
+  at('proc.partySpeaker', -4.75, -3.6, 0.55, 0.5, 1.1),
   at('proc.board', -12, -2.45, 1.8, 0.35, 1.9),
-  at('villa.monstera', -19.4, -23.2, 0.8, 0.8, 1.35),
-  at('villa.monstera', -4.7, -23.2, 0.8, 0.8, 1.35),
-  at('villa.monstera', -4.7, -3.0, 0.8, 0.8, 1.35),
-  at('villa.monstera', -4.7, -18.6, 0.8, 0.8, 1.35),
-  at('proc.pot', -10, -2.6, 0.6, 0.6, 0.7),
+  at('villa.monstera', -4.6, -5.1, 0.8, 0.8, 1.35),
+  at('villa.monstera', -4.6, -10.4, 0.8, 0.8, 1.35),
+  at('villa.monstera', -12.4, -12.5, 0.8, 0.8, 1.35),
+];
+
+// The games room: the television with poufs before it, and the table football.
+const games: VillaSolid[] = [
+  at('villa.tvUnit', -20.5, -2.6, 2.2, 0.8, 1.7),
+  at('proc.pouf', -21.5, -4.8, 0.75, 0.75, 0.42),
+  at('proc.pouf', -19.5, -4.8, 0.75, 0.75, 0.42),
+  at('proc.pouf', -20.5, -6.2, 0.75, 0.75, 0.42),
+  at('proc.foosball', -16.8, -6.6, 1.5, 0.85, 0.92),
+  at('villa.monstera', -23.3, -2.8, 0.8, 0.8, 1.35),
+  at('villa.monstera', -13.8, -2.8, 0.8, 0.8, 1.35),
+];
+
+// The library, the breakfast room with its dressers, the pantry and the store behind the kitchen.
+const rooms: VillaSolid[] = [
+  at('proc.bookcase', -21, -23.65, 3.4, 0.4, 2.3),
+  at('proc.bookcase', -16.5, -23.65, 3.4, 0.4, 2.3),
+  drawn(at('villa.cornerSofa', -21.5, -13.9, 3.0, 1.2, 1.05), -21.5, -14.35, 3.0, 2.1),
+  at('part.sofa', -20.55, -14.95, 1.1, 0.9, 1.05),
+  at('villa.velvetChair', -20, -18.8, 0.95, 0.95, 0.85),
+  at('villa.coffeeTable', -18.3, -18.8, 1.1, 1.1, 0.55),
+  at('villa.velvetChair', -16.6, -18.8, 0.95, 0.95, 0.85),
+  at('proc.floorLamp', -23, -15, 0.45, 0.45, 1.65),
+  at('villa.cafeTable', -30.5, -7.8, 2.0, 1.75, 1.0),
+  drawn(at('villa.dresser', -33.5, -11.3, 0.68, 1.2, 2.1), -33.5, -10.5, 0.68, 2.8),
+  at('part.dresser', -33.5, -9.7, 0.68, 1.2, 2.1),
+  at('villa.monstera', -24.7, -2.9, 0.8, 0.8, 1.35),
+  at('proc.pot', -33.3, -3.0, 0.6, 0.6, 0.7),
+  at('proc.bookcase', -33.65, -18.5, 0.4, 3.4, 2.3),
+  at('proc.bookcase', -29, -23.65, 3.4, 0.4, 2.3),
+  at('proc.luggage', -32.5, -14.2, 1.4, 0.8, 0.75),
+  at('proc.crates', -25, -23.4, 0.55, 0.42, 0.93),
+  at('proc.clothesRail', -24.7, -15.3, 0.6, 2.2, 1.75),
+  at('proc.crates', -4.7, -19, 0.55, 0.42, 0.93),
+  at('proc.crates', -5.4, -18.7, 0.55, 0.42, 0.93),
+  at('proc.clothesRail', -4.6, -21.6, 0.6, 2.2, 1.75),
+  at('villa.monstera', -12.3, -23.2, 0.8, 0.8, 1.35),
 ];
 
 const BED_X = (i: number) => -2.5 + 1.8 * i;
@@ -174,7 +218,6 @@ const wing: VillaSolid[] = [
   at('proc.pouf', 6.3, -3.9, 0.75, 0.75, 0.42),
   at('proc.pouf', 7.3, -4.7, 0.75, 0.75, 0.42),
   at('villa.monstera', 9.3, -9.9, 0.8, 0.8, 1.35),
-  at('villa.monstera', -33.3, -12.5, 0.8, 0.8, 1.35),
   at('proc.bookcase', -3.65, -18.5, 0.4, 3.4, 2.3),
   at('proc.clothesRail', 9.45, -4.4, 0.6, 2.2, 1.75),
 ];
@@ -275,6 +318,6 @@ const trunks: VillaSolid[] = [
   [12.5, 9.6, 0.33, 0.33], [21.5, 9.6, 0.33, 0.33],
 ].map(([x, z, w, d]) => at('tree.trunk', x!, z!, w!, d!, 2.6, L));
 
-export const VILLA_SOLIDS: readonly VillaSolid[] = deepFreeze([...trunks,...paneDoors, ...kitchen, ...living, ...wing, ...terrace, ...court, ...gym, ...gate, ...garden]);
+export const VILLA_SOLIDS: readonly VillaSolid[] = deepFreeze([...trunks,...paneDoors, ...kitchen, ...living, ...games, ...rooms, ...wing, ...terrace, ...court, ...gym, ...gate, ...garden]);
 
 export const solidBox = (s: VillaSolid): Box => ({ center: vec3(s.x, s.floor + s.h / 2, s.z), halfExtents: vec3(s.w / 2, s.h / 2, s.d / 2), rot: IDENTITY });

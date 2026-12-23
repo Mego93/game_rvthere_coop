@@ -123,19 +123,21 @@ const travertine: Paint = (c, s, r) => {
     c.stroke();
   }
 };
-// Long pale beige marble slabs with brown veins.
+// Pale beige marble in 60 by 30 cm slabs: thin joints, soft brown veins wandering every way.
 const marble: Paint = (c, s, r) => {
-  tiles(0xddcdae, 0xac9878, 2, 4, 0.1, 1.5, 0.5)(c, s, r);
+  tiles(0xddd0b6, 0xbcae94, 4, 8, 0.05, 1, 0.5)(c, s, r);
   c.lineCap = 'round';
-  for (let i = 0; i < 34; i++) {
-    c.strokeStyle = r() < 0.3 ? 'rgba(255, 252, 244, 0.45)' : 'rgba(130, 90, 54, 0.45)';
-    c.lineWidth = 0.6 + r() * r() * 3;
-    let [x, y] = [r() * s, r() * s];
+  for (let i = 0; i < 90; i++) {
+    const strong = r() < 0.18;
+    c.strokeStyle = strong ? 'rgba(128, 94, 62, 0.34)' : r() < 0.3 ? 'rgba(255, 250, 240, 0.35)' : 'rgba(150, 118, 84, 0.14)';
+    c.lineWidth = strong ? 1 + r() : 1 + r() * 4;
+    let [x, y, a] = [r() * s, r() * s, r() * 6.3];
     c.beginPath();
     c.moveTo(x, y);
-    for (let k = 0; k < 7; k++) {
-      x += s * (0.02 + r() * 0.05);
-      y += (r() - 0.35) * s * 0.035;
+    for (let k = 0; k < 6; k++) {
+      a += (r() - 0.5) * 1.3;
+      x += Math.cos(a) * s * 0.018;
+      y += Math.sin(a) * s * 0.018;
       c.lineTo(x, y);
     }
     c.stroke();
@@ -241,12 +243,13 @@ export function createVillaMaterials(lite: boolean): VillaMaterials {
   const textured = (colour: number, map: THREE.Texture | null, tile: number, more: Partial<Look> = {}): Look => ({ colour: map ? 0xffffff : colour, map, tile, ...more });
   const looks: Record<string, () => Look> = {
     render: () => textured(0xe3c9a0, paint(grain(0xe6cba2, 0.14)), 1.6),
-    renderInside: () => textured(0xefece5, paint(grain(0xf0ede6, 0.05)), 1.6, { glow: 0x46433d, glowStrength: 0.12 }),
+    renderInside: () => textured(0xe9e4da, paint(grain(0xebe6dc, 0.05)), 1.6, { glow: 0x46433d, glowStrength: 0.12 }),
     plinth: () => textured(0xa9825c, paint(tiles(0xad865f, 0x7d6045, 4, 4, 0.3, 4, 0.5)), 1.2, { noShadow: true }),
-    ceiling: () => textured(0xfbf8f1, paint(grain(0xfbf8f2, 0.04)), 2, { glow: 0xd8d4cc, glowStrength: 0.45, noShadow: true }),
+    ceiling: () => textured(0xeeeae1, paint(grain(0xefebe2, 0.04)), 2, { glow: 0xd8d4cc, glowStrength: 0.45, noShadow: true }),
     beam: () => textured(0x6b4a2e, paint(wood(0x70492c, 4)), 1, { noShadow: true }),
-    roofTop: () => textured(0xc9a982, paint(tiles(0xc9a880, 0x9a805f, 5, 5, 0.2, 3)), 2.5, { noShadow: true }),
-    floorLiving: () => textured(0xd8c9ab, paint(marble, size * 2), 3.2, { roughness: 0.14, metalness: 0.2 }),
+    // Casts shadows, so that the sun stays out of the rooms.
+    roofTop: () => textured(0xc9a982, paint(tiles(0xc9a880, 0x9a805f, 5, 5, 0.2, 3)), 2.5),
+    floorLiving: () => textured(0xd8cbb0, paint(marble, size * 2), 2.4, { roughness: 0.28, metalness: 0.05 }),
     floorWing: () => textured(0xa97a4e, paint(wood(0xac7c4f, 8)), 1.6),
     paving: () => textured(0xd8c5a2, paint(travertine), 2.4),
     poolStone: () => textured(0xae7a68, paint(tiles(0xb17d6a, 0x86594a, 2, 4, 0.16, 2, 0.5)), 1, { noShadow: true }),
@@ -273,7 +276,7 @@ export function createVillaMaterials(lite: boolean): VillaMaterials {
     woodDark: () => textured(0x4a2f1f, paint(wood(0x4e3120, 5)), 0.8),
     woodLight: () => textured(0xb98a55, paint(wood(0xbd8d57, 5)), 0.8, { noShadow: true }),
     blackWood: () => textured(0x1c1a19, paint(wood(0x22201e, 5)), 0.9, { roughness: 0.35 }),
-    stoneTop: () => textured(0x2a2a2d, paint(grain(0x2c2c30, 0.55)), 0.7, { roughness: 0.25 }),
+    stoneTop: () => textured(0x232326, paint(grain(0x252529, 0.55)), 0.7, { roughness: 0.12, metalness: 0.2 }),
     // Matt anthracite.
     cabinet: () => ({ colour: 0x3b3c40, roughness: 0.75 }),
     // The black shaggy rug and the sofa's black cushions.

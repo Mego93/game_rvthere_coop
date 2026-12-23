@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SPOT_LABELS, markerShown } from '../ui/story/spots';
 import { createBackdrop } from './arrivalBackdrop';
+import { BAKED, bakeRooms } from './villaBake';
 import { createGroundPatchMeshes } from './groundPatchMesh';
 import type { SceneOptions } from './groundTextures';
 import { atlasPictures, mergeStatic } from './mergeStatic';
@@ -26,7 +27,7 @@ export interface VillaScene {
 // m above the floor that a seated figure's feet are placed, so that its thighs lie on the couch's seat (0.45 high).
 export const SEAT_DROP = 0.08;
 // The absent friends are drawn only this close to the sofa, metres.
-const SOFA_MIDDLE = { x: -11.5, z: -13 };
+const SOFA_MIDDLE = { x: -8.5, z: -7.5 };
 const SEEN_WITHIN = 24;
 // The laptop on a seated figure's thighs, in the figure's frame (front -Z), at its hands.
 const LAP = { y: 0.47, z: -0.09 };
@@ -176,10 +177,20 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
   const built = new THREE.Group();
   kit.flush(built);
   group.add(built);
+  // The baked colours dim both the daylight on a surface and the light it gives back at night.
+  for (const name of BAKED) {
+    const material = materials.get(name);
+    material.vertexColors = true;
+    material.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb;');
+    };
+    material.customProgramCacheKey = () => 'villa-baked';
+  }
+  const relight = bakeRooms(built.children);
   // The plain-coloured things are drawn together, but for those whose glow the night turns up.
   const stillBuilt = new THREE.Group();
   // What changes at night keeps its own material, which the merge of plain colours would swap for another.
-  const ownMaterial = new Set(['lamp', 'poolLamp', 'window', ...NIGHT_LIT.map(([name]) => name)].map((name) => `villa-${name}`));
+  const ownMaterial = new Set(['lamp', 'poolLamp', 'window', ...BAKED, ...NIGHT_LIT.map(([name]) => name)].map((name) => `villa-${name}`));
   for (const mesh of [...built.children]) if (!ownMaterial.has(mesh.name)) stillBuilt.add(mesh);
   group.add(stillBuilt);
   mergeStatic(group, [stillBuilt]);
@@ -311,6 +322,7 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
         // The underwater lamps light the basin from inside.
         materials.get('poolTile').emissiveIntensity = night ? 1.5 : 0.16;
         materials.setNight(night);
+        relight(night);
         for (const material of furnishings) material.emissiveIntensity = night ? 0.3 : 0;
         materials.lamps.forEach((lamp, i) => (lamp.emissiveIntensity = (night ? NIGHT_GLOW : DAY_GLOW)[i]!));
       }
