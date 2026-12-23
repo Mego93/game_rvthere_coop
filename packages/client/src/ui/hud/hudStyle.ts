@@ -157,7 +157,7 @@ body.board-open #chat-toasts, body.board-open #touch-view, body.board-open #stor
 #hud.touch #hud-team .face + .face { margin-left: -1px; }
 #hud.touch #hud-team .name { display: none; }
 #hud.touch #hud-team .down .name { display: block; }
-#hud.touch #hud-team .centre { width: 64px; padding-top: 4px; }
+#hud.touch #hud-team .centre { width: 52px; padding-top: 4px; }
 #hud.touch #hud-clock { font-size: 15px; }
 #hud.touch #hud-sub { font-size: 9px; white-space: pre-line; }
 #hud.touch #hud-feed { top: calc(60px + var(--safe-top)); right: auto; left: calc(112px + var(--safe-left)); justify-items: start; gap: 0; font-size: 11px; line-height: 1.35; }
