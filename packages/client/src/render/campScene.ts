@@ -1,27 +1,29 @@
-import type { Box, BuiltCourse, Spot, Vec3 } from '@lodgy/shared';
+import { CAMP_SOLIDS, SHADE, type BuiltCourse, type Spot, type Vec3 } from '@lodgy/shared';
 import * as THREE from 'three';
 import { SPOT_LABELS, markerShown } from '../ui/story/spots';
-import { CAMELS, CAMP, CUSHION, OUTSIDE, RUG, TABLE, cushions } from './campLayout';
-import { mergeBoxes, toGeometry } from './groundMerge';
-import type { SceneOptions } from './groundTextures';
+import { CAMP_BUILDERS, CAMP_MODELS, fireLogs, flames, pouf, postGlow, shadeCloth, teaSet } from './campFurniture';
+import { box, cylinder, hash, lump, merged, moved, rope, type Part } from './campGeometry';
+import { campHeight, fence, groundGeometry, stones } from './campGround';
+import { CAMP, CUSHION, HANGING, OUTSIDE, PILLOWS, POUFS, RUGS, STANDING, TABLE, cushions } from './campLayout';
+import { drawLining } from './campPatterns';
+import { roofY, tent } from './campTent';
+import { groundTexture, type SceneOptions } from './groundTextures';
+import { atlasPictures, mergeStatic } from './mergeStatic';
 import { fitted, hasModel, instantiate, shadowed, type FitSize } from './models';
+import { canvasTexture } from './signTexture';
 import { markerTexture } from './villaScene';
 
 export interface CampScene {
   group: THREE.Group;
-  // Shows the table's marker within range and bobs it.
+  // Shows the table's marker within range and bobs it, and lets the fire flicker.
   update(args: { feet: Vec3 | null; now: number }): void;
   dispose(): void;
 }
 
-const solid = (colour: number, roughness = 0.9) => new THREE.MeshStandardMaterial({ color: colour, roughness, metalness: 0 });
-
-const CLOTH = 0xe6d3a8;
-const FENCE = 0xb48a5a;
-const RUG_RED = 0x9c3b2e;
-const RUG_BORDER = 0xd9a441;
-const TABLE_COLOUR = 0x5f7a4d;
-const CUSHION_COLOUR = 0xc2662d;
+const CUSHION_COLOUR = 0xb4502a;
+const FLOOR = CAMP.floor;
+const LANTERN = 0.5;
+const DARK_TABLE = 0x5f3d22;
 
 function modelAt(key: string, x: number, y: number, z: number, size: FitSize, yaw = 0): THREE.Group | null {
   if (!hasModel(key)) return null;
@@ -32,75 +34,164 @@ function modelAt(key: string, x: number, y: number, z: number, size: FitSize, ya
   return shadowed(root);
 }
 
-const inTent = (box: Box) => box.center.x >= CAMP.tent.x0 - 0.5 && box.center.x <= CAMP.tent.x1 + 0.5 && box.center.z >= CAMP.tent.z0 - 0.5 && box.center.z <= CAMP.tent.z1 + 0.5;
+// Gives a model its own tinted copy of its materials.
+function tinted(model: THREE.Object3D, colour: number): void {
+  model.traverse((object) => {
+    const mesh = object as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const material = (mesh.material as THREE.MeshStandardMaterial).clone();
+    material.color.multiply(new THREE.Color(colour));
+    material.userData = { ...material.userData, shared: false };
+    mesh.material = material;
+  });
+}
 
-// The camp: the fence in reed brown, the tent's walls in canvas with the tent model's roof over them, a rug with the low table and six cushions, camels in the corners and palms and rocks beyond the fence. Purely visual; the shared course owns every collision. The parked buggy is the world's vehicle.
-export function createCampScene(course: BuiltCourse, _options: SceneOptions = {}): CampScene {
+// The floor under a thing of the camp's.
+function floorAt(course: BuiltCourse, i: number): number {
+  const wall = course.walls[course.walls.length - CAMP_SOLIDS.length + i]!;
+  return wall.center.y - wall.halfExtents.y;
+}
+
+// The camp: a great tent of patterned cloth with its lantern light, two small tents and an open shade, a fire pit, a path of lanterns, stores and camels, and the stony desert with its dunes round them. Purely visual; the shared course owns every collision. The parked buggy is the world's vehicle.
+export function createCampScene(course: BuiltCourse, options: SceneOptions = {}): CampScene {
   const group = new THREE.Group();
+  const lite = options.lite === true || options.flat === true;
+  const great = tent();
+  const { walls, screens } = fence(course);
+  const solid: Part[] = [...great.solid, ...screens, ...stones(course)];
+  const cloth: Part[] = [...great.cloth, ...shadeCloth(SHADE.x, SHADE.z, SHADE.halfX, SHADE.halfZ, SHADE.height)];
+  const glow: Part[] = [];
+  const models = new THREE.Group();
+  const add3 = (model: THREE.Object3D | null) => {
+    if (model) models.add(model);
+    return model;
+  };
+  const lantern = (x: number, y: number, z: number) => {
+    add3(modelAt('decor.camp.lantern', x, y, z, { y: LANTERN }));
+    glow.push(lump(0xffc766, 0.09, 0.11, 0.09, x, y + LANTERN * 0.42, z, 1));
+  };
 
-  const cloth = course.walls.filter(inTent);
-  const fence = course.walls.filter((box) => !inTent(box));
-  for (const [boxes, colour] of [[cloth, CLOTH], [fence, FENCE]] as const) {
-    const merged = mergeBoxes(boxes, undefined, true);
-    if (!merged) continue;
-    const mesh = new THREE.Mesh(toGeometry(merged), solid(colour));
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    group.add(mesh);
-  }
-
-  // The tent's roof: the model stretched over the footprint, standing on the walls.
-  const width = CAMP.tent.x1 - CAMP.tent.x0 + 0.6;
-  const depth = CAMP.tent.z1 - CAMP.tent.z0 + 0.6;
-  const roof = modelAt('decor.tent', (CAMP.tent.x0 + CAMP.tent.x1) / 2, CAMP.floor, (CAMP.tent.z0 + CAMP.tent.z1) / 2, { x: width, y: CAMP.wall + 0.5, z: depth });
-  if (roof) group.add(roof);
-
-  // The rug, a border and a field, a hair above the tent floor.
-  const border = new THREE.Mesh(new THREE.BoxGeometry(RUG.width, 0.02, RUG.depth), solid(RUG_BORDER));
-  border.position.set(RUG.x, CAMP.floor + 0.012, RUG.z);
-  border.receiveShadow = true;
-  const field = new THREE.Mesh(new THREE.BoxGeometry(RUG.width - 0.5, 0.02, RUG.depth - 0.5), solid(RUG_RED));
-  field.position.set(RUG.x, CAMP.floor + 0.024, RUG.z);
-  field.receiveShadow = true;
-  group.add(border, field);
-
-  const rugTop = CAMP.floor + 0.034;
-  const table = modelAt('camp.table', TABLE.x, rugTop, TABLE.z, { x: TABLE.diameter, y: TABLE.height, z: TABLE.diameter });
-  if (table) group.add(table);
-  else {
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(TABLE.diameter / 2, TABLE.diameter / 2, 0.08, 20), solid(TABLE_COLOUR));
-    top.position.set(TABLE.x, rugTop + TABLE.height - 0.04, TABLE.z);
-    top.castShadow = true;
-    group.add(top);
-  }
-  for (const cushion of cushions()) {
-    const made = modelAt('camp.cushion', cushion.x, rugTop, cushion.z, { x: CUSHION.size, y: CUSHION.thick, z: CUSHION.size }, cushion.yaw);
-    if (made) {
-      // The file's pad is grey; a warm tint makes it a floor cushion.
-      made.traverse((object) => {
-        const mesh = object as THREE.Mesh;
-        if (!mesh.isMesh) return;
-        const tinted = (mesh.material as THREE.MeshStandardMaterial).clone();
-        tinted.color.multiply(new THREE.Color(CUSHION_COLOUR));
-        tinted.userData.shared = false;
-        mesh.material = tinted;
-      });
-      group.add(made);
-      continue;
+  CAMP_SOLIDS.forEach((item, i) => {
+    const y = floorAt(course, i);
+    const build = CAMP_BUILDERS[item.kind];
+    if (build) solid.push(...moved(build(item), item.x, y, item.z, item.yaw));
+    const drawn = CAMP_MODELS[item.kind];
+    if (drawn) {
+      const copies = drawn.copies ?? 1;
+      for (let k = 0; k < copies; k++) {
+        const along = ((k + 0.5) / copies - 0.5) * item.w;
+        const h = item.h * (copies > 1 ? 1 - 0.18 * hash(k, i) : 1);
+        add3(modelAt(drawn.key, item.x + along * Math.cos(item.yaw), y, item.z - along * Math.sin(item.yaw), { x: item.w / copies, y: h, z: item.d }, item.yaw + (copies > 1 ? (hash(i, k) - 0.5) * 0.5 : 0)));
+      }
     }
-    const pad = new THREE.Mesh(new THREE.BoxGeometry(CUSHION.size, CUSHION.thick, CUSHION.size), solid(CUSHION_COLOUR));
-    pad.position.set(cushion.x, rugTop + CUSHION.thick / 2, cushion.z);
-    pad.rotation.y = cushion.yaw;
-    group.add(pad);
+    if (item.kind === 'lantern-post') glow.push(...moved([postGlow(item)], item.x, y, item.z, item.yaw));
+    if (item.kind === 'fire-pit') {
+      solid.push(...moved(fireLogs(), item.x, y, item.z));
+      glow.push(...moved(flames(), item.x, y, item.z));
+    }
+    if (item.kind === 'side-table') {
+      solid.push(...moved(teaSet(), item.x - 0.25, y + item.h, item.z, item.x * 0.4));
+      add3(modelAt('item.tajine', item.x + 0.38, y + item.h, item.z, { x: 0.4, y: 0.36, z: 0.4 }));
+    }
+  });
+
+  // The rugs, each a hair over the one before.
+  RUGS.forEach((rug, i) => add3(modelAt(`decor.camp.rug${rug.weave}`, rug.x, FLOOR + 0.004 + i * 0.004, rug.z, { x: rug.w, y: 0.012, z: rug.d }, rug.yaw)));
+  const rugTop = FLOOR + 0.016 + RUGS.length * 0.004;
+  add3(modelAt('decor.camp.rugA', SHADE.x, 0.015, SHADE.z, { x: 2.6, y: 0.012, z: 3.6 }, Math.PI / 2));
+  PILLOWS.forEach(({ x, z, yaw }, i) => {
+    const key = i % 2 ? 'decor.camp.cushionTeal' : 'decor.camp.cushionRed';
+    const made = modelAt(key, 0, 0, 0, { x: 0.75, y: 0.22, z: 0.6 });
+    if (!made) return;
+    // Stood on its edge and leant back on the wall.
+    const stand = new THREE.Group();
+    stand.add(made);
+    made.rotation.x = 1.15;
+    stand.rotation.y = yaw;
+    stand.position.set(x, rugTop + 0.3, z);
+    models.add(stand);
+  });
+  for (const [dx, dz, i] of [[-0.9, -0.4, 0], [0.9, 0.3, 1], [0.2, -0.8, 0]] as const) add3(modelAt(i ? 'decor.camp.cushionTeal' : 'decor.camp.cushionRed', SHADE.x + dx, 0.03, SHADE.z + dz, { x: 0.7, y: 0.22, z: 0.7 }, dx * 2));
+  solid.push(box(DARK_TABLE, 0.8, 0.26, 0.55, SHADE.x, 0.03, SHADE.z), ...moved(teaSet(), SHADE.x, 0.29, SHADE.z, 0.6));
+  for (const { x, z, colour } of POUFS) {
+    const inTent = x > CAMP.tent.x0 && x < CAMP.tent.x1 && z > CAMP.tent.z0 && z < CAMP.tent.z1;
+    solid.push(...moved(pouf(colour), x, inTent ? rugTop - 0.01 : 0, z, x));
+  }
+  for (const [x, z] of HANGING) {
+    const y = 2.4;
+    solid.push(rope(0x33302d, new THREE.Vector3(x, y + LANTERN - 0.02, z), new THREE.Vector3(x, roofY(x, z), z), 0.008));
+    lantern(x, y, z);
+  }
+  for (const [x, z] of STANDING) lantern(x, rugTop, z);
+
+  const table = add3(modelAt('camp.table', TABLE.x, rugTop, TABLE.z, { x: TABLE.diameter, y: TABLE.height, z: TABLE.diameter }));
+  if (!table) solid.push(cylinder(0x5f7a4d, TABLE.diameter / 2, TABLE.diameter / 2, 0.08, TABLE.x, rugTop + TABLE.height - 0.08, TABLE.z, 20));
+  solid.push(...moved(teaSet(), TABLE.x - 0.28, rugTop + TABLE.height, TABLE.z + 0.18, -0.5));
+  add3(modelAt('item.tajine', TABLE.x + 0.36, rugTop + TABLE.height, TABLE.z - 0.22, { x: 0.44, y: 0.4, z: 0.44 }));
+  for (const cushion of cushions()) {
+    const made = add3(modelAt('camp.cushion', cushion.x, rugTop, cushion.z, { x: CUSHION.size, y: CUSHION.thick, z: CUSHION.size }, cushion.yaw));
+    // The file's pad is white; a warm tint makes it a floor cushion.
+    if (made) tinted(made, CUSHION_COLOUR);
+    else solid.push(...moved([box(CUSHION_COLOUR, CUSHION.size, CUSHION.thick, CUSHION.size)], cushion.x, rugTop, cushion.z, cushion.yaw));
   }
 
-  for (const camel of CAMELS) {
-    const made = modelAt('decor.camel', camel.x, 0, camel.z, { y: camel.height }, camel.yaw);
-    if (made) group.add(made);
+  for (const piece of walls) add3(modelAt('decor.camp.stoneWall', piece.x, piece.y, piece.z, { x: piece.w, y: piece.h, z: piece.d }, piece.yaw));
+  for (const item of OUTSIDE) add3(modelAt(item.key, item.x, campHeight(course, item.x, item.z) - 0.05, item.z, { y: item.size }, (item.x * 7 + item.z * 3) % 6));
+  // Rock hills beyond the fence.
+  for (let i = 0; i < 26; i++) {
+    const angle = (i / 26) * Math.PI * 2 + hash(i, 8) * 0.2;
+    const reach = 55 + 35 * hash(i, 9);
+    const [x, z] = [Math.cos(angle) * reach, Math.sin(angle) * reach * 0.85];
+    for (let k = 0; k < 3; k++) solid.push(lump([0x9c6f4e, 0xb0825a, 0x86624a][(i + k) % 3]!, 5 + 6 * hash(i, k), 3 + 5 * hash(k, i), 5 + 5 * hash(i + k, 3), x + (hash(i, k + 4) - 0.5) * 9, -0.5, z + (hash(k, i + 4) - 0.5) * 9, 1));
   }
-  for (const item of OUTSIDE) {
-    const made = modelAt(item.key, item.x, 0, item.z, { y: item.size }, (item.x * 7 + item.z * 3) % 6);
-    if (made) group.add(made);
+  // Neighbours' tents in the distance.
+  for (const [x, z, yaw] of [[-33, -6, 1.2], [-37, 3, 0.7], [35, -14, -1.1], [14, -36, 0.2], [-18, 34, 2.8]] as const) add3(modelAt('decor.camp.tent', x, campHeight(course, x, z) - 0.1, z, { x: 5, y: 2.6, z: 5 }, yaw));
+  // The Atlas in the haze, north.
+  const atlas: Part[] = [];
+  for (let i = 0; i < 24; i++) {
+    const x = -300 + i * 26 + hash(i, 11) * 14;
+    const h = 30 + 38 * hash(i, 12);
+    const w = 34 + 20 * hash(i, 13);
+    const z = -250 - 30 * hash(i, 14);
+    atlas.push({ geometry: new THREE.ConeGeometry(w, h, 7).translate(x, h / 2 - 3, z), colour: 0x8d93ad }, { geometry: new THREE.ConeGeometry(w * 0.3, h * 0.3, 7).translate(x, h * 0.85 - 2.7, z), colour: 0xf2f1f4 });
+  }
+
+  const add = (mesh: THREE.Mesh, name: string, shadows = true) => {
+    mesh.name = name;
+    mesh.castShadow = shadows && !lite;
+    mesh.receiveShadow = !lite;
+    group.add(mesh);
+    return mesh;
+  };
+  const groundMap = options.flat ? null : groundTexture('sand', 'diffuse');
+  add(new THREE.Mesh(groundGeometry(course), new THREE.MeshStandardMaterial({ vertexColors: true, map: groundMap, roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })), 'camp-ground', false);
+  const painted = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0.05 });
+  add(new THREE.Mesh(merged(solid), painted()), 'camp-solid');
+  // Cloth is seen from both sides.
+  const fabric = painted();
+  fabric.side = THREE.DoubleSide;
+  add(new THREE.Mesh(merged(cloth), fabric), 'camp-cloth');
+  const linen = canvasTexture(256, 256, drawLining);
+  if (linen) linen.wrapS = linen.wrapT = THREE.RepeatWrapping;
+  // The lining glows a little where the lanterns light it.
+  add(new THREE.Mesh(merged(great.lining, true), new THREE.MeshStandardMaterial({ map: linen, color: linen ? 0xffffff : 0xb4553a, roughness: 1, metalness: 0, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide, emissive: 0x3a1c08, emissiveMap: linen, emissiveIntensity: 2 })), 'camp-lining', false);
+  add(new THREE.Mesh(merged(glow), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })), 'camp-glow', false);
+  add(new THREE.Mesh(merged(atlas), new THREE.MeshLambertMaterial({ vertexColors: true, fog: false })), 'camp-atlas', false).receiveShadow = false;
+
+  group.add(models);
+  atlasPictures([models], lite ? 256 : 512);
+  mergeStatic(group, [models]);
+
+  // The lanterns' and the fire's light; a phone does without, the cloth's own glow standing for it.
+  const lights: THREE.PointLight[] = [];
+  if (!lite) {
+    const fire = CAMP_SOLIDS.find((s) => s.kind === 'fire-pit')!;
+    for (const [x, y, z, strength, reach] of [[-3, 2.6, -8, 9, 11], [3.5, 2.6, -8, 9, 11], [fire.x, 1.1, fire.z, 7, 9]] as const) {
+      const light = new THREE.PointLight(0xffa552, strength, reach, 1.6);
+      light.position.set(x, y, z);
+      group.add(light);
+      lights.push(light);
+    }
   }
 
   // The table's marker: a pill with the job above it, shown within range.
@@ -124,6 +215,8 @@ export function createCampScene(course: BuiltCourse, _options: SceneOptions = {}
         sprite.visible = markerShown(spot, feet);
         if (sprite.visible) sprite.position.y = spot.pos.y + 1.4 + Math.sin(now * 3 + spot.pos.x) * 0.05;
       }
+      const fire = lights[2];
+      if (fire) fire.intensity = 7 + Math.sin(now * 11) * 0.8 + Math.sin(now * 23) * 0.5;
     },
     dispose() {},
   };

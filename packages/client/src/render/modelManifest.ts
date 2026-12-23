@@ -14,6 +14,8 @@ export interface ModelEntry {
   pack: string;
 }
 
+const camp = (name: string, targetSize: ModelTarget): ModelEntry => ({ file: `camp/near/${name}.glb`, phone: `camp/phone/${name}.glb`, targetSize, pack: 'camp' });
+
 // The longest side of a collision box in metres; the prop, item and animal code stretches the model to the other sides.
 const longest = (half: { x: number; y: number; z: number }) => 2 * Math.max(half.x, half.y, half.z);
 
@@ -183,6 +185,21 @@ export const MODEL_MANIFEST = {
   'vehicle.buggy.phone': model('sketchfab', 'buggy-phone', 4.2167),
   'decor.tent': model('sketchfab', 'desert-tent', 7.4),
   'decor.camel': model('sketchfab', 'camel', 2.9),
+  // The camp's own set (step 43d), fetched with the camp only.
+  'decor.camp.tent': camp('tent-small', 2.99),
+  'decor.camp.firePit': camp('fire-pit', 1.3),
+  'decor.camp.firewood': camp('firewood', 1.1),
+  'decor.camp.jarTall': camp('jar-tall', 0.75),
+  'decor.camp.jarVase': camp('jar-vase', 0.6),
+  'decor.camp.jars': camp('jars-group', 1.1),
+  'decor.camp.sack': camp('sack', 0.6),
+  'decor.camp.handcart': camp('handcart', 2.2),
+  'decor.camp.stoneWall': camp('stone-wall', 2.4),
+  'decor.camp.rugA': camp('rug-camp-a', 3.22),
+  'decor.camp.rugB': camp('rug-camp-b', 2.62),
+  'decor.camp.cushionRed': camp('cushion-red', 0.45),
+  'decor.camp.cushionTeal': camp('cushion-teal', 0.45),
+  'decor.camp.lantern': model('terminal', 'lantern', 0.85),
   'camp.table': model('sketchfab', 'low-table', 1.05),
   'camp.cushion': model('sketchfab', 'floor-cushion', 1.98),
   // Step 43a: the airport theme's props and buildings (metres, origin at the footprint centre, vehicles face -Z); the number is the longest side in metres.

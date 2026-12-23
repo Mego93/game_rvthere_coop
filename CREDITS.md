@@ -178,6 +178,24 @@ These models come from Sketchfab and are licensed CC BY 4.0 (Creative Commons At
 - "Suitcase" by sergeilihandristov (https://sketchfab.com/sergeilihandristov). Source: https://sketchfab.com/3d-models/73505b69be8f4be09194deafdd96c684 . Licence: CC BY 4.0. Used as `suitcase-brown.glb`. Modified: textures resized; meshes joined by material (fewer draw calls).
 - "Old Suitcase // Game Ready" by Xlay3D (https://sketchfab.com/Xlay3D). Source: https://sketchfab.com/3d-models/1c927d3999e643bcaba078f03b7b2ee7 . Licence: CC BY 4.0. Used as `suitcase-trunk.glb`. Modified: textures resized; meshes joined by material (fewer draw calls).
 
+## Camp models (`models/camp`)
+
+The files are in `near/` and, smaller, in `phone/`.
+
+- "Nomad's Haven" by mana5677. Source: https://sketchfab.com/3d-models/d401552b1f414652a6220f18cc35217f . Licence: CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/). Used as `tent-small.glb`. Modified: recoloured sand canvas; textures resized.
+- "Fire Pit (Game Ready / 2K PBR)" by meerschaumdigital. Source: https://sketchfab.com/3d-models/9490039432e94536b05ac5bd3406ed61 . Licence: CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/). Used as `fire-pit.glb`. Modified: warm stone tint; textures resized.
+- "Woodpile (game ready asset)" by apariciosilva3D. Source: https://sketchfab.com/3d-models/fcd5d5993be64ca38ef8ae2926574874 . Licence: CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/). Used as `firewood.glb`. Modified: reduced, textures resized; textures resized.
+- "Terracotta Pot" by Draft_Mach. Source: https://sketchfab.com/3d-models/3495b88f605a46c18d3edbfa802fe2a8 . Licence: CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/). Used as `jar-tall.glb`. Modified: terracotta tint; textures resized.
+- "Ancient vase" by Eleanie. Source: https://sketchfab.com/3d-models/4bb5d53be21d4cbd9bf39fc4a8043cac . Licence: CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/). Used as `jar-vase.glb`. Modified: reduced, textures resized; textures resized.
+- "Assorted Old Pots" by Kigha. Source: https://sketchfab.com/3d-models/7795c6a5fa144bfcb1c33041c71eab00 . Licence: CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/). Used as `jars-group.glb`. Modified: reduced, textures resized; textures resized.
+- "Burlap Sack" by clockworkcreations. Source: https://sketchfab.com/3d-models/e3b01fcc08e745758e65b1a997d52bf2 . Licence: CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/). Used as `sack.glb`. Modified: reduced, textures resized; textures resized.
+- "Hand Cart" by E.A.Cornell. Source: https://sketchfab.com/3d-models/46f64ce7a6614bf7b59e887d58bcbffa . Licence: CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/). Used as `handcart.glb`. Modified: reduced, textures resized; textures resized.
+- "Stone Wall" by hezanina. Source: https://sketchfab.com/3d-models/b5abfa01022948a19d7bc4a2ad212cf4 . Licence: CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/). Used as `stone-wall.glb`. Modified: ochre tint, moss gone; textures resized.
+- `rug-camp-a.glb`: made for this game, no third-party source.
+- `rug-camp-b.glb`: made for this game, no third-party source.
+- `cushion-red.glb`: made for this game, no third-party source.
+- `cushion-teal.glb`: made for this game, no third-party source.
+
 ## Terminal models (`models/terminal`)
 
 The other models of the folder are the project's own (no third-party content, no credit needed). The terminal loads them only with the arrival.
