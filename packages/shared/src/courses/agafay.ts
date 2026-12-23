@@ -33,7 +33,7 @@ export const AGAFAY_SEGMENTS: SegmentDef[] = [
 ];
 
 // The scripted buggy's whole-course time (122.25 s, agafay.test.ts) times 1.3, rounded to 5 s.
-export const AGAFAY_TARGET_TIME = 160;
+export const AGAFAY_TARGET_TIME = 140;
 
 // Built when asked for, like the stage defs.
 export const agafayDef = (): CourseDef => ({ id: 'agafay', label: 'Agafay', theme: 'desert', segments: AGAFAY_SEGMENTS, targetTime: AGAFAY_TARGET_TIME, corridor: true });

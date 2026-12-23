@@ -137,7 +137,7 @@ describe('T4 the deep pit', () => {
     for (const vehicle of ['lodgy', 'rv']) {
       const world = soloAt(t, vehicle);
       const w = watch(world);
-      const result = driveWorld(world, PLAYER, pitEndAlong(t), { timeoutTicks: CLIMB_SECONDS * TICK_RATE, stop: w.stop });
+      const result = driveWorld(world, PLAYER, pitEndAlong(t), { timeoutTicks: CLIMB_SECONDS * TICK_RATE, stop: w.stop, cruise: 27 });
       // The vehicle's position is its chassis centre, a ride height above the surface.
       expect(w.minY(), `${vehicle} reaches the floor`).toBeLessThan(-DEEP.depth + world.vehicleConfig.rideHeight + 0.7);
       expect(w.minUp(), `${vehicle} stays upright`).toBeGreaterThan(0.5);

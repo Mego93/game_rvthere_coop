@@ -1,14 +1,14 @@
 import type { Vec3 } from '@lodgy/shared';
 
 // rad; the Lodgy's clamp, and the RV's lower one so seated players do not visibly float.
-export const MAX_TILT = 0.03;
-export const MAX_TILT_RV = 0.02;
-export const MAX_LIFT = 0.03;
-export const MAX_SHAKE = 0.02;
+export const MAX_TILT = 0.015;
+export const MAX_TILT_RV = 0.01;
+export const MAX_LIFT = 0.015;
+export const MAX_SHAKE = 0.01;
 // rad per m/s² of acceleration; 15 m/s² reaches the clamp.
-const TILT_GAIN = 0.004;
+const TILT_GAIN = 0.002;
 // m per m/s² of vertical acceleration.
-const LIFT_GAIN = 0.0015;
+const LIFT_GAIN = 0.00075;
 const FULL_SWAY_SPEED = 10;
 const SHAKE_SPEED = 30;
 

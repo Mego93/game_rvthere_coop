@@ -178,6 +178,9 @@ export interface GameView {
   firstPerson?: boolean;
   // The view was switched by V or the View button; the page remembers it for the next run.
   onViewChange?: (firstPerson: boolean) => void;
+  // The remembered "Vehicle sway" choice; off means no body bob and no camera shake.
+  sway: boolean;
+  onSwayChange?: (on: boolean) => void;
   onMute: () => void;
   onHelp: () => void;
   onTutorial: () => void;
@@ -272,6 +275,7 @@ export function createGame(
   const bobEuler = new THREE.Euler();
   const bobState = { pitch: 0, roll: 0, lift: 0 };
   let bobFresh = true;
+  let sway = view.sway;
   const forwardSpeedOf = (state: VehicleState) => dot(state.linvel, rotate(state.rot, vec3(0, 0, -1)));
   const seatRing = createSeatRing();
   const seatAnnouncer = createSeatAnnouncer();
@@ -365,10 +369,16 @@ export function createGame(
     onInfinite: () => closeRun({ type: 'adminTool', tool: 'infinite' }),
     onKick: (target) => closeRun({ type: 'kick', playerId: target }),
     onMute: view.onMute,
+    onSway: () => {
+      sway = !sway;
+      runMenu.setSway(sway);
+      view.onSwayChange?.(sway);
+    },
     onHelp: view.onHelp,
     onTutorial: view.onTutorial,
   });
   runMenu.setMuted(view.muted);
+  runMenu.setSway(sway);
   const hudRoot = document.createElement('div');
   document.body.append(hudRoot);
   const hud = createHud(hudRoot, { touch: view.touchUi !== null, route: course.route, finish: { x: course.finish.center.x, z: course.finish.center.z } });
@@ -685,8 +695,11 @@ export function createGame(
       bobState.lift += (raw.lift - bobState.lift) * follow;
       bobPrev.copy(bobVelocity);
       bobFresh = false;
-      vehicleMesh.quaternion.multiply(bobTilt.setFromEuler(bobEuler.set(bobState.pitch, 0, bobState.roll)));
-      vehicleMesh.position.y += bobState.lift;
+      // Kept running while off, so switching on does not jump.
+      if (sway) {
+        vehicleMesh.quaternion.multiply(bobTilt.setFromEuler(bobEuler.set(bobState.pitch, 0, bobState.roll)));
+        vehicleMesh.position.y += bobState.lift;
+      }
     } else bobFresh = true;
     syncPlayerMeshes(players, frameSeconds, now / 1000);
     const cable = sampled?.cable;
@@ -724,7 +737,7 @@ export function createGame(
       } else {
         updateFollowCamera(camera, vehicle, frameSeconds, vehicleConfig.id === 'buggy' ? BUGGY_OFFSET : undefined);
       }
-      if (local?.seat) {
+      if (sway && local?.seat) {
         const shake = cameraShake(now / 1000, forwardSpeedOf(vehicle));
         camera.translateX(shake.x);
         camera.translateY(shake.y);

@@ -37,5 +37,5 @@ export const airport: CourseDef = {
     { type: 'road', length: 300, curve: 0.3, hazards: [{ kind: 'roadblock', along: 120 }] },
     { type: 'road', length: 220 },
   ],
-  targetTime: 600,
+  targetTime: 510,
 };

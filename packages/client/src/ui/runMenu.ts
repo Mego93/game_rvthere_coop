@@ -1,3 +1,5 @@
+import { swayLabel } from './sway';
+
 export interface RunMenuState {
   open: boolean;
 }
@@ -34,6 +36,7 @@ export interface RunMenuHandlers {
   onInfinite(): void;
   onKick(playerId: string): void;
   onMute(): void;
+  onSway(): void;
   onHelp(): void;
   onTutorial(): void;
 }
@@ -41,6 +44,7 @@ export interface RunMenuHandlers {
 export interface RunMenu {
   setOpen(open: boolean): void;
   setMuted(muted: boolean): void;
+  setSway(on: boolean): void;
   // The admin's extra items and the kick list; rebuilt whenever the room changes.
   update(isAdmin: boolean, kickable: { playerId: string; name: string }[]): void;
   dispose(): void;
@@ -77,6 +81,7 @@ export function createRunMenu(doc: Document, handlers: RunMenuHandlers): RunMenu
     return element;
   };
   const muteButton = button('run-mute', 'Mute sound', handlers.onMute);
+  const swayButton = button('run-sway', swayLabel(true), handlers.onSway);
   const helpButton = button('run-help', '? Controls', handlers.onHelp);
   const tutorialButton = button('run-tutorial', 'Tutorial', handlers.onTutorial);
   const actions: Record<string, [string, () => void]> = {
@@ -97,12 +102,16 @@ export function createRunMenu(doc: Document, handlers: RunMenuHandlers): RunMenu
     setMuted(muted) {
       muteButton.textContent = muted ? 'Unmute sound' : 'Mute sound';
     },
+    setSway(on) {
+      swayButton.textContent = swayLabel(on);
+      swayButton.setAttribute('aria-pressed', String(on));
+    },
     update(isAdmin, kickable) {
       const title = doc.createElement('h2');
       title.textContent = 'Menu';
       const items = runMenuItems(isAdmin).map((label) => button(actions[label]![0], label, actions[label]![1], label === 'Resume' ? 'ui-btn-primary' : ''));
       const kicks = isAdmin ? kickable.map((entry) => button(`run-kick-${entry.playerId}`, `Kick ${entry.name}`, () => handlers.onKick(entry.playerId), 'run-kick')) : [];
-      root.replaceChildren(style, title, ...items, muteButton, helpButton, tutorialButton, ...kicks);
+      root.replaceChildren(style, title, ...items, muteButton, swayButton, helpButton, tutorialButton, ...kicks);
     },
     dispose() {
       root.remove();

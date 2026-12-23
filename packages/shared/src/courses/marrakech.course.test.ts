@@ -28,7 +28,7 @@ describe('registration (T11)', () => {
     expect(courseIds().sort()).toEqual(['airport', 'airport-road', 'city', 'desert', 'marrakech', 'mountain', 'segment-demo', 'test', 'valley']);
     expect(getCourse('marrakech')).toBe(getCourse('marrakech'));
     expect(getCourse('marrakech').id).toBe('marrakech');
-    expect(getCourse('marrakech').targetTime).toBe(1800);
+    expect(getCourse('marrakech').targetTime).toBe(1610);
     expect(def.id).toBe('marrakech');
     expect(Object.isFrozen(def.segments[0])).toBe(true);
   });
