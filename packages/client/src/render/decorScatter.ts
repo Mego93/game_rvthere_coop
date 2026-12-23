@@ -35,7 +35,7 @@ const HILL_CLEARANCE = 70;
 // The cliff models are 1:1:1 blocks; sunk into the ground they become mesas of this visible height (metres).
 const HILL_RISE: readonly [number, number] = [8, 20];
 // Height of each cliff model relative to its longest side.
-const CLIFF_HEIGHT: Partial<Record<ModelKey, number>> = { 'decor.cliff.half': 0.5, 'decor.cliff.corner': 1 };
+const CLIFF_HEIGHT: Partial<Record<ModelKey, number>> = { 'decor.cliff.a': 0.74, 'decor.cliff.b': 0.71, 'decor.cliff.c': 0.74 };
 const SIGNATURE_MIN = 2;
 // Corridor courses (step 32): the land beside the road is drawn from the shared heights; the hills move out beyond the ridge.
 // Share of the table's scrub density the band adds beyond the shoulders.
@@ -69,7 +69,7 @@ export const DECOR_DENSITY = {
   pit: { scrub: 12, grass: 25, stones: 6, rocks: 2, palms: 1.2, cactus: 0.6, fields: 0.35, hills: 0.6 },
   bank: { scrub: 8, grass: 12, stones: 8, rocks: 4, palms: 0.6, cactus: 0.6, fields: 0, hills: 0.6 },
   roadworks: { scrub: 6, grass: 12, stones: 6, rocks: 1.5, palms: 0.6, cactus: 0, fields: 0, hills: 0.6 },
-  city: { scrub: 6, grass: 8, stones: 2, palms: 2.5, trees: 1.2, buildings: 7, houses: 4, lights: 2, poles: 2, fences: 2, hills: 0.6 },
+  city: { scrub: 6, grass: 8, stones: 2, palms: 2.5, trees: 1.2, buildings: 7, houses: 4, lights: 4, poles: 5, fences: 2, hills: 0.6 },
 } as const;
 
 type Density = Partial<Record<string, number>>;
@@ -119,25 +119,64 @@ function footprintBottom(groundAt: (x: number, z: number) => number, x: number, 
 }
 
 const keys = <T extends string>(...list: T[]) => list;
+const ochre = keys<ModelKey>('decor.house.ochreA', 'decor.house.ochreB', 'decor.house.ochreC', 'decor.house.ochreD', 'decor.house.ochreE');
+const boulders = keys<ModelKey>('decor.rock.boulderA', 'decor.rock.boulderB', 'decor.rock.boulderC', 'decor.rock.boulderD', 'decor.rock.groupA', 'decor.rock.groupB');
+const shops = keys<ModelKey>('decor.building.shopA', 'decor.building.shopB', 'decor.building.shopC');
 const MODELS = {
-  scrub: keys<ModelKey>('decor.scrub', 'decor.bush.small', 'decor.bush.a'),
-  grass: keys<ModelKey>('decor.grass.a', 'decor.grass.large', 'decor.grass.leafs'),
-  stones: keys<ModelKey>('decor.rock.small.a', 'decor.rock.small.b', 'decor.rock.small.c', 'decor.stone.small.a', 'decor.stone.small.b'),
-  rocks: keys<ModelKey>('decor.rock.large.a', 'decor.rock.large.b', 'decor.rock.large.c', 'decor.rock.tall.a', 'decor.rock.tall.b', 'decor.stone.large.a', 'decor.stone.large.b', 'decor.stone.tall'),
-  palms: keys<ModelKey>('decor.palm.a', 'decor.palm.b', 'decor.palm.c', 'decor.palm.d', 'decor.palm.e'),
-  cactus: keys<ModelKey>('decor.cactus.short', 'decor.cactus.tall'),
-  trees: keys<ModelKey>('decor.tree.small', 'decor.tree.large'),
-  forest: keys<ModelKey>('decor.pine', 'decor.broadleaf'),
-  crops: keys<ModelKey>('decor.crop.wheatA', 'decor.crop.wheatB', 'decor.crop.cornC', 'decor.crop.cornD'),
-  buildings: keys<ModelKey>('decor.building.a', 'decor.building.b', 'decor.building.c', 'decor.building.d', 'decor.building.e', 'decor.building.h', 'decor.building.k', 'decor.building.n'),
-  houses: keys<ModelKey>('decor.house.a', 'decor.house.c', 'decor.house.h', 'decor.house.m'),
-  hills: keys<ModelKey>('decor.cliff.large', 'decor.cliff.plain', 'decor.cliff.half', 'decor.cliff.block', 'decor.cliff.top', 'decor.cliff.diagonal', 'decor.cliff.corner'),
-  lights: keys<ModelKey>('decor.light.square', 'decor.light.curved', 'decor.light.double'),
-  poles: keys<ModelKey>('decor.pole', 'decor.pole.wide'),
-  fences: keys<ModelKey>('decor.fence.suburban', 'decor.fence.low', 'decor.fence.simple', 'decor.fence.planks'),
+  scrub: keys<ModelKey>('decor.bush.dry', 'decor.bush.sage', 'decor.bush.thorn'),
+  grass: keys<ModelKey>('decor.grass.dry', 'decor.grass.green'),
+  stones: keys<ModelKey>('decor.stone.a', 'decor.stone.b'),
+  rocks: boulders,
+  palms: keys<ModelKey>('decor.palm.young', 'decor.palm.tall', 'decor.palm.slim'),
+  cactus: keys<ModelKey>('decor.cactus.pear', 'decor.cactus.tall'),
+  trees: keys<ModelKey>('decor.tree.olive', 'decor.tree.acaciaB'),
+  crops: keys<ModelKey>('decor.crop.wheat', 'decor.crop.maize', 'decor.crop.alfalfa'),
+  buildings: [...shops, ...ochre],
+  houses: ochre,
+  hills: keys<ModelKey>('decor.cliff.a', 'decor.cliff.b', 'decor.cliff.c'),
+  lights: keys<ModelKey>('decor.light.single'),
+  poles: keys<ModelKey>('decor.pole'),
+  fences: keys<ModelKey>('decor.fence.iron', 'decor.fence.wall'),
 };
 
-export const NEAR_ALLOWED_MODELS: ReadonlySet<string> = new Set([...MODELS.scrub, ...MODELS.grass, ...MODELS.stones, ...MODELS.lights, ...MODELS.poles]);
+// Each stage's own set, so that a course fetches and shows only what belongs there.
+const THEME_MODELS: Partial<Record<NonNullable<CourseDef['theme']>, Partial<typeof MODELS>>> = {
+  desert: {
+    scrub: ['decor.bush.dry', 'decor.bush.thorn'],
+    grass: ['decor.grass.dry'],
+    rocks: ['decor.rock.boulderA', 'decor.rock.boulderD', 'decor.rock.groupA'],
+    palms: ['decor.palm.dead', 'decor.palm.young', 'decor.tree.acaciaA', 'decor.tree.acaciaB'],
+  },
+  valley: {
+    scrub: ['decor.bush.sage', 'decor.bush.thorn'],
+    grass: ['decor.grass.green', 'decor.grass.tall', 'decor.grass.poppy', 'decor.grass.reeds'],
+    rocks: ['decor.rock.groupB', 'decor.rock.boulderD'],
+    palms: ['decor.palm.young'],
+    trees: ['decor.tree.poplarA', 'decor.tree.poplarB', 'decor.tree.olive'],
+    houses: ['decor.house.ochreA', 'decor.house.ochreC'],
+  },
+  mountain: {
+    scrub: ['decor.bush.sage'],
+    grass: ['decor.grass.dry'],
+    rocks: ['decor.rock.boulderA', 'decor.rock.boulderB', 'decor.rock.boulderC'],
+    palms: ['decor.pine'],
+  },
+  city: {
+    palms: ['decor.palm.tall'],
+  },
+  airport: {
+    scrub: ['decor.bush.sage'],
+    grass: ['decor.grass.dry'],
+    palms: ['decor.palm.slim', 'decor.palm.pair'],
+    buildings: ['decor.building.modernA', 'decor.building.modernB'],
+    houses: ['decor.building.modernA', 'decor.building.modernB'],
+    lights: ['decor.light.double'],
+  },
+};
+const MOUNTAIN_HOUSES = keys<ModelKey>('decor.house.mountainA', 'decor.house.mountainB', 'decor.house.mountainC');
+
+const NEAR_KINDS = ['scrub', 'grass', 'stones', 'lights', 'poles'] as const;
+export const NEAR_ALLOWED_MODELS: ReadonlySet<string> = new Set(NEAR_KINDS.flatMap((kind) => [MODELS, ...Object.values(THEME_MODELS)].flatMap((set) => set[kind] ?? [])));
 
 type Facing = 'random' | 'face' | 'along';
 interface Spec {
@@ -152,8 +191,8 @@ interface Spec {
 const NEAR: readonly [number, number] = [NEAR_MIN + 0.5, NEAR_MAX - 0.5];
 const SPECS: Record<string, Spec> = {
   hills: { keys: MODELS.hills, scale: [1, 2], radius: 0, zone: [HILL_MIN, HILL_MAX], facing: 'random' },
-  buildings: { keys: MODELS.buildings, scale: [0.9, 1.4], radius: 7, zone: [FAR_MIN + 0.5, BUILDING_MAX - 1], facing: 'face' },
-  houses: { keys: MODELS.houses, scale: [0.9, 1.3], radius: 6, zone: [FAR_MIN + 0.5, BUILDING_MAX - 1], facing: 'face' },
+  buildings: { keys: MODELS.buildings, scale: [0.9, 1.1], radius: 7, zone: [FAR_MIN + 0.5, BUILDING_MAX - 1], facing: 'face' },
+  houses: { keys: MODELS.houses, scale: [0.9, 1.1], radius: 6, zone: [FAR_MIN + 0.5, BUILDING_MAX - 1], facing: 'face' },
   trees: { keys: MODELS.trees, scale: [0.8, 1.2], radius: 3, zone: [FAR_MIN + 1, 60], facing: 'random' },
   rocks: { keys: MODELS.rocks, scale: [0.8, 1.8], radius: 2, zone: [FAR_MIN + 1, 130], facing: 'random' },
   palms: { keys: MODELS.palms, scale: [0.85, 1.25], radius: 2.2, zone: [FAR_MIN + 1, 110], facing: 'random' },
@@ -171,7 +210,9 @@ const SIGNATURE: Record<string, string> = { sand: 'palms', ford: 'rocks', bank: 
 const FENCE_RUN = 5;
 const FIELD_ROWS = 5;
 const FIELD_COLUMNS = 6;
-const FIELD_SPACING = 2.4;
+// m, along and across the road: the crop cards are 4 m long rows.
+const FIELD_SPACING = 4;
+const FIELD_ROW_SPACING = 1.3;
 
 export function seedFromId(id: string): number {
   let hash = 2166136261;
@@ -263,7 +304,7 @@ export function* scatterDecorSteps(course: BuiltCourse, def: CourseDef | null, s
     const over = theme ? THEME_DENSITY[theme] : undefined;
     return over ? { ...base, ...over } : base;
   };
-  const treeKeys = theme === 'valley' ? MODELS.forest : undefined;
+  const sets: typeof MODELS = { ...MODELS, ...(theme ? THEME_MODELS[theme] : undefined) };
 
   const blockers: { x: number; z: number }[] = [...course.props, ...course.pickups, ...course.anchors, ...course.coins].map((p: Placed) => ({ x: p.pose.pos.x, z: p.pose.pos.z }));
   const water = course.decor.filter((d) => d.kind === 'water' && d.size).map((d): Box => ({ center: d.pose.pos, halfExtents: d.size!, rot: d.pose.rot }));
@@ -349,6 +390,8 @@ export function* scatterDecorSteps(course: BuiltCourse, def: CourseDef | null, s
 
   // The mountain landmarks go first, so that the rest makes way for them.
   if (theme === 'mountain') yield* scatterMountain();
+  // So are Agafay's camps.
+  if (corridor && def.id === 'agafay') yield* scatterCamps();
   for (const zone of zones) {
     const table = tableFor(zone);
     const length = zone.to - zone.from;
@@ -375,7 +418,7 @@ export function* scatterDecorSteps(course: BuiltCourse, def: CourseDef | null, s
           if (name === 'fences') {
             const start = between(zone.from, Math.max(zone.from, zone.to - FENCE_RUN * 3));
             const lateral = between(spec.zone[0], spec.zone[1]);
-            const key = pick(spec.keys);
+            const key = pick(sets.fences);
             const step = sizeOf(key);
             for (let k = 0; k < FENCE_RUN; k++) {
               const along = start + k * step;
@@ -385,13 +428,21 @@ export function* scatterDecorSteps(course: BuiltCourse, def: CourseDef | null, s
             }
             continue;
           }
-          const key = pick(name === 'trees' && treeKeys ? treeKeys : spec.keys);
+          const list = name in sets ? sets[name as keyof typeof sets] : spec.keys;
+          const key = pick(list);
           const along = between(zone.from, zone.to);
           let scale = between(spec.scale[0], spec.scale[1]);
           let [low, high] = spec.zone;
           let reach: [number, number] = name === 'buildings' || name === 'houses' ? [FAR_MIN, BUILDING_MAX + 1] : low < FAR_MIN ? [NEAR_MIN, NEAR_MAX] : [FAR_MIN, Infinity];
           let radius = spec.radius;
           if (low < FAR_MIN) scale *= Math.min(1, NEAR_MAX_SIZE / sizeOf(key));
+          if (name === 'buildings' || name === 'houses') {
+            // A wide building stands further back and takes more room, so that it neither overhangs the drivable strip nor its neighbour.
+            const half = (sizeOf(key) * scale) / 2;
+            low = Math.min(BUILDING_MAX, Math.max(low, FAR_MIN + half));
+            high = Math.max(low, high);
+            radius = Math.max(radius, half * 0.8);
+          }
           if (name === 'hills') {
             const half = (sizeOf(key) * scale) / 2;
             low = Math.max(HILL_MIN, half + HILL_CLEARANCE);
@@ -421,14 +472,14 @@ export function* scatterDecorSteps(course: BuiltCourse, def: CourseDef | null, s
       for (let i = 0; i < fields; i++) {
         const base = between(zone.from, zone.to);
         const lateral = between(SPECS.crops!.zone[0], SPECS.crops!.zone[1]);
-        const key = pick(MODELS.crops);
+        const key = pick(sets.crops);
         const origin = at(base, lateral);
         const f = origin.f;
         for (let r = 0; r < FIELD_ROWS; r++) {
           for (let c = 0; c < FIELD_COLUMNS; c++) {
-            const x = origin.x + f.tx * c * FIELD_SPACING - f.tz * side * r * FIELD_SPACING;
-            const z = origin.z + f.tz * c * FIELD_SPACING + f.tx * side * r * FIELD_SPACING;
-            place(key, x, z, rng() * Math.PI * 2, between(0.9, 1.2), [FAR_MIN, Infinity], SPECS.crops!.radius);
+            const x = origin.x + f.tx * c * FIELD_SPACING - f.tz * side * r * FIELD_ROW_SPACING;
+            const z = origin.z + f.tz * c * FIELD_SPACING + f.tx * side * r * FIELD_ROW_SPACING;
+            place(key, x, z, Math.atan2(-f.tz, f.tx), between(0.9, 1.1), [FAR_MIN, Infinity], SPECS.crops!.radius);
           }
         }
       }
@@ -436,19 +487,21 @@ export function* scatterDecorSteps(course: BuiltCourse, def: CourseDef | null, s
       // Street lights and poles at fixed spacing, 7 m off the centre line.
       for (const name of ['lights', 'poles'] as const) {
         const per100 = table[name] ?? 0;
-        if (per100 <= 0) continue;
+        // Lamps run down one side and the wired poles down the other.
+        if (per100 <= 0 || side !== (name === 'lights' ? 1 : -1)) continue;
         const spacing = 100 / per100;
         const shift = name === 'poles' ? spacing / 2 : 0;
         for (let along = Math.ceil((zone.from - shift) / spacing) * spacing + shift; along < zone.to; along += spacing) {
           const p = at(along, LIGHT_OFFSET);
-          const key = pick(MODELS[name]);
-          place(key, p.x, p.z, yawFor('face', p.f), 1, [LIGHT_OFFSET - 0.5, LIGHT_OFFSET + 0.5], 0.5);
+          const key = pick(sets[name]);
+          // A lamp's arm (+X) reaches over the road; a pole's wires (±Z) run along it.
+          const yaw = name === 'lights' ? yawFor('face', p.f) - Math.PI / 2 : Math.atan2(p.f.tx, p.f.tz);
+          place(key, p.x, p.z, yaw, 1, [LIGHT_OFFSET - 0.5, LIGHT_OFFSET + 0.5], 0.5);
         }
       }
     }
   }
   if (corridor) yield* scatterCorridor();
-  if (corridor && def.id === 'agafay') yield* scatterCamps();
   if (theme === 'city') yield* scatterParkedCars();
   return out;
 
@@ -553,7 +606,7 @@ export function* scatterDecorSteps(course: BuiltCourse, def: CourseDef | null, s
         for (const s of side) {
           if (rc() > 0.75) continue;
           const p = spot(a + betweenC(-2, 2), betweenC(BERM_ROCK_ZONE[0], BERM_ROCK_ZONE[1]), s);
-          place(pickC(MODELS.rocks), p.x, p.z, rc() * Math.PI * 2, betweenC(0.9, 1.7), [FAR_MIN, Infinity], 1.6);
+          place(pickC(sets.rocks), p.x, p.z, rc() * Math.PI * 2, betweenC(0.9, 1.7), [FAR_MIN, Infinity], 1.6);
         }
       }
     }
@@ -570,11 +623,11 @@ export function* scatterDecorSteps(course: BuiltCourse, def: CourseDef | null, s
             sink(place(pickC(keys), p.x, p.z, rc() * Math.PI * 2, betweenC(scale[0], scale[1]), [zoneLateral[0] - 0.5, Infinity], radius), sunk);
           }
         };
-        yield* scatter(MODELS.rocks, table.rocks ?? 0, [BAND[0], 130], [0.8, 1.8], 2);
-        yield* scatter(MODELS.palms, table.palms ?? 0, [BAND[0], 110], [0.85, 1.25], 2.2);
-        yield* scatter(MODELS.cactus, table.cactus ?? 0, [BAND[0], 90], [0.8, 1.3], 1);
-        if (treeKeys) yield* scatter(treeKeys, (table.trees ?? 0), [BAND[0], 124], [0.8, 1.3], 3);
-        yield* scatter(MODELS.scrub, (table.scrub ?? 0) * BAND_SHRUBS, BAND, [0.9, 1.8], 1);
+        yield* scatter(sets.rocks, table.rocks ?? 0, [BAND[0], 130], [0.8, 1.8], 2);
+        yield* scatter(sets.palms, table.palms ?? 0, [BAND[0], 110], [0.85, 1.25], 2.2);
+        yield* scatter(sets.cactus, table.cactus ?? 0, [BAND[0], 90], [0.8, 1.3], 1);
+        if (theme === 'valley') yield* scatter(sets.trees, table.trees ?? 0, [BAND[0], 124], [0.8, 1.3], 3);
+        yield* scatter(sets.scrub, (table.scrub ?? 0) * BAND_SHRUBS, BAND, [0.9, 1.8], 1);
         if (!zone.city) {
           yield* scatter(['decor.agave'], 0.8, ROADSIDE_ZONE, [0.9, 1.4], 0.8);
           for (let i = countC((0.35 * length) / 100); i > 0; i--) {
@@ -635,6 +688,7 @@ export function* scatterDecorSteps(course: BuiltCourse, def: CourseDef | null, s
         }
       }
     }
+    const road = routeFrame(course);
     for (let along = betweenM(150, 400); along < total; along += betweenM(ADOBE_CLUSTER_SPACING[0], ADOBE_CLUSTER_SPACING[1])) {
       // The kasbah has the last flat to itself.
       if (landmark && along > landmark.from - 60 && along < landmark.to + 60) continue;
@@ -642,8 +696,12 @@ export function* scatterDecorSteps(course: BuiltCourse, def: CourseDef | null, s
       const lateral = betweenM(ADOBE_ZONE[0], ADOBE_ZONE[1]);
       for (let k = 0, n = 4 + Math.floor(rm() * 3); k < n; k++) {
         yield;
-        const p = spot(along + k * 11 + betweenM(-1.5, 1.5), lateral + betweenM(-3, 5), s);
-        sink(place('decor.adobe', p.x, p.z, face(p.f, s) + (rm() - 0.5) * 0.7, betweenM(0.9, 1.3), [FAR_MIN, Infinity], 4), 0.4);
+        const p = spot(along + k * 13 + betweenM(-1.5, 1.5), lateral + 4 + betweenM(-3, 5), s);
+        const key = MOUNTAIN_HOUSES[Math.floor(rm() * MOUNTAIN_HOUSES.length)]!;
+        // A cluster runs some 70 m from its start and the road winds, so each house is checked too.
+        const nearest = road.nearest(p.x, p.z).along;
+        if (landmark && nearest > landmark.from - 55 && nearest < landmark.to + 55) continue;
+        sink(place(key, p.x, p.z, face(p.f, s) + (rm() - 0.5) * 0.7, betweenM(0.9, 1.1), [FAR_MIN, Infinity], 5), 0.4);
       }
     }
   }

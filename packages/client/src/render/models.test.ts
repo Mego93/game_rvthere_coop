@@ -108,8 +108,9 @@ describe('before preload', () => {
 });
 
 describe('real files', () => {
-  it('GLTFLoader parses a Nature Kit palm without a DOM and it fits its target', async () => {
-    const bytes = readFileSync(join(PUBLIC, 'models/nature/tree_palm.glb'));
+  it('GLTFLoader parses a palm without a DOM and it fits its target', async () => {
+    Object.assign(globalThis, { self: globalThis });
+    const bytes = readFileSync(join(PUBLIC, 'models/race/far/palm-young.glb'));
     const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
     const gltf = await new GLTFLoader().parseAsync(buffer, '');
     const root = prepareModel(gltf.scene, 6);
@@ -123,32 +124,6 @@ describe('real files', () => {
     expect(measured.getSize(new THREE.Vector3()).length()).toBeGreaterThan(0);
     expect(Math.max(...measured.getSize(new THREE.Vector3()).toArray())).toBeCloseTo(6);
     expect(measured.min.y).toBeCloseTo(0);
-  });
-});
-
-describe('desert look', () => {
-  const standard = (name: string, map: THREE.Texture | null) => new THREE.MeshStandardMaterial({ name, map, metalness: 1, color: 0x2ed8b8 });
-  const wrap = (material: THREE.Material) => {
-    const scene = new THREE.Group();
-    scene.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material));
-    return scene;
-  };
-
-  it('drops the Nature Kit metal and mint colours', () => {
-    const material = standard('grass', null);
-    prepareModel(wrap(material), 1, 'nature');
-    expect(material.metalness).toBe(0);
-    expect(material.color.getHex()).not.toBe(new THREE.Color(0x2ed8b8).getHex());
-  });
-
-  it('multiplies an ochre tint into a City Kit colour map only', () => {
-    const map = new THREE.Texture();
-    const city = standard('colormap', map);
-    const car = standard('colormap', map);
-    prepareModel(wrap(city), 1, 'city-commercial');
-    prepareModel(wrap(car), 1, 'car-kit');
-    expect(city.color.getHex()).toBe(new THREE.Color(0xe6c79a).getHex());
-    expect(car.color.getHex()).toBe(new THREE.Color(0x2ed8b8).getHex());
   });
 });
 

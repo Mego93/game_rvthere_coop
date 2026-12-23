@@ -59,26 +59,6 @@ Made for this game, no third-party source: `agave.glb`, `cactus-tall.glb`, `fenc
 
 Far versions of files already credited under models/sketchfab, rendered or simplified from them: `far/reuse-palm-tall.glb`, `far/reuse-palm-slim.glb`, `far/reuse-palm-pair.glb`, `far/reuse-pine.glb`, `far/reuse-broadleaf.glb`, `far/reuse-adobe-house.glb`, `far/reuse-taxi.glb`, `far/reuse-car-sedan.glb`, `far/reuse-car-hatch.glb`, `far/reuse-scooter.glb`.
 
-## models/car-kit
-
-Kenney, Car Kit 3.1. Source: https://kenney.nl/assets/car-kit (mirrored on https://opengameart.org). Licence: CC0 1.0. The pack's own `License.txt` sits in the folder.
-
-## models/city-commercial
-
-Kenney, City Kit Commercial 2.1. Source: https://kenney.nl/assets/city-kit-commercial. Licence: CC0 1.0. The pack's own `License.txt` sits in the folder.
-
-## models/city-roads
-
-Kenney, City Kit Roads 2.2. Source: https://kenney.nl/assets/city-kit-roads. Licence: CC0 1.0. The pack's own `License.txt` sits in the folder.
-
-## models/city-suburban
-
-Kenney, City Kit Suburban 2.0. Source: https://kenney.nl/assets/city-kit-suburban. Licence: CC0 1.0. The pack's own `License.txt` sits in the folder.
-
-## models/nature
-
-Kenney, Nature Kit 2.1. Source: https://kenney.nl/assets/nature-kit (https://opengameart.org/content/nature-kit). Licence: CC0 1.0. The pack's own `License.txt` sits in the folder.
-
 ## models/characters
 
 `human.glb` (the body, faces, clothes, hair and accessories of every figure) is built from MakeHuman (http://www.makehumancommunity.org) data: base mesh, morph targets, skin weights, clothes, hair, shoes and eyebrows, released under CC0 1.0 by Data Collection AB, Joel Palmius and Jonas Hauquier, with clothes and hair from the MakeHuman community asset packs, also CC0 1.0, by Margaret Toigo, Elvaerwyn, culturalibre, RehmanPolanski, aethelraed, mindfront and wdg. The data files were taken from the `ara3d-data` 1.4.0 package (https://registry.npmjs.org/ara3d-data). `human-clips.glb` is retargeted from Quaternius's Universal Animation Library 1 and 2 (Standard), CC0 1.0 (https://opengameart.org/content/universal-animation-library and https://opengameart.org/content/universal-animation-library-2); the golf swing is keyed by the build script. Faces are invented. Built by `scripts/assets/buildCharacters.py`.
@@ -100,7 +80,6 @@ These models come from Sketchfab and are licensed CC BY 4.0 (Creative Commons At
 - "Low poly Desert Rocks asset pack" by Gibbonsoft (https://sketchfab.com/toastandthecity). Source: https://sketchfab.com/3d-models/low-poly-desert-rocks-asset-pack-f4200e8f693e49a28b59dd7f18e8dc65 . Licence: CC BY 4.0. Used as `rocks.glb`. Modified: textures resized to at most 256 px and re-encoded; unused data removed.
 - "Racetrack tire stack standard (v2)" by mira9 (https://sketchfab.com/mira9). Source: https://sketchfab.com/3d-models/racetrack-tire-stack-standard-v2-65cc7bcf581646a3bc42cf31d0580bcb . Licence: CC BY 4.0. Used as `tyres.glb`. Modified: textures resized to at most 256 px and re-encoded; unused data removed.
 - "Traffic cone (Game ready)" by PT34 (https://sketchfab.com/PT34). Source: https://sketchfab.com/3d-models/traffic-cone-game-ready-8cdac192abd044988c314eeb6377a3a0 . Licence: CC BY 4.0. Used as `cone.glb`. Modified: textures resized to at most 256 px and re-encoded; one cone kept, simplified to 1700 triangles, the normal map dropped; unused data removed.
-- "Stylised Agave Plant" by SunsetScorpion (https://sketchfab.com/sunsetscorpion). Source: https://sketchfab.com/3d-models/stylised-agave-plant-705fed6ebab542f8acf6016c70edea35 . Licence: CC BY 4.0. Used as `agave.glb`. Modified: textures resized to at most 512 px and re-encoded; unused data removed.
 - "[Free] Modular Cliffs" by SimplePolygon (https://sketchfab.com/SimplePolygon). Source: https://sketchfab.com/3d-models/free-modular-cliffs-954738987a9443a99bc5a0e4825dce04 . Licence: CC BY 4.0. Used as `cliffs.glb`. Modified: textures resized to at most 512 px and re-encoded; unused data removed.
 - "Desert Village" by Lucas Philippe (https://sketchfab.com/lucasphilippe). Source: https://sketchfab.com/3d-models/desert-village-cf52f4fcba9f493284fbcc1d446f7446 . Licence: CC BY 4.0. Used as `kasbah.glb`. Modified: textures resized to at most 512 px and re-encoded; unused data removed.
 - "Arabic mosque" by milkmanfromhell (https://sketchfab.com/milkmanfromhell). Source: https://sketchfab.com/3d-models/arabic-mosque-e04f80ea13a94f879e7a26b1628e1a21 . Licence: CC BY 4.0. Used as `mosque.glb`. Modified: textures resized to at most 512 px and re-encoded; unused data removed.

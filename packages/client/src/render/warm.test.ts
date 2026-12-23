@@ -111,6 +111,6 @@ test('43c: warming a course also fetches its scenery, in a browser only', () => 
   vi.stubGlobal('window', {});
   warmCourse('airport', () => true, 1000, 0);
   vi.runAllTimers();
-  expect(loadModels).toHaveBeenCalledWith(expect.arrayContaining(['decor.scrub']));
+  expect(loadModels).toHaveBeenCalledWith(expect.arrayContaining(['decor.bush.dry']));
   vi.unstubAllGlobals();
 });

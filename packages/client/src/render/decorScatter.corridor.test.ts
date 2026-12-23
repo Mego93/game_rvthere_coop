@@ -162,12 +162,12 @@ describe('the corridor decor is placed with some sense', () => {
   });
 });
 
-// The scatter of the courses without a corridor must not change: these hashes are of the output of 4daded2.
+// The scatter of the courses without a corridor must not change: these hashes are of step 43c's output.
 const hash = (list: DecorPlacement[]) => createHash('sha256').update(JSON.stringify(list.map((p) => [p.model, p.x, p.y, p.z, p.yaw, p.scale]))).digest('hex');
 describe('courses without a corridor keep their scatter', () => {
   test.each([
-    ['airport', 'd5f0c65f2b4d40b9ca62490cff57e9026279f9dac76061860633d27ab8ca88c9'],
-    ['segment-demo', '920c8e86ec79d609433d9e2c59fbcfc9407105ac155045f3baf7915a95989f42'],
+    ['airport', '54ead5558a7ccf1ccec8dcd968e5d37404ff544e7636d40c66736ff012ec4bc3'],
+    ['segment-demo', 'cc0e74ab3bd1c81d9a9bf8b3d1957533c4fd204e5ac211453c3f13f28121eecb'],
   ])('%s', (id, expected) => {
     expect(hash(scatterDecor(getCourse(id), getCourseDef(id), seedFromId(id)))).toBe(expected);
   });

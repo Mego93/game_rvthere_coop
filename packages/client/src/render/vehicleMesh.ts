@@ -33,14 +33,10 @@ function addWheels(group: THREE.Group, config: VehicleConfig): void {
   }
 }
 
-// Which RV is drawn: the real camper (the Car Kit van, then boxes, if it fails to load), the Car Kit delivery van, or the step-17 boxes.
-const RV_MODEL = 'camper' as 'boxes' | 'delivery' | 'camper';
-const MODEL_KEY: Record<VehicleConfig['id'], string> = { lodgy: 'vehicle.lodgy', rv: 'vehicle.rv', buggy: 'vehicle.buggy' };
+const MODEL_KEY = { buggy: 'vehicle.buggy' } as const;
 const REAL_KEY: Record<VehicleConfig['id'], string> = { lodgy: 'vehicle.lodgy.real', rv: 'vehicle.rv.real', buggy: 'vehicle.buggy.real' };
 // The most the real model's length is stretched to reach the collision box; height and width are never distorted.
 const MAX_STRETCH = 1.3;
-// The Car Kit's wheel radius in its own units.
-const MODEL_WHEEL_RADIUS = 0.3;
 // A step longer than this is a restart, not driving, and does not turn the wheels.
 const MAX_SPIN_STEP = 5;
 
@@ -63,38 +59,6 @@ const turn = new THREE.Quaternion();
 const spins = new WeakMap<THREE.Object3D, WheelSpin>();
 const forward = new THREE.Vector3();
 const step = new THREE.Vector3();
-
-// The Car Kit model fitted to the collision box: body stretched to its width and length, wheels kept round and placed at the stretched arches. Front is +Z in the file, so it is turned half a circle.
-export function createModelMesh(config: VehicleConfig): THREE.Group | null {
-  const model = instantiate(MODEL_KEY[config.id]);
-  const node = model?.children[0];
-  if (!model || !node) return null;
-  const h = config.halfExtents;
-  const bottom = config.wheelY - config.suspensionRest - config.wheelRadius;
-  node.scale.set(1, 1, 1);
-  node.position.set(0, 0, 0);
-  model.updateMatrixWorld(true);
-  const fit = fitToTarget(new THREE.Box3().setFromObject(node), { x: h.x * 2, y: h.y - bottom, z: h.z * 2 });
-  node.scale.set(fit.scale.x, fit.scale.y, fit.scale.z);
-  node.position.set(fit.offset.x, fit.offset.y + bottom, fit.offset.z);
-  const wheels = node.children.filter((child) => child.name.startsWith('wheel'));
-  const wheelScale = config.wheelRadius / MODEL_WHEEL_RADIUS;
-  for (const wheel of wheels) {
-    node.remove(wheel);
-    wheel.position.set(
-      wheel.position.x * fit.scale.x + fit.offset.x,
-      wheel.position.y * fit.scale.y + fit.offset.y + bottom,
-      wheel.position.z * fit.scale.z + fit.offset.z,
-    );
-    wheel.scale.setScalar(wheelScale);
-    model.add(wheel);
-  }
-  model.rotation.y = Math.PI;
-  const group = new THREE.Group();
-  group.add(model);
-  spins.set(group, { wheels, radius: config.wheelRadius, angle: 0, last: null, sign: 1 });
-  return group;
-}
 
 export interface RealFit {
   scale: number;
@@ -123,16 +87,19 @@ export function createRealMesh(config: VehicleConfig): THREE.Group | null {
   const centre = box.getCenter(new THREE.Vector3());
   // The Lodgy's top is its box top; the camper's tyres keep their real size, so its roof is one box height above the ground.
   const fit = fitReal(size, { height: config.id === 'rv' ? h.y * 2 : h.y - bottom, length: h.z * 2 });
-  const along = fit.scale * fit.stretch;
+  // The RV's body is shortened and narrowed to its box where its own proportions overrun it.
+  const along = config.id === 'rv' ? Math.min(fit.scale * fit.stretch, (h.z * 2) / size.z) : fit.scale * fit.stretch;
   const wheels = node.children.filter((child) => child.name.startsWith('wheel'));
   const wheelSize = wheels[0] ? new THREE.Box3().setFromObject(wheels[0]).getSize(new THREE.Vector3()) : null;
-  const place = new THREE.Vector3(-centre.x * fit.scale, bottom - box.min.y * fit.scale, -centre.z * along);
-  node.scale.set(fit.scale, fit.scale, along);
+  // Narrowing is along the axle (x), so the wheels stay round.
+  const across = config.id === 'rv' ? Math.min(fit.scale, (h.x * 2) / size.x) : fit.scale;
+  const place = new THREE.Vector3(-centre.x * across, bottom - box.min.y * fit.scale, -centre.z * along);
+  node.scale.set(across, fit.scale, along);
   node.position.copy(place);
   for (const wheel of wheels) {
     node.remove(wheel);
-    wheel.position.set(wheel.position.x * fit.scale + place.x, wheel.position.y * fit.scale + place.y, wheel.position.z * along + place.z);
-    wheel.scale.setScalar(fit.scale);
+    wheel.position.set(wheel.position.x * across + place.x, wheel.position.y * fit.scale + place.y, wheel.position.z * along + place.z);
+    wheel.scale.set(across, fit.scale, fit.scale);
     model.add(wheel);
   }
   const group = new THREE.Group();
@@ -220,7 +187,7 @@ function createFootwell(ground: number): THREE.Mesh {
 }
 
 // The buggy's model fitted to its physics: built at its own size, so it only needs putting on the ground under the collision box and the wheels set where the wheels are (round, able to roll and steer).
-export function createBuggyMesh(config: VehicleConfig, key = MODEL_KEY[config.id]): THREE.Group | null {
+export function createBuggyMesh(config: VehicleConfig, key: 'vehicle.buggy' | 'vehicle.buggy.phone' = MODEL_KEY.buggy): THREE.Group | null {
   const model = instantiate(key);
   const node = model?.children[0];
   if (!model || !node) return null;
@@ -266,8 +233,7 @@ function createRvMesh(config: VehicleConfig): THREE.Group {
   return group;
 }
 
-// The real model when it is loaded, else the Car Kit one (the Lodgy always; the RV unless boxes are chosen), else boxes: the Lodgy a body, a dark windscreen strip marking the front (-Z) and four wheels; the RV a motorhome.
-// Software GL is bound by triangle count, so it keeps the light Car Kit models (the e2e frame rate depends on it).
+// The real model when it is loaded (the loader picks the file for the device), else boxes: the Lodgy a body, a dark windscreen strip marking the front (-Z) and four wheels; the RV a motorhome.
 export function createVehicleMesh(config: VehicleConfig, light = false, phone = false): THREE.Group {
   if (config.id === 'buggy') {
     const keys = light || phone ? (['vehicle.buggy.phone', 'vehicle.buggy'] as const) : (['vehicle.buggy', 'vehicle.buggy.phone'] as const);
@@ -275,17 +241,7 @@ export function createVehicleMesh(config: VehicleConfig, light = false, phone = 
     const key = keys.find((candidate) => hasModel(candidate));
     return (key ? createBuggyMesh(config, key) : null) ?? createBoxMesh(config);
   }
-  const real = !light && (config.id === 'lodgy' || RV_MODEL === 'camper');
-  const kit = config.id === 'lodgy' || RV_MODEL !== 'boxes';
-  if (real && hasModel(REAL_KEY[config.id])) {
-    const drawn = createRealMesh(config);
-    if (drawn) return drawn;
-  }
-  if (kit && hasModel(MODEL_KEY[config.id])) {
-    const drawn = createModelMesh(config);
-    if (drawn) return drawn;
-  }
-  return createBoxMesh(config);
+  return (hasModel(REAL_KEY[config.id]) ? createRealMesh(config) : null) ?? createBoxMesh(config);
 }
 
 export function createBoxMesh(config: VehicleConfig): THREE.Group {

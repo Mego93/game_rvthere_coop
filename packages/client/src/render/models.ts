@@ -69,40 +69,17 @@ function lit(material: THREE.Material): THREE.Material {
   return standard;
 }
 
-// The Nature Kit's palette is minty and its materials are fully metallic; desert colours and no metal suit the scene.
-const NATURE_TINTS: Record<string, number> = {
-  grass: 0x7a8f3e,
-  leafsGreen: 0x5f8a3a,
-  stone: 0xb3a590,
-  stoneDark: 0x948873,
-  _defaultMat: 0xc9ad88,
-  dirt: 0xc08560,
-  woodBark: 0x7a5535,
-  woodDark: 0x5e4129,
-  wood: 0x8a6240,
-  woodInner: 0xd9b88a,
-};
-
-// City Kit walls are near white; ochre (the spec's palette) multiplies into their colour map.
-const PACK_TINTS: Record<string, number> = { 'city-commercial': 0xe6c79a, 'city-suburban': 0xe6c79a, 'city-roads': 0xeadcc4 };
-
-// Models in this pack keep the colours they came with.
-const UNTINTED_PACKS = new Set(['real']);
+// Models in this pack keep the materials they came with.
+const UNTOUCHED_PACKS = new Set(['real']);
 
 // Sketchfab models keep their colours but several came fully metallic, which reads black without a matching sky.
 const SKETCHFAB_MAX_MAPPED_METAL = 0.4;
 
-function desert(material: THREE.Material, pack: string | undefined): THREE.Material {
-  if (UNTINTED_PACKS.has(pack ?? '')) return material;
+function matte(material: THREE.Material, pack: string | undefined): THREE.Material {
   const standard = material as THREE.MeshStandardMaterial;
-  if (pack === 'sketchfab' && standard.isMeshStandardMaterial) {
-    standard.metalness = standard.metalnessMap ? Math.min(standard.metalness, SKETCHFAB_MAX_MAPPED_METAL) : 0;
-    return material;
-  }
-  if (!standard.isMeshStandardMaterial || standard.metalnessMap) return material;
-  standard.metalness = 0;
-  const tint = standard.map ? PACK_TINTS[pack ?? ''] : NATURE_TINTS[standard.name];
-  if (tint !== undefined) standard.color.set(tint);
+  if (UNTOUCHED_PACKS.has(pack ?? '') || !standard.isMeshStandardMaterial) return material;
+  if (!standard.metalnessMap) standard.metalness = 0;
+  else if (pack === 'sketchfab') standard.metalness = Math.min(standard.metalness, SKETCHFAB_MAX_MAPPED_METAL);
   return material;
 }
 
@@ -117,7 +94,7 @@ export function prepareModel(scene: THREE.Object3D, target: ModelTarget, pack?: 
     const swap = (material: THREE.Material) => {
       let next = converted.get(material);
       if (!next) {
-        next = desert(lit(material), pack);
+        next = matte(lit(material), pack);
         converted.set(material, next);
       }
       markShared(mesh.geometry, next);
@@ -221,12 +198,32 @@ let loader: GLTFLoader | null = null;
 // Set by the preload: phones and software GL fetch the light files.
 let lightDevice = false;
 
+// The race kit's houses and the cliffs carry the same texture in file after file: one material per name and size, so it is uploaded once and batched.
+const atlasMaterials = new Map<string, THREE.Material>();
+
+function shareAtlas(scene: THREE.Object3D, file: string): void {
+  if (!file.startsWith('race/')) return;
+  const size = file.startsWith('race/near/') ? 'near' : 'small';
+  scene.traverse((node) => {
+    if (!(node instanceof THREE.Mesh)) return;
+    const material = node.material as THREE.Material;
+    if (material.name !== 'kit' && !material.name.startsWith('cliff')) return;
+    const key = `${material.name}:${size}`;
+    const shared = atlasMaterials.get(key);
+    if (shared) node.material = shared;
+    else atlasMaterials.set(key, material);
+  });
+}
+
 // Each file is fetched once; a failed one logs once and is null.
 function fetchFile(file: string): Promise<Loaded | null> {
   let found = fetched.get(file);
   if (!found) {
     loader ??= new GLTFLoader();
-    found = loader.loadAsync(MODELS_BASE_URL + file).catch((error: unknown) => {
+    found = loader.loadAsync(MODELS_BASE_URL + file).then((loaded) => {
+      shareAtlas(loaded.scene, file);
+      return loaded;
+    }).catch((error: unknown) => {
       console.warn(`model ${file} failed to load`, error);
       return null;
     });

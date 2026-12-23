@@ -71,7 +71,7 @@ function modelAt(key: string, x: number, y: number, z: number, size: FitSize, ya
 const STOP_BUILDING_GAP = 8;
 const STOP_BUILDING = { width: 8, height: 5.5, depth: 4.5 };
 
-// The building, awning and parasol of a stop, in the zone's frame: x across the road (outwards), z along it. Purely visual.
+// The building of a stop, in the zone's frame: x across the road (outwards), z along it. Purely visual.
 function stopScenery(stop: ServiceStop): THREE.Group | null {
   const key = stop.kind === 'fuel' ? 'stop.fuel' : 'stop.garage';
   const zone = stop.zone;
@@ -87,11 +87,6 @@ function stopScenery(stop: ServiceStop): THREE.Group | null {
   const building = modelAt(key, side * centre, 0, 0, { x: STOP_BUILDING.depth, y: STOP_BUILDING.height, z: STOP_BUILDING.width }, facing);
   if (!building) return null;
   group.add(building);
-  const frontX = side * (centre - STOP_BUILDING.depth / 2);
-  const awning = modelAt('stop.awning', frontX - side * 0.5, 2.6, 0, { x: 1.2, y: 1.2, z: 6 }, facing);
-  if (awning) group.add(awning);
-  const parasol = modelAt('stop.parasol', frontX - side * 1.5, 0, zone.halfExtents.z + 1.5, { y: 2.6 });
-  if (parasol) group.add(parasol);
   group.position.set(zone.center.x, ground, zone.center.z);
   group.quaternion.copy(rot);
   return group;

@@ -46,15 +46,15 @@ export const CAMELS: readonly CamelPlace[] = [
 
 // Palms and rocks outside the fence, so the clearing has a horizon.
 export const OUTSIDE: readonly { key: string; x: number; z: number; size: number }[] = [
-  { key: 'decor.palm.b', x: -25, z: -10, size: 9 },
-  { key: 'decor.palm.a', x: -24, z: 6, size: 7 },
-  { key: 'decor.palm.e', x: 26, z: -6, size: 9 },
-  { key: 'decor.palm.c', x: 25, z: 9, size: 7 },
-  { key: 'decor.palm.d', x: -8, z: -21, size: 5.5 },
-  { key: 'decor.palm.a', x: 12, z: -22, size: 7 },
-  { key: 'decor.rock.large.a', x: -22, z: 20, size: 4 },
-  { key: 'decor.rock.large.b', x: 20, z: 21, size: 4.5 },
-  { key: 'decor.rock.tall.a', x: 4, z: 23, size: 5 },
+  { key: 'decor.palm.tall', x: -25, z: -10, size: 9 },
+  { key: 'decor.palm.young', x: -24, z: 6, size: 7 },
+  { key: 'decor.palm.pair', x: 26, z: -6, size: 9 },
+  { key: 'decor.palm.slim', x: 25, z: 9, size: 7 },
+  { key: 'decor.palm.young', x: -8, z: -21, size: 5.5 },
+  { key: 'decor.palm.young', x: 12, z: -22, size: 7 },
+  { key: 'decor.rock.boulderA', x: -22, z: 20, size: 4 },
+  { key: 'decor.rock.boulderB', x: 20, z: 21, size: 4.5 },
+  { key: 'decor.rock.groupA', x: 4, z: 23, size: 5 },
   { key: 'decor.cactus.tall', x: -26, z: -2, size: 2.8 },
-  { key: 'decor.cactus.short', x: 23, z: 1, size: 1.2 },
+  { key: 'decor.cactus.pear', x: 23, z: 1, size: 1.2 },
 ];

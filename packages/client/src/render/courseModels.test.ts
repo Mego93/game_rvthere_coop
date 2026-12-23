@@ -1,4 +1,4 @@
-import { statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { getCourse, getCourseDef } from '@lodgy/shared';
 import { describe, expect, it } from 'vitest';
@@ -22,8 +22,8 @@ describe('a course loads only its own models (43c rule 1)', () => {
   });
 
   it('adds what the camp and the villa stand outside their walls', () => {
-    expect(courseModelKeys('camp', [])).toEqual(expect.arrayContaining(['decor.tent', 'decor.camel', 'decor.palm.a', 'decor.rock.tall.a']));
-    expect(courseModelKeys('villa', [])).toEqual(expect.arrayContaining(['decor.broadleaf', 'decor.palm.d']));
+    expect(courseModelKeys('camp', [])).toEqual(expect.arrayContaining(['decor.tent', 'decor.camel', 'decor.palm.young', 'decor.rock.groupA']));
+    expect(courseModelKeys('villa', [])).toEqual(expect.arrayContaining(['decor.broadleaf', 'decor.palm.pair']));
   });
 
   it('leaves the scenery out of the page preload', () => {
@@ -58,7 +58,35 @@ describe('download per course (43c test 2)', () => {
     expect(size(keys, true)).toBeLessThanOrEqual(3e6);
   });
 
-  it('43c test 6: every far file exists, and every race model over 200 triangles has one', () => {
+  const triangles = (file: string): number => {
+    const bytes = readFileSync(join(PUBLIC, file));
+    const json = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString()) as { accessors: { count: number }[]; meshes: { primitives: { indices?: number; attributes: { POSITION: number } }[] }[] };
+    return json.meshes.flatMap((mesh) => mesh.primitives).reduce((sum, p) => sum + json.accessors[p.indices ?? p.attributes.POSITION]!.count / 3, 0);
+  };
+
+  it('43c test 1: no course places or preloads a model from the five Kenney folders', () => {
+    for (const key of MODEL_KEYS) expect(MODEL_MANIFEST[key].file, key).not.toMatch(/^(car-kit|city-commercial|city-roads|city-suburban|nature)\//);
+  });
+
+  it('43c test 3: every race and vehicle file is credited in all three places', () => {
+    const root = readFileSync(join(PUBLIC, '../../../../CREDITS.md'), 'utf8');
+    const served = readFileSync(join(PUBLIC, '../CREDITS.md'), 'utf8');
+    for (const key of MODEL_KEYS) {
+      const entry: ModelEntry = MODEL_MANIFEST[key];
+      for (const file of [entry.file, entry.far, entry.phone]) {
+        if (!file || !/^(race|real)\//.test(file)) continue;
+        const name = file.split('/').pop()!;
+        const licence = readFileSync(join(PUBLIC, file.split('/')[0]!, 'License.txt'), 'utf8');
+        for (const [where, text] of Object.entries({ root, served, licence })) expect(text, `${where} ${file}`).toContain(name);
+      }
+    }
+  });
+
+  it('43c test 6: every far and phone file exists, and every race scenery model over 200 triangles has a far one', () => {
+    for (const key of MODEL_KEYS.filter((k) => isCourseModel(k) && MODEL_MANIFEST[k].pack === 'race')) {
+      const entry: ModelEntry = MODEL_MANIFEST[key];
+      if (triangles(entry.file) > 200) expect(entry.far, key).toBeDefined();
+    }
     for (const key of MODEL_KEYS) {
       const entry: ModelEntry = MODEL_MANIFEST[key];
       for (const file of [entry.far, entry.phone]) if (file) expect(statSync(join(PUBLIC, file)).size, key).toBeGreaterThan(0);
