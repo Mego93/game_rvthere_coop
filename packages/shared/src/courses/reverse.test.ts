@@ -368,3 +368,17 @@ describe('airport-home', () => {
     for (let i = 1; i < points.length; i++) expect(points[i]! - points[i - 1]!).toBeLessThanOrEqual(FUEL_MAX_GAP);
   });
 });
+
+describe('sloped bends reversed (step 40b)', () => {
+  const road = (curve: number, slope: number): SegmentDef => ({ type: 'road', length: 90, curve, slope, coins: [{ along: 30, lateral: 2.5 }] });
+  const segments = [road(1.5, 9), road(-0.3, -4.2), road(3.9, 0)];
+
+  it('gives the opposite bend with the opposite slope', () => {
+    const back = reverseSegments(segments);
+    expect(back.map((s) => (s.type === 'road' ? [s.curve, s.slope] : null))).toEqual([[-3.9, 0], [0.3, 4.2], [-1.5, -9]]);
+  });
+
+  it('twice gives back the original', () => {
+    expect(reverseSegments(reverseSegments(segments))).toEqual(segments);
+  });
+});

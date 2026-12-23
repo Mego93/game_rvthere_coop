@@ -15,6 +15,9 @@ import {
   BOULDER_FIRST_ALONG,
   BOULDER_PAIR_SPACING,
   COIN_HEIGHT,
+  CURVE_MAX_SLOPE,
+  MOUNTAIN_MAX_SLOPE,
+  ROAD_JOINT_LIP,
   CRATE_WALL_LATERALS,
   FENCE_HEIGHT,
   FORD_ROCK,
@@ -170,10 +173,15 @@ interface Piece {
   surface: Surface;
 }
 
+// Each piece of a fine curve turns by at most this: at a joint with the steepest straight, the wedge's overlap and the turned cross-section each lift half the lip.
+const FINE_PIECE_YAW = 2 * Math.atan(ROAD_JOINT_LIP / (ROAD_WIDTH * Math.tan(degToRad(MOUNTAIN_MAX_SLOPE))));
+// m a shoulder keeps short of the centre of its bend.
+const CENTRE_CLEAR = 0.5;
+
 // Pieces of a road, each starting exactly where the previous one's top surface ends.
-function roadPieces(length: number, curve: number, slope: number, surface: Surface = 'road', from?: Piece): Piece[] {
+function roadPieces(length: number, curve: number, slope: number, surface: Surface = 'road', from?: Piece, maxYaw = ROAD_MAX_PIECE_YAW): Piece[] {
   const pitch = degToRad(slope);
-  const n = Math.max(Math.ceil(length / ROAD_PIECE_LENGTH - 1e-9), Math.ceil(Math.abs(curve) / ROAD_MAX_PIECE_YAW - 1e-9), 1);
+  const n = Math.max(Math.ceil(length / ROAD_PIECE_LENGTH - 1e-9), Math.ceil(Math.abs(curve) / maxYaw - 1e-9), 1);
   const pieceLength = length / n;
   const pieces: Piece[] = [];
   let start = from ? endOf(from) : vec3(0, 0, 0);
@@ -188,11 +196,11 @@ function roadPieces(length: number, curve: number, slope: number, surface: Surfa
   return pieces;
 }
 
-function roadBoxes(pieces: Piece[], curved: boolean, width = ROAD_WIDTH): GroundBox[] {
+function roadBoxes(pieces: Piece[], overlap: number, width = ROAD_WIDTH): GroundBox[] {
   return pieces.map((piece) => {
     const rot = yawPitchQuat(piece.yaw, piece.pitch);
     // Pieces meet end to end; only a change of yaw leaves a wedge at the outer edge that the overlap closes.
-    const before = curved ? ROAD_JOINT_OVERLAP : 0;
+    const before = overlap;
     const total = piece.length + 2 * before;
     const center = add(piece.start, rotate(rot, vec3(0, -ROAD_THICKNESS / 2, -(total / 2 - before))));
     return { center, halfExtents: vec3(width / 2, ROAD_THICKNESS / 2, total / 2), rot, surface: piece.surface };
@@ -201,21 +209,32 @@ function roadBoxes(pieces: Piece[], curved: boolean, width = ROAD_WIDTH): Ground
 
 // Solid ground beside the road, per piece: same pose, height and thickness, reaching SHOULDER_WIDTH past each edge.
 // `turn` is the yaw change between pieces; on a curve the boxes grow at both ends to close the wedge at the outer edge.
-function shoulderBoxes(pieces: Piece[], turn: number, width = ROAD_WIDTH): GroundBox[] {
-  const inner = width / 2 - SHOULDER_OVERLAP;
-  const half = (width / 2 + SHOULDER_WIDTH - inner) / 2;
-  const lateral = inner + half;
-  const before = turn === 0 ? 0 : ROAD_JOINT_OVERLAP + (width / 2 + SHOULDER_WIDTH) * Math.tan(Math.abs(turn) / 2);
+// A fine curve starts its shoulders at the road's edge (no overlap to lip over), grows only the outer one, and stops the inner one short of the bend's centre.
+function shoulderBoxes(pieces: Piece[], turn: number, width = ROAD_WIDTH, fine = false): GroundBox[] {
+  const inner = width / 2 - (fine ? 0 : SHOULDER_OVERLAP);
+  const wedge = turn === 0 ? 0 : (fine ? 0 : ROAD_JOINT_OVERLAP) + (width / 2 + SHOULDER_WIDTH) * Math.tan(Math.abs(turn) / 2);
   return pieces.flatMap((piece) => {
     const rot = yawPitchQuat(piece.yaw, piece.pitch);
-    const total = piece.length + 2 * before;
     const surface: Surface = piece.surface === 'sand' ? 'sand' : 'gravel';
-    return ([-1, 1] as const).map((side) => ({
-      center: add(piece.start, rotate(rot, vec3(side * lateral, -ROAD_THICKNESS / 2, -(total / 2 - before)))),
-      halfExtents: vec3(half, ROAD_THICKNESS / 2, total / 2),
-      rot,
-      surface,
-    }));
+    // The distance from the middle of a piece to the centre its neighbours turn about.
+    const apothem = fine ? piece.horizontal / 2 / Math.tan(Math.abs(turn) / 2) : Infinity;
+    return ([-1, 1] as const).flatMap((side) => {
+      // A positive turn is to the left, side -1.
+      const inside = fine && side === -Math.sign(turn);
+      const outer = Math.min(width / 2 + SHOULDER_WIDTH, inside ? apothem - CENTRE_CLEAR : Infinity);
+      if (outer <= inner) return [];
+      const half = (outer - inner) / 2;
+      const before = inside ? 0 : wedge;
+      const total = piece.length + 2 * before;
+      return [
+        {
+          center: add(piece.start, rotate(rot, vec3(side * (inner + half), -ROAD_THICKNESS / 2, -(total / 2 - before)))),
+          halfExtents: vec3(half, ROAD_THICKNESS / 2, total / 2),
+          rot,
+          surface,
+        },
+      ];
+    });
   });
 }
 
@@ -380,7 +399,27 @@ function checkHazards(def: Extract<SegmentDef, { type: 'road' }>, routeLength: n
   return sorted;
 }
 
-function placeHazard(h: Hazard, surfaceAt: (along: number) => SurfacePoint, id: (kind: string) => string, props: Placed[], walls: Box[], anchors: Placed[], ground: GroundBox[]): void {
+// A mud patch on a fine curve: one box for each piece it covers, so that it follows the bend.
+function mudOnPieces(h: { along: number; length: number }, pieces: Piece[]): GroundBox[] {
+  return pieces.flatMap((piece) => {
+    const from = Math.max(h.along, piece.alongStart);
+    const to = Math.min(h.along + h.length, piece.alongStart + piece.horizontal);
+    if (to - from <= 1e-9) return [];
+    const rot = yawPitchQuat(piece.yaw, piece.pitch);
+    const scale = piece.length / piece.horizontal;
+    const middle = ((from + to) / 2 - piece.alongStart) * scale;
+    return [
+      {
+        center: add(piece.start, rotate(rot, vec3(0, STOP_PAD_LIFT - ROAD_THICKNESS / 2, -middle))),
+        halfExtents: vec3(ROAD_WIDTH / 2, ROAD_THICKNESS / 2, ((to - from) * scale) / 2),
+        rot,
+        surface: 'mud' as const,
+      },
+    ];
+  });
+}
+
+function placeHazard(h: Hazard, surfaceAt: (along: number) => SurfacePoint, id: (kind: string) => string, props: Placed[], walls: Box[], anchors: Placed[], ground: GroundBox[], bend?: Piece[]): void {
   const barrier = (s: SurfacePoint, lateral: number): Placed => ({
     id: id('barrier'),
     kind: 'barrier',
@@ -389,6 +428,8 @@ function placeHazard(h: Hazard, surfaceAt: (along: number) => SurfacePoint, id: 
   if (h.kind === 'gates') {
     const first = h.first ?? -1;
     for (let i = 0; i < h.count; i++) props.push(barrier(surfaceAt(h.along + i * GATES_SPACING), (i % 2 === 0 ? first : -first) * GATES_OFFSET));
+  } else if (h.kind === 'mud' && bend) {
+    ground.push(...mudOnPieces(h, bend));
   } else if (h.kind === 'mud') {
     const s = surfaceAt(h.along + h.length / 2);
     ground.push({
@@ -459,11 +500,15 @@ function buildRoad(def: Extract<SegmentDef, { type: 'road' }>): LocalSegment {
   const curve = def.curve ?? 0;
   const slope = def.slope ?? 0;
   if (!(def.length > 0)) throw new Error('A road needs a positive length');
-  if (curve !== 0 && slope !== 0) throw new Error('A road cannot both curve and slope');
+  if (curve !== 0 && Math.abs(slope) > CURVE_MAX_SLOPE) throw new Error(`A curve may slope at most ${CURVE_MAX_SLOPE} degrees`);
   checkCount(def.debris, 'Debris');
   checkCount(def.bumps, 'Bumps');
   const roadSurface: Surface = def.surface === 'dirt' ? 'dirt' : 'road';
-  const pieces = roadPieces(def.length, curve, slope, roadSurface);
+  // A curve with a slope given, 0 included, is a fine curve: it can climb, and meet a sloped road.
+  const fine = curve !== 0 && def.slope !== undefined;
+  const pieces = roadPieces(def.length, curve, slope, roadSurface, undefined, fine ? FINE_PIECE_YAW : ROAD_MAX_PIECE_YAW);
+  const turn = curve / pieces.length;
+  const overlap = curve === 0 ? 0 : fine ? (ROAD_WIDTH / 2) * Math.tan(Math.abs(turn) / 2) : ROAD_JOINT_OVERLAP;
   const last = pieces[pieces.length - 1]!;
   const routeLength = last.alongStart + last.horizontal;
   if (routeLength < SEGMENT_MIN_LENGTH) throw new Error(`A segment's route must be at least ${SEGMENT_MIN_LENGTH} m`);
@@ -481,10 +526,10 @@ function buildRoad(def: Extract<SegmentDef, { type: 'road' }>): LocalSegment {
   const walls: Box[] = [];
   const anchors: Placed[] = [];
   const patches: GroundBox[] = [];
-  for (const h of hazards) placeHazard(h, surfaceAt, id, props, walls, anchors, patches);
+  for (const h of hazards) placeHazard(h, surfaceAt, id, props, walls, anchors, patches, fine ? pieces : undefined);
   patches.push(...bumpBoxes(def, hazards, debrisSlots.map((slot) => from + slot.along), routeLength, surfaceAt, roadSurface));
   const seg: LocalSegment = {
-    ground: [...roadBoxes(pieces, curve !== 0), ...shoulderBoxes(pieces, curve / pieces.length), ...patches],
+    ground: [...roadBoxes(pieces, overlap), ...shoulderBoxes(pieces, turn, ROAD_WIDTH, fine), ...patches],
     walls,
     props,
     pickups: [],
@@ -567,7 +612,7 @@ function buildAlley(def: Extract<SegmentDef, { type: 'alley' }>): LocalSegment {
   return finish(
     pieces,
     {
-      ground: roadBoxes(pieces, false, ALLEY_WIDTH),
+      ground: roadBoxes(pieces, 0, ALLEY_WIDTH),
       walls: [edgeWall(-1, ALLEY_WIDTH / 2, ALLEY_WALL_HEIGHT, routeLength), edgeWall(1, ALLEY_WIDTH / 2, ALLEY_WALL_HEIGHT, routeLength)],
       props,
       anchors: [],
@@ -602,7 +647,7 @@ function buildSand(def: Extract<SegmentDef, { type: 'sand' }>): LocalSegment {
     }),
   );
   const { reversed: _reversed, ...extras } = def;
-  return finish(pieces, { ground: [...roadBoxes(pieces, false), ...shoulderBoxes(pieces, 0)], walls: [], props: [], anchors, decor: [], width: ROAD_WIDTH }, extras, id);
+  return finish(pieces, { ground: [...roadBoxes(pieces, 0), ...shoulderBoxes(pieces, 0)], walls: [], props: [], anchors, decor: [], width: ROAD_WIDTH }, extras, id);
 }
 
 function buildFord(def: Extract<SegmentDef, { type: 'ford' }>): LocalSegment {
@@ -627,7 +672,7 @@ function buildFord(def: Extract<SegmentDef, { type: 'ford' }>): LocalSegment {
     pose: { pos: surfaceAt(def.width / 2).pos, rot: yawQuat(0) },
     size: vec3(ROAD_WIDTH / 2, WATER_HALF_THICKNESS, def.width / 2),
   };
-  return finish([bed], { ground: roadBoxes([bed], false), walls, props: [], anchors: [], decor: [water], width: ROAD_WIDTH }, def, id);
+  return finish([bed], { ground: roadBoxes([bed], 0), walls, props: [], anchors: [], decor: [water], width: ROAD_WIDTH }, def, id);
 }
 
 function buildBank(def: Extract<SegmentDef, { type: 'bank' }>): LocalSegment {
@@ -660,7 +705,7 @@ function buildBank(def: Extract<SegmentDef, { type: 'bank' }>): LocalSegment {
     return { id: id('boulder'), kind: 'boulder', pose: { pos: offsetFrom(surfaceAt(along), lateral), rot: yawQuat(0) } };
   });
   const { anchors: _count, reversed: _reversed, ...extras } = def;
-  return finish(pieces, { ground: [...roadBoxes(pieces, false), ...shoulderBoxes(pieces, 0)], walls: [], props: [], anchors, decor: [], width: ROAD_WIDTH }, extras, id);
+  return finish(pieces, { ground: [...roadBoxes(pieces, 0), ...shoulderBoxes(pieces, 0)], walls: [], props: [], anchors, decor: [], width: ROAD_WIDTH }, extras, id);
 }
 
 function buildPit(def: Extract<SegmentDef, { type: 'pit' }>): LocalSegment {
@@ -688,7 +733,7 @@ function buildPit(def: Extract<SegmentDef, { type: 'pit' }>): LocalSegment {
     return { id: id('boulder'), kind: 'boulder', pose: { pos: offsetFrom(surfaceAt(along), side * (ROAD_WIDTH / 2 - BOULDER_EDGE_INSET)), rot: yawQuat(0) } };
   });
   const { anchors: _count, ...extras } = def;
-  const built = finish(pieces, { ground: [...roadBoxes(pieces, false), ...shoulderBoxes(pieces, 0)], walls: [], props: [], anchors, decor: [], width: ROAD_WIDTH }, extras, id);
+  const built = finish(pieces, { ground: [...roadBoxes(pieces, 0), ...shoulderBoxes(pieces, 0)], walls: [], props: [], anchors, decor: [], width: ROAD_WIDTH }, extras, id);
   return def.depth >= LOW_GEAR_PIT_DEPTH ? { ...built, lowGear: [pitZone(descent[0]!.alongStart, exitStart)] } : built;
 }
 
@@ -709,7 +754,7 @@ function buildRoadworks(def: Extract<SegmentDef, { type: 'roadworks' }>): LocalS
     return { id: id('barrier'), kind: 'barrier', pose: { pos: offsetFrom(surfaceAt(along), lateral), rot: yawQuat(0) } };
   });
   const walls = [edgeWall(-1, ROAD_WIDTH / 2, FENCE_HEIGHT, routeLength), edgeWall(1, ROAD_WIDTH / 2, FENCE_HEIGHT, routeLength)];
-  return finish(pieces, { ground: [...roadBoxes(pieces, false), ...shoulderBoxes(pieces, 0)], walls, props, anchors: [], decor: [], width: ROAD_WIDTH }, def, id);
+  return finish(pieces, { ground: [...roadBoxes(pieces, 0), ...shoulderBoxes(pieces, 0)], walls, props, anchors: [], decor: [], width: ROAD_WIDTH }, def, id);
 }
 
 // The shortest bridge: an abutment and a bank at each end.
@@ -763,7 +808,7 @@ function buildBridge(def: Extract<SegmentDef, { type: 'bridge' }>): LocalSegment
     pieces = roadPieces(def.length, 0, 0);
   }
   const { broken: _broken, reversed: _reversed, ...extras } = def;
-  const built = finish(pieces, { ground: roadBoxes(pieces, false), walls: railBoxes(pieces), props: [], anchors, decor: [], width: ROAD_WIDTH }, extras, id);
+  const built = finish(pieces, { ground: roadBoxes(pieces, 0), walls: railBoxes(pieces), props: [], anchors, decor: [], width: ROAD_WIDTH }, extras, id);
   return lowGear.length > 0 ? { ...built, lowGear } : built;
 }
 

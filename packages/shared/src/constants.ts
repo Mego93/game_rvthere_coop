@@ -303,6 +303,10 @@ export const SHOULDER_WIDTH = 25;
 export const SHOULDER_OVERLAP = 0.05;
 // m added at both ends of each piece where the yaw changes.
 export const ROAD_JOINT_OVERLAP = 0.6;
+// m, the largest step between two pieces of a fine curve (a curve with a slope given), anywhere on the road's width.
+export const ROAD_JOINT_LIP = 0.04;
+// Degrees, the steepest bend: below MOUNTAIN_ANCHOR_SLOPE, so none needs the winch.
+export const CURVE_MAX_SLOPE = 9;
 // m between the walls.
 export const ALLEY_WIDTH = 6;
 export const ALLEY_WALL_HEIGHT = 3;

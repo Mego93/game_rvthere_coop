@@ -170,8 +170,9 @@ export function buildCourse(def: CourseDef): BuiltCourse {
   def.segments.forEach((a, i) => {
     const b = def.segments[i + 1];
     if (a.type !== 'road' || b?.type !== 'road') return;
-    // A curve's end overlap would leave a lip against a sloped neighbour.
-    if ((a.curve && b.slope) || (a.slope && b.curve)) throw new Error(`Segments ${i} and ${i + 1}: a curved road next to a sloped one`);
+    // A coarse curve's end overlap would leave a lip against a sloped neighbour.
+    const coarse = (s: typeof a) => Boolean(s.curve) && s.slope === undefined;
+    if ((coarse(a) && b.slope) || (coarse(b) && a.slope)) throw new Error(`Segments ${i} and ${i + 1}: a curved road next to a sloped one`);
   });
   const ground: GroundBox[] = [];
   const course: BuiltCourse = {

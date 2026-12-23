@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import {
   BUMP_HEIGHT,
   BUMP_LENGTH,
+  CURVE_MAX_SLOPE,
   SURFACES,
   ROADBLOCK_LATERAL,
   MUD_MAX_LENGTH,
@@ -285,8 +286,9 @@ describe('extras', () => {
 });
 
 describe('validation', () => {
-  test('curve and slope together throw', () => {
-    expect(() => buildSegment(road(40, { curve: 0.5, slope: 5 }))).toThrow(/curve and slope/);
+  test('a curve may slope up to CURVE_MAX_SLOPE, and not more', () => {
+    for (const slope of [CURVE_MAX_SLOPE, -CURVE_MAX_SLOPE, 0]) expect(() => buildSegment(road(40, { curve: 0.5, slope }))).not.toThrow();
+    for (const slope of [CURVE_MAX_SLOPE + 0.1, -CURVE_MAX_SLOPE - 0.1]) expect(() => buildSegment(road(40, { curve: 0.5, slope }))).toThrow(/curve/);
   });
 
   test('a route shorter than the minimum throws, measured horizontally', () => {
