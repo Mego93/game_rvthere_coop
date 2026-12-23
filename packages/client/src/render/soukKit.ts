@@ -5,7 +5,8 @@ import { TILE, type SoukMaterialName, type SoukMaterials } from './soukMaterials
 import { tileUv } from './soukSheet';
 
 // Metres of the squares whose things are drawn together, so that what is out of view is left out.
-export const SOUK_CELL = 32;
+// Phones draw fewer, larger meshes: what they can afford is draws, not the triangles spared by leaving squares out.
+export const SOUK_CELL = { full: 44, lite: 70 };
 
 const matrix = new THREE.Matrix4();
 const local = new THREE.Matrix4();
@@ -19,6 +20,10 @@ export class SoukKit {
   private soft = false;
   // `tagSoft` keeps soft things in meshes of their own, for the tests that walk the paths.
   constructor(readonly materials: SoukMaterials, readonly lite: boolean, private tagSoft = false) {}
+
+  get cell(): number {
+    return this.lite ? SOUK_CELL.lite : SOUK_CELL.full;
+  }
 
   // Runs `build` with coordinates local to (x, y, z), turned by `yaw`.
   with(x: number, y: number, z: number, yaw: number, build: () => void): void {
@@ -65,7 +70,7 @@ export class SoukKit {
     // Stone is the paving's picture at another size, which its coordinates already say.
     const material = name === 'stone' ? 'paving' : name;
     const soft = this.tagSoft && this.soft;
-    const key = `${material} ${soft ? 1 : 0} ${Math.floor(centre.x / SOUK_CELL)},${Math.floor(centre.z / SOUK_CELL)}`;
+    const key = `${material} ${soft ? 1 : 0} ${Math.floor(centre.x / this.cell)},${Math.floor(centre.z / this.cell)}`;
     const found = this.parts.get(key);
     if (found) found.list.push(part);
     else this.parts.set(key, { name: material, soft, list: [part] });
@@ -86,7 +91,7 @@ export class SoukKit {
 
   // A turned shape about the upright axis, from [radius, height] pairs.
   turned(name: SoukMaterialName, tint: number, profile: readonly (readonly [number, number])[], x: number, y: number, z: number, segments = 10, scale = 1): void {
-    this.add(name, new THREE.LatheGeometry(profile.map(([r, h]) => new THREE.Vector2(r * scale, h * scale)), this.lite ? Math.max(6, segments - 3) : segments), tint, x, y, z);
+    this.add(name, new THREE.LatheGeometry(profile.map(([r, h]) => new THREE.Vector2(r * scale, h * scale)), this.lite ? Math.max(5, Math.round(segments * 0.55)) : segments), tint, x, y, z);
   }
 
   // An upright plane facing local +z, standing on `y`.

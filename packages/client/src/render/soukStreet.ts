@@ -3,7 +3,6 @@ import * as THREE from 'three';
 import { conicalBasket, hat, minaret, olive, wovenLamp } from './soukCraft';
 import { awnings, decals, lamps, paveHeight, seeded, strings, wallRuns, type Awning, type Hung, type WallRun } from './soukDressing';
 import { DYES, jar, lantern, pick, roll, type Souk } from './soukGoods';
-import { SOUK_CELL } from './soukKit';
 
 export function buildStreet(souk: Souk): void {
   paving(souk);
@@ -50,7 +49,7 @@ function paving(souk: Souk): void {
     for (let x = x0; x < x1; x++) {
       const tone = tones[Math.floor(random() * tones.length)]!;
       if (!SOUK_OPEN.some((r) => r.id !== 'roof' && x < r.x1 && x + 1 > r.x0 && z < r.z1 && z + 1 > r.z0)) continue;
-      const key = `${Math.floor(x / SOUK_CELL)},${Math.floor(z / SOUK_CELL)}`;
+      const key = `${Math.floor(x / souk.kit.cell)},${Math.floor(z / souk.kit.cell)}`;
       let found = squares.get(key);
       if (!found) squares.set(key, (found = { at: [], tone: [] }));
       for (const [dx, dz] of [[0, 0], [0, 1], [1, 0], [1, 1], [1, 0], [0, 1]] as const) {
@@ -179,8 +178,9 @@ function hung(souk: Souk, line: Hung, index: number): void {
   const at = (t: number): [number, number, number] => [line.x0 + (line.x1 - line.x0) * t, line.y - line.sag * 4 * t * (1 - t), line.z0 + (line.z1 - line.z0) * t];
   for (let i = 0; i < 4; i++) kit.softly(() => kit.rod('metal', 0x3a2e24, at(i / 4), at((i + 1) / 4), 0.009));
   if (line.kind === 'lanterns') {
-    for (let i = 0; i < line.count; i++) {
-      const t = (i + 0.6 + random() * 0.4 - 0.2) / (line.count + 0.4);
+    const count = kit.lite ? Math.ceil(line.count * 0.65) : line.count;
+    for (let i = 0; i < count; i++) {
+      const t = (i + 0.6 + random() * 0.4 - 0.2) / (count + 0.4);
       const [x, y, z] = at(t);
       const size = 0.24 + random() * Math.max(0.05, line.drop - 0.34);
       const down = Math.max(0, random() * (line.drop - size));

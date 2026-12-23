@@ -129,7 +129,7 @@ export function carvedLintel(souk: Souk, x: number, y: number, w: number, wood: 
   const curls = Math.max(3, Math.round(w / 0.24));
   for (let i = 0; i < curls; i++) {
     const cx = x - w / 2 + ((i + 0.5) * w) / curls;
-    for (const [cy, turn] of [[0.23, 0.5], [0.385, 3.6]] as const) kit.add('metal', new THREE.TorusGeometry(0.065, 0.009, 3, 7, 4.6), IRON, cx, y + cy, 0.028, new THREE.Euler(0, 0, turn + (i % 2) * Math.PI));
+    if (!kit.lite) for (const [cy, turn] of [[0.23, 0.5], [0.385, 3.6]] as const) kit.add('metal', new THREE.TorusGeometry(0.065, 0.009, 3, 7, 4.6), IRON, cx, y + cy, 0.028, new THREE.Euler(0, 0, turn + (i % 2) * Math.PI));
     kit.box('metal', IRON, 0.014, 0.34, 0.014, cx + w / curls / 2, y + 0.14, 0.026);
   }
   for (const k of [0.14, 0.47]) kit.box('wood', wood, w + 0.08, 0.04, 0.05, x, y + k, 0.02);
@@ -167,7 +167,7 @@ export function grille(souk: Souk, x: number, y: number, w: number, h: number): 
     kit.box('metal', IRON, w + 0.02, 0.024, 0.024, x, y + k * (h - 0.024), 0.14);
     for (const side of [-1, 1]) kit.box('metal', IRON, 0.018, 0.018, 0.14, x + (side * w) / 2, y + k * (h - 0.024), 0.07);
   }
-  for (const side of [-1, 1]) kit.add('metal', new THREE.TorusGeometry(0.09, 0.01, 4, 10, 4.6), IRON, x + side * w * 0.2, y + h * 0.5, 0.145, new THREE.Euler(0, 0, side * 1.2));
+  for (const side of kit.lite ? [] : [-1, 1]) kit.add('metal', new THREE.TorusGeometry(0.09, 0.01, 4, 10, 4.6), IRON, x + side * w * 0.2, y + h * 0.5, 0.145, new THREE.Euler(0, 0, side * 1.2));
 }
 
 // A round sign hung out from the wall on a bracket, above head height.
@@ -187,7 +187,7 @@ export function wovenLamp(souk: Souk, x: number, y: number, z: number, size: num
   const { kit } = souk;
   kit.softly(() => {
     kit.turned('glow', 0xffb85a, [[0.1, 0], [0.42, 0.14], [0.5, 0.36], [0.4, 0.55], [0.16, 0.66]], x, y - size * 0.66, z, 12, size);
-    for (const [r, h] of [[0.29, 0.07], [0.475, 0.22], [0.52, 0.36], [0.47, 0.46], [0.31, 0.6]] as const) kit.add('fabric', new THREE.TorusGeometry(r * size, size * 0.022, 3, 12), STRAW[1], x, y - size * 0.66 + h * size, z, new THREE.Euler(Math.PI / 2, 0, 0));
+    for (const [r, h] of kit.lite ? [] : ([[0.29, 0.07], [0.475, 0.22], [0.52, 0.36], [0.47, 0.46], [0.31, 0.6]] as const)) kit.add('fabric', new THREE.TorusGeometry(r * size, size * 0.022, 3, 12), STRAW[1], x, y - size * 0.66 + h * size, z, new THREE.Euler(Math.PI / 2, 0, 0));
     for (let i = 0; i < 6; i++) {
       const a = (i * Math.PI) / 3;
       kit.rod('fabric', STRAW[3], [x + Math.cos(a) * size * 0.12, y - size * 0.66, z + Math.sin(a) * size * 0.12], [x + Math.cos(a) * size * 0.53, y - size * 0.3, z + Math.sin(a) * size * 0.53], size * 0.014);

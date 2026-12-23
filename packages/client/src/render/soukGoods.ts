@@ -22,6 +22,8 @@ export interface Put {
 export interface Souk {
   kit: SoukKit;
   props: Prop[];
+  // Where the lit lanterns glow.
+  halos: THREE.Vector3[];
   put(model: PropName, x: number, y: number, z: number, yaw?: number, options?: Put): void;
 }
 
@@ -30,6 +32,7 @@ export function createSouk(kit: SoukKit): Souk {
   return {
     kit,
     props,
+    halos: [],
     put(model, x, y, z, yaw = 0, { scale = 1, tint, tip = 0, roll = 0 } = {}) {
       const matrix = kit.matrixAt(x, y, z, new THREE.Euler(tip, yaw, roll, 'YXZ')).scale(new THREE.Vector3(scale, scale, scale));
       props.push({ model, matrix, tint });
@@ -58,10 +61,11 @@ export function lantern(souk: Souk, x: number, y: number, z: number, size: numbe
   const body = BODIES[shape % BODIES.length]!;
   const base = y - size;
   const top = body[body.length - 1]!;
+  souk.halos.push(new THREE.Vector3().setFromMatrixPosition(kit.matrixAt(x, y - size * 0.6, z)));
   kit.softly(() => {
     kit.turned('pierced', PIERCED_TINTS[hue % PIERCED_TINTS.length]!, body, x, base, z, 8, size);
     kit.turned('metal', BRASS, [[top[0] + 0.05, top[1]], [top[0] * 0.5, top[1] + 0.09], [0.015, 1]], x, base, z, 8, size);
-    kit.turned('metal', BRASS, [[0.005, -0.03], [0.05, 0.02], [body[0]![0] + 0.04, body[0]![1]]], x, base, z, 6, size);
+    if (!kit.lite) kit.turned('metal', BRASS, [[0.005, -0.03], [0.05, 0.02], [body[0]![0] + 0.04, body[0]![1]]], x, base, z, 6, size);
   });
 }
 

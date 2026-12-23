@@ -5,10 +5,11 @@ import type { SceneOptions } from './groundTextures';
 import { atlasPictures, mergeStatic, type PaintSheet } from './mergeStatic';
 import { hasModel, instantiate } from './models';
 import { createSouk, type Prop, type PropName } from './soukGoods';
-import { SoukKit, SOUK_CELL } from './soukKit';
+import { SoukKit } from './soukKit';
 import { bakeLight } from './soukLightmap';
 import { lamps } from './soukDressing';
 import { createSoukMaterials } from './soukMaterials';
+import { painted } from './soukPaint';
 import { buildStreet } from './soukStreet';
 import { buildThings } from './soukThings';
 import { buildWalls } from './soukWalls';
@@ -127,7 +128,21 @@ export function createSoukScene(course: BuiltCourse, options: SceneOptions & { p
     if (mesh.isMesh) for (const material of [mesh.material].flat()) materials.patch(material);
   });
   // The few palms stand beyond the walls all round: one mesh for them all.
-  for (const mesh of [...mergeStatic(group, [atlassed], SOUK_CELL), ...mergeStatic(group, [leafy])]) materials.patch(mesh.material as THREE.Material);
+  for (const mesh of [...mergeStatic(group, [atlassed], kit.cell), ...mergeStatic(group, [leafy])]) materials.patch(mesh.material as THREE.Material);
+
+  // A soft halo round every lantern after dark, all of them one draw.
+  const dot = painted(64, 7, (c, size) => {
+    const soft = c.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    soft.addColorStop(0, 'rgba(255, 196, 110, 0.55)');
+    soft.addColorStop(0.35, 'rgba(255, 160, 70, 0.18)');
+    soft.addColorStop(1, 'rgba(255, 140, 50, 0)');
+    c.fillStyle = soft;
+    c.fillRect(0, 0, size, size);
+  }, false);
+  const halos = new THREE.Points(new THREE.BufferGeometry().setFromPoints(souk.halos), new THREE.PointsMaterial({ map: dot, size: 1.3, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
+  halos.name = 'souk-halos';
+  halos.visible = false;
+  group.add(halos);
 
   const markers = (course.spots ?? []).filter((spot) => spot.kind !== 'couch').map((spot) => ({ spot, sprite: markerSprite(spot) }));
   for (const { sprite } of markers) group.add(sprite);
@@ -136,6 +151,7 @@ export function createSoukScene(course: BuiltCourse, options: SceneOptions & { p
     group,
     update({ feet, night, now = 0 }) {
       materials.setNight(night);
+      halos.visible = night;
       for (const { spot, sprite } of markers) {
         sprite.visible = markerShown(spot, feet);
         if (sprite.visible) sprite.position.y = spot.pos.y + 2.1 + Math.sin(now * 3 + spot.pos.x) * 0.05;

@@ -111,6 +111,7 @@ describe('the souk scene', () => {
     expect(scene.group.children.length).toBeGreaterThan(30);
     scene.update({ feet: { x: 10, y: 0, z: 41 }, night: true, now: 1 });
     expect(scene.group.getObjectByName('marker-souk-atm')!.visible).toBe(true);
+    expect(scene.group.getObjectByName('souk-halos')!.visible).toBe(true);
     scene.dispose();
   }, 60_000);
 

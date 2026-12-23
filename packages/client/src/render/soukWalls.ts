@@ -440,7 +440,7 @@ function stock(souk: Souk, bay: Bay, o: Opening, depth: number, random: () => nu
   const shelf = (y: number, d = depth * 0.55) => kit.box('wood', 0x8a5a34, o.right - o.left, 0.035, d, u, y, -depth + d / 2);
   const along = (pitch: number, make: (x: number, i: number) => void) => {
     // Phones are given fewer of each.
-    const n = Math.max(1, Math.floor(w / (pitch * (kit.lite ? 1.4 : 1))));
+    const n = Math.max(1, Math.floor(w / (pitch * (kit.lite ? 1.75 : 1))));
     for (let i = 0; i < n; i++) make(left + ((i + 0.5) * w) / n, i);
   };
   // The front row stands on the sill, or on a low step where the sill is the floor.
