@@ -30,12 +30,6 @@ Source: https://sketchfab.com/3d-models/4bb5d53be21d4cbd9bf39fc4a8043cac
 Licence: CC BY 4.0. Licence URL: http://creativecommons.org/licenses/by/4.0/
 Modified: reduced, textures resized; textures resized.
 
-File: jars-group.glb
-"Assorted Old Pots" by Kigha
-Source: https://sketchfab.com/3d-models/7795c6a5fa144bfcb1c33041c71eab00
-Licence: CC BY 4.0. Licence URL: http://creativecommons.org/licenses/by/4.0/
-Modified: reduced, textures resized; textures resized.
-
 File: sack.glb
 "Burlap Sack" by clockworkcreations
 Source: https://sketchfab.com/3d-models/e3b01fcc08e745758e65b1a997d52bf2

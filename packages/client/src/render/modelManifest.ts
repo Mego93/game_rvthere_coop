@@ -191,7 +191,6 @@ export const MODEL_MANIFEST = {
   'decor.camp.firewood': camp('firewood', 1.1),
   'decor.camp.jarTall': camp('jar-tall', 0.75),
   'decor.camp.jarVase': camp('jar-vase', 0.6),
-  'decor.camp.jars': camp('jars-group', 1.1),
   'decor.camp.sack': camp('sack', 0.6),
   'decor.camp.handcart': camp('handcart', 2.2),
   'decor.camp.stoneWall': camp('stone-wall', 2.4),

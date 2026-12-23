@@ -100,7 +100,7 @@ export function tent(): TentParts {
     solid.push(cylinder(WOOD, 0.06, 0.07, roofY(x, z1) + 0.05, x, 0, z1 + 0.04));
     // The door's flap, rolled and tied back against its post.
     const side = Math.sign(x);
-    cloth.push(cylinder(0x8d4430, 0.12, 0.28, 2.5, x + side * 0.3, 0.1, z1 + 0.16, 7), cylinder(0x3f2b22, 0.19, 0.19, 0.12, x + side * 0.3, 1.25, z1 + 0.16, 7));
+    cloth.push(cylinder(0x8d4430, 0.08, 0.15, 2.5, x + side * 0.22, 0.1, z1 + 0.1, 7), cylinder(0x3f2b22, 0.12, 0.12, 0.12, x + side * 0.22, 1.25, z1 + 0.1, 7));
   }
   // Ropes from the eaves to pegs.
   const pegs: [number, number, number, number][] = [];

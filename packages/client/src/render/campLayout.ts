@@ -50,15 +50,8 @@ export const PILLOWS: readonly { x: number; z: number; yaw: number }[] = [
   ...[-10.6, -9.4, -7.6, -6.4].flatMap((z) => [{ x: -7.45, z, yaw: Math.PI / 2 }, { x: 7.45, z: z - 0.5, yaw: -Math.PI / 2 }]),
 ];
 
-// Leather poufs, inside and by the fire.
-export const POUFS: readonly { x: number; z: number; colour: number }[] = [
-  { x: -3.4, z: -6.2, colour: 0x8a4b26 }, { x: -2.9, z: -5.4, colour: 0xb06a32 }, { x: 3.2, z: -10.4, colour: 0x7d2f22 },
-  { x: 4.1, z: -6.4, colour: 0x8a4b26 }, { x: -7.2, z: 5.4, colour: 0xb06a32 }, { x: -4.6, z: 5.6, colour: 0x7d2f22 },
-];
-
-// Lanterns hung from the roof and stood on the floor.
+// Lanterns hung from the roof.
 export const HANGING: readonly (readonly [number, number])[] = [[-2, -8], [2, -8], [-6, -6], [6, -9.6], [0, -11.4]];
-export const STANDING: readonly (readonly [number, number])[] = [[-7.5, -3.5], [7.5, -3.5], [-7.5, -12.5], [7.5, -12.5], [-2.6, -3.5], [2.6, -3.5]];
 
 // Umbrella acacias in the middle distance: place and height.
 export const ACACIAS: readonly { x: number; z: number; height: number }[] = [

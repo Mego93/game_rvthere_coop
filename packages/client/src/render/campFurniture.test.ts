@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import { CAMP_SOLIDS, getCourse } from '@lodgy/shared';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { CAMP_BUILDERS, CAMP_MODELS, teapot } from './campFurniture';
+import { CAMP_BUILDERS, CAMP_MODELS, CAMP_PARTS, teapot } from './campFurniture';
+import { fitted } from './models';
 import { CAMP, TENT_POLES } from './campLayout';
 import { createCampScene } from './campScene';
 import { courseModelKeys } from './courseModels';
@@ -13,7 +14,7 @@ import { loadManifestModel } from './modelTestHelper';
 
 describe('the camp drawn', () => {
   it('draws every solid thing, by a shape of its own or a model of the manifest', () => {
-    for (const s of CAMP_SOLIDS) expect(CAMP_BUILDERS[s.kind] ?? CAMP_MODELS[s.kind], s.kind).toBeDefined();
+    for (const s of CAMP_SOLIDS) expect(CAMP_BUILDERS[s.kind] ?? CAMP_MODELS[s.kind] ?? CAMP_PARTS[s.kind], s.kind).toBeDefined();
     for (const model of Object.values(CAMP_MODELS)) expect(model!.key in MODEL_MANIFEST, model!.key).toBe(true);
   });
 
@@ -37,10 +38,52 @@ describe('the camp drawn', () => {
       const drawn = CAMP_MODELS[s.kind];
       if (!drawn) continue;
       const size = new THREE.Box3().setFromObject(await loadManifestModel(drawn.key as ModelKey)).getSize(new THREE.Vector3());
-      const ratios = [s.w / (drawn.copies ?? 1) / size.x, s.h / size.y, s.d / size.z];
+      const [w, h, d] = drawn.size ?? [s.w, s.h, s.d];
+      const ratios = [w / (drawn.copies ?? 1) / size.x, h / size.y, d / size.z];
       expect(Math.max(...ratios) / Math.min(...ratios), `${s.kind} ${ratios.map((r) => r.toFixed(2)).join(' ')}`).toBeLessThanOrEqual(1.35);
     }
   }, 60_000);
+
+  it('makes no air solid: what each model\'s box holds reaches every side of it', async () => {
+    for (const item of CAMP_SOLIDS) {
+      const owner = CAMP_PARTS[item.kind];
+      const kind = owner && owner !== 'tent' ? owner : item.kind;
+      const drawn = CAMP_MODELS[kind];
+      // Sacks are three, side by side: their rounded corners are the air.
+      if (!drawn || (drawn.copies ?? 1) > 1) continue;
+      // The model this box belongs to stands at the nearest item of its kind.
+      const body = CAMP_SOLIDS.filter((s) => s.kind === kind).sort((a, b) => Math.hypot(a.x - item.x, a.z - item.z) - Math.hypot(b.x - item.x, b.z - item.z))[0]!;
+      const [w, h, d] = drawn.size ?? [body.w, body.h, body.d];
+      const [ox, oz] = drawn.off ?? [0, 0];
+      const root = fitted(await loadManifestModel(drawn.key as ModelKey), { x: w, y: h, z: d });
+      const c = Math.cos(body.yaw);
+      const s = Math.sin(body.yaw);
+      const dx = item.x - body.x;
+      const dz = item.z - body.z;
+      // The box's middle in the model's frame.
+      const cx = dx * c - dz * s - ox;
+      const cz = dx * s + dz * c - oz;
+      const lift = item.lift ?? 0;
+      root.updateMatrixWorld(true);
+      const held = new THREE.Box3();
+      const v = new THREE.Vector3();
+      root.traverse((object) => {
+        const mesh = object as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const at = mesh.geometry.getAttribute('position');
+        for (let i = 0; i < at.count; i++) {
+          v.fromBufferAttribute(at, i).applyMatrix4(mesh.matrixWorld);
+          if (Math.abs(v.x - cx) <= item.w / 2 + 0.1 && Math.abs(v.z - cz) <= item.d / 2 + 0.1 && v.y >= lift - 0.1) held.expandByPoint(v);
+        }
+      });
+      const gaps = [held.min.x - (cx - item.w / 2), cx + item.w / 2 - held.max.x, held.min.z - (cz - item.d / 2), cz + item.d / 2 - held.max.z, lift + item.h - held.max.y];
+      expect(Math.max(...gaps), `${item.kind} ${gaps.map((g) => g.toFixed(2)).join(' ')}`).toBeLessThanOrEqual(0.15);
+    }
+  }, 60_000);
+
+  it('stands its poles where the tent has them', () => {
+    expect(CAMP_SOLIDS.filter((s) => s.kind === 'tent-pole').map((s) => [s.x, s.z])).toEqual(TENT_POLES.map((p) => [p.x, p.z]));
+  });
 
   it('hangs the roof over the walls, up on its poles and sagging between them', () => {
     for (const pole of TENT_POLES) expect(roofY(pole.x, pole.z)).toBeCloseTo(pole.height, 0);

@@ -9,7 +9,7 @@ export const isCourseModel = (key: ModelKey): boolean => key.startsWith('decor.'
 // What the camp and the villa stand outside their walls, beside the scattered decor.
 const SCENE_KEYS: Record<string, ModelKey[]> = {
   camp: [
-    ...(['camel', 'camp.tent', 'camp.firePit', 'camp.firewood', 'camp.jarTall', 'camp.jarVase', 'camp.jars', 'camp.sack', 'camp.handcart', 'camp.stoneWall', 'camp.rugA', 'camp.rugB', 'camp.cushionRed', 'camp.cushionTeal', 'camp.lantern', 'street.well'] as const).map((name): ModelKey => `decor.${name}`),
+    ...(['camel', 'camp.tent', 'camp.firePit', 'camp.firewood', 'camp.jarTall', 'camp.jarVase', 'camp.sack', 'camp.handcart', 'camp.stoneWall', 'camp.rugA', 'camp.rugB', 'camp.cushionRed', 'camp.cushionTeal', 'camp.lantern', 'street.well'] as const).map((name): ModelKey => `decor.${name}`),
     ...OUTSIDE.map((item) => item.key as ModelKey),
   ],
   villa: ['decor.broadleaf', ...PALMS.map((palm) => palm.key)],

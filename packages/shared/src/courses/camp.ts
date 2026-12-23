@@ -101,7 +101,7 @@ const course: BuiltCourse = {
 
 const terrained = withTerrain(course, patches);
 const solids: Box[] = CAMP_SOLIDS.map((s) => {
-  const base = terrainHeightAt(terrained, s.x, s.z) ?? (s.x > TENT.x0 && s.x < TENT.x1 && s.z > TENT.z0 && s.z < TENT.z1 ? FLOOR : 0);
+  const base = (s.lift ?? 0) + (terrainHeightAt(terrained, s.x, s.z) ?? (s.x > TENT.x0 && s.x < TENT.x1 && s.z > TENT.z0 && s.z < TENT.z1 ? FLOOR : 0));
   return { center: vec3(s.x, base + s.h / 2, s.z), halfExtents: vec3(s.w / 2, s.h / 2, s.d / 2), rot: quatFromAxisAngle(AXIS_Y, s.yaw) };
 });
 

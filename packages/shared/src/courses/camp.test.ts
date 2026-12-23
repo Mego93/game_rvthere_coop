@@ -139,7 +139,7 @@ describe('the camp: what stands and where', () => {
       const s = CAMP_SOLIDS[i]!;
       expect(box.halfExtents.x * 2).toBeCloseTo(s.w);
       const inTent = Math.abs(s.x) < 8 && s.z > -13 && s.z < -3;
-      expect(box.center.y - box.halfExtents.y, s.kind).toBeCloseTo(inTent ? 0.05 : floorAt(s.x, s.z)!);
+      expect(box.center.y - box.halfExtents.y, s.kind).toBeCloseTo((s.lift ?? 0) + (inTent ? 0.05 : floorAt(s.x, s.z)!));
       expect(Math.abs(s.x)).toBeLessThan(19);
       expect(Math.abs(s.z)).toBeLessThan(14);
     });

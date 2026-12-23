@@ -14,19 +14,25 @@ export interface CampModel {
   key: string;
   // Copies side by side along the box's width, each turned a little.
   copies?: number;
+  // The drawn size and where its middle is from the box's, in the item's frame, where a thin part has its own box.
+  size?: readonly [number, number, number];
+  off?: readonly [number, number];
 }
 
+// Drawn by another item's model, or by the great tent.
+export const CAMP_PARTS: Partial<Record<CampKind, CampKind | 'tent'>> = { 'camel-neck': 'camel', 'cart-shaft': 'handcart', 'tent-pole': 'tent' };
+
 export const CAMP_MODELS: Partial<Record<CampKind, CampModel>> = {
-  'small-tent': { key: 'decor.camp.tent' },
+  'small-tent': { key: 'decor.camp.tent', size: [3, 1.55, 3] },
   'fire-pit': { key: 'decor.camp.firePit' },
-  well: { key: 'decor.street.well' },
+  well: { key: 'decor.street.well', size: [1.75, 2.4, 1.5], off: [0.2, 0] },
   jar: { key: 'decor.camp.jarTall' },
   'jar-vase': { key: 'decor.camp.jarVase' },
-  jars: { key: 'decor.camp.jars' },
   sacks: { key: 'decor.camp.sack', copies: 3 },
   firewood: { key: 'decor.camp.firewood' },
-  handcart: { key: 'decor.camp.handcart' },
-  camel: { key: 'decor.camel' },
+  handcart: { key: 'decor.camp.handcart', size: [1.05, 1.05, 2.2], off: [0, -0.365] },
+  camel: { key: 'decor.camel', size: [2.9, 2.34, 0.9], off: [0.475, 0] },
+  'floor-lantern': { key: 'decor.camp.lantern' },
 };
 
 const log = ({ w, h, d }: CampSolid): Part[] => [
@@ -62,6 +68,8 @@ export const CAMP_BUILDERS: Partial<Record<CampKind, (item: CampSolid) => Part[]
   log,
   'lantern-post': lanternPost,
   'side-table': sideTable,
+  'low-table': ({ w, h, d }) => [box(DARK_WOOD, w, h, d)],
+  pouf: () => pouf(0x8a4b26),
   chest,
 };
 
@@ -116,6 +124,7 @@ export function teaSet(): Part[] {
 
 // A round leather pouf: stitched wedges, a flat top with its star.
 export function pouf(colour: number): Part[] {
+  // 0.66 across and 0.31 high.
   const seam = 0x3f2415;
   return [
     turned(colour, [[0.001, 0], [0.24, 0], [0.31, 0.07], [0.33, 0.16], [0.3, 0.25], [0.22, 0.3], [0.001, 0.31]], 16),

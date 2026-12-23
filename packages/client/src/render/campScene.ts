@@ -4,7 +4,7 @@ import { SPOT_LABELS, markerShown } from '../ui/story/spots';
 import { CAMP_BUILDERS, CAMP_MODELS, fireLogs, flames, pouf, postGlow, shadeCloth, teaSet } from './campFurniture';
 import { box, cylinder, hash, lump, merged, moved, rope, type Part } from './campGeometry';
 import { acacia, campHeight, fence, groundGeometry, stones } from './campGround';
-import { ACACIAS, CAMP, CUSHION, HANGING, OUTSIDE, PILLOWS, POUFS, RUGS, STANDING, TABLE, cushions } from './campLayout';
+import { ACACIAS, CAMP, CUSHION, HANGING, OUTSIDE, PILLOWS, RUGS, TABLE, cushions } from './campLayout';
 import { drawLining } from './campPatterns';
 import { roofY, tent } from './campTent';
 import { groundTexture, type SceneOptions } from './groundTextures';
@@ -23,7 +23,7 @@ export interface CampScene {
 const CUSHION_COLOUR = 0xb4502a;
 const FLOOR = CAMP.floor;
 const LANTERN = 0.5;
-const DARK_TABLE = 0x5f3d22;
+const POUF_LEATHER = [0x8a4b26, 0xb06a32, 0x7d2f22];
 
 function modelAt(key: string, x: number, y: number, z: number, size: FitSize, yaw = 0): THREE.Group | null {
   if (!hasModel(key)) return null;
@@ -77,17 +77,22 @@ export function createCampScene(course: BuiltCourse, options: SceneOptions = {})
 
   CAMP_SOLIDS.forEach((item, i) => {
     const y = floorAt(course, i);
-    const build = CAMP_BUILDERS[item.kind];
+    const build = item.kind === 'pouf' ? () => pouf(POUF_LEATHER[i % POUF_LEATHER.length]!) : CAMP_BUILDERS[item.kind];
     if (build) solid.push(...moved(build(item), item.x, y, item.z, item.yaw));
     const drawn = CAMP_MODELS[item.kind];
     if (drawn) {
       const copies = drawn.copies ?? 1;
+      const [w, tall, d] = drawn.size ?? [item.w, item.h, item.d];
+      const [ox, oz] = drawn.off ?? [0, 0];
       for (let k = 0; k < copies; k++) {
-        const along = ((k + 0.5) / copies - 0.5) * item.w;
-        const h = item.h * (copies > 1 ? 1 - 0.18 * hash(k, i) : 1);
-        add3(modelAt(drawn.key, item.x + along * Math.cos(item.yaw), y, item.z - along * Math.sin(item.yaw), { x: item.w / copies, y: h, z: item.d }, item.yaw + (copies > 1 ? (hash(i, k) - 0.5) * 0.5 : 0)));
+        const lx = ox + ((k + 0.5) / copies - 0.5) * w;
+        const h = tall * (copies > 1 ? 1 - 0.18 * hash(k, i) : 1);
+        const x = item.x + lx * Math.cos(item.yaw) + oz * Math.sin(item.yaw);
+        const z = item.z - lx * Math.sin(item.yaw) + oz * Math.cos(item.yaw);
+        add3(modelAt(drawn.key, x, y, z, { x: w / copies, y: h, z: d }, item.yaw + (copies > 1 ? (hash(i, k) - 0.5) * 0.5 : 0)));
       }
     }
+    if (item.kind === 'floor-lantern') glow.push(lump(0xffc766, 0.09, 0.11, 0.09, item.x, y + LANTERN * 0.42, item.z, 1));
     if (item.kind === 'lantern-post') glow.push(...moved([postGlow(item)], item.x, y, item.z, item.yaw));
     if (item.kind === 'fire-pit') {
       solid.push(...moved(fireLogs(), item.x, y, item.z));
@@ -116,17 +121,12 @@ export function createCampScene(course: BuiltCourse, options: SceneOptions = {})
     models.add(stand);
   });
   for (const [dx, dz, i] of [[-0.9, -0.4, 0], [0.9, 0.3, 1], [0.2, -0.8, 0]] as const) add3(modelAt(i ? 'decor.camp.cushionTeal' : 'decor.camp.cushionRed', SHADE.x + dx, 0.03, SHADE.z + dz, { x: 0.7, y: 0.22, z: 0.7 }, dx * 2));
-  solid.push(box(DARK_TABLE, 0.8, 0.26, 0.55, SHADE.x, 0.03, SHADE.z), ...moved(teaSet(), SHADE.x, 0.29, SHADE.z, 0.6));
-  for (const { x, z, colour } of POUFS) {
-    const inTent = x > CAMP.tent.x0 && x < CAMP.tent.x1 && z > CAMP.tent.z0 && z < CAMP.tent.z1;
-    solid.push(...moved(pouf(colour), x, inTent ? rugTop - 0.01 : 0, z, x));
-  }
+  solid.push(...moved(teaSet(), SHADE.x, 0.3, SHADE.z, 0.6));
   for (const [x, z] of HANGING) {
     const y = 2.4;
     solid.push(rope(0x33302d, new THREE.Vector3(x, y + LANTERN - 0.02, z), new THREE.Vector3(x, roofY(x, z), z), 0.008));
     lantern(x, y, z);
   }
-  for (const [x, z] of STANDING) lantern(x, rugTop, z);
 
   const table = add3(modelAt('camp.table', TABLE.x, rugTop, TABLE.z, { x: TABLE.diameter, y: TABLE.height, z: TABLE.diameter }));
   if (!table) solid.push(cylinder(0x5f7a4d, TABLE.diameter / 2, TABLE.diameter / 2, 0.08, TABLE.x, rugTop + TABLE.height - 0.08, TABLE.z, 20));
@@ -141,7 +141,7 @@ export function createCampScene(course: BuiltCourse, options: SceneOptions = {})
 
   for (const piece of walls) add3(modelAt('decor.camp.stoneWall', piece.x, piece.y, piece.z, { x: piece.w, y: piece.h, z: piece.d }, piece.yaw));
   for (const item of OUTSIDE) {
-    const made = modelAt(item.key, item.x, campHeight(course, item.x, item.z) - 0.05, item.z, { y: item.size }, (item.x * 7 + item.z * 3) % 6);
+    const made = modelAt(item.key, item.x, campHeight(course, item.x, item.z) - (item.key.includes('rock') ? 0.12 * item.size : 0.05), item.z, { y: item.size }, (item.x * 7 + item.z * 3) % 6);
     if (made) (/palm|cactus/.test(item.key) ? plants : models).add(made);
   }
   // Rock hills beyond the fence.
