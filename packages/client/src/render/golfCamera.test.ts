@@ -1,5 +1,7 @@
+import { GOLF_RAIL, getCourse } from '@lodgy/shared';
 import { describe, expect, it } from 'vitest';
-import { GOLF_AIM_BEHIND, GOLF_AIM_HEIGHT, golfAimPose, BALL_FOLLOW_BEHIND, BALL_FOLLOW_HEIGHT, BALL_TRAIL_LENGTH, ballFollowPose, blendFollow, headingFrom, pushTrail } from './golfCamera';
+import { cameraPlacement } from './shoulderCamera';
+import { GOLF_AIM_BEHIND, GOLF_AIM_HEIGHT, golfAimPose, golfCameraWalls, BALL_FOLLOW_BEHIND, BALL_FOLLOW_HEIGHT, BALL_TRAIL_LENGTH, ballFollowPose, blendFollow, headingFrom, pushTrail } from './golfCamera';
 
 describe('ballFollowPose', () => {
   it('sits behind the ball along its heading, above it, and looks ahead of it', () => {
@@ -77,5 +79,25 @@ describe('golfAimPose', () => {
     const pose = golfAimPose({ x: 0, y: 1, z: 0 }, 0.3);
     expect(pose.target.x).toBeLessThan(0);
     expect(pose.position.x).toBeGreaterThan(0);
+  });
+});
+
+describe('the camera on foot in the bay', () => {
+  it('sees over the drawn rail when a player beside it looks back into the bay', () => {
+    const course = getCourse('primegolf');
+    const boxes = [...course.ground, ...golfCameraWalls(course)];
+    const open = cameraPlacement({ x: 0, y: 1.6, z: -2.5 }, Math.PI, -0.2, course.ground);
+    expect(cameraPlacement({ x: 0, y: 1.6, z: -2.5 }, Math.PI, -0.2, boxes)).toEqual(open);
+    expect(open.position.z).toBeLessThan(-4);
+  });
+
+  it('keeps every other wall, and the rail itself as high as it is drawn', () => {
+    const course = getCourse('primegolf');
+    const walls = golfCameraWalls(course);
+    expect(walls).toHaveLength(course.walls.length);
+    const changed = walls.filter((box, i) => box !== course.walls[i]);
+    expect(changed).toHaveLength(1);
+    expect(changed[0]!.center.z).toBe(GOLF_RAIL.z);
+    expect(changed[0]!.center.y + changed[0]!.halfExtents.y).toBeCloseTo(GOLF_RAIL.height, 9);
   });
 });
