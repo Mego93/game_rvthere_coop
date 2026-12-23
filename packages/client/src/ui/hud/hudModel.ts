@@ -1,6 +1,6 @@
-import { FINAL_RESTART_PENALTY, ITEM_KINDS, PLAYER_MAX_HEALTH, clamp, dot, rotate, vec3, yawOf, type Box, type Checkpoint, type Vec3 } from '@lodgy/shared';
+import { FINAL_RESTART_PENALTY, ITEM_KINDS, PLAYER_MAX_HEALTH, clamp, dot, inShopRange, rotate, vec3, yawOf, type Box, type Checkpoint, type EnemySnapshot, type Vec3 } from '@lodgy/shared';
 import { clock, interactHint, useHint, type OverlayData } from '../overlay';
-import { bearingTo, compassLabel, compassTarget, edgeSide, headingOffset, markerPosition } from './compass';
+import { bearingTo, compassTarget } from './compass';
 import { LOW_FRACTION, MARKER_HEIGHT } from './constants';
 import { gearbox, speedKmh } from './dashboard';
 import { combatView, type CombatView } from './combatView';
@@ -10,17 +10,24 @@ import { touchWording } from './touchWording';
 
 export interface HudModel {
   heading: number;
-  compass: { marker: number | null; label: string; side: -1 | 0 | 1 };
+  // The next checkpoint or the finish: its world bearing (yaw convention) and distance in metres.
+  goal: { bearing: number; distance: number } | null;
   vehicle: { fuel: number; health: number; fuelLow: boolean; healthLow: boolean } | null;
+  // Fuel and condition are worth a place on screen now.
+  vehicleShown: boolean;
   timer: string;
   // The race HUD shows the big timer, so the vehicle panel's small one is hidden.
   timerHidden?: boolean;
   wallet: number;
   ownHealth: number;
   ownSeat: { id: string; label: string } | null;
-  // Shown while the local player sits in the driver's seat.
+  // Shown while the local player sits in the vehicle.
   dashboard: { kmh: number; gear: number; rpm: number } | null;
   slots: { kind: string | null; label: string | null; selected: boolean }[];
+  // The handgun on the belt, and whether it is out (on foot).
+  gun: { owned: boolean; drawn: boolean };
+  // A shop the friend on foot can open from here.
+  shopInReach: boolean;
   // The ammo count and the power-up timers of the local player.
   combat: CombatView;
   prompt: string | null;
@@ -30,7 +37,7 @@ export interface HudModel {
   downedOthers: { id: string; name: string; pos: Vec3; seconds: number }[];
   mapEntities: {
     id: string;
-    kind: 'vehicle' | 'self' | 'player' | 'stop' | 'checkpoint' | 'item';
+    kind: 'vehicle' | 'self' | 'player' | 'enemy' | 'stop' | 'checkpoint' | 'item';
     x: number;
     z: number;
     reached?: boolean;
@@ -54,9 +61,14 @@ export const gaugePercent = (fraction: number): string => `${Number.isFinite(fra
 
 const RESET_HINT = `Hold X to reset (${FINAL_RESTART_PENALTY} s penalty)`;
 
+// Metres on foot, and the fraction of fuel or condition, at which the two gauges show.
+const VEHICLE_NEAR = 15;
+const VEHICLE_WORN = 0.25;
+const REPAIR_ITEMS: readonly (string | null | undefined)[] = ['jerrycan', 'toolbox'];
+
 const seconds = (left: number) => Math.ceil(left - 1e-9);
 
-export function buildHudModel(data: OverlayData, course: { checkpoints: readonly Checkpoint[]; finish: Box }): HudModel {
+export function buildHudModel(data: OverlayData, course: { checkpoints: readonly Checkpoint[]; finish: Box }, enemies: readonly EnemySnapshot[] = []): HudModel {
   const { lobby, config, vehicle, players, localId, predicted, aim, propPoses, cable, anchors, status, stops } = data;
   const local = players.find((player) => player.playerId === localId);
   const seated = !!local && local.seat !== null;
@@ -65,11 +77,7 @@ export function buildHudModel(data: OverlayData, course: { checkpoints: readonly
   const heading = vehicle && seated ? yawOf(vehicle.rot) : aim.yaw;
 
   const target = status ? compassTarget(course.checkpoints, course.finish, status.checkpoint, status.won) : null;
-  let compass: HudModel['compass'] = { marker: null, label: '', side: 0 };
-  if (target && pos && vehicle) {
-    const offset = headingOffset(heading, bearingTo(pos, target));
-    compass = { marker: markerPosition(offset), label: compassLabel(Math.hypot(target.x - pos.x, target.z - pos.z)), side: edgeSide(offset) };
-  }
+  const goal = target && pos && vehicle ? { bearing: bearingTo(pos, target), distance: Math.hypot(target.x - pos.x, target.z - pos.z) } : null;
 
   const slots: HudModel['slots'] = [0, 1, 2].map((index) => {
     const kind = local?.inventory[index] ?? null;
@@ -94,6 +102,9 @@ export function buildHudModel(data: OverlayData, course: { checkpoints: readonly
     for (const player of players) {
       if (player.playerId !== localId) mapEntities.push({ id: player.playerId, kind: 'player', x: player.pos.x, z: player.pos.z });
     }
+    for (const enemy of enemies) {
+      if (enemy.state !== 'dead' && enemy.state !== 'down') mapEntities.push({ id: `enemy-${enemy.id}`, kind: 'enemy', x: enemy.x, z: enemy.z });
+    }
     for (const stop of stops) mapEntities.push({ id: stop.id, kind: 'stop', x: stop.operatePoint.x, z: stop.operatePoint.z, stopKind: stop.kind });
     // Items are props whose kind is an item kind; one in a player's hands is not on the ground.
     const handled = new Set(players.map((player) => player.hands));
@@ -106,6 +117,14 @@ export function buildHudModel(data: OverlayData, course: { checkpoints: readonly
     });
   }
 
+  const carried = local ? [local.inventory[local.slot], propPoses.find((prop) => prop.id === local.hands)?.kind] : [];
+  const vehicleShown = !!vehicle && !!local && !!ownPos && (
+    seated
+    || Math.hypot(vehicle.pos.x - ownPos.x, vehicle.pos.z - ownPos.z) <= VEHICLE_NEAR
+    || carried.some((kind) => REPAIR_ITEMS.includes(kind))
+    || vehicle.fuel < VEHICLE_WORN || vehicle.health < VEHICLE_WORN
+  );
+
   const downedOthers: HudModel['downedOthers'] = [];
   for (const player of players) {
     if (player.playerId === localId || player.downed === null) continue;
@@ -114,23 +133,26 @@ export function buildHudModel(data: OverlayData, course: { checkpoints: readonly
   }
 
   let dashboard: HudModel['dashboard'] = null;
-  if (vehicle && local?.seat === 'driver') {
+  if (vehicle && local && local.seat !== null) {
     const speed = dot(vehicle.linvel, rotate(vehicle.rot, vec3(0, 0, -1)));
     dashboard = { kmh: speedKmh(speed), ...gearbox(speed, vehicle.throttle) };
   }
 
   return {
     heading,
-    compass,
+    goal,
     vehicle: vehicle
       ? { fuel: vehicle.fuel, health: vehicle.health, fuelLow: vehicle.fuel < LOW_FRACTION, healthLow: vehicle.health < LOW_FRACTION }
       : null,
+    vehicleShown,
     timer: clock(status?.elapsed ?? 0),
     wallet: status?.wallet ?? 0,
     ownHealth: local?.health ?? 0,
     ownSeat: local && local.seat !== null ? { id: local.seat, label: seatLabel(local.seat) ?? local.seat } : null,
     dashboard,
     slots,
+    gun: { owned: local?.gun === true, drawn: local?.gun === true && !seated && local.downed === null },
+    shopInReach: !!local && !seated && local.downed === null && stops.some((stop) => inShopRange(local.pos, stop)),
     combat: combatView(local),
     prompt,
     canReset,

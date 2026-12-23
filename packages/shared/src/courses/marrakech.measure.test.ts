@@ -48,11 +48,10 @@ function legs(vehicleId: string, a: number, b: number): Leg[] {
 }
 
 function burn(vehicleId: string, [from, to]: Leg): number {
-  const result = driveRun(RAPIER, vehicleId, getCourse('marrakech'), from, to);
-  const last = result.trace[result.trace.length - 1]!;
-  const end = last.fuel - getVehicleConfig(vehicleId as VehicleId).fuelBurn * (result.seconds - last.t);
+  // The driver lifts off above the old top speed; the fuel is still counted as at full throttle all the way.
+  const result = driveRun(RAPIER, vehicleId, getCourse('marrakech'), from, to, { cruise: 33 });
   expect(result.reached, `${vehicleId} leg ${from}->${to} reached`).toBe(true);
-  return 1 - end;
+  return getVehicleConfig(vehicleId as VehicleId).fuelBurn * result.seconds;
 }
 
 // A stop fills the tank, so a gap starts full. The RV burns about half a tank per km, so a 1 km gap from half a tank cannot leave 20 %.

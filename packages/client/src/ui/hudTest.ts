@@ -1,16 +1,21 @@
-import type { GolfSnapshot, ResultsMessage, StoryStateMessage } from '@lodgy/shared';
+import { PLAYER_COLOURS, defaultAppearance, type GolfSnapshot, type PlayerSnapshot, type ResultsMessage, type StoryStateMessage } from '@lodgy/shared';
 import { createGolfHud, createGolfResults } from './golf/golfHud';
 import { golfHudView } from './golf/golfHudView';
 import { IDLE_SHOT } from './golf/shot';
 import { createRaceHud, createRaceResults } from './race/raceHud';
 import { raceHudView, raceResultView } from './race/raceView';
 import { createStoryHud } from './story/storyHud';
-import { storyHudModel } from './story/needsView';
+import { goalsView, storyHudModel } from './story/needsView';
 import { createStoryUi, type StoryUi } from './story/storyUi';
 import { type ChatLine, type ChatPanel } from './chat';
 import type { ControlsPanel } from './controls';
 import type { EmoteWheel } from './emoteWheel';
-import { createHud, type HudMarker } from './hud/hud';
+import { facePortrait } from '../render/facePortraits';
+import { preloadAssets } from '../render/models';
+import { createFeed } from './hud/feed';
+import { createHud, type HudExtras, type HudMarker } from './hud/hud';
+import { scoreboardView } from './hud/scoreboardView';
+import { teamView } from './hud/teamView';
 import type { HudModel } from './hud/hudModel';
 import type { ResultsScreen } from './results';
 import { createRunMenu } from './runMenu';
@@ -19,9 +24,9 @@ import type { Tutorial } from './tutorial';
 import { createTouchUi } from './touchUi';
 import type { TouchView } from './touchView';
 
-export type HudTestMode = 'hud' | 'drive' | 'menu' | 'shop' | 'results' | 'help' | 'chat' | 'emote' | 'tutorial' | 'story' | 'storydrive' | 'storyphone' | 'storykiosk' | 'storygoals' | 'storysummary' | 'golf' | 'golfboard' | 'golfresults' | 'race' | 'raceresult';
+export type HudTestMode = 'hud' | 'board' | 'drive' | 'menu' | 'shop' | 'results' | 'help' | 'chat' | 'emote' | 'tutorial' | 'story' | 'storydrive' | 'storyphone' | 'storykiosk' | 'storygoals' | 'storysummary' | 'golf' | 'golfboard' | 'golfresults' | 'race' | 'raceresult';
 
-const MODES: readonly HudTestMode[] = ['hud', 'drive', 'menu', 'shop', 'results', 'help', 'chat', 'emote', 'tutorial', 'story', 'storydrive', 'storyphone', 'storykiosk', 'storygoals', 'storysummary', 'golf', 'golfboard', 'golfresults', 'race', 'raceresult'];
+const MODES: readonly HudTestMode[] = ['hud', 'board', 'drive', 'menu', 'shop', 'results', 'help', 'chat', 'emote', 'tutorial', 'story', 'storydrive', 'storyphone', 'storykiosk', 'storygoals', 'storysummary', 'golf', 'golfboard', 'golfresults', 'race', 'raceresult'];
 
 // ?hudtest shows the HUD on a fixed sample for the layout check and the screenshots; ?hudtest=menu (and the others) also opens that panel.
 export function hudTestMode(search: string): HudTestMode | null {
@@ -33,21 +38,25 @@ export function hudTestMode(search: string): HudTestMode | null {
 
 const ROUTE: [number, number][] = [[0, 0], [40, -20], [80, -10], [120, -60], [150, -120], [140, -180], [100, -220]];
 
-export const sampleModel = (touch: boolean): HudModel => ({
+// On foot with the handgun out, or in the driver's seat: the two layouts share places at the bottom.
+export const sampleModel = (touch: boolean, driving = false): HudModel => ({
+  vehicleShown: driving,
   heading: 0,
-  compass: { marker: 0.62, label: '1.2 km', side: 0 },
+  goal: { bearing: -0.6, distance: 1240 },
   vehicle: { fuel: 0.15, health: 0.62, fuelLow: true, healthLow: false },
   timer: '1:23',
   wallet: 120,
   ownHealth: 55,
-  ownSeat: { id: 'driver', label: 'Driver' },
-  dashboard: { kmh: 64, gear: 3, rpm: 4200 },
+  ownSeat: driving ? { id: 'driver', label: 'Driver' } : null,
+  dashboard: driving ? { kmh: 97, gear: 3, rpm: 4200 } : null,
+  gun: { owned: true, drawn: !driving },
+  shopInReach: true,
   slots: [
-    { kind: 'jerrycan', label: 'Fuel', selected: true },
+    { kind: 'jerrycan', label: 'Fuel', selected: driving },
     { kind: 'toolbox', label: 'Tools', selected: false },
     { kind: 'healthKit', label: 'Heal', selected: false },
   ],
-  combat: { ammo: 12, timers: [{ kind: 'treedent', label: 'Gum', text: '15s' }, { kind: 'shield', label: 'Shield', text: '30' }, { kind: 'koke', label: 'Koke', text: '20s' }] },
+  combat: { ammo: driving ? null : 12, timers: [{ kind: 'treedent', label: 'Gum', text: '15s' }, { kind: 'shield', label: 'Shield', text: '30' }, { kind: 'koke', label: 'Koke', text: '20s' }] },
   prompt: touch ? 'Act to board   Hold Use to refuel' : 'E to board   Hold F to refuel',
   canReset: true,
   hold: 0.4,
@@ -56,6 +65,8 @@ export const sampleModel = (touch: boolean): HudModel => ({
   mapEntities: [
     { id: 'vehicle', kind: 'vehicle', x: 40, z: -20 },
     { id: 'me', kind: 'self', x: 36, z: -16, yaw: 0.6 },
+    { id: 'enemy-1', kind: 'enemy', x: 70, z: -70 },
+    { id: 'enemy-2', kind: 'enemy', x: 10, z: -90 },
     { id: 'p2', kind: 'player', x: 50, z: -22 },
     { id: 'fuel', kind: 'stop', x: 80, z: -10, stopKind: 'fuel' },
     { id: 'garage', kind: 'stop', x: 120, z: -60, stopKind: 'garage' },
@@ -122,6 +133,42 @@ export const sampleGolfEnd = (): GolfSnapshot['scores'] => ({ luiz: [20, 40, 25,
 const SAMPLE_RACE_ELAPSED = 83.4;
 const SAMPLE_RACE_TARGET = 160;
 
+const FRIENDS = ['sounile', 'rafael', 'nandan', 'alexander', 'luiz', 'huu'] as const;
+
+// Six friends, one of them downed; the last is nobody's in story mode.
+export const sampleExtras = (mode: HudTestMode, touch: boolean): HudExtras => {
+  const driving = DRIVING.includes(mode);
+  const names = ['Sounile', 'Rafael', 'Nandan', 'Alexander', 'Luiz', 'Huu'];
+  const lobby = FRIENDS.map((characterId, i) => ({ playerId: `p${i + 1}`, name: names[i]!, colour: PLAYER_COLOURS[i]!, connected: true, appearance: defaultAppearance(characterId) }));
+  const snapshot = lobby.map((info, i) => ({ playerId: info.playerId, health: [55, 100, 80, 30, 92, 0][i]!, downed: i === 5 ? 21 : null }) as PlayerSnapshot);
+  const nameOf = (id: string) => lobby.find((info) => info.playerId === id)?.name;
+  const feed = createFeed();
+  for (const [kind, playerId, byId] of [['shot', 'p1'], ['stab', 'p4'], ['shot', 'p2'], ['downed', 'p6'], ['revive', 'p4', 'p1']] as const) feed.add({ kind, playerId, killed: true, ...(byId ? { byId } : {}) }, nameOf, 0);
+  const story = mode === 'story' || mode === 'storydrive';
+  const tally = Object.fromEntries(lobby.map((info, i) => [info.playerId, { knockouts: [4, 7, 1, 2, 3, 0][i]!, revives: i % 3, downs: i % 2, ping: i === 5 ? 0 : 24 + i * 11 }]));
+  return {
+    team: teamView(lobby, snapshot, 'p1'),
+    feed: feed.lines(0),
+    place: story ? 'The villa' : driving ? 'Agafay desert' : 'Airport forecourt',
+    clock: mode === 'race' ? '' : driving ? '0:48.3' : '4:12.0',
+    sub: mode === 'race' ? '' : story ? 'Day 1 14:20' : '340 m',
+    subWarn: false,
+    cash: story ? '1,450 dh' : '$120',
+    shopKey: touch || driving ? null : 'E',
+    goal: null,
+    crosshair: { shown: !driving, open: false },
+    board: mode === 'board'
+      ? {
+          title: 'Airport forecourt',
+          note: touch ? 'Bank 1,880 dh' : 'Bank 1,880 dh   P phone   Z complain (Luiz)',
+          ...scoreboardView({ players: lobby, snapshot, tally, localId: 'p1', cashOf: (id) => `${Number(id.slice(1)) * 40} dh`, goals: goalsView(sampleStoryState().goals) }),
+        }
+      : null,
+  };
+};
+
+const DRIVING: readonly HudTestMode[] = ['drive', 'storydrive', 'race'];
+
 export interface HudTestParts {
   touch: boolean;
   chatPanel: ChatPanel;
@@ -140,9 +187,20 @@ export function startHudTest(mode: HudTestMode, parts: HudTestParts): void {
 
   const hudRoot = doc.createElement('div');
   doc.body.append(hudRoot);
-  const hud = createHud(hudRoot, { touch: parts.touch, route: ROUTE, finish: { x: 100, z: -220 } });
+  let tapped = mode === 'board';
+  const hud = createHud(hudRoot, { touch: parts.touch, route: ROUTE, finish: { x: 100, z: -220 }, portrait: facePortrait, onFaces: () => {
+    tapped = !tapped;
+    draw();
+  } });
   const markers: HudMarker[] = [];
-  hud.update(sampleModel(parts.touch), markers, 'You are the Driver');
+  const driving = DRIVING.includes(mode);
+  const draw = () => {
+    const extras = sampleExtras(tapped ? 'board' : mode === 'board' ? 'hud' : mode, parts.touch);
+    hud.update(sampleModel(parts.touch, driving), markers, 'You are the Driver', extras);
+  };
+  draw();
+  // The faces are drawn once the model files are in.
+  void preloadAssets(parts.touch).then(draw);
 
   if (parts.touch) {
     const root = doc.createElement('div');
@@ -150,7 +208,7 @@ export function startHudTest(mode: HudTestMode, parts: HudTestParts): void {
     const touchUi = createTouchUi(root);
     touchUi.setVisible(true);
     const golfMode = mode === 'golf' || mode === 'golfboard';
-    touchUi.update(golfMode ? { ...sampleTouchView(false), useVisible: false, reelVisible: false, resetVisible: false, sprintVisible: false, fireVisible: mode === 'golf', slots: [null, null, null] } : sampleTouchView(mode === 'drive' || mode === 'race'));
+    touchUi.update(golfMode ? { ...sampleTouchView(false), useVisible: false, reelVisible: false, resetVisible: false, sprintVisible: false, fireVisible: mode === 'golf', slots: [null, null, null] } : sampleTouchView(driving));
     if (golfMode) touchUi.setFireLabel('Shoot');
   }
 
@@ -158,7 +216,7 @@ export function startHudTest(mode: HudTestMode, parts: HudTestParts): void {
     const state = sampleStoryState();
     const storyHud = createStoryHud(doc, { touch: parts.touch }, { onPhone() {}, onGoals() {}, onComplain() {} });
     storyHud.setVenue(mode === 'story' ? 'villa' : mode === 'race' ? 'race' : 'outing');
-    storyHud.update(storyHudModel(state, 'luiz'), 1880, 120, true);
+    storyHud.update(storyHudModel(state, 'luiz'), true);
   }
   if (mode === 'race') {
     const race = createRaceHud(doc, { touch: parts.touch });
@@ -198,7 +256,7 @@ export function startHudTest(mode: HudTestMode, parts: HudTestParts): void {
   parts.chatPanel.setToasts(SAMPLE_CHAT);
 
   if (mode === 'menu') {
-    const menu = createRunMenu(doc, { onResume() {}, onRestartCheckpoint() {}, onRestartCourse() {}, onToLobby() {}, onSkip() {}, onRefill() {}, onFly() {}, onInfinite() {}, onKick() {}, onMute() {}, onHelp() {}, onTutorial() {} });
+    const menu = createRunMenu(doc, { onResume() {}, onRestartCheckpoint() {}, onRestartCourse() {}, onToLobby() {}, onSkip() {}, onRefill() {}, onFly() {}, onInfinite() {}, onKick() {}, onMute() {}, onSway() {}, onHelp() {}, onTutorial() {} });
     menu.update(true, [{ playerId: 'p2', name: 'Badr' }]);
     menu.setOpen(true);
   } else if (mode === 'shop') {

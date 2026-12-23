@@ -2,6 +2,7 @@ import type { ItemKind } from '@lodgy/shared';
 import { JOYSTICK_RADIUS } from '../input/touchConfig';
 import type { TouchButtonName, TouchControls } from '../input/touch';
 import { createOwnedPress } from './ownedPress';
+import { labelWithIcon } from './touchIcons';
 import type { TouchView } from './touchView';
 import { changedFields } from './touchViewDiff';
 
@@ -27,6 +28,8 @@ const STYLE = `
 #touch-ui { position: fixed; inset: 0; z-index: 10; pointer-events: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; font: 600 14px/1 var(--font-text); }
 #touch-ui[hidden], #touch-ui [hidden] { display: none; }
 #touch-ui button { pointer-events: auto; touch-action: none; -webkit-tap-highlight-color: transparent; color: var(--on-glass); background: var(--glass); border: 2px solid var(--glass-line-strong); border-radius: 50%; font: inherit; padding: 0; text-shadow: var(--glass-text-shadow); transition: background-color 0.12s var(--ease); }
+#touch-ui button svg { display: block; width: 26px; height: 26px; margin: auto; }
+#touch-ui #touch-menu svg, #touch-ui #touch-chat svg, #touch-ui #touch-emote svg, #touch-ui #touch-view svg { width: 22px; height: 22px; }
 #touch-ui button.down { background: var(--glass-press); }
 #touch-ui button.on { border-color: var(--glass-accent); box-shadow: 0 0 0 2px var(--glass-accent); }
 #touch-actions { position: absolute; right: calc(12px + var(--safe-right)); bottom: calc(12px + var(--safe-bottom)); display: grid; grid-template-columns: repeat(2, 64px); gap: 10px; }
@@ -131,7 +134,7 @@ export function createTouchUi(root: HTMLElement): TouchUi & TouchControls & { di
     const element = document.createElement('button');
     element.type = 'button';
     element.id = id;
-    element.textContent = label;
+    labelWithIcon(element, label);
     releaseOf.set(element, press(element, onChange));
     return element;
   };
@@ -175,6 +178,7 @@ export function createTouchUi(root: HTMLElement): TouchUi & TouchControls & { di
   slotBox.id = 'touch-slots';
   const slotButtons = ([0, 1, 2] as const).map((index) => {
     const element = make(`touch-slot-${index}`, '', (down) => slotHandler(index, down));
+    element.removeAttribute('aria-label');
     element.setAttribute('aria-pressed', 'false');
     return element;
   });
@@ -212,11 +216,11 @@ export function createTouchUi(root: HTMLElement): TouchUi & TouchControls & { di
     onEmote: (handler) => (emoteHandler = handler),
     onView: (handler) => (viewHandler = handler),
     setChatUnread: (unread) => chat.classList.toggle('on', unread),
-    setFireLabel: (label) => void (fire.textContent = label),
+    setFireLabel: (label) => labelWithIcon(fire, label),
     update(view) {
       const changed = changedFields(shown, view);
       if (changed.size === 0) return;
-      if (changed.has('seated')) jump.textContent = view.seated ? 'Brake' : 'Jump';
+      if (changed.has('seated')) labelWithIcon(jump, view.seated ? 'Brake' : 'Jump');
       if (changed.has('useVisible')) hide(use, !view.useVisible);
       if (changed.has('reelVisible')) {
         hide(reelIn, !view.reelVisible);

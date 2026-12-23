@@ -41,23 +41,6 @@
         pointer-events: none;
         white-space: pre;
       }
-      #crosshair {
-        position: fixed;
-        top: 50%;
-        left: 50%;
-        width: 20px;
-        height: 20px;
-        transform: translate(-50%, -50%);
-        pointer-events: none;
-        /* Two strokes with a dark outline, readable on sand and on sky. */
-        background:
-          linear-gradient(#fff, #fff) center / 2px 100% no-repeat,
-          linear-gradient(#fff, #fff) center / 100% 2px no-repeat;
-        filter: drop-shadow(0 0 1px #000);
-      }
-      #crosshair[hidden] {
-        display: none;
-      }
       #overlay:empty {
         display: none;
       }
@@ -66,7 +49,6 @@
   <body>
     <canvas id="game"></canvas>
     <pre id="overlay"></pre>
-    <div id="crosshair" hidden></div>
     <div id="results" hidden></div>
     <div id="reconnect" role="status" hidden><div id="reconnect-card" class="ui-panel"><span id="reconnect-spinner" aria-hidden="true"></span>Reconnecting…</div></div>
     <div id="home" hidden>

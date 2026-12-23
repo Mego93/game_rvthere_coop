@@ -711,6 +711,8 @@ describe('health kits (W6, W7, W8, W12)', () => {
     expect(kinds(events, 'revive')).toHaveLength(0);
     const last = holdUse(world, 1);
     expect(kinds(last, 'revive', 'p2')).toHaveLength(1);
+    // Step 46: the event names the friend who revived.
+    expect(kinds(last, 'revive', 'p2')[0]!.byId).toBe('p1');
     expect(length(sub(kinds(last, 'revive', 'p2')[0]!.pos!, lying))).toBeLessThan(0.05);
     expect(kinds(last, 'revive', 'p2')[0]!.tick).toBe(world.snapshot().tick);
     expect(me(world, 'p2').downed).toBeNull();

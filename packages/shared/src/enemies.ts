@@ -136,7 +136,7 @@ export interface Enemies {
   // Live enemies the vehicle's chassis box meets while it moves faster than ENEMY_KNOCK_SPEED; each is knocked down, once. Returns the count.
   knocks(chassis: { pos: Vec3; rot: Quat; half: Vec3 }, vehicleSpeed: number): number;
   // Takes health from the live enemy that owns this collider; false when none does.
-  damage(colliderHandle: number, amount: number): boolean;
+  damage(colliderHandle: number, amount: number, onKill?: () => void): boolean;
   // Removes every enemy; events ahead of the spawn window fire again.
   rearm(vehiclePos: Vec3): void;
   // Absent (undefined) when none are alive.
@@ -586,11 +586,14 @@ export function createEnemies(
       }
       return count;
     },
-    damage(colliderHandle, amount) {
+    damage(colliderHandle, amount, onKill) {
       const entry = entries.get(byHandle.get(colliderHandle) ?? -1);
       if (!entry) return false;
       entry.health -= amount;
-      if (entry.health <= 0) lieDown(entry, 'dead');
+      if (entry.health <= 0) {
+        lieDown(entry, 'dead');
+        onKill?.();
+      }
       return true;
     },
     rearm(vehiclePos) {

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { describe, expect, it } from 'vitest';
-import { fitted, fitToTarget, hasModel, instantiate, markShared, prepareModel } from './models';
+import { fitted, fitToTarget, hasModel, instantiate, markShared, prepareModel, modelFiles } from './models';
 
 const PUBLIC = join(import.meta.dirname, '../../public');
 const box = (min: [number, number, number], max: [number, number, number]) => ({
@@ -85,6 +85,17 @@ describe('prepareModel', () => {
     const geometry = new THREE.BufferGeometry();
     markShared(geometry, material);
     expect([geometry.userData.shared, material.userData.shared, texture.userData.shared]).toEqual([true, true, true]);
+  });
+});
+
+describe('preload list', () => {
+  it('46b: a device fetches one buggy file, the one it draws', () => {
+    expect(modelFiles(false)).toContain('sketchfab/buggy.glb');
+    expect(modelFiles(false)).not.toContain('sketchfab/buggy-phone.glb');
+    expect(modelFiles(true)).toContain('sketchfab/buggy-phone.glb');
+    expect(modelFiles(true)).not.toContain('sketchfab/buggy.glb');
+    expect(modelFiles(true)).toHaveLength(modelFiles(false).length);
+    expect(new Set(modelFiles(false)).size).toBe(modelFiles(false).length);
   });
 });
 

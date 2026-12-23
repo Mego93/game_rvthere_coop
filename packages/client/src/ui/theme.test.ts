@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { THEME_CSS, TOKENS, UI_CLASS, installTheme } from './theme';
+import { PANEL_TOKENS, THEME_CSS, TOKENS, UI_CLASS, installTheme } from './theme';
 
 type Rgb = [number, number, number];
 
@@ -97,6 +97,29 @@ describe('V7 contrast pairs (WCAG, at least 4.5:1)', () => {
 
   it('the contrast formula gives 21 for black on white', () => {
     expect(contrast([0, 0, 0], [255, 255, 255])).toBeCloseTo(21, 5);
+  });
+});
+
+describe('step 46: the HUD colour and the dark menus', () => {
+  // The worst case behind HUD text: the fade at a screen edge over a white scene, and a face or clock box over that.
+  const shade = over(TOKENS['--hud-shade']!, '#ffffff');
+  const hex = (rgb: Rgb) => `#${rgb.map((c) => Math.round(c).toString(16).padStart(2, '0')).join('')}`;
+  const box = over(TOKENS['--hud-box']!, hex(shade));
+
+  it('--hud is saffron, at least 3:1 for large numbers on the fade and 4.5:1 for small text in a box', () => {
+    expect(TOKENS['--hud']).toBe('#ffb84a');
+    expect(contrast(solid('--hud'), shade)).toBeGreaterThanOrEqual(3);
+    expect(contrast(solid('--hud'), box)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  const dark = (name: string) => parse(PANEL_TOKENS[name] ?? TOKENS[name]!).rgb;
+  for (const [text, background] of [['--ink', '--sand'], ['--ink', '--paper'], ['--ink', '--sand-deep'], ['--ink-soft', '--sand'], ['--teal', '--sand'], ['--teal', '--paper'], ['--white', '--teal'], ['--white', '--terracotta-strong'], ['--white', '--terracotta-deep'], ['--danger', '--sand'], ['--danger', '--paper'], ['--ok', '--sand'], ['--info', '--sand'], ['--warn', '--sand'], ['--ink', '--saffron']] as const) {
+    it(`a menu: ${text} on ${background}`, () => expect(contrast(dark(text), dark(background))).toBeGreaterThanOrEqual(4.5));
+  }
+
+  it('menus take the dark square style from the shared class alone', () => {
+    for (const [name, value] of Object.entries(PANEL_TOKENS)) expect(THEME_CSS).toContain(`${name}: ${value};`);
+    expect(PANEL_TOKENS['--radius-ctl']).toBe('2px');
   });
 });
 

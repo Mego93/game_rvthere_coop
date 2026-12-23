@@ -114,7 +114,8 @@ export function driveRun(
   course: BuiltCourse,
   fromSegment: number,
   toSegment: number | 'finish',
-  opts: { fuel?: number; maxSeconds?: number } = {},
+  // `cruise` (m/s): the driver lifts off above it.
+  opts: { fuel?: number; maxSeconds?: number; cruise?: number } = {},
 ): DriveResult {
   const config = getVehicleConfig(vehicleId as VehicleId);
   const spawn = course.checkpoints[fromSegment]!.spawn;
@@ -150,7 +151,7 @@ export function driveRun(
     const dx = tx - state.pos.x;
     const dz = tz - state.pos.z;
     const error = Math.atan2(f.x * dz - f.z * dx, f.x * dx + f.z * dz);
-    rig.run(TICK_DT, { throttle: 1, steer: Math.max(-STEER_MAX, Math.min(STEER_MAX, STEER_GAIN * error)) });
+    rig.run(TICK_DT, { throttle: rig.vehicle.forwardSpeed() > (opts.cruise ?? Infinity) ? 0 : 1, steer: Math.max(-STEER_MAX, Math.min(STEER_MAX, STEER_GAIN * error)) });
   }
   return { reached: false, seconds: maxTicks * TICK_DT, endSpeed: rig.vehicle.forwardSpeed(), minY, air, trace };
 }
@@ -219,7 +220,7 @@ export function driveWorld(
   world: World,
   playerId: string,
   untilAlong: number,
-  opts: { timeoutTicks?: number; others?: ReadonlyMap<string, InputFields>; restart?: boolean; stop?: () => boolean; events?: WorldEvent[] } = {},
+  opts: { timeoutTicks?: number; others?: ReadonlyMap<string, InputFields>; restart?: boolean; stop?: () => boolean; events?: WorldEvent[]; cruise?: number } = {},
 ): WorldDriveResult {
   const course = world.course;
   const timeoutTicks = opts.timeoutTicks ?? 120 * TICK_RATE;
@@ -239,7 +240,9 @@ export function driveWorld(
     const dz = tz - pos.z;
     const error = Math.atan2(f.x * dz - f.z * dx, f.x * dx + f.z * dz);
     const inputs = new Map<string, InputFields>(opts.others);
-    inputs.set(playerId, { ...NEUTRAL_INPUT, moveY: 1, moveX: Math.max(-STEER_MAX, Math.min(STEER_MAX, STEER_GAIN * error)) });
+    const { linvel } = world.snapshot().vehicle;
+    const moveY = f.x * linvel.x + f.z * linvel.z > (opts.cruise ?? Infinity) ? 0 : 1;
+    inputs.set(playerId, { ...NEUTRAL_INPUT, moveY, moveX: Math.max(-STEER_MAX, Math.min(STEER_MAX, STEER_GAIN * error)) });
     const stepped = world.step(inputs);
     if (opts.events) opts.events.push(...stepped);
   }

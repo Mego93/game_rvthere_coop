@@ -80,6 +80,8 @@ export interface BuiltCourse {
   checkpoints: Checkpoint[];
   // Along-route spans (m) of the bridges; the land under each is sunk (see corridor.ts).
   ravines: { from: number; to: number }[];
+  // Where a vehicle with a crawl gear uses it: around each deep pit and broken bridge.
+  lowGear?: Box[];
   route: [x: number, z: number][];
   finish: Box;
   // 'players': the world is won when every alive present player stands in `finish`, not when the vehicle does (an on-foot course, whose vehicle is parked in the finish; no fuel is used).

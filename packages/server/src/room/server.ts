@@ -3,6 +3,7 @@ import {
   EMPTY_ROOM_TIMEOUT,
   MAX_PLAYERS,
   MAX_ROOMS,
+  LOAD_SILENCE_GRACE,
   PING_INTERVAL,
   SILENCE_TIMEOUT,
   SOLO_ROOM_TIMEOUT,
@@ -27,7 +28,11 @@ interface Session {
   address: string;
   limiter: RateLimiter;
   lastHeard: number;
+  // Silence drops nobody before this: a client loading a stage cannot answer.
+  loadingUntil: number;
   lastPing: number;
+  // When each unanswered ping was sent, oldest first.
+  pings: number[];
   // Set when the connection threw; the next tick drops the session.
   failed: boolean;
   room: Room | null;
@@ -162,7 +167,13 @@ export function createRoomServer(deps: RoomDeps, options: RoomServerOptions = {}
     const message = parseClientMessage(raw);
     if (!message) return refuse(session, 'bad_message');
     switch (message.type) {
-      case 'pong':
+      case 'pong': {
+        const sent = session.pings.shift();
+        if (sent !== undefined && session.player) session.player.ping = Math.round((now - sent) * 1000);
+        return;
+      }
+      case 'loading':
+        session.loadingUntil = now + LOAD_SILENCE_GRACE;
         return;
       case 'input': {
         // Input from a connection that is not in a room is ignored.
@@ -267,10 +278,13 @@ export function createRoomServer(deps: RoomDeps, options: RoomServerOptions = {}
     lastTick = now;
     for (const address of [...creates.keys()]) recentCreates(address, now);
     for (const session of [...sessions]) {
-      if (session.failed || now - session.lastHeard >= SILENCE_TIMEOUT) {
+      if (session.failed || (now - session.lastHeard >= SILENCE_TIMEOUT && now >= session.loadingUntil)) {
         drop(session);
       } else if (now - session.lastPing >= PING_INTERVAL) {
         session.lastPing = now;
+        // A lost answer must not pair every later pong with an old ping.
+        if (session.pings.length >= 3) session.pings.length = 0;
+        session.pings.push(now);
         send(session.connection, { type: 'ping' });
       }
     }
@@ -322,7 +336,9 @@ export function createRoomServer(deps: RoomDeps, options: RoomServerOptions = {}
         },
         limiter: createRateLimiter(),
         lastHeard: now,
+        loadingUntil: now,
         lastPing: now,
+        pings: [],
         failed: false,
         room: null,
         player: null,
