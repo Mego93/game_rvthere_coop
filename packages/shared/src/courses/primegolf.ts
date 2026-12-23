@@ -2,7 +2,7 @@ import type { Surface } from '../constants';
 import type { Box, BuiltCourse, GroundBox } from '../course';
 import { AXIS_Y, IDENTITY, deepFreeze, quatFromAxisAngle, vec3 } from '../math';
 import { makePatch } from '../terrain';
-import { GOLF_BUILDING, GOLF_SOLIDS } from './primegolfSolids';
+import { GOLF_BUILDING, GOLF_RAIL, GOLF_SOLIDS } from './primegolfSolids';
 
 // The tee is the origin and the field runs toward -z (the field coordinates of GOLF_RINGS): 240 m long and 80 m wide, with the bay and the waiting area behind the tee at z > 0.
 const FIELD_HALF_X = 40;
@@ -11,10 +11,9 @@ const BAY_BACK = 30;
 const BAY_HALF_X = 20;
 const MAT_FLOOR = 0.02;
 const WALL_HEIGHT = 3;
-const RAIL_HEIGHT = 1.1;
 const HALF_THICKNESS = 0.15;
-// The bay's open front: players on foot stay behind it.
-const RAIL_Z = -3;
+// The bay's open front: players on foot stay behind it. The drawn rail is lower than a jump, so its box goes up to the roof.
+const RAIL_Z = GOLF_RAIL.z;
 
 const ground = (x0: number, x1: number, z0: number, z1: number, top: number, bottom: number, surface: Surface): GroundBox => ({
   center: vec3((x0 + x1) / 2, (top + bottom) / 2, (z0 + z1) / 2),
@@ -74,7 +73,7 @@ const walls: Box[] = [
   wall('z', -FIELD_HALF_X, FIELD_FAR, BAY_BACK),
   wall('z', FIELD_HALF_X, FIELD_FAR, BAY_BACK),
   // The bay: its open front rail, which the ball passes over (the ball touches only ground), and the sides of the waiting area.
-  wall('x', RAIL_Z, -BAY_HALF_X, BAY_HALF_X, RAIL_HEIGHT),
+  wall('x', RAIL_Z, -BAY_HALF_X, BAY_HALF_X, GOLF_BUILDING.roof),
   wall('z', -BAY_HALF_X, RAIL_Z, BAY_BACK),
   wall('z', BAY_HALF_X, RAIL_Z, BAY_BACK),
   // The gap between the dividers and the upper floor, so nobody jumps from a table into the next bays.

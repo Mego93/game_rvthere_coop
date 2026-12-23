@@ -41,8 +41,9 @@ export const GOLF_RINGS: readonly GolfRing[] = deepFreeze([
   ringAt('blue', 110, 6.5, 25, -1),
   ringAt('purple', 140, 6.5, 30, 1),
   ringAt('orange', 170, 7, 40, -1),
-  ringAt('white', 200, 7, 50, 1),
-  ringAt('jackpot', 215, 2, 150, 0),
+  // A straight shot carries 188.5 m at full power and 180.9 m one tick of the bar below it.
+  ringAt('white', 180, 7, 50, 1),
+  ringAt('jackpot', 188, 2, 150, 0),
 ]);
 
 export interface GolfState {
