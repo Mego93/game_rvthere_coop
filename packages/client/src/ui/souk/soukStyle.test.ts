@@ -23,3 +23,22 @@ describe('the tailor picker on a phone', () => {
     expect(SOUK_STYLE).toMatch(/body\.souk-picking #touch-actions, body\.souk-picking #touch-slots \{ visibility: hidden; \}/);
   });
 });
+
+describe('the offer card on a narrow phone', () => {
+  test('its column never grows past the card', () => {
+    expect(SOUK_STYLE).toMatch(/\.souk-card \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
+  });
+
+  test('under 700 px it stops short of the action buttons and drops the picture', () => {
+    const narrow = SOUK_STYLE.split('@media (max-width: 700px)')[1] ?? '';
+    expect(narrow).toMatch(/#souk-ui\.touch \.souk-card \{ left: calc\(50% \+ 6px\); right: calc\(158px \+ var\(--safe-right\)\); min-width: 0; \}/);
+    expect(narrow).toMatch(/#souk-ui\.touch \.souk-art \{ display: none; \}/);
+  });
+});
+
+describe('the step buttons', () => {
+  test('shrink with the card and do not spill out of it', () => {
+    expect(SOUK_STYLE).toMatch(/\.souk-steps button \{ flex: 1; min-width: 0; \}/);
+    expect(SOUK_STYLE).toContain('#souk-ui.touch .souk-card .souk-steps button, #souk-ui.touch .souk-card .souk-actions button { padding: 4px 0; }');
+  });
+});
