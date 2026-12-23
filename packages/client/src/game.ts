@@ -54,6 +54,8 @@ import { applyConditions, conditionsLook, configureRenderer, toneMappedColour, t
 import { createWeatherTracker } from './render/weatherTracker';
 import { applySky, hasSky, prewarmEnvironment } from './render/environment';
 import { createCorridorTerrain } from './render/corridorMesh';
+import { createGroundLook } from './render/groundBlend';
+import { createRoadDecals } from './render/roadDecals';
 import { DESKTOP_DECOR, SOFTWARE_DECOR, TOUCH_DECOR } from './render/decorChunks';
 import { courseModelKeys } from './render/courseModels';
 import { createDecorRenderer, type DecorRenderer } from './render/decorRenderer';
@@ -238,19 +240,23 @@ export function createGame(
   const isCamp = course.id === 'camp';
   const isRace = course.id === 'agafay';
   const sceneCourse = isGolf ? { ...course, ground: [], walls: [] } : isArrival || isCamp ? { ...course, walls: [] } : course;
-  const scene = createScene(sceneCourse, { lite: view.touchUi !== null, flat: view.softwareGl === true, tint, ...(isArrival ? { kerb: PODIUM_COLOUR } : {}) });
+  const theme = getCourseDef(course.id)?.theme;
+  const ground = theme && !isArrival ? createGroundLook(course.route, theme, { lite: view.touchUi !== null, flat: view.softwareGl === true }) : undefined;
+  const scene = createScene(sceneCourse, { lite: view.touchUi !== null, flat: view.softwareGl === true, tint, ground, ...(isArrival ? { kerb: PODIUM_COLOUR } : {}) });
   // The course's own scenery is usually in from the lobby; when it is not, it appears as soon as it arrives.
   const placements = decorFor(course.id);
   const sceneryKeys = courseModelKeys(course.id, placements);
   let stopped = false;
   const withScenery = (build: () => void) => withModels(sceneryKeys, () => stopped, build);
+  const decals = theme && !isArrival ? createRoadDecals(course, getCourseDef(course.id)!) : null;
+  if (decals) scene.add(decals.group);
   let decor: DecorRenderer | null = null;
   withScenery(() => {
     decor = createDecorRenderer(placements, course.route, { touch: view.touchUi !== null, softwareGl: view.softwareGl === true, theme: getCourseDef(course.id)?.theme });
     scene.add(decor.group);
   });
   const decorLimits = view.softwareGl === true ? SOFTWARE_DECOR : view.touchUi !== null ? TOUCH_DECOR : DESKTOP_DECOR;
-  const corridorTerrain = createCorridorTerrain(course, decorLimits.radius, { lite: view.touchUi !== null, flat: view.softwareGl === true, tint });
+  const corridorTerrain = createCorridorTerrain(course, decorLimits.radius, { lite: view.touchUi !== null, flat: view.softwareGl === true, tint, ground });
   if (corridorTerrain) {
     scene.add(corridorTerrain.group);
     const start = course.route[0]!;
@@ -1121,6 +1127,8 @@ export function createGame(
       disposeWinchMesh(winchMesh);
       conditions.dispose();
       decor?.dispose();
+      ground?.dispose();
+      decals?.dispose();
       corridorTerrain?.dispose();
       arrivalScene?.props?.dispose();
       if (arrivalScene) renderer.localClippingEnabled = false;

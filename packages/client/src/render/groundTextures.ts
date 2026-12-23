@@ -8,6 +8,8 @@ export interface SceneOptions {
   lite?: boolean;
   // Flat colours instead of textures: software GL fills pixels on the CPU and cannot afford them.
   flat?: boolean;
+  // The race stages' blended ground, for every land material; it replaces their texture and tint.
+  ground?: import('./groundBlend').GroundLook;
   // Multiplies the colour of the land beside the road; left out, the land looks as it always did.
   tint?: number;
   // The colour of the sides of the ground boxes, drawn apart from the tops; left out, the sides take their surface like the tops. The road's asphalt is nearly black where no sun falls on it.

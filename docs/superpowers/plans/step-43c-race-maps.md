@@ -35,7 +35,7 @@ Budgets: one file at most 350 KB (vehicles 700 KB); the whole race set at most 9
 3. Draw calls and triangles per frame stay at or below today's figures plus 15 % on each course, measured first (Task 0) at five points of each route; phones: no increase in draw calls.
 4. Plants sway slightly in the wind in the shader, on desktop only; "Vehicle sway" does not affect it.
 5. Colour: every plant and rock set is tinted to its course's ground, so models from different authors look like one place.
-6. Nothing taller than `NEAR_MAX_SIZE` stands on the drivable strip. Clearances, water, mud and wall margins in `decorScatter.ts` stay as they are.
+6. Nothing taller than `NEAR_MAX_SIZE` stands on the drivable strip, except the soft plants of Task 3 rule 6. Clearances, water, mud and wall margins in `decorScatter.ts` stay as they are.
 7. Every solid obstacle keeps its collider; the new model covers it within 10 cm.
 
 ## Task 3: dressing
@@ -45,6 +45,15 @@ Budgets: one file at most 350 KB (vehicles 700 KB); the whole race set at most 9
 3. No stretch longer than 60 m without something of interest within 40 m of the road, except open desert, where it is 150 m.
 4. Groups, not single scattered objects: a tree with shrubs and stones at its foot, a house with a wall, a cart and a tree.
 5. Verges: gravel edge, tyre marks, cracks, patches and faded lines on the road, as merged decals, following `arrivalFacesMesh` practice.
+
+Added after the Task 1 pictures (the maps were still plain):
+
+6. The strip beside the road: soft plants a car can plausibly drive through (shrubs, tall grass, reeds, wheat, maize and alfalfa rows, poppies, small agaves) may stand from 9 m off the centre line, up to 1.6 m tall, without a collider. Solid-looking things (trees, rocks, walls, buildings) never stand on the drivable strip without a collider. Rows of palms follow the same rule as the lamps, which have no collider.
+7. Ground: two or three materials blended by noise and by distance from the road, soft colour variation over 20 to 80 m, tyre tracks, dry stream beds, stone patches; no visible tiling.
+8. Road: worn verges with spilling gravel, patches, faded centre and edge lines, sand drifts (desert), kerbs and pavements (city), tyre marks before bends.
+9. River: colour from depth, moving ripples, foam at the banks, wet pebble banks, reeds; no tree in the water. Valley green towards olive and dry grass.
+10. A far background per stage: snow on the Atlas in the haze, a line of palms, the city with its minaret.
+11. Stop zones are a ring on the ground, not a see-through box.
 
 ## Task 0: baseline, before anything changes
 

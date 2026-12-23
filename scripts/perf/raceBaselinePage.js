@@ -5,6 +5,8 @@ import { createAgafayScene } from '../../packages/client/src/render/agafayScene.
 import { applyConditions, conditionsLook, configureRenderer } from '../../packages/client/src/render/conditions.ts';
 import { createCorridorTerrain } from '../../packages/client/src/render/corridorMesh.ts';
 import { DESKTOP_DECOR, TOUCH_DECOR } from '../../packages/client/src/render/decorChunks.ts';
+import * as road from '../../packages/client/src/render/roadDecals.ts';
+import * as blend from '../../packages/client/src/render/groundBlend.ts';
 import { createDecorRenderer } from '../../packages/client/src/render/decorRenderer.ts';
 import { preloadGroundTextures, tintFor } from '../../packages/client/src/render/groundTextures.ts';
 import * as models from '../../packages/client/src/render/models.ts';
@@ -29,10 +31,14 @@ async function measure(courseId, touch) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setSize(size.width, size.height);
   document.body.append(renderer.domElement);
-  const scene = createScene(course, { lite: touch, tint });
+  // Absent before step 43c's dressing.
+  const ground = blend?.createGroundLook(course.route, theme, { lite: touch });
+  const scene = createScene(course, { lite: touch, tint, ground });
+  const decals = road?.createRoadDecals(course, getCourseDef(courseId));
+  if (decals) scene.add(decals.group);
   const decor = createDecorRenderer(placements, course.route, { touch, softwareGl: false, theme });
   scene.add(decor.group);
-  const terrain = createCorridorTerrain(course, (touch ? TOUCH_DECOR : DESKTOP_DECOR).radius, { lite: touch, tint });
+  const terrain = createCorridorTerrain(course, (touch ? TOUCH_DECOR : DESKTOP_DECOR).radius, { lite: touch, tint, ground });
   if (terrain) scene.add(terrain.group);
   if (courseId === 'agafay') scene.add(createAgafayScene(course).group);
   const vehicle = getVehicleConfig(worldVehicleId(courseId, 'lodgy', courseId === 'agafay'));

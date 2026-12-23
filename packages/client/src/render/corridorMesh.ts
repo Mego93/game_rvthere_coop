@@ -115,7 +115,8 @@ export interface CorridorTerrain {
   dispose(): void;
 }
 
-function sandMaterial({ lite = false, flat = false, tint }: SceneOptions): THREE.MeshStandardMaterial {
+function sandMaterial({ lite = false, flat = false, tint, ground }: SceneOptions): THREE.MeshStandardMaterial {
+  if (ground) return ground.apply(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, vertexColors: true, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 }));
   const map = flat ? null : groundTexture('sand', 'diffuse');
   if (map) map.anisotropy = lite ? 1 : 4;
   return new THREE.MeshStandardMaterial({ color: tinted(map ? 0xffffff : SAND, tint), map, normalMap: map && !lite ? groundTexture('sand', 'normal') : null, roughness: 1, metalness: 0, vertexColors: true, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 });

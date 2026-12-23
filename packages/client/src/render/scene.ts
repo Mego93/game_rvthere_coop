@@ -37,7 +37,8 @@ const ghost = (colour: number) =>
   new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.25, depthWrite: false });
 
 // A surface with its texture, or its flat colour when the texture did not load.
-export function groundMaterial(surface: Surface, { lite = false, flat = false, tint }: SceneOptions): THREE.MeshStandardMaterial {
+export function groundMaterial(surface: Surface, { lite = false, flat = false, tint, ground }: SceneOptions): THREE.MeshStandardMaterial {
+  if (ground && (surface === 'sand' || surface === 'gravel' || surface === 'dirt')) return ground.apply(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }));
   const set = SURFACE_TEXTURE[surface];
   const map = flat ? null : groundTexture(set, 'diffuse');
   // Mud lies 1 cm above the road: the offset keeps it from z-fighting with the road far away.
