@@ -89,3 +89,28 @@ export const BUY_SNEAKERS_HAPPINESS = 15;
 // m, every present friend this close to the car ends the souk walk.
 export const SOUK_CAR_RADIUS = 6;
 export const SOUK_RETURN_SECONDS = 5;
+
+// Sellers and the crowd (sellers.ts).
+export const SELLERS_MAX_NEAR = 3;
+export const SELLER_PAUSE_SECONDS = 20;
+// Before a seller first bothers a friend: this and up to as much again.
+export const SELLER_FIRST_SECONDS = 5;
+export const SELLER_NOTICE_RANGE = 8;
+export const SELLER_OFFER_DISTANCE = 1.6;
+// m a seller walks after a friend, approaching and again after offering, before giving up.
+export const SELLER_FOLLOW_MAX = 8;
+export const SELLER_LOSE_RANGE = 5;
+export const SELLER_OFFER_SECONDS = 20;
+export const SELLER_WALK_SPEED = 1.6;
+// m, from where a friend can answer an offer, and from where a second refusal still counts.
+export const SELLER_REACH = 3.5;
+export const SELLER_RUDE_REACH = 9;
+export const CROWD_WALKERS = 20;
+export const CROWD_SPEED = 1.1;
+export const CROWD_SPEED_SPREAD = 0.4;
+// m from a fighter within which the crowd steps aside and no seller approaches, and how far aside.
+export const CROWD_ASIDE_RANGE = 10;
+export const CROWD_ASIDE_DISTANCE = 1.2;
+export const HOSTILE_CROWD = 2;
+export const HOSTILE_SECONDS = 30;
+export const HOSTILE_KO_SECONDS = 5;

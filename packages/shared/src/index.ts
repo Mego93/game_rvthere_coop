@@ -30,6 +30,7 @@ export * from './rapier';
 export * from './routeAlong';
 export * from './rules';
 export * from './seats';
+export { SELLER_STATES, type SellerSnapshot, type SellerState } from './sellers';
 export * from './segments';
 export * from './statics';
 export * from './stops';

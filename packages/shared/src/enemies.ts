@@ -81,6 +81,8 @@ export interface EnemyTarget {
 export interface Stab {
   playerId: string;
   pos: Vec3;
+  // The enemy that did it.
+  by: number;
 }
 
 // Events every ENEMY_SPACING / density m of route, half as far apart from `denseFrom` on; sorted by `along`.
@@ -148,7 +150,14 @@ export interface Enemies {
   rearm(vehiclePos: Vec3): void;
   // Absent (undefined) when none are alive.
   snapshot(): EnemySnapshot[] | undefined;
+  // An enemy of another's keeping (a hostile seller): it fights like the rest, but is never removed by itself and is not in the snapshot.
+  add(feet: Vec3, yaw: number, health: number): number;
+  get(id: number): EnemySnapshot | null;
+  drop(id: number): void;
 }
+
+// The event id of an enemy no event of the plan made.
+const KEPT = -1;
 
 const round = (v: number): number => Math.round(v * 100) / 100;
 
@@ -207,20 +216,24 @@ export function createEnemies(
     const z = event.at?.z ?? at.z + at.tx * lateral;
     const floor = event.at?.y;
     const y = (floor === undefined ? groundAt(x, z, vehicleY, vehicleY - 1) : groundAt(x, z, floor, floor, NAV_PROBE_UP)).y + ENEMY_HALF.y;
+    place(event.id, x, y, z, 0, ENEMY_HEALTH);
+  };
+
+  const place = (eventId: number, x: number, y: number, z: number, yaw: number, health: number): Entry => {
     const body = physics.createRigidBody(rapier.RigidBodyDesc.kinematicPositionBased().setTranslation(x, y, z));
     const collider = physics.createCollider(rapier.ColliderDesc.cuboid(ENEMY_HALF.x, ENEMY_HALF.y, ENEMY_HALF.z).setCollisionGroups(groups(GROUP_ENEMY, GROUP_WORLD)), body);
     const entry: Entry = {
       id: nextId++,
-      eventId: event.id,
+      eventId,
       body,
       collider,
       x,
       y,
       z,
-      yaw: 0,
+      yaw,
       vx: 0,
       vz: 0,
-      health: ENEMY_HEALTH,
+      health,
       state: 'idle',
       knife: 0,
       slip: 0,
@@ -232,6 +245,7 @@ export function createEnemies(
     };
     entries.set(entry.id, entry);
     byHandle.set(collider.handle, entry.id);
+    return entry;
   };
 
   const think = (entry: Entry, targets: readonly EnemyTarget[], stabs: Stab[]) => {
@@ -259,7 +273,7 @@ export function createEnemies(
       entry.state = 'attack';
       if (entry.knife <= 1e-9) {
         entry.knife = ENEMY_KNIFE_COOLDOWN;
-        stabs.push({ playerId: best.id, pos: { x: entry.x, y: entry.y, z: entry.z } });
+        stabs.push({ playerId: best.id, pos: { x: entry.x, y: entry.y, z: entry.z }, by: entry.id });
       }
       return;
     }
@@ -377,7 +391,7 @@ export function createEnemies(
       entry.state = 'attack';
       if (entry.knife <= 1e-9) {
         entry.knife = ENEMY_KNIFE_COOLDOWN;
-        stabs.push({ playerId: stabbed.id, pos: { x: entry.x, y: entry.y, z: entry.z } });
+        stabs.push({ playerId: stabbed.id, pos: { x: entry.x, y: entry.y, z: entry.z }, by: entry.id });
       }
       return;
     }
@@ -553,6 +567,8 @@ export function createEnemies(
     spawn(pick, targets[0]!.feet.y);
   };
 
+  const view = (e: Entry): EnemySnapshot => ({ id: e.id, x: round(e.x), y: round(e.y), z: round(e.z), yaw: round(e.yaw), state: e.state });
+
   return {
     step(vehiclePos, targets) {
       const projected = index.project(vehiclePos.x, vehiclePos.z, vehicleHint);
@@ -562,13 +578,13 @@ export function createEnemies(
       for (const entry of [...entries.values()]) {
         const where = index.project(entry.x, entry.z, entry.hint);
         entry.hint = where.segment;
-        if (!paced && projected.along - where.along > ENEMY_DESPAWN_BEHIND) {
+        if (!paced && entry.eventId !== KEPT && projected.along - where.along > ENEMY_DESPAWN_BEHIND) {
           remove(entry);
           continue;
         }
         if (entry.state === 'down' || entry.state === 'dead') {
           entry.linger -= TICK_DT;
-          if (entry.linger <= 1e-9) remove(entry);
+          if (entry.linger <= 1e-9 && entry.eventId !== KEPT) remove(entry);
           continue;
         }
         if (entry.state === 'slip') {
@@ -639,8 +655,22 @@ export function createEnemies(
       for (const event of plan) fired[event.id] = !paced && event.along <= along + AMBIENT_REARM_CLEAR;
     },
     snapshot() {
-      if (entries.size === 0) return undefined;
-      return [...entries.values()].map((e) => ({ id: e.id, x: round(e.x), y: round(e.y), z: round(e.z), yaw: round(e.yaw), state: e.state }));
+      const own = [...entries.values()].filter((e) => e.eventId !== KEPT);
+      if (own.length === 0) return undefined;
+      return own.map(view);
+    },
+    add(feet, yaw, health) {
+      const entry = place(KEPT, feet.x, feet.y + ENEMY_HALF.y, feet.z, yaw, health);
+      if (health <= 0) lieDown(entry, 'dead');
+      return entry.id;
+    },
+    get(id) {
+      const entry = entries.get(id);
+      return entry ? view(entry) : null;
+    },
+    drop(id) {
+      const entry = entries.get(id);
+      if (entry) remove(entry);
     },
   };
 }

@@ -2,6 +2,7 @@ import { CHAT_MAX_LENGTH, EMOTES, NAME_MAX_LENGTH, PLAYER_COLOUR_PATTERN, SHOP_I
 import { isAppearance, isCharacterId, type Appearance, type CharacterId } from './characters';
 import { courseIds } from './courses/index';
 import { SPOT_KINDS, type SpotKind } from './story/days';
+import { SELLER_STATES } from './sellers';
 import { clamp, deepFreeze, type Quat, type Vec3 } from './math';
 import type { PropSnapshot } from './props';
 import { PHONE_SHOP_PRICES, STORY_FOODS, STORY_PRICES, type PhoneShopItem, type StoryItemKind, type StoryPriced } from './story/constants';
@@ -202,7 +203,7 @@ export interface PlayerSnapshot {
   slide?: { ticks: number; cooldown: number; air: number; dirX: number; dirZ: number; launch?: number };
 }
 
-export const EVENT_KINDS = ['impact', 'checkpoint', 'vehicleLost', 'pickup', 'use', 'hookAttach', 'hookDetach', 'coin', 'buy', 'hurt', 'downed', 'revive', 'respawn', 'goatHit', 'scooterHit', 'outOfBounds', 'eat', 'shot', 'stab', 'spot', 'golfLand', 'golfEnd'] as const;
+export const EVENT_KINDS = ['impact', 'checkpoint', 'vehicleLost', 'pickup', 'use', 'hookAttach', 'hookDetach', 'coin', 'buy', 'hurt', 'downed', 'revive', 'respawn', 'goatHit', 'scooterHit', 'outOfBounds', 'eat', 'shot', 'stab', 'spot', 'golfLand', 'golfEnd', 'sellerOffer', 'sellerGone', 'sellerHostile'] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 
 export interface EventMessage {
@@ -220,6 +221,8 @@ export interface EventMessage {
   killed?: true;
   // 'revive': the friend who revived.
   byId?: string;
+  // The seller of a seller event; `playerId` is the friend.
+  sellerId?: string;
   // 'spot': the spot used.
   spotId?: string;
   spotKind?: SpotKind;
@@ -601,6 +604,11 @@ const ENEMY_STATES = ['idle', 'run', 'attack', 'slip', 'down', 'dead'];
 const MAX_ENEMIES = 32;
 const isEnemySnapshot = (value: unknown): boolean =>
   isRecord(value) && isCount(value.id) && finite(value.x) && finite(value.y) && finite(value.z) && finite(value.yaw) && typeof value.state === 'string' && ENEMY_STATES.includes(value.state);
+// Far above the sellers and walkers a market has.
+const MAX_SELLERS = 64;
+const isSellerSnapshot = (value: unknown): boolean =>
+  isRecord(value) && isText(value.id) && finite(value.x) && finite(value.y) && finite(value.z) && finite(value.yaw) && (SELLER_STATES as readonly unknown[]).includes(value.state) &&
+  (value.to === undefined || isText(value.to)) && (value.hostile === undefined || value.hostile === true);
 const isScores = (value: unknown): boolean =>
   isRecord(value) && Object.entries(value).every(([id, list]) => isCharacterId(id) && Array.isArray(list) && list.every(isCount));
 const isGolfSnapshot = (value: unknown): boolean =>
@@ -729,6 +737,7 @@ export function parseServerMessage(raw: string): ServerMessage | null {
         (data.animals === undefined || (Array.isArray(data.animals) && data.animals.length <= MAX_ANIMALS && data.animals.every(isAnimalSnapshot))) &&
         (data.golf === undefined || isGolfSnapshot(data.golf)) &&
         (data.enemies === undefined || (Array.isArray(data.enemies) && data.enemies.length <= MAX_ENEMIES && data.enemies.every(isEnemySnapshot))) &&
+        (data.sellers === undefined || (Array.isArray(data.sellers) && data.sellers.length <= MAX_SELLERS && data.sellers.every(isSellerSnapshot))) &&
         isCableSnapshot(data.cable)
         ? message
         : null;
@@ -743,6 +752,7 @@ export function parseServerMessage(raw: string): ServerMessage | null {
         (data.killed === undefined || data.killed === true) &&
         (data.byId === undefined || isText(data.byId)) &&
         (data.spotId === undefined || isText(data.spotId)) &&
+        (data.sellerId === undefined || isText(data.sellerId)) &&
         (data.spotKind === undefined || (SPOT_KINDS as readonly unknown[]).includes(data.spotKind)) &&
         (data.ring === undefined || data.ring === null || isText(data.ring)) &&
         (data.points === undefined || isCount(data.points)) &&

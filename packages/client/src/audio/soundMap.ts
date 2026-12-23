@@ -46,6 +46,9 @@ const SOUND_OF_EVENT: Record<EventMessage['kind'], SoundName | null> = {
   stab: null,
   golfLand: null,
   golfEnd: null,
+  sellerOffer: null,
+  sellerGone: null,
+  sellerHostile: null,
 };
 
 // Events whose sound plays quieter than full.
