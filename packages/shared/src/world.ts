@@ -129,7 +129,7 @@ export interface WorldSnapshot {
   weather?: Weather;
   // Golf worlds once a game has started.
   golf?: GolfSnapshot;
-  // Sellers and the crowd of a course with a market, all of them, hostile ones included.
+  // Sellers and the crowd of a course with a market, hostile ones included. The world lists all; the room sends a partial list except in a full snapshot.
   sellers?: SellerSnapshot[];
 }
 

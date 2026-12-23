@@ -32,6 +32,8 @@ import { createRoom, type Room, type RoomPlayer } from './room';
 import type { WeekStore } from './types';
 import { createMemoryWeekStore } from './weekStore';
 
+declare const console: { info(...args: unknown[]): void };
+
 beforeAll(async () => {
   await RAPIER.init();
 });
@@ -186,8 +188,29 @@ describe('the way to the souk and back', () => {
     expect(snapshot.sellers!.length).toBeGreaterThan(30);
     expect(snapshot.enemies).toBeUndefined();
     expect(ctx.lastOf('storyState').areas).toEqual([]);
+    // The first snapshot of the new world is full, so everyone is in it.
+    expect(ctx.ofType('snapshot', 1).some((m) => m.full && m.sellers?.length === snapshot.sellers!.length)).toBe(true);
+  });
+
+  test('the sellers\' part of the snapshot holds only who has news, and a returning friend is told everyone', async () => {
+    const ctx = await setup(['nandan', 'alexander', 'luiz', 'huu', 'rafael', 'sounile']);
+    await ctx.toSouk();
+    const all = ctx.room.debugWorld()!.snapshot().sellers!.length;
     ctx.seconds(1);
-    expect(ctx.lastOf('snapshot', 1).sellers!.length).toBe(snapshot.sellers!.length);
+    ctx.inboxes[0]!.length = 0;
+    ctx.seconds(30);
+    const snapshots = ctx.ofType('snapshot').filter((m) => !m.full);
+    const bytes = snapshots.reduce((sum, m) => sum + (m.sellers ? JSON.stringify(m.sellers).length + 11 : 0), 0) / snapshots.length;
+    const whole = JSON.stringify(ctx.room.debugWorld()!.snapshot().sellers).length + 11;
+    console.info(`sellers in a souk snapshot: ${Math.round(bytes)} bytes on average, ${whole} with all of them`);
+    expect(bytes).toBeLessThan(whole * 0.7);
+    expect(Math.max(...snapshots.map((m) => m.sellers?.length ?? 0))).toBeLessThan(all);
+    const late = ctx.by('huu');
+    ctx.room.hold(late, ctx.time());
+    ctx.inboxes[3]!.length = 0;
+    ctx.room.rejoin(late, ctx.connection(3), ctx.time());
+    ctx.run(6);
+    expect(ctx.ofType('snapshot', 3)[0]!.sellers).toHaveLength(all);
   });
 
   test('night in the souk leads home', async () => {

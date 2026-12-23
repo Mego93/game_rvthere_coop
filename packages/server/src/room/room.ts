@@ -54,6 +54,7 @@ import {
   type OutfitPick,
 } from '@lodgy/shared';
 import { createInputQueue, type InputQueue } from './inputQueue';
+import { createSellerFeed } from './sellerFeed';
 import { createStoryDirector, VILLA_ID } from './story';
 import type { Connection, WeekStore } from './types';
 import { createMemoryWeekStore } from './weekStore';
@@ -269,6 +270,8 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
   const lastSent = new Map<string, PropSnapshot>();
   // Rule K8: a lost vehicle makes the next broadcast full for everyone.
   let restarted = false;
+  // Sellers are told the same way: who moved, mostly near a friend.
+  const sellerFeed = createSellerFeed();
 
   const broadcastSnapshot = (current: World) => {
     const taken = current.snapshot();
@@ -283,11 +286,15 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       return !sent || movedSince(sent, prop);
     });
     for (const prop of moved) lastSent.set(prop.id, prop);
+    const { sellers, ...rest } = snapshot;
+    const news = sellers ? sellerFeed.next(sellers, snapshot.players.map((entry) => entry.pos), full) : [];
     for (const player of players) {
       if (!player.connected) continue;
       const message: SnapshotMessage = {
         type: 'snapshot',
-        ...snapshot,
+        ...rest,
+        // A newcomer is told everyone, a friend already here only the news.
+        ...(sellers && (!player.sentFull || full) ? { sellers } : news.length > 0 ? { sellers: news } : {}),
         props: player.sentFull && !full ? moved : snapshot.props,
         ackSeq: player.queue.ackSeq(),
         full: !player.sentFull || full,
