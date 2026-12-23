@@ -6,6 +6,7 @@ import { createFaceMeshes } from './arrivalFacesMesh';
 import { groupAvoids, groupItemsFor, groupPlacements, nearTerminal } from './arrivalGroups';
 import { createGroundDetail } from './arrivalGround';
 import { signsLit } from './arrivalLighting';
+import { mergeStatic } from './mergeStatic';
 import { PROP_BUDGET, dressMap, groundYAt } from './dressMap';
 import { mergeBoxes, toGeometry } from './groundMerge';
 import type { SceneOptions } from './groundTextures';
@@ -50,11 +51,15 @@ function modelAt(key: keyof typeof MODEL_MANIFEST, x: number, y: number, z: numb
 
 // The materials of a model copied with clipping planes: the copies are this scene's own, the originals stay as they are.
 function clippedTo<T extends THREE.Object3D>(root: T, planes: THREE.Plane[]): T {
+  const copies = new Map<THREE.Material, THREE.Material>();
   root.traverse((object) => {
     const mesh = object as THREE.Mesh;
     if (!mesh.isMesh) return;
     const clip = (material: THREE.Material) => {
+      const found = copies.get(material);
+      if (found) return found;
       const copy = material.clone();
+      copies.set(material, copy);
       copy.clippingPlanes = planes;
       copy.clipShadows = true;
       copy.userData = { ...copy.userData, shared: false };
@@ -175,7 +180,9 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
     if (flag) group.add(flag);
   }
   const palms = ['airport.palmTall', 'airport.palmSlim', 'airport.palmPair'] as const;
+  const outOfTheTerminal = (p: { x: number; y?: number; z: number }) => zoneAt(p.x, (p.y ?? 0) + 1, p.z) === 'outside';
   palmAvenue(course).forEach((p, i) => {
+    if (!outOfTheTerminal(p)) return;
     const palm = modelAt(palms[i % palms.length]!, p.x, groundYAt(course, p.x, p.z) ?? 0, p.z, {}, i * 2.1);
     if (palm) group.add(palm);
   });
@@ -190,7 +197,8 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
   const budget = phone ? PROP_BUDGET.phone : PROP_BUDGET.desktop;
   const groups = groupPlacements(course, phone);
   const dressed = dressMap(course, 'airport', ARRIVAL_SEED, { phone, avoid: [...landmarkAvoids(course), ...groupAvoids()], dense: nearTerminal, reserve: groupItemsFor(phone).length });
-  const placements = [...dressed, ...groups];
+  // The terminal and its apron are furnished by hand: the district's rules leave them alone.
+  const placements = [...dressed, ...groups].filter(outOfTheTerminal);
   const props = createPropLayer(group, placements, MODEL_MANIFEST, { drawDistance: budget.drawDistance, shadows });
 
   // The distant mountains, skyline and minarets.
@@ -199,6 +207,7 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
   // The paving, the painted ground, the kerbs and the contact shadows (phones), then the faces of the buildings.
   group.add(createGroundDetail(course, { phone, flat: options.flat === true, seed: ARRIVAL_SEED, placements }).group);
   group.add(createFaceMeshes(course, { phone, lit: signsLit(options.timeOfDay, phone) }).group);
+  mergeStatic(group, group.children.filter((child) => child !== props.group && !roofParts.includes(child)));
   // Everything so far is out of doors and is left out where the camera cannot see out. Lights stay: hiding one rebuilds every shader.
   const outdoors: THREE.Object3D[] = [];
   const collect = (object: THREE.Object3D) => {
@@ -208,6 +217,9 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
     else for (const child of object.children) collect(child);
   };
   for (const child of group.children) collect(child);
+
+  const casters: THREE.Object3D[] = [];
+  for (const part of outdoors) part.traverse((object) => object.castShadow && casters.push(object));
 
   const terminal = createTerminal({ lite: phone });
   group.add(terminal.group);
@@ -221,6 +233,11 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
       terminal.update(camera);
       const seen = camera.y === undefined || camera.y > 8 || sees(zoneAt(camera.x, camera.y, camera.z), 'outside');
       for (const part of outdoors) part.visible = seen;
+      // Under the roof nobody sees the sun's shadows outside, and drawing them costs as much as the models.
+      const open = camera.y === undefined || camera.y > 8 || ['outside', 'apron'].includes(zoneAt(camera.x, camera.y, camera.z));
+      for (const part of casters) part.castShadow = open;
+      // The kerbside clutter is not made out through the glass, and costs hundreds of draws.
+      if (camera.y !== undefined) props.group.visible = camera.y > 8 || zoneAt(camera.x, camera.y, camera.z) === 'outside';
       const shown = camera.y === undefined || !roofBlocks({ x: camera.x, y: camera.y, z: camera.z });
       for (const part of roofParts) part.visible = seen && shown;
     },
