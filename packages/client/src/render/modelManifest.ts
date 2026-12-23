@@ -32,6 +32,7 @@ const reused = (name: string, targetSize: ModelTarget): ModelEntry => ({ ...mode
 
 // The villa's own models (step 43d): near/ and phone/ hold a model under the same file name.
 const villaModel = (name: string, targetSize: ModelTarget): ModelEntry => ({ file: `villa/near/${name}.glb`, phone: `villa/phone/${name}.glb`, targetSize, pack: 'villa' });
+const golf = (name: string, targetSize: ModelTarget): ModelEntry => ({ file: `golf/near/${name}.glb`, phone: `golf/phone/${name}.glb`, targetSize, pack: 'golf' });
 
 export const MODEL_MANIFEST = {
   // vehicle
@@ -207,8 +208,12 @@ export const MODEL_MANIFEST = {
   // Step 41b: PrimeGolf and the arrival (the longest side in metres; the ball is its real 42.7 mm and the scene draws it larger).
   'golf.ball': model('sketchfab', 'golf-ball', 0.0427),
   'golf.driver': model('sketchfab', 'golf-driver', 1.12),
-  'golf.flag': model('sketchfab', 'range-flag', 2.2),
-  'golf.screen': model('sketchfab', 'range-screen', 8.06),
+  // The range's furniture (step 43d), fetched only with PrimeGolf; each size is that of its box in the shared course.
+  'decor.golf.sofa': model('terminal', 'lounge-sofa', { x: 2.36, y: 0.89, z: 0.88 }),
+  'decor.golf.bar': golf('bar-counter', { x: 4, y: 1.02, z: 1.22 }),
+  'decor.golf.stool': golf('bar-stool', { x: 0.37, y: 1, z: 0.4 }),
+  'decor.golf.highTable': golf('high-table', { x: 1.21, y: 1.3, z: 1.36 }),
+  'decor.golf.lamp': golf('floor-lamp-modern', { x: 0.59, y: 1.6, z: 0.34 }),
   'arrival.booth': model('sketchfab', 'rental-booth', 4.07),
   'arrival.terminal': model('sketchfab', 'terminal', 23.8),
   // Step 41c: the buggy is built at its own size in metres (ground at y 0, wheels at the config's track and wheelbase, so the size is the file's real 4.016 m); the tent, camel, table and cushion are fitted by the scenes.

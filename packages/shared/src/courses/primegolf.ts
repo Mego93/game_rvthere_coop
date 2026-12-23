@@ -1,6 +1,8 @@
 import type { Surface } from '../constants';
 import type { Box, BuiltCourse, GroundBox } from '../course';
 import { AXIS_Y, IDENTITY, deepFreeze, quatFromAxisAngle, vec3 } from '../math';
+import { makePatch } from '../terrain';
+import { GOLF_SOLIDS } from './primegolfSolids';
 
 // The tee is the origin and the field runs toward -z (the field coordinates of GOLF_RINGS): 240 m long and 80 m wide, with the bay and the waiting area behind the tee at z > 0.
 const FIELD_HALF_X = 40;
@@ -31,6 +33,27 @@ const wall = (along: 'x' | 'z', at: number, from: number, to: number, height = W
   };
 };
 
+// Grass banks along the two sides of the field, outside every ring; the ground between them stays flat.
+export const GOLF_MOUNDS = deepFreeze({ inset: 8, height: 1.6, from: -10, to: -238, cell: 2 });
+
+const rise = (t: number): number => {
+  const k = Math.min(1, Math.max(0, t));
+  return k * k * (3 - 2 * k);
+};
+const mound = (side: -1 | 1) => {
+  const { inset, height, from, to, cell } = GOLF_MOUNDS;
+  return makePatch(
+    side < 0 ? 'golf-bank-west' : 'golf-bank-east',
+    side < 0 ? -FIELD_HALF_X : FIELD_HALF_X - inset,
+    to,
+    cell,
+    inset / cell,
+    (from - to) / cell,
+    (x, z) => height * rise((Math.abs(x) - (FIELD_HALF_X - inset)) / inset) * rise((from - z) / 12) * rise((z - to) / 12) * (0.7 + 0.3 * Math.sin(z * 0.11 + side)),
+    'dirt',
+  );
+};
+
 const groundBoxes: GroundBox[] = [
   ground(-FIELD_HALF_X, FIELD_HALF_X, FIELD_FAR, RAIL_Z, 0, -1, 'dirt'),
   // The bay: the mat at the tee and the floor of the waiting area behind it.
@@ -49,6 +72,7 @@ const walls: Box[] = [
   wall('x', RAIL_Z, -BAY_HALF_X, BAY_HALF_X, RAIL_HEIGHT),
   wall('z', -BAY_HALF_X, RAIL_Z, BAY_BACK),
   wall('z', BAY_HALF_X, RAIL_Z, BAY_BACK),
+  ...GOLF_SOLIDS.map((s): Box => ({ center: vec3(s.x, s.y + s.h / 2, s.z), halfExtents: vec3(s.w / 2, s.h / 2, s.d / 2), rot: IDENTITY })),
 ];
 
 export const primegolf: BuiltCourse = deepFreeze({
@@ -63,6 +87,7 @@ export const primegolf: BuiltCourse = deepFreeze({
   coins: [],
   decor: [],
   ravines: [],
+  terrain: [mound(-1), mound(1)],
   checkpoints: [
     {
       id: 'cp-0',

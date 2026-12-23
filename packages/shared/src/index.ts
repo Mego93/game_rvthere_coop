@@ -44,4 +44,5 @@ export * from './story/constants';
 export * from './story/days';
 export * from './story/week';
 export * from './story/primegolf';
+export * from './courses/primegolfSolids';
 export * from './story/buggyRace';

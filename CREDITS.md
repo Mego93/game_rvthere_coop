@@ -116,8 +116,6 @@ These models come from Sketchfab and are licensed CC BY 4.0 (Creative Commons At
 - "Treadmill - Household Props Challenge" by Pixel-bit (https://sketchfab.com/Pixel-bit). Source: https://sketchfab.com/3d-models/cdb3a9f5c21f40d8bb4bd938edbac826 . Licence: CC BY 4.0. Used as `treadmill.glb`. Modified: textures resized to at most 256 px and re-encoded; unused data removed.
 - "Golf Ball" by germydan (https://sketchfab.com/germydan). Source: https://sketchfab.com/3d-models/5f158949c1084575abf02437f6b43028 . Licence: CC BY 4.0. Used as `golf-ball.glb`. Modified: textures resized to at most 96 KB and re-encoded; unused data removed.
 - "Golf driver (modified)" by paulekins2007 (https://sketchfab.com/paulekins2007). Source: https://sketchfab.com/3d-models/805c5f9ed00b4f30a84ee272f156fddb . Licence: CC BY 4.0. Used as `golf-driver.glb`. Modified: textures resized to at most 256 px and re-encoded; one club of the bundle kept (head and shaft), the other three removed; the brand marks painted out of the head texture.
-- "Low poly Golf Flag Animated" by prorookie123 (https://sketchfab.com/prorookie123). Source: https://sketchfab.com/3d-models/a6ebddcfff9a4c8a912551530ebfdb45 . Licence: CC BY 4.0. Used as `range-flag.glb`. Modified: textures resized; the animation and morph targets removed, so the flag stands in its base pose.
-- "Projector Screen_7MB" by ahmagh2e (https://sketchfab.com/ahmagh2e). Source: https://sketchfab.com/3d-models/cac0e255058348558715109b97697e07 . Licence: CC BY 4.0. Used as `range-screen.glb`. Modified: textures resized to at most 512 px and re-encoded; unused data removed.
 - "Ticket Booth" by daedalJS (https://sketchfab.com/daedalJS). Source: https://sketchfab.com/3d-models/7e12559eed534b5699c4262e7e1a6bb1 . Licence: CC BY 4.0. Used as `rental-booth.glb`. Modified: textures resized to at most 512 px and re-encoded; unused data removed.
 - "Airport Building" by Gerhald (https://sketchfab.com/Gerhald). Source: https://sketchfab.com/3d-models/31f007ca421840509221c3c7a1db8622 . Licence: CC BY 4.0. Used as `terminal.glb`. Modified: textures resized to at most 512 px and re-encoded; welded and quantised (KHR_mesh_quantization) to cut its size.
 - "Six-seat buggy": original model and decals made for this game (no third-party art). Used as `buggy.glb`.
@@ -221,3 +219,10 @@ The villa's furniture and fittings (step 43d). `near/` is drawn on desktop and `
 - "Yoga Mats PSX" by Bonvikt. Source: https://sketchfab.com/3d-models/9f0abefee90647439d35e285b025f740 . Licence: CC BY 4.0. Used as `yoga-mat.glb`. Modified: one mat and its roll.
 
 Made for this game, no third-party source: `cushion-teal.glb`, `cushion-red.glb`.
+
+## models/golf
+
+- "Pub counter" by chris_models (https://sketchfab.com/chris_models). Source: https://sketchfab.com/3d-models/e3fe5390541649a0bb4dee299e3b07e7 . Licence: CC BY 4.0. Used as `bar-counter.glb` (desktop and phone versions). Modified: the counter only, its stools dropped; simplified; textures resized.
+- "Bar stool" by zhmyhers (https://sketchfab.com/zhmyhers). Source: https://sketchfab.com/3d-models/e319d61521a64d1c91d77552ce5f5047 . Licence: CC BY 4.0. Used as `bar-stool.glb` (desktop and phone versions). Modified: simplified; textures resized.
+- "Bar Stool High Table" by MelaSoliToll (https://sketchfab.com/MelaSoliToll). Source: https://sketchfab.com/3d-models/0baa106db71c488795d86f70b2febf5f . Licence: CC BY 4.0. Used as `high-table.glb` (desktop and phone versions). Modified: simplified; textures resized.
+- "floor lamp" by li82545683 (https://sketchfab.com/li82545683). Source: https://sketchfab.com/3d-models/3e2a60cb3d2c42e5bdfab33d396f85e2 . Licence: CC BY 4.0. Used as `floor-lamp-modern.glb` (desktop and phone versions). Modified: simplified; textures resized.

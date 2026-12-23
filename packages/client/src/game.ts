@@ -248,7 +248,7 @@ export function createGame(
   const isCamp = course.id === 'camp';
   const isRace = course.id === 'agafay';
   // The villa's scene draws its own ground, patches and walls.
-  const sceneCourse = course.id === 'villa' && lobby.mode === 'story' && view.story !== undefined ? { ...course, ground: [], walls: [], terrain: [] } : isGolf ? { ...course, ground: [], walls: [] } : isCamp ? { ...course, walls: [] } : isArrival ? { ...course, walls: [], ...(arrivalStory ? { ground: course.ground.filter((box) => !TERMINAL_GROUND.includes(box)) } : {}) } : course;
+  const sceneCourse = course.id === 'villa' && lobby.mode === 'story' && view.story !== undefined ? { ...course, ground: [], walls: [], terrain: [] } : isGolf ? { ...course, ground: [], walls: [], terrain: [] } : isCamp ? { ...course, walls: [] } : isArrival ? { ...course, walls: [], ...(arrivalStory ? { ground: course.ground.filter((box) => !TERMINAL_GROUND.includes(box)) } : {}) } : course;
   const theme = getCourseDef(course.id)?.theme;
   const ground = theme && !isArrival ? createGroundLook(course.route, theme, { lite: view.touchUi !== null, flat: view.softwareGl === true }) : undefined;
   const scene = createScene(sceneCourse, { lite: view.touchUi !== null, flat: view.softwareGl === true, tint, ground, ...(isArrival ? { kerb: PODIUM_COLOUR, wholeTerrain: true } : {}) });
@@ -271,7 +271,7 @@ export function createGame(
     scene.add(decor.group);
   });
   const decorLimits = view.softwareGl === true ? SOFTWARE_DECOR : view.touchUi !== null ? TOUCH_DECOR : DESKTOP_DECOR;
-  const corridorTerrain = createCorridorTerrain(course, decorLimits.radius, { lite: view.touchUi !== null, flat: view.softwareGl === true, tint, ground });
+  const corridorTerrain = isGolf ? null : createCorridorTerrain(course, decorLimits.radius, { lite: view.touchUi !== null, flat: view.softwareGl === true, tint, ground });
   if (corridorTerrain) {
     scene.add(corridorTerrain.group);
     const start = course.route[0]!;
@@ -494,8 +494,11 @@ export function createGame(
     });
   }
   // PrimeGolf: the range, the golf HUD, and the shot being made.
-  const golfScene: GolfScene | null = story && isGolf ? createGolfScene(course, { lite: view.touchUi !== null, flat: view.softwareGl === true }) : null;
-  if (golfScene) scene.add(golfScene.group);
+  const golfScene: GolfScene | null = story && isGolf ? createGolfScene(course, { lite: view.touchUi !== null, flat: view.softwareGl === true, night: firstLobby.timeOfDay === 'night' }) : null;
+  if (golfScene) {
+    scene.add(golfScene.group);
+    withScenery(() => golfScene.furnish());
+  }
   const golfHud: GolfHud | null = golfScene ? createGolfHud(document, { touch: view.touchUi !== null }) : null;
   view.touchUi?.setFireLabel(golfScene ? 'Shoot' : 'Fire');
   let shot: ShotState = IDLE_SHOT;
