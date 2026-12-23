@@ -55,7 +55,9 @@ import { createWeatherTracker } from './render/weatherTracker';
 import { applySky, hasSky, prewarmEnvironment } from './render/environment';
 import { createCorridorTerrain } from './render/corridorMesh';
 import { DESKTOP_DECOR, SOFTWARE_DECOR, TOUCH_DECOR } from './render/decorChunks';
-import { createDecorRenderer } from './render/decorRenderer';
+import { courseModelKeys } from './render/courseModels';
+import { createDecorRenderer, type DecorRenderer } from './render/decorRenderer';
+import { withModels } from './render/models';
 import { decorFor } from './render/warm';
 import { createScene } from './render/scene';
 import { tintFor } from './render/groundTextures';
@@ -237,8 +239,16 @@ export function createGame(
   const isRace = course.id === 'agafay';
   const sceneCourse = isGolf ? { ...course, ground: [], walls: [] } : isArrival || isCamp ? { ...course, walls: [] } : course;
   const scene = createScene(sceneCourse, { lite: view.touchUi !== null, flat: view.softwareGl === true, tint, ...(isArrival ? { kerb: PODIUM_COLOUR } : {}) });
-  const decor = createDecorRenderer(decorFor(course.id), course.route, { touch: view.touchUi !== null, softwareGl: view.softwareGl === true });
-  scene.add(decor.group);
+  // The course's own scenery is usually in from the lobby; when it is not, it appears as soon as it arrives.
+  const placements = decorFor(course.id);
+  const sceneryKeys = courseModelKeys(course.id, placements);
+  let stopped = false;
+  const withScenery = (build: () => void) => withModels(sceneryKeys, () => stopped, build);
+  let decor: DecorRenderer | null = null;
+  withScenery(() => {
+    decor = createDecorRenderer(placements, course.route, { touch: view.touchUi !== null, softwareGl: view.softwareGl === true });
+    scene.add(decor.group);
+  });
   const decorLimits = view.softwareGl === true ? SOFTWARE_DECOR : view.touchUi !== null ? TOUCH_DECOR : DESKTOP_DECOR;
   const corridorTerrain = createCorridorTerrain(course, decorLimits.radius, { lite: view.touchUi !== null, flat: view.softwareGl === true, tint });
   if (corridorTerrain) {
@@ -432,8 +442,10 @@ export function createGame(
   const story = lobby.mode === 'story' ? view.story : undefined;
   let villa: VillaScene | null = null;
   if (story && course.id === 'villa') {
-    villa = createVillaScene(course, { lite: view.touchUi !== null, flat: view.softwareGl === true });
-    scene.add(villa.group);
+    withScenery(() => {
+      villa = createVillaScene(course, { lite: view.touchUi !== null, flat: view.softwareGl === true });
+      scene.add(villa.group);
+    });
   }
   const menusBlock = () => menuState.open || runState.open || chatOpen || emoteOpen || (controlsOpen && !story?.isOpen());
   const storyHud = story
@@ -452,8 +464,13 @@ export function createGame(
   // The buggy race: arches at the start and the finish, and the big timer; the desert camp: the tent, the table and the camels.
   if (story && isRace) scene.add(createAgafayScene(course).group);
   const raceHud: RaceHud | null = story && isRace ? createRaceHud(document, { touch: view.touchUi !== null }) : null;
-  const camp: CampScene | null = story && isCamp ? createCampScene(course, { lite: view.touchUi !== null, flat: view.softwareGl === true }) : null;
-  if (camp) scene.add(camp.group);
+  let camp: CampScene | null = null;
+  if (story && isCamp) {
+    withScenery(() => {
+      camp = createCampScene(course, { lite: view.touchUi !== null, flat: view.softwareGl === true });
+      scene.add(camp.group);
+    });
+  }
   // PrimeGolf: the range, the golf HUD, and the shot being made.
   const golfScene: GolfScene | null = story && isGolf ? createGolfScene(course, { lite: view.touchUi !== null, flat: view.softwareGl === true }) : null;
   if (golfScene) scene.add(golfScene.group);
@@ -941,7 +958,7 @@ export function createGame(
     if (vehicle && winchOn(latestCable, lobby.phase)) audio.setLoop('winch', true, { at: add(vehicle.pos, rotate(vehicle.rot, vehicleConfig.winchMount)) });
     else audio.setLoop('winch', false);
     audio.setLoop('rain', rainOn(weatherTracker.weather()), { volume: 0.3 });
-    decor.update(camera.position, now / 1000);
+    decor?.update(camera.position, now / 1000);
     arrivalScene?.update(camera.position);
     const shownLook = conditions.setLook(lookFor(weatherTracker.weather()), weatherTracker.blend(now / 1000));
     renderer.toneMappingExposure = shownLook.exposure;
@@ -1067,6 +1084,7 @@ export function createGame(
     courseId: course.id,
     lastSeq: () => seq,
     stop(keepPointerLock = false) {
+      stopped = true;
       cancelAnimationFrame(frameRequest);
       for (const loop of LOOPS) audio.setLoop(loop, false);
       document.removeEventListener('visibilitychange', onVisibility);
@@ -1102,7 +1120,7 @@ export function createGame(
       scene.remove(winchMesh);
       disposeWinchMesh(winchMesh);
       conditions.dispose();
-      decor.dispose();
+      decor?.dispose();
       corridorTerrain?.dispose();
       arrivalScene?.props?.dispose();
       if (arrivalScene) renderer.localClippingEnabled = false;

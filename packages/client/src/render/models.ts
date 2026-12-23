@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { HUMAN_FILES, MODEL_KEYS, MODEL_MANIFEST, MODELS_BASE_URL, type ModelKey, type ModelTarget } from './modelManifest';
+import { isCourseModel } from './courseModels';
+import { HUMAN_FILES, MODEL_KEYS, MODEL_MANIFEST, MODELS_BASE_URL, modelFile, type ModelEntry, type ModelKey, type ModelTarget } from './modelManifest';
 import { dressTent } from './tentLook';
 
 interface Vec3Like {
@@ -193,60 +194,97 @@ export function instantiate(key: string): THREE.Group | null {
   return templates.get(key as ModelKey)?.clone() ?? null;
 }
 
-// The files a device fetches: the buggy comes in a full and a light one, and it draws only one of them.
-export function modelFiles(light: boolean): string[] {
+// The keys the page loads for every course; the buggy comes in a full and a light one, and only one is drawn.
+function pageKeys(light: boolean): ModelKey[] {
   const unused: ModelKey = light ? 'vehicle.buggy' : 'vehicle.buggy.phone';
-  return [...new Set(MODEL_KEYS.filter((key) => key !== unused).map((key) => MODEL_MANIFEST[key].file))];
+  return MODEL_KEYS.filter((key) => key !== unused && !isCourseModel(key));
 }
 
-async function load(light: boolean, onProgress?: (done: number, total: number) => void): Promise<void> {
-  const files = modelFiles(light);
-  const loader = new GLTFLoader();
-  let done = 0;
-  const parsed = new Map<string, THREE.Object3D | null>();
-  const animations = new Map<string, THREE.AnimationClip[]>();
-  const total = files.length + Object.keys(HUMAN_FILES).length;
-  const loadHuman = async (file: string) => {
-    try {
-      return await loader.loadAsync(MODELS_BASE_URL + file);
-    } catch (error) {
+export function modelFiles(light: boolean): string[] {
+  return [...new Set(pageKeys(light).flatMap((key) => filesOf(key, light)))];
+}
+
+function filesOf(key: ModelKey, light: boolean): string[] {
+  const entry: ModelEntry = MODEL_MANIFEST[key];
+  return [modelFile(entry, light), ...(entry.far ? [entry.far] : [])];
+}
+
+interface Loaded {
+  scene: THREE.Object3D;
+  animations: THREE.AnimationClip[];
+}
+
+const fetched = new Map<string, Promise<Loaded | null>>();
+const settled = new Set<ModelKey>();
+const farTemplates = new Map<ModelKey, THREE.Group>();
+let loader: GLTFLoader | null = null;
+// Set by the preload: phones and software GL fetch the light files.
+let lightDevice = false;
+
+// Each file is fetched once; a failed one logs once and is null.
+function fetchFile(file: string): Promise<Loaded | null> {
+  let found = fetched.get(file);
+  if (!found) {
+    loader ??= new GLTFLoader();
+    found = loader.loadAsync(MODELS_BASE_URL + file).catch((error: unknown) => {
       console.warn(`model ${file} failed to load`, error);
       return null;
-    } finally {
-      onProgress?.(++done, total);
-    }
-  };
-  const humanFiles = Promise.all([loadHuman(HUMAN_FILES.body), loadHuman(HUMAN_FILES.clips)]);
-  await Promise.all(
-    files.map(async (file) => {
-      try {
-        const gltf = await loader.loadAsync(MODELS_BASE_URL + file);
-        parsed.set(file, gltf.scene);
-        animations.set(file, gltf.animations);
-      } catch (error) {
-        parsed.set(file, null);
-        console.warn(`model ${file} failed to load`, error);
-      }
-      onProgress?.(++done, total);
-    }),
-  );
-  const [body, motion] = await humanFiles;
-  if (body && motion) human = { body: body.scene, clips: motion.animations };
-  for (const key of MODEL_KEYS) {
-    const entry = MODEL_MANIFEST[key];
-    const scene = parsed.get(entry.file);
-    if (!scene) continue;
-    try {
-      // Keys that share a file each normalise their own copy of the node tree; geometry and materials stay shared.
-      const prepared = prepareModel(scene.clone(), entry.targetSize, entry.pack);
+    });
+    fetched.set(file, found);
+  }
+  return found;
+}
+
+async function loadKey(key: ModelKey, light: boolean): Promise<void> {
+  const entry: ModelEntry = MODEL_MANIFEST[key];
+  const [near, far] = await Promise.all([fetchFile(modelFile(entry, light)), entry.far ? fetchFile(entry.far) : null]);
+  if (settled.has(key)) return;
+  settled.add(key);
+  try {
+    // Keys that share a file each normalise their own copy of the node tree; geometry and materials stay shared.
+    if (near) {
+      const prepared = prepareModel(near.scene.clone(), entry.targetSize, entry.pack);
       // The tent file is plain white; its canopy and stripes are dressed in code.
       if (key === 'decor.tent') dressTent(prepared);
       templates.set(key, prepared);
-      clips.set(key, animations.get(entry.file) ?? []);
-    } catch (error) {
-      console.warn(`model ${key} could not be prepared`, error);
+      clips.set(key, near.animations);
     }
+    if (near && far) farTemplates.set(key, prepareModel(far.scene.clone(), entry.targetSize, entry.pack));
+  } catch (error) {
+    console.warn(`model ${key} could not be prepared`, error);
   }
+}
+
+// Whether there is nothing left to wait for, loaded or failed.
+export const haveModels = (keys: readonly ModelKey[]): boolean => keys.every((key) => settled.has(key));
+
+// Fetches what a course draws; never rejects.
+export async function loadModels(keys: readonly ModelKey[]): Promise<void> {
+  await Promise.all([...new Set(keys)].filter((key) => !settled.has(key)).map((key) => loadKey(key, lightDevice)));
+}
+
+// Runs `build` now when the models are in, else once they are, unless the caller has stopped by then.
+export function withModels(keys: readonly ModelKey[], stopped: () => boolean, build: () => void): void {
+  if (haveModels(keys)) build();
+  else void loadModels(keys).then(() => { if (!stopped()) build(); });
+}
+
+export function instantiateFar(key: string): THREE.Group | null {
+  return farTemplates.get(key as ModelKey)?.clone() ?? null;
+}
+
+async function load(light: boolean, onProgress?: (done: number, total: number) => void): Promise<void> {
+  lightDevice = light;
+  const keys = pageKeys(light);
+  const files = modelFiles(light);
+  let done = 0;
+  const total = files.length + Object.keys(HUMAN_FILES).length;
+  const step = () => onProgress?.(++done, total);
+  const humanFiles = Promise.all([HUMAN_FILES.body, HUMAN_FILES.clips].map((file) => fetchFile(file).finally(step)));
+  await Promise.all(files.map((file) => fetchFile(file).finally(step)));
+  const [body, motion] = await humanFiles;
+  if (body && motion) human = { body: body.scene, clips: motion.animations };
+  await Promise.all(keys.map((key) => loadKey(key, light)));
 }
 
 // Never rejects: a failed file logs once and its keys stay without a model.

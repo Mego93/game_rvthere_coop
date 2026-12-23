@@ -4,7 +4,12 @@ export type ModelTarget = number | { x: number; y: number; z: number };
 
 // targetSize: a number is the longest side in metres (uniform scale); an object gives each axis in metres (non-uniform).
 export interface ModelEntry {
+  // The near version.
   file: string;
+  // Drawn past the switch distance; without one the near version is drawn at every distance.
+  far?: string;
+  // A lighter near version for phones and software GL.
+  phone?: string;
   targetSize: ModelTarget;
   pack: string;
 }
@@ -229,6 +234,8 @@ export const MODEL_MANIFEST = {
 export type ModelKey = keyof typeof MODEL_MANIFEST;
 
 export const MODEL_KEYS = Object.keys(MODEL_MANIFEST) as ModelKey[];
+
+export const modelFile = (entry: ModelEntry, light: boolean): string => (light ? (entry.phone ?? entry.file) : entry.file);
 
 export const MODELS_BASE_URL = '/models/';
 

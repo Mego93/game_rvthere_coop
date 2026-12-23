@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { cancelWarm, runSliced, warmCourse, warmTarget } from './warm';
 
+const loadModels = vi.fn(() => Promise.resolve());
+vi.mock('./models', async (original) => ({ ...(await original<typeof import('./models')>()), loadModels: (...args: []) => loadModels(...args) }));
+
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
   cancelWarm();
@@ -98,4 +101,16 @@ describe('warmTarget', () => {
     expect(warmTarget({ courseId: 'city', chain: false })).toBe('city');
     expect(warmTarget({ courseId: 'marrakech', chain: true })).toBe('marrakech');
   });
+});
+
+test('43c: warming a course also fetches its scenery, in a browser only', () => {
+  warmCourse('segment-demo', () => true, 1000, 0);
+  vi.runAllTimers();
+  expect(loadModels).not.toHaveBeenCalled();
+  cancelWarm();
+  vi.stubGlobal('window', {});
+  warmCourse('airport', () => true, 1000, 0);
+  vi.runAllTimers();
+  expect(loadModels).toHaveBeenCalledWith(expect.arrayContaining(['decor.scrub']));
+  vi.unstubAllGlobals();
 });

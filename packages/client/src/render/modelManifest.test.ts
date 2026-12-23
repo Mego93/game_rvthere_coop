@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { isCourseModel } from './courseModels';
 import { fitToTarget } from './models';
 import { HUMAN_FILES, MODEL_KEYS, MODEL_MANIFEST } from './modelManifest';
 import { PROP_THEMES } from './propLibrary';
@@ -42,7 +43,8 @@ describe('model manifest', () => {
     for (const key of MODEL_KEYS) {
       const path = join(PUBLIC, 'models', MODEL_MANIFEST[key].file);
       const bytes = readFileSync(path);
-      total += bytes.length;
+      // Scenery is fetched per course and has its own budget (courseModels.test.ts).
+      if (!isCourseModel(key)) total += bytes.length;
       const json = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString()) as { images?: { uri?: string }[] };
       for (const image of json.images ?? []) {
         if (image.uri) expect(existsSync(join(path, '..', image.uri)), `${key} ${image.uri}`).toBe(true);
