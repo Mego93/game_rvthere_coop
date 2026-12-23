@@ -1,4 +1,5 @@
 import { ANIMAL_HALF_GOAT, COIN_RADIUS, ITEM_KINDS, PROP_KINDS } from '@lodgy/shared';
+import { SOUK_MODELS } from './soukModels';
 
 export type ModelTarget = number | { x: number; y: number; z: number };
 
@@ -239,6 +240,8 @@ export const MODEL_MANIFEST = {
   'backdrop.massif': model('sketchfab', 'mountain-massif', 30),
   'backdrop.mosque': model('sketchfab', 'mosque-minaret', 30),
   'backdrop.minaret': model('sketchfab', 'minaret-slim', 25),
+  // the souk (step 41d); they load with its course only
+  ...SOUK_MODELS,
 } as const satisfies Record<string, ModelEntry>;
 
 export type ModelKey = keyof typeof MODEL_MANIFEST;
