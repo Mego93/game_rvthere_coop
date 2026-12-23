@@ -1,5 +1,6 @@
 import type { CourseDef } from '@lodgy/shared';
 import * as THREE from 'three';
+import type { Look } from './conditions';
 import { canvasTexture } from './signTexture';
 
 type Theme = NonNullable<CourseDef['theme']>;
@@ -118,33 +119,79 @@ function paint(context: CanvasRenderingContext2D, layers: readonly Layer[], tall
   }
 }
 
+export interface Shade {
+  // Multiplies the painted colours, then they go towards the fog by `haze` and fade by `opacity`.
+  tint: THREE.Color;
+  fog: THREE.Color;
+  haze: number;
+  opacity: number;
+}
+
+export const newShade = (): Shade => ({ tint: new THREE.Color(), fog: new THREE.Color(), haze: 0, opacity: 1 });
+
+const WHITE = new THREE.Color(1, 1, 1);
+const NIGHT = new THREE.Color().setRGB(0.05, 0.065, 0.12);
+// The hemisphere light of a clear night and of a clear midday: how dark or bright the day is.
+const AMBIENT_NIGHT = 0.25;
+const AMBIENT_DAY = 1.2;
+// m, the fog's far end in a sandstorm and from where the horizon starts to sink into it.
+const SAND_FAR = 45;
+const CLEAR_FAR = 500;
+const RAIN_HAZE = 0.75;
+
+export function backdropShade(look: Look, out: Shade): Shade {
+  const light = Math.min(1, Math.max(0, (look.ambient - AMBIENT_NIGHT) / (AMBIENT_DAY - AMBIENT_NIGHT)));
+  // The hour's colour is the fog's, at full strength; it washes out towards midday.
+  out.fog.setHex(look.fog.colour);
+  const brightest = Math.max(out.fog.r, out.fog.g, out.fog.b, 1e-3);
+  out.tint.copy(out.fog).multiplyScalar(1 / brightest).lerp(WHITE, light).lerp(NIGHT, 1 - Math.sqrt(light));
+  const sand = Math.min(1, Math.max(0, (CLEAR_FAR - look.fog.far) / (CLEAR_FAR - SAND_FAR)));
+  out.haze = Math.max(sand, look.rain ? RAIN_HAZE : 0);
+  out.opacity = 1 - 0.85 * sand;
+  return out;
+}
+
 // One ring round the camera, drawn at the far end of the depth range so that everything of the course stands before it.
-export function createStageBackdrop(theme: Theme): { group: THREE.Group; dispose(): void } {
+export function createStageBackdrop(theme: Theme) {
   const group = new THREE.Group();
   const layers = BACKDROP_LAYERS[theme];
   const texture = canvasTexture(WIDTH, HEIGHT, (context) => paint(context, layers, theme === 'mountain' ? 210 : 130));
-  if (!texture) return { group, dispose() {} };
+  const uniforms = { uTint: { value: new THREE.Color(1, 1, 1) }, uFog: { value: new THREE.Color() }, uHaze: { value: 0 }, uOpacity: { value: 1 } };
   const geometry = new THREE.CylinderGeometry(100, 100, 100 * Math.tan(RISE), 64, 1, true).translate(0, (100 * Math.tan(RISE)) / 2, 0);
   const material = new THREE.ShaderMaterial({
-    uniforms: { uMap: { value: texture } },
+    uniforms: { uMap: { value: texture }, ...uniforms },
     vertexShader: 'varying vec2 vUv;\nvoid main() {\n  vUv = uv;\n  vec4 at = projectionMatrix * vec4( mat3( viewMatrix ) * position, 1.0 );\n  gl_Position = at.xyww;\n}',
-    fragmentShader: 'uniform sampler2D uMap;\nvarying vec2 vUv;\nvoid main() {\n  vec4 colour = texture2D( uMap, vec2( vUv.x * 2.0, vUv.y ) );\n  if ( colour.a < 0.02 ) discard;\n  gl_FragColor = colour;\n  #include <colorspace_fragment>\n}',
+    fragmentShader: 'uniform sampler2D uMap;\nuniform vec3 uTint;\nuniform vec3 uFog;\nuniform float uHaze;\nuniform float uOpacity;\nvarying vec2 vUv;\nvoid main() {\n  vec4 colour = texture2D( uMap, vec2( vUv.x * 2.0, vUv.y ) );\n  if ( colour.a < 0.02 ) discard;\n  vec3 haze = uFog;\n  #ifdef TONE_MAPPING\n  haze = toneMapping( haze );\n  #endif\n  gl_FragColor = vec4( mix( colour.rgb * uTint, haze, uHaze ), colour.a * uOpacity );\n  #include <colorspace_fragment>\n}',
     transparent: true,
     depthWrite: false,
     side: THREE.BackSide,
   });
-  texture.wrapS = THREE.RepeatWrapping;
+  if (texture) texture.wrapS = THREE.RepeatWrapping;
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;
   mesh.renderOrder = -1;
   mesh.name = 'stage-backdrop';
-  group.add(mesh);
+  // Without a canvas there is nothing to paint the ring with.
+  if (texture) group.add(mesh);
+  const target = newShade();
+  let first = true;
   return {
     group,
+    uniforms,
+    // Each frame: eased, so that the weather's switch is not a jump.
+    update(look: Look, dt: number) {
+      backdropShade(look, target);
+      const k = first ? 1 : Math.min(1, dt * 1.5);
+      first = false;
+      uniforms.uTint.value.lerp(target.tint, k);
+      uniforms.uFog.value.lerp(target.fog, k);
+      uniforms.uHaze.value += (target.haze - uniforms.uHaze.value) * k;
+      uniforms.uOpacity.value += (target.opacity - uniforms.uOpacity.value) * k;
+    },
     dispose() {
       geometry.dispose();
       material.dispose();
-      texture.dispose();
+      texture?.dispose();
     },
   };
 }

@@ -39,6 +39,8 @@ interface Primitive {
   coloured: boolean;
   // m from the camera where it switches: to the far version, or for a small plant or prop without one, to nothing.
   switchAt: number;
+  // Which instances the buffers hold now, by their number among all of this primitive's.
+  kept: Int32Array | null;
 }
 
 const SLIGHT = /^decor\.(bush|grass|crop|agave|stone|works|sign|street|fence|moped|tyres)\b/;
@@ -57,6 +59,8 @@ interface Instances {
   matrices: Float32Array;
   places: Float32Array;
   colours: Float32Array;
+  // The number of the block's first instance.
+  first: number;
 }
 
 // Shares the loaded buffers, with its own list of where each instance stands.
@@ -117,7 +121,7 @@ export function createDecorRenderer(placements: readonly DecorPlacement[], route
         if (index === undefined) {
           index = primitives.length;
           byId.set(id, index);
-          primitives.push({ geometry: mesh.geometry, material: mesh.material, castShadow: false, mesh: null, capacity: 0, side, place: null, coloured: false, switchAt });
+          primitives.push({ geometry: mesh.geometry, material: mesh.material, castShadow: false, mesh: null, capacity: 0, side, place: null, coloured: false, switchAt, kept: null });
           shadings.push({ tint: tinted, sway, fade: side ? { side, distance: switchAt } : null, time });
         }
         parts.push({ primitive: index, local: mesh.matrixWorld.clone() });
@@ -142,6 +146,7 @@ export function createDecorRenderer(placements: readonly DecorPlacement[], route
   const up = new THREE.Vector3(0, 1, 0);
   const at = new THREE.Vector3();
   const size = new THREE.Vector3();
+  const numbered = primitives.map(() => 0);
   for (const cell of cells) {
     const matrices: number[][] = primitives.map(() => []);
     const places: number[][] = primitives.map(() => []);
@@ -160,11 +165,18 @@ export function createDecorRenderer(placements: readonly DecorPlacement[], route
         primitives[part.primitive]!.capacity++;
       }
     }
-    instances.set(cell.id, matrices.map((list, i) => ({ matrices: Float32Array.from(list), places: Float32Array.from(places[i]!), colours: Float32Array.from(colours[i]!) })));
+    instances.set(cell.id, matrices.map((list, i) => {
+      const first = numbered[i]!;
+      numbered[i]! += list.length / 16;
+      return { matrices: Float32Array.from(list), places: Float32Array.from(places[i]!), colours: Float32Array.from(colours[i]!), first };
+    }));
   }
 
+  // Geometries made here, to be freed here.
+  const made: THREE.BufferGeometry[] = [];
   primitives.forEach((primitive, i) => {
     if (primitive.capacity === 0) return;
+    primitive.kept = new Int32Array(primitive.capacity);
     const shading = shadings[i]!;
     let { geometry, material } = primitive;
     if (shading.tint !== null || shading.fade) {
@@ -179,6 +191,7 @@ export function createDecorRenderer(placements: readonly DecorPlacement[], route
       primitive.place = new THREE.InstancedBufferAttribute(new Float32Array(primitive.capacity * 3), 3);
       primitive.place.setUsage(THREE.DynamicDrawUsage);
       geometry = withPlaces(geometry, primitive.place);
+      made.push(geometry);
     }
     const mesh = new THREE.InstancedMesh(geometry, material, primitive.capacity);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -201,6 +214,14 @@ export function createDecorRenderer(placements: readonly DecorPlacement[], route
   const split = { x: 0, z: 0 };
   const faded = primitives.some((primitive) => primitive.side !== null);
 
+  // Only the instances in use go to the GPU, not the whole buffer sized for the course.
+  const upload = (attribute: THREE.InstancedBufferAttribute, count: number) => {
+    attribute.clearUpdateRanges();
+    if (count === 0) return;
+    attribute.addUpdateRange(0, count * attribute.itemSize);
+    attribute.needsUpdate = true;
+  };
+
   const rebuild = (only: (primitive: Primitive) => boolean) => {
     primitives.forEach((primitive, i) => {
       const mesh = primitive.mesh;
@@ -210,30 +231,47 @@ export function createDecorRenderer(placements: readonly DecorPlacement[], route
       // A near version is kept up to the far end of the band, a far one from its near end.
       const limit = primitive.switchAt + (primitive.side === 'far' ? -1 : 1) * (FADE_HALF_WIDTH + SPLIT_STEP);
       const hues = primitive.coloured ? (mesh.instanceColor!.array as Float32Array) : undefined;
+      const kept = primitive.kept!;
       let count = 0;
+      let same = true;
+      // Copies one instance into the next free place, unless it is there already.
+      const keep = (block: Instances, k: number) => {
+        const id = block.first + k;
+        if (same && count < mesh.count && kept[count] === id) {
+          count++;
+          return;
+        }
+        same = false;
+        kept[count] = id;
+        for (let n = 0; n < 16; n++) target[count * 16 + n] = block.matrices[k * 16 + n]!;
+        for (let n = 0; n < 3; n++) {
+          if (feet) feet[count * 3 + n] = block.places[k * 3 + n]!;
+          if (hues) hues[count * 3 + n] = block.colours[k * 3 + n]!;
+        }
+        count++;
+      };
       for (const cell of shown) {
         const block = instances.get(cell.id)![i]!;
-        if (primitive.side === null) {
-          target.set(block.matrices, count * 16);
-          feet?.set(block.places, count * 3);
-          hues?.set(block.colours, count * 3);
-          count += block.matrices.length / 16;
+        const n = block.places.length / 3;
+        // A whole block already in its place needs no look at its instances.
+        if (primitive.side === null && same && n > 0 && count + n <= mesh.count && kept[count] === block.first && kept[count + n - 1] === block.first + n - 1) {
+          count += n;
           continue;
         }
-        for (let k = 0; k < block.places.length; k += 3) {
-          const away = Math.hypot(block.places[k]! - split.x, block.places[k + 2]! - split.z);
-          if (primitive.side === 'near' ? away > limit : away < limit) continue;
-          target.set(block.matrices.subarray((k / 3) * 16, (k / 3) * 16 + 16), count * 16);
-          feet!.set(block.places.subarray(k, k + 3), count * 3);
-          hues?.set(block.colours.subarray(k, k + 3), count * 3);
-          count++;
+        for (let k = 0; k < n; k++) {
+          if (primitive.side !== null) {
+            const away = Math.hypot(block.places[k * 3]! - split.x, block.places[k * 3 + 2]! - split.z);
+            if (primitive.side === 'near' ? away > limit : away < limit) continue;
+          }
+          keep(block, k);
         }
       }
+      if (same && count === mesh.count) return;
       mesh.count = count;
       mesh.visible = count > 0;
-      mesh.instanceMatrix.needsUpdate = true;
-      if (primitive.place) primitive.place.needsUpdate = true;
-      if (primitive.coloured) mesh.instanceColor!.needsUpdate = true;
+      upload(mesh.instanceMatrix, count);
+      if (primitive.place) upload(primitive.place, count);
+      if (primitive.coloured) upload(mesh.instanceColor!, count);
     });
   };
 
@@ -261,6 +299,13 @@ export function createDecorRenderer(placements: readonly DecorPlacement[], route
       // Geometry and textures belong to the loaded models; the instance buffers and the tinted copies are ours.
       for (const primitive of primitives) primitive.mesh?.dispose();
       for (const copy of copies) copy.dispose();
+      for (const geometry of made) {
+        // The other buffers are the loaded model's: taken off first, so that they stay on the GPU.
+        geometry.setIndex(null);
+        for (const name of Object.keys(geometry.attributes)) if (name !== 'instancePlace') geometry.deleteAttribute(name);
+        geometry.dispose();
+      }
+      made.length = 0;
       group.clear();
     },
   };

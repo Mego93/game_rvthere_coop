@@ -1,4 +1,4 @@
-import { ANCHOR_HEIGHT, ROAD_WIDTH, ROCK_HALF, SHOP_COUNTER_HALF, STOP_POST_HEIGHT, type Box, type BuiltCourse, type ServiceStop, type Surface, surfaceYAt } from '@lodgy/shared';
+import { ANCHOR_HEIGHT, ROCK_HALF, SHOP_COUNTER_HALF, STOP_POST_HEIGHT, type Box, type BuiltCourse, type ServiceStop, type Surface, surfaceYAt } from '@lodgy/shared';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { fitted, hasModel, instantiate, shadowed, type FitSize } from './models';
@@ -7,6 +7,7 @@ import { groupBySurface, mergeBoxes, toGeometry } from './groundMerge';
 import { groundTexture, SURFACE_TEXTURE, tinted, type SceneOptions } from './groundTextures';
 import { createSouleymanMeshes, souleymanPlacements } from './souleyman';
 import { bridgeParts, createBridgeMeshes } from './bridgeMesh';
+import { STOP_BUILDING, stopBuildingOffset } from './stopBuilding';
 import { createTerrainMesh } from './terrain';
 import { createWaterMeshes } from './water';
 
@@ -69,24 +70,16 @@ function modelAt(key: string, x: number, y: number, z: number, size: FitSize, ya
   return shadowed(root);
 }
 
-// Metres from the road edge to the front of a stop's building; the stop's pad ends 8 m out and the building stands on the shoulder.
-const STOP_BUILDING_GAP = 8;
-const STOP_BUILDING = { width: 8, height: 5.5, depth: 4.5 };
-
 // The building of a stop, in the zone's frame: x across the road (outwards), z along it. Purely visual.
 function stopScenery(stop: ServiceStop): THREE.Group | null {
   const key = stop.kind === 'fuel' ? 'stop.fuel' : 'stop.garage';
   const zone = stop.zone;
   const rot = new THREE.Quaternion(zone.rot.x, zone.rot.y, zone.rot.z, zone.rot.w);
-  const outward = new THREE.Vector3(stop.operatePoint.x - zone.center.x, 0, stop.operatePoint.z - zone.center.z).applyQuaternion(rot.clone().invert());
-  const side = outward.x < 0 ? -1 : 1;
-  // Zone centre to the building's centre: the zone sits 0.5 m off the road and 2.5 m wide, the pad ends at 8 m, then the building's depth.
-  const roadToZoneCentre = ROAD_WIDTH / 2 + 0.5 + zone.halfExtents.x;
-  const centre = (ROAD_WIDTH / 2 + STOP_BUILDING_GAP + STOP_BUILDING.depth / 2) - roadToZoneCentre;
+  const { side, x: offset } = stopBuildingOffset(stop);
   const ground = stop.operatePoint.y;
   const facing = -side * Math.PI / 2;
   const group = new THREE.Group();
-  const building = modelAt(key, side * centre, 0, 0, { x: STOP_BUILDING.depth, y: STOP_BUILDING.height, z: STOP_BUILDING.width }, facing);
+  const building = modelAt(key, offset, 0, 0, { x: STOP_BUILDING.depth, y: STOP_BUILDING.height, z: STOP_BUILDING.width }, facing);
   if (!building) return null;
   group.add(building);
   group.position.set(zone.center.x, ground, zone.center.z);

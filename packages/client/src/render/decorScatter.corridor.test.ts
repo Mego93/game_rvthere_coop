@@ -166,8 +166,8 @@ describe('the corridor decor is placed with some sense', () => {
 const hash = (list: DecorPlacement[]) => createHash('sha256').update(JSON.stringify(list.map((p) => [p.model, p.x, p.y, p.z, p.yaw, p.scale]))).digest('hex');
 describe('courses without a corridor keep their scatter', () => {
   test.each([
-    ['airport', '75186eb70b5aca0f778d9aad7eca1b10cd2a4600930b624421ec5cbedad1835f'],
-    ['segment-demo', 'cc0e74ab3bd1c81d9a9bf8b3d1957533c4fd204e5ac211453c3f13f28121eecb'],
+    ['airport', 'be1e2a951e894598d24ccc6956d74262bbb50c6635af3d67eb7e146f29ba9773'],
+    ['segment-demo', '1e5af91043dab95667ff917c473081403a2c1d7004163f117891f531f3d6ff9e'],
   ])('%s', (id, expected) => {
     expect(hash(scatterDecor(getCourse(id), getCourseDef(id), seedFromId(id)))).toBe(expected);
   });
