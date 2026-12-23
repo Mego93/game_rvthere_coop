@@ -180,7 +180,7 @@ function createSeating(config: VehicleConfig): THREE.Group {
 // The model's sides start behind the front riders' knees: a dark footwell, sides and front, hides their shins beside the springs.
 function createFootwell(ground: number): THREE.Mesh {
   const panel = (width: number, depth: number, x: number, z: number) => new THREE.BoxGeometry(width, 0.48, depth).translate(x, ground + 0.76, z);
-  const geometry = mergeGeometries([panel(0.02, 0.44, -0.61, -1.38), panel(0.02, 0.44, 0.61, -1.38), panel(1.24, 0.02, 0, -1.6)]);
+  const geometry = mergeGeometries([panel(0.02, 0.44, -0.61, -1.38), panel(0.02, 0.44, 0.61, -1.38), panel(0.02, 0.32, -0.66, -1.02), panel(0.02, 0.32, 0.66, -1.02), panel(1.24, 0.02, 0, -1.6)]);
   const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: 0x131316, roughness: 0.9, metalness: 0 }));
   mesh.name = 'footwell';
   return mesh;

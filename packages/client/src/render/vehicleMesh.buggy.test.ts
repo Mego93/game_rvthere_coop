@@ -287,3 +287,21 @@ test.each(['vehicle.buggy', 'vehicle.buggy.phone'] as const)('%s: the tyres are 
     }
   }
 });
+
+test.each(['vehicle.buggy', 'vehicle.buggy.phone'] as const)('%s: a front wheel at full lock does not cut into the body', async (key) => {
+  const model = (await buggyFile(key))();
+  const points = verticesOf(model.getObjectByName('body')!);
+  const cut: string[] = [];
+  for (const x of [-config.wheelX, config.wheelX]) {
+    const centre = new THREE.Vector3(x, config.wheelRadius, -config.wheelZ);
+    for (const angle of [-config.maxSteer, -config.maxSteer / 2, config.maxSteer / 2, config.maxSteer]) {
+      for (const point of points) {
+        const local = point.clone().sub(centre).applyAxisAngle(new THREE.Vector3(0, 1, 0), -angle);
+        // The hub and the arms end inside the rim; only the tyre's own ring counts.
+        const out = Math.hypot(local.y, local.z);
+        if (Math.abs(local.x) < 0.17 && out > 0.24 && out < config.wheelRadius) cut.push(point.toArray().map((v) => v.toFixed(2)).join(','));
+      }
+    }
+  }
+  expect([...new Set(cut)].slice(0, 12)).toEqual([]);
+});

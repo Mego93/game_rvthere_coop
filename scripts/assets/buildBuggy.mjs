@@ -25,7 +25,7 @@ const C = {
   black: rgb(0x131417), dark: rgb(0x222428), tube: rgb(0x0f1012), plastic: rgb(0x1a1b1f),
   lime: rgb(0xc9e31c), cyan: rgb(0x27bde0), blue: rgb(0x1b2f73), steel: rgb(0x80848a),
   white: rgb(0xeef2f4), red: rgb(0xc01c18), amber: rgb(0xd98a14),
-  rubber: rgb(0x34302b), dust: rgb(0x8d806d), side: rgb(0x46403a), rim: rgb(0x121214), bolt: rgb(0x5d5f63),
+  rubber: rgb(0x34302b), dust: rgb(0x746a5c), side: rgb(0x46403a), rim: rgb(0x121214), bolt: rgb(0x5d5f63),
   seat: rgb(0x17181b), bolster: rgb(0x26272c),
 };
 
@@ -68,7 +68,12 @@ class Mesh {
 // Triangles of a closed solid, turned so that they face out.
 function outward(tris) {
   let volume = 0;
-  for (const [a, b, c] of tris) volume += dot(a, cross(b, c));
+  // Measured from the solid's own middle, so a face left open does not sway the answer.
+  const middle = mul(tris.reduce((sum, [a, b, c]) => add(sum, add(a, add(b, c))), [0, 0, 0]), 1 / (3 * tris.length));
+  for (const t of tris) {
+    const [a, b, c] = t.map((p) => sub(p, middle));
+    volume += dot(a, cross(b, c));
+  }
   return volume < 0 ? tris.map(([a, b, c]) => [a, c, b]) : tris;
 }
 
@@ -171,15 +176,15 @@ function coilover(mesh, from, to, lite) {
   const axis = sub(to, from);
   const u = norm(cross(axis, [0, 0, 1]));
   const v = norm(cross(axis, u));
-  const turns = 7;
-  const steps = turns * (lite ? 4 : 9);
+  const turns = lite ? 6 : 7;
+  const steps = turns * (lite ? 5 : 10);
   const coil = [];
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
     const a = t * turns * Math.PI * 2;
     coil.push(add(lerp(from, to, 0.1 + t * 0.78), add(mul(u, Math.cos(a) * 0.062), mul(v, Math.sin(a) * 0.062))));
   }
-  tube(mesh, coil, lite ? 0.018 : 0.016, lite ? 3 : 5, C.lime);
+  tube(mesh, coil, lite ? 0.023 : 0.016, lite ? 3 : 5, C.lime);
   tube(mesh, [from, lerp(from, to, 0.55)], 0.032, lite ? 4 : 8, C.steel);
   tube(mesh, [lerp(from, to, 0.5), to], 0.022, lite ? 4 : 6, C.steel);
   for (const t of [0.09, 0.89]) tube(mesh, [lerp(from, to, t - 0.025), lerp(from, to, t + 0.025)], 0.075, lite ? 6 : 10, C.plastic);
@@ -210,14 +215,17 @@ function wheel(out, lite, radius = RADIUS, width = 1) {
     }
   }
   // Knobs: two staggered shoulder rows that wrap the sidewall, and a chevron row in the middle. Their tops are dusty.
-  const knobs = lite ? 10 : 24;
+  const knobs = lite ? (radius < RADIUS ? 8 : 12) : 26;
   const knob = (x0, x1, a0, a1, skew, low0, low1) => {
-    const ring = (x, low, shift) => [at(x, low, a0 + shift), at(x, RADIUS, a0 + shift + 0.012), at(x, RADIUS, a1 + shift - 0.012), at(x, low, a1 + shift)];
-    const a = ring(x0, low0, 0);
-    const b = ring(x1, low1, skew);
+    // The top is drawn in on every side, so a knob reads as moulded rubber.
+    const inset = Math.sign(x1 - x0) * 0.008;
+    const ring = (x, low, shift, in_) => [at(x, low, a0 + shift), at(x + in_, RADIUS, a0 + shift + 0.028), at(x + in_, RADIUS, a1 + shift - 0.028), at(x, low, a1 + shift)];
+    const a = ring(x0, low0, 0, inset);
+    const b = ring(x1, low1, skew, -inset);
     const tris = [];
-    for (let i = 0; i < 4; i++) {
-      const j = (i + 1) % 4;
+    // The face inside the carcass is left out.
+    for (let i = 0; i < 3; i++) {
+      const j = i + 1;
       tris.push([a[i], a[j], b[j]], [a[i], b[j], b[i]]);
     }
     tris.push([a[0], a[2], a[1]], [a[0], a[3], a[2]], [b[0], b[1], b[2]], [b[0], b[2], b[3]]);
@@ -240,7 +248,7 @@ function wheel(out, lite, radius = RADIUS, width = 1) {
     loft(mesh, [ring(x0, r0), ring(x1, r1)], colour);
   };
   disc(-0.1, 0.075, 0.215, 0.215, C.rim);
-  const sides = lite ? 14 : 36;
+  const sides = lite ? 12 : 36;
   for (let i = 0; i < sides; i++) {
     const a = (i / sides) * Math.PI * 2;
     const b = ((i + 1) / sides) * Math.PI * 2;
@@ -251,7 +259,7 @@ function wheel(out, lite, radius = RADIUS, width = 1) {
       for (const t of [[quad[0], quad[1], quad[2]], [quad[0], quad[2], quad[3]]]) mesh.tri(...(out > 0 ? t : [t[0], t[2], t[1]]), p === 1 ? C.dark : C.rim);
     }
   }
-  const bolts = lite ? 6 : 16;
+  const bolts = lite ? 4 : 16;
   for (let i = 0; i < bolts; i++) {
     const a = (i / bolts) * Math.PI * 2;
     const centre = at(0.17, 0.205, a);
@@ -345,6 +353,8 @@ function body(lite) {
   both(m, [[0.56, 0.93], [0.86, 1.02], [0.76, 0.66], [0.62, 0.56]], 0.775, 0.85, C.cyan);
   both(m, [[0.62, 0.89], [0.8, 0.95], [0.74, 0.7], [0.65, 0.64]], 0.85, 0.856, C.black);
   // Rear quarters, open over the wheels.
+  // Closes the low side ahead of the rear wheel, where the middle row's shins would show.
+  both(m, [[0.7, 0.45], [0.72, 0.95], [1.1, 0.93], [1.55, 0.45]], 0.69, 0.72, C.black);
   both(m, [[0.74, 1.1], [1.02, 1.3], [1.82, 1.33], [2.08, 1.14], [2.04, 0.9], [1.76, 0.87], [1.56, 0.93], [1.04, 0.93], [0.86, 0.62]], 0.69, 0.755, 'livery');
   both(m, [[1.0, 1.25], [1.76, 1.28], [1.96, 1.14], [1.66, 1.04], [1.1, 1.02]], 0.755, 0.775, 'livery');
 
@@ -413,7 +423,7 @@ function body(lite) {
     arm([0.44, 0.48, -1.6], [0.775, 0.46, -1.42], 0.018);
     box(m, [s * 0.75, 0.42, -BASE], [0.07, 0.3, 0.1], C.plastic);
     tube(m, [[s * 0.7, 0.38, -BASE], [s * 0.79, 0.38, -BASE]], 0.06, sides, C.steel);
-    coilover(m, [s * 0.69, 0.42, -1.37], [s * 0.66, 1.24, -1.25], lite);
+    coilover(m, [s * 0.61, 0.43, -1.36], [s * 0.59, 1.24, -1.25], lite);
     tube(m, [[s * 0.66, 1.24, -1.25], [s * 0.3, 1.18, -1.22]], 0.03, sides, C.tube);
     tube(m, [[s * 0.66, 1.24, -1.25], [s * 0.62, 1.16, -1.06]], 0.024, sides, C.tube);
     // Rear: trailing arm, two links and the long coil-over behind the wheel.
@@ -431,16 +441,35 @@ function body(lite) {
   return m;
 }
 
+// A rounded slab: an eight-cornered section (half width, centre and half depth) at each step of a line in (z, y).
+function padded(mesh, steps, skin, lite) {
+  loft(mesh, steps.map(({ at: [z, y], w, d, along }) => {
+    const [dz, dy] = along;
+    const round = lite ? [[-w, 0], [-w * 0.68, -d], [w * 0.68, -d], [w, 0], [w * 0.68, d], [-w * 0.68, d]]
+      : [[-w, -d * 0.45], [-w * 0.72, -d], [w * 0.72, -d], [w, -d * 0.45], [w, d * 0.45], [w * 0.72, d], [-w * 0.72, d], [-w, d * 0.45]];
+    return round
+      .map(([x, t]) => [x, y + t * dy, z + t * dz]);
+  }), skin);
+}
+
 // A bucket seat about its node: the cushion's top is the origin, the floor 0.42 below.
 function seat(lite) {
   const m = new Mesh();
-  prism(m, [[-0.22, -0.02], [-0.19, -0.1], [0.24, -0.1], [0.25, 0.0], [-0.19, 0.0]], -0.16, 0.16, C.seat);
-  both(m, [[-0.21, 0.035], [-0.2, -0.11], [0.26, -0.11], [0.27, 0.11], [0.1, 0.045]], 0.16, 0.235, C.bolster);
-  prism(m, [[0.2, -0.08], [0.33, -0.08], [0.42, 0.58], [0.34, 0.6]], -0.17, 0.17, C.seat);
-  both(m, [[0.17, 0.02], [0.33, 0.0], [0.4, 0.46], [0.29, 0.5], [0.26, 0.22]], 0.17, 0.235, C.bolster);
-  prism(m, [[0.34, 0.57], [0.42, 0.57], [0.43, 0.72], [0.36, 0.725]], -0.11, 0.11, C.seat);
+  const flat = [0, 1];
+  padded(m, [{ at: [-0.21, -0.045], w: 0.13, d: 0.03, along: flat }, { at: [-0.16, -0.05], w: 0.165, d: 0.05, along: flat }, { at: [0.25, -0.05], w: 0.165, d: 0.05, along: flat }], C.seat, lite);
+  const lean = [0.99, -0.14];
+  const back = [
+    { at: [0.27, -0.09], w: 0.14, d: 0.045, along: lean }, { at: [0.29, 0.06], w: 0.175, d: 0.05, along: lean },
+    { at: [0.34, 0.4], w: 0.17, d: 0.048, along: lean }, { at: [0.375, 0.55], w: 0.2, d: 0.045, along: lean },
+    { at: [0.39, 0.6], w: 0.12, d: 0.04, along: lean }, { at: [0.395, 0.65], w: 0.1, d: 0.045, along: lean },
+    { at: [0.4, 0.71], w: 0.095, d: 0.04, along: lean }, { at: [0.4, 0.735], w: 0.055, d: 0.025, along: lean },
+  ];
+  padded(m, lite ? [0, 1, 3, 5, 7].map((i) => back[i]) : back, C.seat, lite);
+  // Round bolsters along the cushion and up the back.
+  const bolster = [[0.195, 0.0, -0.19], [0.205, 0.035, -0.04], [0.2, 0.03, 0.2], [0.195, 0.16, 0.27], [0.2, 0.4, 0.31], [0.21, 0.54, 0.35], [0.15, 0.6, 0.39]];
+  tubes(m, lite ? [0, 2, 4, 6].map((i) => bolster[i]) : bolster, 0.036, lite ? 3 : 7, C.bolster);
   for (const s of [1, -1]) {
-    tube(m, [[s * 0.095, 0.02, 0.19], [s * 0.095, 0.3, 0.232], [s * 0.095, 0.57, 0.325]], lite ? 0.018 : 0.014, lite ? 3 : 4, C.lime);
+    tube(m, lite ? [[s * 0.095, 0.02, 0.22], [s * 0.095, 0.55, 0.335]] : [[s * 0.095, 0.02, 0.22], [s * 0.095, 0.3, 0.268], [s * 0.095, 0.55, 0.33]], lite ? 0.016 : 0.013, lite ? 3 : 4, C.lime);
     box(m, [s * 0.14, -0.26, 0.04], [0.035, 0.32, 0.3], C.tube);
     if (!lite) box(m, [s * 0.14, -0.405, 0.04], [0.05, 0.03, 0.44], C.steel);
   }
@@ -454,7 +483,7 @@ function steeringWheel(lite) {
   const column = norm([0, 0.53, 0.85]);
   const right = [1, 0, 0];
   const up = norm(cross(column, right));
-  const segments = lite ? 12 : 24;
+  const segments = lite ? 10 : 24;
   const point = (a, r, lift = 0) => add(add(mul(right, Math.cos(a) * r), mul(up, Math.sin(a) * r)), mul(column, lift));
   const rim = Array.from({ length: segments + 1 }, (_, i) => point((i / segments) * Math.PI * 2, 0.166));
   tube(m, rim, 0.021, lite ? 4 : 7, C.plastic);
@@ -592,7 +621,6 @@ function atlas() {
     }
     top += s(CYAN, 1.1, -0.2, 1.75, 0.2, 0.26);
     top += word('KHAN-AM', x(-0.35), y(0.3), x(1.3) - x(-0.35), y(-0.3) - y(0.3), '#f4f6f8', '#0b0c0e', LIME);
-    top += word('RR', x(-1.62), y(0.09), 46, 22, '#f4f6f8');
     top += p.mud(x(-2.05), 0, 220, 256, 200);
     svg += `<g transform="translate(0 512)"><svg width="1024" height="256" overflow="hidden">${top}</svg></g>`;
   }
