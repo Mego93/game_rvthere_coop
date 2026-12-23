@@ -299,7 +299,8 @@ const spawnPoints: Vec3[] = [];
 for (const r of ARRIVAL_ROUTES) {
   const candidates = spawnable(r.points);
   for (let k = 0; k < ARRIVAL_EVENTS_PER_ROUTE; k++) {
-    const from = Math.floor(((k + 0.5) * candidates.length) / ARRIVAL_EVENTS_PER_ROUTE);
+    // The taxi's first stands as near the start as allowed: an enemy sets off only with a walk it can see to its end (ENEMY_SIGHT).
+    const from = r.id === 'taxi' && k === 0 ? 0 : Math.floor(((k + 0.5) * candidates.length) / ARRIVAL_EVENTS_PER_ROUTE);
     const at = candidates.slice(from).find((p) => spawnPoints.every((q) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) >= SPAWN_APART));
     if (at) spawnPoints.push(at);
   }

@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { afterEach, beforeAll, describe, expect, test } from 'vitest';
-import { ENEMY_HALF, ENEMY_MAX_ALIVE, GRAVITY, GUN_AMMO_START, PLAYER_HEIGHT, PLAYER_RADIUS, PLAYER_STEP_HEIGHT, TICK_RATE } from '../constants';
+import { ENEMY_HALF, ENEMY_MAX_ALIVE, ENEMY_PACE_SMALL_FIRST_SECONDS, GRAVITY, GUN_AMMO_START, PLAYER_HEIGHT, PLAYER_RADIUS, PLAYER_STEP_HEIGHT, TICK_RATE } from '../constants';
 import { groundHeightAt } from '../groundProbe';
 import { terrainHeightAt } from '../terrain';
 import { vec3, type Vec3 } from '../math';
@@ -329,7 +329,8 @@ describe('A4: enemies', () => {
 
   test('enemies appear on the ground at their spawn points, including on the raised car park', () => {
     const world = make({ enemies: true });
-    idle(world, 20);
+    // A friend alone meets the first after ENEMY_PACE_SMALL_FIRST_SECONDS.
+    idle(world, ENEMY_PACE_SMALL_FIRST_SECONDS * TICK_RATE + 2);
     const enemies = world.snapshot().enemies;
     expect(enemies).toBeDefined();
     expect(enemies!.length).toBeGreaterThan(0);
@@ -343,7 +344,7 @@ describe('A4: enemies', () => {
 
   test('a player walking on keeps meeting enemies, and they are not all spawned at once', () => {
     const world = make({ enemies: true });
-    idle(world, 20);
+    idle(world, ENEMY_PACE_SMALL_FIRST_SECONDS * TICK_RATE + 2);
     const first = new Set(world.snapshot().enemies!.map((e) => e.id));
     // Carried down the route, out of the enemies' reach, so that none has to be fought.
     let fresh = false;
