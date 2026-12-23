@@ -2,6 +2,7 @@ import { CORRIDOR_CELL, CORRIDOR_RELIEF, CORRIDOR_RIDGE_HEIGHT, CORRIDOR_TILE_CE
 import * as THREE from 'three';
 import { mountainLand } from './mountainLand';
 import { nearestSegment } from './routeIndex';
+import { STONY_COURSE, stonyFarHills } from './stonyHills';
 import { groundTexture, tinted, type SceneOptions } from './groundTextures';
 
 export { surfaceYAt };
@@ -143,7 +144,8 @@ export function terrainHeight(course: BuiltCourse, x: number, z: number): number
   if (tile !== null) return sunkHeight(heightAt, x, z, tile);
   // The mountain has its own far land, which covers this.
   if (getCourseDef(course.id)?.theme === 'mountain') return y - 60;
-  return farLandHeight(course, corridor, x, z, smooth);
+  const hills = course.id === STONY_COURSE ? stonyFarHills(x, z, tileGap(corridor, x, z)) : 0;
+  return farLandHeight(course, corridor, x, z, smooth) + hills;
 }
 
 interface GridShape {

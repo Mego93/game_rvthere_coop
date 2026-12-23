@@ -1,4 +1,6 @@
 import { CORRIDOR_BERM_FADE, CORRIDOR_BERM_MARGIN, CORRIDOR_OUTER, ROAD_WIDTH, STAGE_IDS, corridorHeightAt, corridorOf, rotate, routeFrame, segmentRanges, type BuiltCourse, type Box, type CourseDef, type Placed, type SegmentDef, TOWN_LENGTH } from '@lodgy/shared';
+import { landmarkPoses, RUIN_RADIUS } from './agafayLayout';
+import { STONY_COURSE } from './stonyHills';
 import { dressStage } from './dressing';
 import { stopBuildingBox } from './stopBuilding';
 import { waterPlanes } from './water';
@@ -97,6 +99,8 @@ export const THEME_DENSITY: Partial<Record<NonNullable<CourseDef['theme']>, Dens
   valley: { palms: 0, cactus: 0, scrub: 8, grass: 25, trees: 22, rocks: 1, fields: 0 },
   mountain: { palms: 0.3, cactus: 0, scrub: 14, grass: 6, stones: 5, rocks: 4, trees: 0, fields: 0 },
 };
+// Agafay is bare: stones and rocks, a few dry plants, nothing tall.
+const AGAFAY_DENSITY: Density = { palms: 0, trees: 0, cactus: 0, hills: 0, fields: 0, scrub: 1.5, grass: 2.5, stones: 12, rocks: 1.6 };
 // The share of the airport stage, from its start, that is built up.
 export const AIRPORT_CITY_SHARE = 0.4;
 // Parked cars stand this far from the centre line (the lane edge is ROAD_WIDTH / 2) and are decor only.
@@ -330,7 +334,7 @@ export function* scatterDecorSteps(course: BuiltCourse, def: CourseDef | null, s
     if (zone.city) return DECOR_DENSITY.city;
     const base: Density = DECOR_DENSITY[zone.type as keyof typeof DECOR_DENSITY] ?? DECOR_DENSITY.road;
     const over = theme ? THEME_DENSITY[theme] : undefined;
-    return over ? { ...base, ...over } : base;
+    return { ...base, ...over, ...(def.id === STONY_COURSE ? AGAFAY_DENSITY : undefined) };
   };
   const sets: typeof MODELS = { ...MODELS, ...(theme ? THEME_MODELS[theme] : undefined) };
 
@@ -452,10 +456,11 @@ export function* scatterDecorSteps(course: BuiltCourse, def: CourseDef | null, s
     for (const p of mountainPlants(course)) if (p.model === 'decor.bush.sage') add(p, 0.3);
       else if (!crowded(p.x, p.z, 1)) add(p, 1);
   }
-  // So are Agafay's camps.
+  // So are Agafay's camps, which keep clear of the ruins.
+  if (corridor && def.id === STONY_COURSE) for (const ruin of landmarkPoses(course).ruins) claim(ruin.x, ruin.z, RUIN_RADIUS);
   if (corridor && def.id === 'agafay') yield* scatterCamps();
   // And the stages' landmarks, groups and the soft plants of the strip.
-  if (corridor && STAGE_IDS.includes(def.id) && options.dressing !== false) {
+  if (corridor && STAGE_IDS.includes(def.id) && def.id !== STONY_COURSE && options.dressing !== false) {
     yield* dressStage(def.id, {
       seed,
       total,
@@ -488,8 +493,8 @@ export function* scatterDecorSteps(course: BuiltCourse, def: CourseDef | null, s
         const spec = SPECS[name]!;
         const density = table[name] ?? 0;
         let n = count((density * length) / 100);
-        if (n === 0 && SIGNATURE[zone.type] === name && !zone.city) n = SIGNATURE_MIN;
-        else if (SIGNATURE[zone.type] === name && !zone.city) n = Math.max(n, SIGNATURE_MIN);
+        if (n === 0 && SIGNATURE[zone.type] === name && !zone.city && density > 0) n = SIGNATURE_MIN;
+        else if (SIGNATURE[zone.type] === name && !zone.city && density > 0) n = Math.max(n, SIGNATURE_MIN);
         for (let i = 0; i < n; i++) {
           yield;
           if (name === 'fences') {
@@ -649,7 +654,7 @@ export function* scatterDecorSteps(course: BuiltCourse, def: CourseDef | null, s
     };
     let along = betweenC(800, 1400);
     // The valley and the mountains have their own settlements.
-    while (along < total && theme !== 'valley' && theme !== 'mountain') {
+    while (along < total && theme !== 'valley' && theme !== 'mountain' && def!.id !== STONY_COURSE) {
       const zone = roadZones.find((z) => along - VILLAGE_HALF >= z.from && along + VILLAGE_HALF <= z.to);
       if (zone) {
         village(along - VILLAGE_HALF, along + VILLAGE_HALF, 1, 2 + Math.floor(rc() * 2));
@@ -705,6 +710,7 @@ export function* scatterDecorSteps(course: BuiltCourse, def: CourseDef | null, s
         yield* scatter(sets.cactus, table.cactus ?? 0, [BAND[0], 90], [0.8, 1.3], 1);
         if (theme === 'valley') yield* scatter(sets.trees, table.trees ?? 0, [BAND[0], 124], [0.8, 1.3], 3);
         yield* scatter(sets.scrub, (table.scrub ?? 0) * BAND_SHRUBS, BAND, [0.9, 1.8], 1);
+        if (def!.id === STONY_COURSE) continue;
         if (!zone.city) {
           yield* scatter(['decor.agave'], 0.8, ROADSIDE_ZONE, [0.9, 1.4], 0.8);
           for (let i = countC((0.35 * length) / 100); i > 0; i--) {

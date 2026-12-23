@@ -6,6 +6,7 @@ import { mountainLand } from './mountainLand';
 import { mountainRelief } from './mountainRelief';
 import { ribbed } from './rockRibs';
 import { groundTexture, tinted, type SceneOptions } from './groundTextures';
+import { STONY_COURSE, stonyRise, stonyShade } from './stonyHills';
 import { terrainShade } from './terrain';
 
 // Metres a tile's edge skirt hangs below its surface, so a crack to a missing neighbour or the far land shows no gap.
@@ -13,6 +14,8 @@ export const SKIRT = 2;
 const SAND = 0xd9b77a;
 const ROCK: readonly [number, number, number] = [0.55, 0.46, 0.4];
 const RED_ROCK: readonly [number, number, number] = [0.86, 0.74, 0.68];
+// The stony desert's slopes stay a light beige-brown.
+const STONE_FACE: readonly [number, number, number] = [0.93, 0.86, 0.77];
 const UPDATE_SECONDS = 0.25;
 // A loaded tile is kept until it is this much farther than the radius.
 const KEEP_MARGIN = 64;
@@ -62,14 +65,39 @@ export function buildTileGeometry(course: BuiltCourse, corridor: Corridor, tile:
     if (maxX[i]! < tile.x0 - reach || minX[i]! > tile.x0 + size + reach || maxZ[i]! < tile.z0 - reach || minZ[i]! > tile.z0 + size + reach) continue;
     near.push(i);
   }
+  const stony = course.id === STONY_COURSE;
+  // The hills fade out before the last tile's edge, where the far land takes over.
+  const inside = (x: number, z: number): number => {
+    for (let ring = 1; ring <= 2; ring++) {
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) if (corridorHeightAt(corridor, x + dx! * ring * 8, z + dz! * ring * 8) === null) return (ring - 1) / 2;
+    }
+    return 1;
+  };
+  const rises = new Map<number, number>();
+  const riseAt = (x: number, z: number): number => {
+    if (!stony) return 0;
+    const key = x * 100003 + z;
+    let rise = rises.get(key);
+    if (rise === undefined) {
+      const d = frame.nearest(x, z).d;
+      const full = stonyRise(x, z, d);
+      rise = full === 0 ? 0 : full * inside(x, z);
+      rises.set(key, rise);
+    }
+    return rise;
+  };
   const shape = (x: number, z: number, y: number): number => look.height?.(x, z, y) ?? y;
   const heightOf = (x: number, z: number, own: number): number => {
-    const y = corridorHeightAt(corridor, x, z);
-    return y === null || y === undefined ? own : shape(x, z, y);
+    const h = corridorHeightAt(corridor, x, z);
+    return h === null ? own : shape(x, z, h + riseAt(x, z));
   };
   const drawn = new Float64Array(surface);
   for (let xi = 0; xi <= tile.cols; xi++) {
-    for (let zi = 0; zi <= tile.rows; zi++) drawn[zi + xi * stride] = shape(tile.x0 + xi * tile.cell, tile.z0 + zi * tile.cell, tile.heights[zi + xi * stride]!);
+    for (let zi = 0; zi <= tile.rows; zi++) {
+      const x = tile.x0 + xi * tile.cell;
+      const z = tile.z0 + zi * tile.cell;
+      drawn[zi + xi * stride] = shape(x, z, tile.heights[zi + xi * stride]! + riseAt(x, z));
+    }
   }
   // The drawn height of a neighbour: this tile's own where it has it, else asked of the land.
   const beside = (xi: number, zi: number, own: number): number =>
@@ -90,8 +118,9 @@ export function buildTileGeometry(course: BuiltCourse, corridor: Corridor, tile:
       const d = near.length > 0 ? frame.nearestIn(x, z, near).d : Infinity;
       const shade = 1 + (terrainShade(x, z) - 1) * smoothstep((d - CORRIDOR_BLEND_START) / 30);
       const rock = smoothstep((0.9 - length ** -1) / 0.35);
-      const tint = look.tint?.(x, z, d);
-      for (let c = 0; c < 3; c++) colours[v * 3 + c] = shade * (1 + (look.rock[c]! - 1) * rock) * (tint ? tint[c]! : 1);
+      const face = stony ? STONE_FACE : look.rock;
+      const tone = stony ? stonyShade(x, y, z, frame.nearest(x, z).d) : look.tint?.(x, z, d);
+      for (let c = 0; c < 3; c++) colours[v * 3 + c] = shade * (1 + (face[c]! - 1) * rock) * (tone ? tone[c]! : 1);
     }
   }
   // Skirt ring: up x-ward along z0, then z-ward along the far x edge, back along z1, then down the near x edge; outward is up x travel.
