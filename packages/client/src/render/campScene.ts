@@ -1,11 +1,13 @@
-import { CAMP_SOLIDS, SHADE, type BuiltCourse, type Spot, type Vec3 } from '@lodgy/shared';
+import { CAMP_SOLIDS, SHELTER, type BuiltCourse, type Spot, type Vec3 } from '@lodgy/shared';
 import * as THREE from 'three';
 import { SPOT_LABELS, markerShown } from '../ui/story/spots';
-import { CAMP_BUILDERS, CAMP_MODELS, fireLogs, flames, pouf, postGlow, shadeCloth, teaSet } from './campFurniture';
+import { CAMP_BUILDERS, CAMP_MODELS, fireLogs, flames, pouf, postGlow, teaSet } from './campFurniture';
 import { box, cylinder, hash, lump, merged, moved, rope, type Part } from './campGeometry';
-import { acacia, campHeight, fence, groundGeometry, stones } from './campGround';
-import { ACACIAS, CAMP, CUSHION, HANGING, OUTSIDE, PILLOWS, RUGS, TABLE, cushions } from './campLayout';
+import { adobeWall, farCamps, groundGeometry, ridges, stones } from './campGround';
+import { CAMP, CUSHION, FLOOR_PIECES, HANGING, PILLOWS, RUGS, TABLE, cushions } from './campLayout';
 import { drawLining } from './campPatterns';
+import { RUG_SHEET, drawRugSheet, rugGeometry } from './campRugs';
+import { parasol, shelterRoof, stringLights } from './campYard';
 import { roofY, tent } from './campTent';
 import { groundTexture, type SceneOptions } from './groundTextures';
 import { atlasPictures, mergeStatic } from './mergeStatic';
@@ -54,18 +56,16 @@ function floorAt(course: BuiltCourse, i: number): number {
   return wall.center.y - wall.halfExtents.y;
 }
 
-// The camp: a great tent of patterned cloth with its lantern light, two small tents and an open shade, a fire pit, a path of lanterns, stores and camels, and the stony desert with its dunes round them. Purely visual; the shared course owns every collision. The parked buggy is the world's vehicle.
+// The camp: a great tent of patterned cloth with its lantern light on a rug-covered terrace, strings of lights, painted tables, an adobe shelter, small tents, stores and camels, a low adobe wall, and bare hills beyond. Purely visual; the shared course owns every collision. The parked buggy is the world's vehicle.
 export function createCampScene(course: BuiltCourse, options: SceneOptions = {}): CampScene {
   const group = new THREE.Group();
   const lite = options.lite === true || options.flat === true;
   const great = tent();
-  const { walls, screens } = fence(course);
-  const solid: Part[] = [...great.solid, ...screens, ...stones(course), ...ACACIAS.flatMap((a) => acacia(course, a.x, a.z, a.height))];
-  const cloth: Part[] = [...great.cloth, ...shadeCloth(SHADE.x, SHADE.z, SHADE.halfX, SHADE.halfZ, SHADE.height)];
-  const glow: Part[] = [];
+  const strings = stringLights();
+  const solid: Part[] = [...great.solid, ...strings.solid, ...shelterRoof(), ...adobeWall(course), ...stones(course), ...farCamps(course)];
+  const cloth: Part[] = [...great.cloth];
+  const glow: Part[] = [...strings.glow];
   const models = new THREE.Group();
-  // Leaves keep their own pictures: they are cut out by them.
-  const plants = new THREE.Group();
   const add3 = (model: THREE.Object3D | null) => {
     if (model) models.add(model);
     return model;
@@ -98,6 +98,10 @@ export function createCampScene(course: BuiltCourse, options: SceneOptions = {})
       solid.push(...moved(fireLogs(), item.x, y, item.z));
       glow.push(...moved(flames(), item.x, y, item.z));
     }
+    if (item.kind === 'parasol-pole') cloth.push(...parasol(item.x, item.z));
+    if (item.kind === 'white-lantern') glow.push(box(0xffc766, item.w * 0.55, item.h * 0.4, item.w * 0.55, item.x, y + 0.12, item.z));
+    if (item.kind === 'tea-table' && i % 2 === 0) solid.push(...moved(teaSet(), item.x, y + item.h, item.z, i));
+    if (item.kind === 'spool') solid.push(...moved(teaSet(), item.x, y + item.h, item.z, 1));
     if (item.kind === 'side-table') {
       solid.push(...moved(teaSet(), item.x - 0.25, y + item.h, item.z, item.x * 0.4));
       add3(modelAt('item.tajine', item.x + 0.38, y + item.h, item.z, { x: 0.4, y: 0.36, z: 0.4 }));
@@ -107,7 +111,6 @@ export function createCampScene(course: BuiltCourse, options: SceneOptions = {})
   // The rugs, each a hair over the one before.
   RUGS.forEach((rug, i) => add3(modelAt(`decor.camp.rug${rug.weave}`, rug.x, FLOOR + 0.004 + i * 0.004, rug.z, { x: rug.w, y: 0.012, z: rug.d }, rug.yaw)));
   const rugTop = FLOOR + 0.016 + RUGS.length * 0.004;
-  add3(modelAt('decor.camp.rugA', SHADE.x, 0.015, SHADE.z, { x: 2.6, y: 0.012, z: 3.6 }, Math.PI / 2));
   PILLOWS.forEach(({ x, z, yaw }, i) => {
     const key = i % 2 ? 'decor.camp.cushionTeal' : 'decor.camp.cushionRed';
     const made = modelAt(key, 0, 0, 0, { x: 0.75, y: 0.22, z: 0.6 });
@@ -120,8 +123,8 @@ export function createCampScene(course: BuiltCourse, options: SceneOptions = {})
     stand.position.set(x, rugTop + 0.3, z);
     models.add(stand);
   });
-  for (const [dx, dz, i] of [[-0.9, -0.4, 0], [0.9, 0.3, 1], [0.2, -0.8, 0]] as const) add3(modelAt(i ? 'decor.camp.cushionTeal' : 'decor.camp.cushionRed', SHADE.x + dx, 0.03, SHADE.z + dz, { x: 0.7, y: 0.22, z: 0.7 }, dx * 2));
-  solid.push(...moved(teaSet(), SHADE.x, 0.3, SHADE.z, 0.6));
+  // Cushions on the shelter's benches.
+  for (let i = 0; i < 4; i++) add3(modelAt(i % 2 ? 'decor.camp.cushionTeal' : 'decor.camp.cushionRed', SHELTER.x + SHELTER.halfX - 0.45, 0.45, SHELTER.z - 1.7 + i * 1.13, { x: 0.42, y: 0.14, z: 0.5 }, i * 0.2));
   for (const [x, z] of HANGING) {
     const y = 2.4;
     solid.push(rope(0x33302d, new THREE.Vector3(x, y + LANTERN - 0.02, z), new THREE.Vector3(x, roofY(x, z), z), 0.008));
@@ -139,31 +142,6 @@ export function createCampScene(course: BuiltCourse, options: SceneOptions = {})
     else solid.push(...moved([box(CUSHION_COLOUR, CUSHION.size, CUSHION.thick, CUSHION.size)], cushion.x, rugTop, cushion.z, cushion.yaw));
   }
 
-  for (const piece of walls) add3(modelAt('decor.camp.stoneWall', piece.x, piece.y, piece.z, { x: piece.w, y: piece.h, z: piece.d }, piece.yaw));
-  for (const item of OUTSIDE) {
-    const made = modelAt(item.key, item.x, campHeight(course, item.x, item.z) - (item.key.includes('rock') ? 0.12 * item.size : 0.05), item.z, { y: item.size }, (item.x * 7 + item.z * 3) % 6);
-    if (made) (/palm|cactus/.test(item.key) ? plants : models).add(made);
-  }
-  // Rock hills beyond the fence.
-  for (let i = 0; i < 26; i++) {
-    const angle = (i / 26) * Math.PI * 2 + hash(i, 8) * 0.2;
-    const reach = 55 + 35 * hash(i, 9);
-    const [x, z] = [Math.cos(angle) * reach, Math.sin(angle) * reach * 0.85];
-    for (let k = 0; k < 3; k++) solid.push(lump([0x9c6f4e, 0xb0825a, 0x86624a][(i + k) % 3]!, 5 + 6 * hash(i, k), 3 + 5 * hash(k, i), 5 + 5 * hash(i + k, 3), x + (hash(i, k + 4) - 0.5) * 9, -0.5, z + (hash(k, i + 4) - 0.5) * 9, 1));
-  }
-  // Neighbours' tents in the distance.
-  for (const [x, z, yaw] of [[-33, -6, 1.2], [-37, 3, 0.7], [35, -14, -1.1], [14, -36, 0.2], [-18, 34, 2.8]] as const) add3(modelAt('decor.camp.tent', x, campHeight(course, x, z) - 0.1, z, { x: 5, y: 2.6, z: 5 }, yaw));
-  // The Atlas in the haze, north.
-  const atlas: Part[] = [];
-  for (let i = 0; i < 30; i++) {
-    const x = -330 + i * 22 + hash(i, 11) * 16;
-    const h = 20 + 32 * hash(i, 12) * hash(i, 15) + 8 * hash(i, 16);
-    const w = 48 + 30 * hash(i, 13);
-    const z = -250 - 40 * hash(i, 14);
-    atlas.push({ geometry: new THREE.ConeGeometry(w, h, 9).translate(x, h / 2 - 3, z), colour: [0xaab2c8, 0xb6bbcd, 0x9fa9c2][i % 3]! });
-    if (h > 30) atlas.push({ geometry: new THREE.ConeGeometry(w * 0.28, h * 0.28, 9).translate(x, h * 0.86 - 2.8, z), colour: 0xeeedf2 });
-  }
-
   const add = (mesh: THREE.Mesh, name: string, shadows = true) => {
     mesh.name = name;
     mesh.castShadow = shadows && !lite;
@@ -171,8 +149,10 @@ export function createCampScene(course: BuiltCourse, options: SceneOptions = {})
     group.add(mesh);
     return mesh;
   };
-  const groundMap = options.flat ? null : groundTexture('sand', 'diffuse');
+  const groundMap = options.flat ? null : groundTexture('pebbles', 'diffuse');
   add(new THREE.Mesh(groundGeometry(course), new THREE.MeshStandardMaterial({ vertexColors: true, map: groundMap, roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })), 'camp-ground', false);
+  const rugMap = canvasTexture(lite ? RUG_SHEET.width / 2 : RUG_SHEET.width, lite ? RUG_SHEET.height / 2 : RUG_SHEET.height, drawRugSheet);
+  add(new THREE.Mesh(rugGeometry(FLOOR_PIECES), new THREE.MeshStandardMaterial({ map: rugMap, color: rugMap ? 0xd9d2cc : 0xb07a4c, alphaTest: 0.5, roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })), 'camp-terrace', false);
   const painted = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0.05 });
   add(new THREE.Mesh(merged(solid), painted()), 'camp-solid');
   // Cloth is seen from both sides.
@@ -184,17 +164,17 @@ export function createCampScene(course: BuiltCourse, options: SceneOptions = {})
   // The lining glows a little where the lanterns light it.
   add(new THREE.Mesh(merged(great.lining, true), new THREE.MeshStandardMaterial({ map: linen, color: linen ? 0xffffff : 0xb4553a, roughness: 1, metalness: 0, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide, emissive: 0x3a1c08, emissiveMap: linen, emissiveIntensity: 2 })), 'camp-lining', false);
   add(new THREE.Mesh(merged(glow), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })), 'camp-glow', false);
-  add(new THREE.Mesh(merged(atlas), new THREE.MeshLambertMaterial({ vertexColors: true, fog: false })), 'camp-atlas', false).receiveShadow = false;
+  add(new THREE.Mesh(merged(ridges()), new THREE.MeshLambertMaterial({ vertexColors: true, fog: false })), 'camp-ridges', false).receiveShadow = false;
 
-  group.add(models, plants);
+  group.add(models);
   atlasPictures([models], lite ? 256 : 512);
-  mergeStatic(group, [models, plants]);
+  mergeStatic(group, [models]);
 
   // The lanterns' and the fire's light; a phone does without, the cloth's own glow standing for it.
   const lights: THREE.PointLight[] = [];
   if (!lite) {
     const fire = CAMP_SOLIDS.find((s) => s.kind === 'fire-pit')!;
-    for (const [x, y, z, strength, reach] of [[-3, 2.6, -8, 10, 12], [3.5, 2.6, -8, 10, 12], [0, 2.4, -2.4, 9, 11], [0, 1.6, 2.5, 5, 8], [fire.x, 1.1, fire.z, 12, 13]] as const) {
+    for (const [x, y, z, strength, reach] of [[-3, 2.6, -8, 10, 12], [3.5, 2.6, -8, 10, 12], [0, 2.4, -2.4, 9, 11], [0, 1.6, 2.5, 5, 8], [0, 3.2, 9, 14, 16], [SHELTER.x - 0.4, 1.9, SHELTER.z, 6, 7], [fire.x, 1.1, fire.z, 12, 13]] as const) {
       const light = new THREE.PointLight(0xffa552, strength, reach, 1.6);
       light.position.set(x, y, z);
       group.add(light);

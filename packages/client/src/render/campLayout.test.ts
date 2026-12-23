@@ -1,6 +1,6 @@
 import { getCourse, type Box } from '@lodgy/shared';
 import { describe, expect, it } from 'vitest';
-import { CAMP, CUSHION, OUTSIDE, RUG, TABLE, cushions } from './campLayout';
+import { CAMP, CUSHION, FLOOR_PIECES, RUG, TABLE, cushions } from './campLayout';
 
 const camp = getCourse('camp');
 const table = camp.spots!.find((spot) => spot.id === 'camp-table')!;
@@ -38,7 +38,11 @@ describe('camp layout', () => {
     for (const cushion of list) for (const wall of camp.walls) expect(inside(wall, cushion.x, cushion.z, CUSHION.size / 2), 'cushion in a wall').toBe(false);
   });
 
-  it('stands the palms and rocks outside the fence', () => {
-    for (const item of OUTSIDE) expect(Math.abs(item.x) > CAMP.half.x + 2 || Math.abs(item.z) > CAMP.half.z + 2, `${item.key} ${item.x},${item.z}`).toBe(true);
+  it('lays the rugs and the paving inside the wall, on the flat of the terrace', () => {
+    for (const piece of FLOOR_PIECES) {
+      const reach = Math.hypot(piece.w, piece.d) / 2;
+      expect(Math.abs(piece.x) + Math.min(piece.w, piece.d) / 2, `${piece.kind} ${piece.x},${piece.z}`).toBeLessThanOrEqual(12);
+      expect(Math.abs(piece.z) + reach * 0.5).toBeLessThan(CAMP.half.z);
+    }
   });
 });

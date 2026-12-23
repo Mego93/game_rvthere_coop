@@ -1,6 +1,6 @@
 import type { CampKind, CampSolid } from '@lodgy/shared';
 import * as THREE from 'three';
-import { bent, box, cylinder, hash, lump, rope, sheet, turned, type Part } from './campGeometry';
+import { bent, box, cylinder, hash, lump, rope, turned, type Part } from './campGeometry';
 
 // The camp's code-built things. A solid one is made in its own frame to fill its box; the others are drawn from the models.
 
@@ -19,8 +19,8 @@ export interface CampModel {
   off?: readonly [number, number];
 }
 
-// Drawn by another item's model, or by the great tent.
-export const CAMP_PARTS: Partial<Record<CampKind, CampKind | 'tent'>> = { 'camel-neck': 'camel', 'cart-shaft': 'handcart', 'tent-pole': 'tent' };
+// Drawn by another item's model, by the great tent or with the strings of lights.
+export const CAMP_PARTS: Partial<Record<CampKind, CampKind | 'tent'>> = { 'camel-neck': 'camel', 'cart-shaft': 'handcart', 'tent-pole': 'tent', 'string-pole': 'tent' };
 
 export const CAMP_MODELS: Partial<Record<CampKind, CampModel>> = {
   'small-tent': { key: 'decor.camp.tent', size: [3, 1.55, 3] },
@@ -63,12 +63,63 @@ const chest = ({ w, h, d }: CampSolid): Part[] => [
   ...[-0.32, 0.32].map((s) => box(BRASS, w + 0.02, h + 0.01, 0.06, 0, 0, s * d)),
 ];
 
+// A low table painted pale blue, worn, on turned legs.
+function teaTable({ w, h, d }: CampSolid): Part[] {
+  const blue = 0xa9c6cf;
+  const leg = (x: number, z: number): Part[] => {
+    const part = turned(0x7d8f94, [[0.001, 0], [0.028, 0], [0.04, 0.05], [0.024, 0.09], [0.044, h * 0.45], [0.026, h * 0.6], [0.046, h * 0.68], [0.046, h - 0.05], [0.001, h - 0.05]], 8);
+    part.geometry.translate(x, 0, z);
+    return [part];
+  };
+  return [
+    box(blue, w, 0.05, d, 0, h - 0.05),
+    box(0xc4d6da, w * 0.7, 0.004, d * 0.6, 0.03, h - 0.003),
+    box(0x8fadb8, w - 0.14, 0.07, d - 0.14, 0, h - 0.12),
+    ...[-1, 1].flatMap((x) => [-1, 1].flatMap((z) => leg(x * (w / 2 - 0.07), z * (d / 2 - 0.07)))),
+  ];
+}
+
+// A tall white lantern of pierced metal under its dome.
+function whiteLantern({ w, h }: CampSolid): Part[] {
+  const white = 0xeee9df;
+  const body = h * 0.55;
+  return [
+    box(white, w, 0.08, w),
+    ...[-1, 1].flatMap((x) => [-1, 1].map((z) => box(white, 0.05, body, 0.05, x * (w / 2 - 0.04), 0.08, z * (w / 2 - 0.04)))),
+    ...[0.25, 0.5, 0.75].flatMap((k) => [-1, 1].flatMap((s) => [box(white, w - 0.04, 0.03, 0.02, 0, 0.08 + body * k, s * (w / 2 - 0.04)), box(white, 0.02, 0.03, w - 0.04, s * (w / 2 - 0.04), 0.08 + body * k, 0)])),
+    box(white, w, 0.06, w, 0, 0.08 + body),
+    { geometry: new THREE.ConeGeometry(w * 0.62, h - body - 0.22, 4).rotateY(Math.PI / 4).translate(0, (h - 0.08 + body + 0.14) / 2, 0), colour: white },
+    lump(white, 0.04, 0.05, 0.04, 0, h - 0.05, 0, 1),
+  ];
+}
+
 export const CAMP_BUILDERS: Partial<Record<CampKind, (item: CampSolid) => Part[]>> = {
   'shade-post': ({ w, h }) => [cylinder(WOOD, w / 2, w / 2, h, 0, 0, 0, 8)],
+  'adobe-wall': ({ w, h, d }) => [box(0xb57a62, w, h, d), box(0x2b1c16, 0.02, 0.5, 0.6, -w / 2, 1.2, 0.6), box(0xd9a441, 0.02, 0.06, d, -w / 2, h - 0.35)],
+  bench: ({ w, h, d }) => [box(WOOD, w, 0.08, d, 0, h - 0.14), box(0xa33b2b, w - 0.04, 0.07, d - 0.06, 0, h - 0.07), ...[-1, 1].flatMap((x) => [-1, 1].map((z) => box(DARK_WOOD, 0.07, h - 0.14, 0.07, x * (w / 2 - 0.05), 0, z * (d / 2 - 0.07))))],
+  'tea-table': teaTable,
+  spool: ({ w, h }) => [
+    cylinder(0xa9835a, w / 2, w / 2, 0.08, 0, 0, 0, 16),
+    cylinder(0x8a6542, w * 0.26, w * 0.26, h - 0.16, 0, 0.08, 0, 12),
+    cylinder(0xc99a86, w / 2, w / 2, 0.08, 0, h - 0.08, 0, 16),
+    ...[0, 1, 2, 3, 4, 5].map((i) => box(0xa9835a, 0.05, h - 0.16, 0.05, Math.cos((i * Math.PI) / 3) * w * 0.3, 0.08, Math.sin((i * Math.PI) / 3) * w * 0.3)),
+  ],
+  'parasol-pole': ({ w, h }) => [cylinder(WOOD, w / 2, w / 2, h, 0, 0, 0, 8)],
+  'cactus-pot': ({ w, h }) => [turned(0xb4653a, [[0.001, 0], [w * 0.28, 0], [w * 0.47, h * 0.25], [w / 2, h * 0.52], [w * 0.36, h * 0.82], [w * 0.4, h * 0.94], [w * 0.44, h], [w * 0.3, h * 0.96], [0.001, h * 0.96]], 16), cylinder(0xd9a441, w * 0.47, w * 0.47, 0.03, 0, h * 0.66, 0, 16)],
+  cactus: ({ w, h }) => [
+    cylinder(0x4f7a46, w * 0.17, w * 0.2, h, 0, 0, 0, 7),
+    lump(0x4f7a46, w * 0.17, w * 0.17, w * 0.17, 0, h - w * 0.17, 0, 1),
+    ...[-1, 1].flatMap((s) => [cylinder(0x5d8a50, w * 0.11, w * 0.11, h * 0.45, s * w * 0.39, h * (s > 0 ? 0.25 : 0.4), 0, 6), box(0x5d8a50, w * 0.3, w * 0.18, w * 0.18, s * w * 0.24, h * (s > 0 ? 0.25 : 0.4))]),
+  ],
+  'white-lantern': whiteLantern,
+  screen: ({ w, h, d }) => [
+    ...Array.from({ length: 18 }, (_, i) => box([0xc29a58, 0xa98043, 0xd4b06b][i % 3]!, w / 20, h - 0.16, d * 0.35, -w / 2 + 0.14 + (i * (w - 0.28)) / 17, 0.08)),
+    ...([[0.3, 0x6e4a2a], [0.6, 0xa33b2b], [0.74, 0x2b1c16], [0.88, 0xa33b2b], [1.25, 0x6e4a2a]] as const).map(([y, colour]) => box(colour, w - 0.1, 0.07, d * 0.6, 0, y)),
+    ...[-1, 1].map((s) => box(0x6e4a2a, d, h, d, (s * (w - d)) / 2)),
+  ],
   log,
   'lantern-post': lanternPost,
   'side-table': sideTable,
-  'low-table': ({ w, h, d }) => [box(DARK_WOOD, w, h, d)],
   pouf: () => pouf(0x8a4b26),
   chest,
 };
@@ -135,15 +186,4 @@ export function pouf(colour: number): Part[] {
     }),
     cylinder(0xd9a441, 0.07, 0.07, 0.008, 0, 0.308, 0, 8),
   ];
-}
-
-// The open shade's cloth, sagging between its posts.
-export function shadeCloth(x: number, z: number, halfX: number, halfZ: number, height: number): Part[] {
-  const out = sheet(12, 10, (u, v) => ({
-    p: new THREE.Vector3(x + (u * 2 - 1) * (halfX + 0.25), height + 0.06 - 0.24 * Math.sin(Math.PI * u) * Math.sin(Math.PI * v), z + (v * 2 - 1) * (halfZ + 0.25)),
-    colour: Math.floor(u * 12) % 3 === 0 ? 0xa33b2b : 0xe2c48c,
-  }));
-  // A fringe along the two open ends.
-  for (const side of [-1, 1]) for (let i = 0; i < 14; i++) out.push(box(i % 2 ? 0xa33b2b : 0xd9a441, 0.12, 0.16, 0.03, x - halfX - 0.2 + (i * (2 * halfX + 0.4)) / 13, height - 0.1, z + side * (halfZ + 0.25)));
-  return out;
 }

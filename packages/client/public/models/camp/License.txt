@@ -42,12 +42,6 @@ Source: https://sketchfab.com/3d-models/46f64ce7a6614bf7b59e887d58bcbffa
 Licence: CC BY 4.0. Licence URL: http://creativecommons.org/licenses/by/4.0/
 Modified: reduced, textures resized; textures resized.
 
-File: stone-wall.glb
-"Stone Wall" by hezanina
-Source: https://sketchfab.com/3d-models/b5abfa01022948a19d7bc4a2ad212cf4
-Licence: CC BY 4.0. Licence URL: http://creativecommons.org/licenses/by/4.0/
-Modified: ochre tint, moss gone; textures resized.
-
 File: rug-camp-a.glb
 Made for this game; no third-party source.
 

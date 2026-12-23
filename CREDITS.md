@@ -189,7 +189,6 @@ The files are in `near/` and, smaller, in `phone/`.
 - "Ancient vase" by Eleanie. Source: https://sketchfab.com/3d-models/4bb5d53be21d4cbd9bf39fc4a8043cac . Licence: CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/). Used as `jar-vase.glb`. Modified: reduced, textures resized; textures resized.
 - "Burlap Sack" by clockworkcreations. Source: https://sketchfab.com/3d-models/e3b01fcc08e745758e65b1a997d52bf2 . Licence: CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/). Used as `sack.glb`. Modified: reduced, textures resized; textures resized.
 - "Hand Cart" by E.A.Cornell. Source: https://sketchfab.com/3d-models/46f64ce7a6614bf7b59e887d58bcbffa . Licence: CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/). Used as `handcart.glb`. Modified: reduced, textures resized; textures resized.
-- "Stone Wall" by hezanina. Source: https://sketchfab.com/3d-models/b5abfa01022948a19d7bc4a2ad212cf4 . Licence: CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/). Used as `stone-wall.glb`. Modified: ochre tint, moss gone; textures resized.
 - `rug-camp-a.glb`: made for this game, no third-party source.
 - `rug-camp-b.glb`: made for this game, no third-party source.
 - `cushion-red.glb`: made for this game, no third-party source.

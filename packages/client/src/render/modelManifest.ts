@@ -193,7 +193,6 @@ export const MODEL_MANIFEST = {
   'decor.camp.jarVase': camp('jar-vase', 0.6),
   'decor.camp.sack': camp('sack', 0.6),
   'decor.camp.handcart': camp('handcart', 2.2),
-  'decor.camp.stoneWall': camp('stone-wall', 2.4),
   'decor.camp.rugA': camp('rug-camp-a', 3.22),
   'decor.camp.rugB': camp('rug-camp-b', 2.62),
   'decor.camp.cushionRed': camp('cushion-red', 0.45),
