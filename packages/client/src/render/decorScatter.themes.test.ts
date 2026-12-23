@@ -5,7 +5,8 @@ import { AIRPORT_CITY_SHARE, KASBAH_HALF_FOOTPRINT, PARKED_LATERAL, footprintTop
 import { landHeight, routeDistance, terrainHeight } from './terrain';
 import { corridorOf } from '@lodgy/shared';
 
-const place = (id: string) => scatterDecor(getCourse(id), getCourseDef(id), seedFromId(id));
+// The themes' own tables; the dressing has its tests in dressing.test.ts.
+const place = (id: string) => scatterDecor(getCourse(id), getCourseDef(id), seedFromId(id), { dressing: false });
 const count = (list: { model: string }[], prefix: string) => list.filter((p) => p.model.startsWith(prefix)).length;
 const CITY_MODELS = ['decor.building', 'decor.house', 'decor.light', 'decor.pole', 'decor.fence', 'decor.car'];
 // The mountain's own houses stand beside open road.
@@ -34,9 +35,9 @@ const lengthOf = (course: ReturnType<typeof getCourse>) => course.route.reduce((
 describe('V3 themes', () => {
   test('a course with no theme scatters exactly as recorded with step 43c\'s models', () => {
     const hash = (id: string) => createHash('sha1').update(JSON.stringify(place(id))).digest('hex');
-    expect(hash('airport')).toBe('cca96c0b8e44a1efce59cd00ba6415f4ab2e1c4f');
+    expect(hash('airport')).toBe('593993bc28ad609be9d06ddb47d2d52cfa18133d');
     expect(hash('segment-demo')).toBe('429400751dcd3c22c4cb354ffb3582e3c874a00e');
-    expect(hash('marrakech')).toBe('d48701362fc73d9fb0c6d01188ef00293983da33');
+    expect(hash('marrakech')).toBe('9bd7f5b061d6f5d0fe807937de4d2245132d7911');
   });
 
   test('desert: no city at all, and the new tree and house models stay out', () => {

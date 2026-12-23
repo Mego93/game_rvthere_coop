@@ -143,6 +143,9 @@ export const MODEL_MANIFEST = {
   'decor.street.cart': race('cart-mule', 4.6, true),
   'decor.street.hay': race('hay-bales', 2.2, true),
   'decor.street.well': race('well', 2.4, true),
+  'decor.moped': reused('scooter', 2),
+  'decor.car.taxi': reused('taxi', 4.6),
+  'decor.stop.garage': race('stop-garage', 10.28, true),
   'decor.kasbah': model('sketchfab', 'kasbah', 24),
   'decor.mosque': model('sketchfab', 'mosque', 30),
   // Step 40 models. The pine, the hatchback and the kasbah come in the author's units, so the size is the real one in metres (the longest side: pine height, car length, kasbah width).

@@ -32,7 +32,7 @@ describe('Agafay camps (step 41c)', () => {
   it('is the same every time, and the other courses have no tents', () => {
     expect(scatterDecor(agafay, getCourseDef('agafay'), seedFromId('agafay'))).toEqual(placements);
     const desert = getCourse('desert');
-    const other = scatterDecor(desert, getCourseDef('desert'), seedFromId('desert'));
+    const other = scatterDecor(desert, getCourseDef('desert'), seedFromId('desert'), { dressing: false });
     expect(other.some((p) => p.model === 'decor.tent' || p.model === 'decor.camel')).toBe(false);
   });
 });

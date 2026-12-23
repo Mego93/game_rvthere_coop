@@ -35,7 +35,15 @@ interface Primitive {
   side: 'near' | 'far' | null;
   // Each shown instance's foot, for the shader; null when nothing there needs it.
   place: THREE.InstancedBufferAttribute | null;
+  // Whether some instance has a colour of its own.
+  coloured: boolean;
+  // m from the camera where it switches: to the far version, or for a small plant or prop without one, to nothing.
+  switchAt: number;
 }
+
+const SLIGHT = /^decor\.(bush|grass|crop|agave|stone|works|sign|street|fence|moped|tyres)\b/;
+// How much farther than the far-version switch those are still drawn.
+const SLIGHT_REACH = 1.6;
 
 interface ModelParts {
   height: number;
@@ -45,6 +53,7 @@ interface ModelParts {
 interface Instances {
   matrices: Float32Array;
   places: Float32Array;
+  colours: Float32Array;
 }
 
 // Shares the loaded buffers, with its own list of where each instance stands.
@@ -79,12 +88,16 @@ export function createDecorRenderer(placements: readonly DecorPlacement[], route
     if (known) return known;
     const root = instantiate(key);
     if (!root) return null;
-    const farRoot = instantiateFar(key);
+    // Pebble scatters are a few pixels at the switch: nothing is drawn of them beyond it.
+    const farRoot = key.startsWith('decor.stone') ? null : instantiateFar(key);
+    // Small things with no far version are not drawn far off: they are too small to be seen there and too many to pay for.
+    const slight = !farRoot && SLIGHT.test(key);
+    const switchAt = slight ? distance * SLIGHT_REACH : distance;
     const tinted = decorKind(key) === null ? null : tint;
     const sway = shadows ? swayReach(key) : 0;
     const parts: ModelParts['parts'] = [];
     let height = 0;
-    for (const [object, side] of [[root, farRoot ? 'near' : null], [farRoot, 'far']] as const) {
+    for (const [object, side] of [[root, farRoot || slight ? 'near' : null], [farRoot, 'far']] as const) {
       if (!object) continue;
       object.updateMatrixWorld(true);
       const top = new THREE.Box3().setFromObject(object).max.y;
@@ -92,13 +105,13 @@ export function createDecorRenderer(placements: readonly DecorPlacement[], route
       object.traverse((node) => {
         const mesh = node as THREE.Mesh;
         if (!mesh.isMesh) return;
-        const id = `${mesh.geometry.uuid}|${materialId(mesh.material)}|${side}|${tinted}|${sway}`;
+        const id = `${mesh.geometry.uuid}|${materialId(mesh.material)}|${side}|${tinted}|${sway}|${switchAt}`;
         let index = byId.get(id);
         if (index === undefined) {
           index = primitives.length;
           byId.set(id, index);
-          primitives.push({ geometry: mesh.geometry, material: mesh.material, castShadow: false, mesh: null, capacity: 0, side, place: null });
-          shadings.push({ tint: tinted, sway, fade: side ? { side, distance } : null, time });
+          primitives.push({ geometry: mesh.geometry, material: mesh.material, castShadow: false, mesh: null, capacity: 0, side, place: null, coloured: false, switchAt });
+          shadings.push({ tint: tinted, sway, fade: side ? { side, distance: switchAt } : null, time });
         }
         parts.push({ primitive: index, local: mesh.matrixWorld.clone() });
         // The far version is only ever seen from beyond the sun's shadows.
@@ -125,7 +138,9 @@ export function createDecorRenderer(placements: readonly DecorPlacement[], route
   for (const cell of cells) {
     const matrices: number[][] = primitives.map(() => []);
     const places: number[][] = primitives.map(() => []);
+    const colours: number[][] = primitives.map(() => []);
     for (const p of cell.placements) {
+      const rgb = new THREE.Color(p.tint ?? 0xffffff).toArray();
       euler.setFromAxisAngle(up, p.yaw);
       place.compose(at.set(p.x, p.y, p.z), euler, size.set(p.scale, p.scale, p.scale));
       for (const part of models.get(p.model)!.parts) {
@@ -133,10 +148,12 @@ export function createDecorRenderer(placements: readonly DecorPlacement[], route
         const list = matrices[part.primitive]!;
         for (const value of compose.elements) list.push(value);
         places[part.primitive]!.push(p.x, p.y, p.z);
+        colours[part.primitive]!.push(...rgb);
+        if (p.tint !== undefined) primitives[part.primitive]!.coloured = true;
         primitives[part.primitive]!.capacity++;
       }
     }
-    instances.set(cell.id, matrices.map((list, i) => ({ matrices: Float32Array.from(list), places: Float32Array.from(places[i]!) })));
+    instances.set(cell.id, matrices.map((list, i) => ({ matrices: Float32Array.from(list), places: Float32Array.from(places[i]!), colours: Float32Array.from(colours[i]!) })));
   }
 
   primitives.forEach((primitive, i) => {
@@ -163,6 +180,10 @@ export function createDecorRenderer(placements: readonly DecorPlacement[], route
     // The matrices change with the visible set, so a bounding sphere taken once would be wrong.
     mesh.frustumCulled = false;
     mesh.castShadow = primitive.castShadow;
+    if (primitive.coloured) {
+      mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(primitive.capacity * 3).fill(1), 3);
+      mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    }
     primitive.mesh = mesh;
     group.add(mesh);
   });
@@ -180,13 +201,15 @@ export function createDecorRenderer(placements: readonly DecorPlacement[], route
       const target = mesh.instanceMatrix.array as Float32Array;
       const feet = primitive.place?.array as Float32Array | undefined;
       // A near version is kept up to the far end of the band, a far one from its near end.
-      const limit = distance + (primitive.side === 'far' ? -1 : 1) * (FADE_HALF_WIDTH + SPLIT_STEP);
+      const limit = primitive.switchAt + (primitive.side === 'far' ? -1 : 1) * (FADE_HALF_WIDTH + SPLIT_STEP);
+      const hues = primitive.coloured ? (mesh.instanceColor!.array as Float32Array) : undefined;
       let count = 0;
       for (const cell of shown) {
         const block = instances.get(cell.id)![i]!;
         if (primitive.side === null) {
           target.set(block.matrices, count * 16);
           feet?.set(block.places, count * 3);
+          hues?.set(block.colours, count * 3);
           count += block.matrices.length / 16;
           continue;
         }
@@ -195,6 +218,7 @@ export function createDecorRenderer(placements: readonly DecorPlacement[], route
           if (primitive.side === 'near' ? away > limit : away < limit) continue;
           target.set(block.matrices.subarray((k / 3) * 16, (k / 3) * 16 + 16), count * 16);
           feet!.set(block.places.subarray(k, k + 3), count * 3);
+          hues?.set(block.colours.subarray(k, k + 3), count * 3);
           count++;
         }
       }
@@ -202,6 +226,7 @@ export function createDecorRenderer(placements: readonly DecorPlacement[], route
       mesh.visible = count > 0;
       mesh.instanceMatrix.needsUpdate = true;
       if (primitive.place) primitive.place.needsUpdate = true;
+      if (primitive.coloured) mesh.instanceColor!.needsUpdate = true;
     });
   };
 

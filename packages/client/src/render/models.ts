@@ -215,6 +215,8 @@ function shareAtlas(scene: THREE.Object3D, file: string): void {
   });
 }
 
+export const isLightDevice = (): boolean => lightDevice;
+
 // Each file is fetched once; a failed one logs once and is null.
 function fetchFile(file: string): Promise<Loaded | null> {
   let found = fetched.get(file);

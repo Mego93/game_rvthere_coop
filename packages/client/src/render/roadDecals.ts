@@ -163,7 +163,7 @@ function paint(context: CanvasRenderingContext2D, sandColour: string): void {
       context.fillRect(x + 24, v, CELL - 48, 2);
     }
   });
-  cell('drift', (x) => dots(x, 380, 6, [sandColour], () => [Math.min(0.92, Math.max(0.08, 0.72 + (random() - 0.5) * random() * 1.4)), 0.5 + (random() - 0.5) * random() * 1.8]));
+  cell('drift', (x) => dots(x, 1500, 2.2, [sandColour], () => [Math.min(0.92, Math.max(0.08, 0.72 + (random() - 0.5) * random() * 1.4)), 0.5 + (random() - 0.5) * random() * 1.8]));
   cell('pavement', (x) => {
     context.fillStyle = '#b7a18c';
     context.fillRect(x, 0, CELL, CELL);
@@ -184,16 +184,13 @@ function paint(context: CanvasRenderingContext2D, sandColour: string): void {
   });
 }
 
-// m of route per mesh, so the far ones are culled.
-const CHUNK = 160;
-
+// One mesh for the whole road: a few thousand flat quads cost less than a draw call per stretch.
 export function createRoadDecals(course: BuiltCourse, def: CourseDef): { group: THREE.Group; dispose(): void } {
   const group = new THREE.Group();
   const texture = canvasTexture(CELL * DECAL_CELLS.length, CELL, (context) => paint(context, def.theme === 'airport' ? '#d8bd8e' : '#dcb47a'));
   if (!texture) return { group, dispose() {} };
   const material = new THREE.MeshStandardMaterial({ map: texture, transparent: true, depthWrite: false, roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-  const frame = routeFrame(course);
-  const chunks = new Map<number, THREE.BufferGeometry[]>();
+  const list: THREE.BufferGeometry[] = [];
   for (const { kind, corners, v } of roadDecals(course, def)) {
     const u0 = DECAL_CELLS.indexOf(kind) / DECAL_CELLS.length;
     const du = 1 / DECAL_CELLS.length;
@@ -206,12 +203,9 @@ export function createRoadDecals(course: BuiltCourse, def: CourseDef): { group: 
     const mirrored = (corners[1]![0] - corners[0]![0]) * (corners[2]![2] - corners[0]![2]) - (corners[1]![2] - corners[0]![2]) * (corners[2]![0] - corners[0]![0]) > 0;
     geometry.setAttribute('uv', new THREE.Float32BufferAttribute([u0 + inset, v[0], u0 + du - inset, v[0], u0 + du - inset, v[1], u0 + inset, v[1]], 2));
     geometry.setIndex(mirrored ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]);
-    const chunk = Math.floor(frame.nearest(corners[0]![0], corners[0]![2]).along / CHUNK);
-    const list = chunks.get(chunk);
-    if (list) list.push(geometry);
-    else chunks.set(chunk, [geometry]);
+    list.push(geometry);
   }
-  for (const list of chunks.values()) {
+  if (list.length > 0) {
     const mesh = new THREE.Mesh(mergeGeometries(list)!, material);
     mesh.receiveShadow = true;
     mesh.name = 'road-decals';

@@ -5,6 +5,7 @@ import { createAgafayScene } from '../../packages/client/src/render/agafayScene.
 import { applyConditions, conditionsLook, configureRenderer } from '../../packages/client/src/render/conditions.ts';
 import { createCorridorTerrain } from '../../packages/client/src/render/corridorMesh.ts';
 import { DESKTOP_DECOR, TOUCH_DECOR } from '../../packages/client/src/render/decorChunks.ts';
+import * as courses from '../../packages/client/src/render/courseModels.ts';
 import * as road from '../../packages/client/src/render/roadDecals.ts';
 import * as blend from '../../packages/client/src/render/groundBlend.ts';
 import { createDecorRenderer } from '../../packages/client/src/render/decorRenderer.ts';
@@ -23,7 +24,8 @@ async function measure(courseId, touch) {
   await Promise.all([models.preloadAssets(touch), preloadGroundTextures(!touch)]);
   const course = getCourse(courseId);
   const theme = getCourseDef(courseId).theme;
-  const placements = decorFor(courseId);
+  // forDevice is absent before step 43c's dressing.
+  const placements = courses?.forDevice?.(decorFor(courseId), touch) ?? decorFor(courseId);
   // Absent before step 43c, when every file was part of the preload.
   await models.loadModels?.(placements.map((p) => p.model), touch);
   const tint = tintFor(theme);
@@ -32,9 +34,9 @@ async function measure(courseId, touch) {
   renderer.setSize(size.width, size.height);
   document.body.append(renderer.domElement);
   // Absent before step 43c's dressing.
-  const ground = blend?.createGroundLook(course.route, theme, { lite: touch });
+  const ground = theme && blend?.createGroundLook(course.route, theme, { lite: touch });
   const scene = createScene(course, { lite: touch, tint, ground });
-  const decals = road?.createRoadDecals(course, getCourseDef(courseId));
+  const decals = theme && road?.createRoadDecals(course, getCourseDef(courseId));
   if (decals) scene.add(decals.group);
   const decor = createDecorRenderer(placements, course.route, { touch, softwareGl: false, theme });
   scene.add(decor.group);

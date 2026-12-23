@@ -2,7 +2,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { getCourse, getCourseDef } from '@lodgy/shared';
 import { describe, expect, it } from 'vitest';
-import { courseModelKeys, isCourseModel } from './courseModels';
+import { courseModelKeys, forDevice, isCourseModel } from './courseModels';
 import { scatterDecor, seedFromId } from './decorScatter';
 import { MODEL_KEYS, MODEL_MANIFEST, modelFile, type ModelEntry, type ModelKey } from './modelManifest';
 import { modelFiles } from './models';
@@ -53,9 +53,8 @@ describe('download per course (43c test 2)', () => {
   };
 
   it.each(RACE)('%s stays within 9 MB on desktop and 3 MB on phones', (id) => {
-    const keys = courseModelKeys(id, placed.get(id)!);
-    expect(size(keys, false)).toBeLessThanOrEqual(9e6);
-    expect(size(keys, true)).toBeLessThanOrEqual(3e6);
+    expect(size(courseModelKeys(id, placed.get(id)!), false)).toBeLessThanOrEqual(9e6);
+    expect(size(courseModelKeys(id, forDevice(placed.get(id)!, true)), true)).toBeLessThanOrEqual(3e6);
   });
 
   const triangles = (file: string): number => {

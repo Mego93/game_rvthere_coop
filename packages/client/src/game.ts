@@ -57,7 +57,7 @@ import { createCorridorTerrain } from './render/corridorMesh';
 import { createGroundLook } from './render/groundBlend';
 import { createRoadDecals } from './render/roadDecals';
 import { DESKTOP_DECOR, SOFTWARE_DECOR, TOUCH_DECOR } from './render/decorChunks';
-import { courseModelKeys } from './render/courseModels';
+import { courseModelKeys, forDevice } from './render/courseModels';
 import { createDecorRenderer, type DecorRenderer } from './render/decorRenderer';
 import { withModels } from './render/models';
 import { decorFor } from './render/warm';
@@ -244,7 +244,7 @@ export function createGame(
   const ground = theme && !isArrival ? createGroundLook(course.route, theme, { lite: view.touchUi !== null, flat: view.softwareGl === true }) : undefined;
   const scene = createScene(sceneCourse, { lite: view.touchUi !== null, flat: view.softwareGl === true, tint, ground, ...(isArrival ? { kerb: PODIUM_COLOUR } : {}) });
   // The course's own scenery is usually in from the lobby; when it is not, it appears as soon as it arrives.
-  const placements = decorFor(course.id);
+  const placements = forDevice(decorFor(course.id), view.touchUi !== null || view.softwareGl === true);
   const sceneryKeys = courseModelKeys(course.id, placements);
   let stopped = false;
   const withScenery = (build: () => void) => withModels(sceneryKeys, () => stopped, build);

@@ -15,3 +15,20 @@ const SCENE_KEYS: Record<string, ModelKey[]> = {
 export function courseModelKeys(courseId: string, placements: readonly DecorPlacement[]): ModelKey[] {
   return [...new Set([...placements.map((placement) => placement.model), ...(SCENE_KEYS[courseId] ?? [])])];
 }
+
+// Phones and software GL draw one kind where the full game has two or three alike: fewer draw calls and fewer files.
+const LIGHT_STAND_INS: Partial<Record<ModelKey, ModelKey>> = {
+  'decor.bush.thorn': 'decor.bush.sage', 'decor.bush.dry': 'decor.bush.sage', 'decor.grass.green': 'decor.grass.dry', 'decor.grass.poppy': 'decor.grass.dry', 'decor.grass.tall': 'decor.grass.dry',
+  'decor.stone.b': 'decor.stone.a', 'decor.rock.boulderB': 'decor.rock.boulderA', 'decor.rock.boulderC': 'decor.rock.boulderA', 'decor.rock.groupB': 'decor.rock.groupA',
+  'decor.tree.poplarB': 'decor.tree.poplarA', 'decor.tree.acaciaB': 'decor.tree.acaciaA', 'decor.cliff.b': 'decor.cliff.a', 'decor.cliff.c': 'decor.cliff.a',
+  'decor.house.ochreC': 'decor.house.ochreA', 'decor.house.ochreD': 'decor.house.ochreB', 'decor.house.ochreE': 'decor.house.ochreB', 'decor.house.mountainC': 'decor.house.mountainA',
+  'decor.building.shopC': 'decor.building.shopA', 'decor.crop.alfalfa': 'decor.crop.wheat', 'decor.car.minicab': 'decor.car.hatchback',
+};
+
+export function forDevice(placements: readonly DecorPlacement[], light: boolean): readonly DecorPlacement[] {
+  if (!light) return placements;
+  return placements.map((p) => {
+    const model = LIGHT_STAND_INS[p.model];
+    return model ? { ...p, model } : p;
+  });
+}

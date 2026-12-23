@@ -1,4 +1,5 @@
-import { CORRIDOR_BERM_FADE, CORRIDOR_BERM_MARGIN, CORRIDOR_OUTER, ROAD_WIDTH, corridorOf, rotate, routeFrame, segmentRanges, type BuiltCourse, type Box, type CourseDef, type Placed, type SegmentDef } from '@lodgy/shared';
+import { CORRIDOR_BERM_FADE, CORRIDOR_BERM_MARGIN, CORRIDOR_OUTER, ROAD_WIDTH, STAGE_IDS, corridorOf, rotate, routeFrame, segmentRanges, type BuiltCourse, type Box, type CourseDef, type Placed, type SegmentDef } from '@lodgy/shared';
+import { dressStage } from './dressing';
 import { MODEL_MANIFEST, type ModelKey } from './modelManifest';
 import { landHeight, routeDistance, surfaceYAt, terrainHeight } from './terrain';
 
@@ -9,11 +10,15 @@ export interface DecorPlacement {
   z: number;
   yaw: number;
   scale: number;
+  // Multiplies the model's colour, for buildings that would otherwise all look alike.
+  tint?: number;
 }
 
 export interface ScatterOptions {
   // Length of the built-up end of the route; courses shorter than twice this have no city.
   cityLength?: number;
+  // Off leaves the stages' landmarks, groups and strip plants out: the themes' own tables alone.
+  dressing?: boolean;
 }
 
 export const CITY_LENGTH = 600;
@@ -23,6 +28,7 @@ const FAR_MIN = 31;
 const STOP_MARGIN = 3;
 const OBJECT_CLEARANCE = 3;
 const WATER_MARGIN = 2;
+export const SHOP_APART = 150;
 const MUD_MARGIN = 1;
 const WALL_MARGIN = 1;
 const LIGHT_OFFSET = 7;
@@ -78,7 +84,7 @@ type Density = Partial<Record<string, number>>;
 export const THEME_DENSITY: Partial<Record<NonNullable<CourseDef['theme']>, Density>> = {
   desert: { palms: 3, cactus: 1.5, fields: 0 },
   valley: { palms: 0, cactus: 0, scrub: 8, grass: 25, trees: 22, rocks: 1, fields: 0 },
-  mountain: { palms: 0.3, cactus: 0, scrub: 14, grass: 6, stones: 8, rocks: 5, trees: 0, fields: 0 },
+  mountain: { palms: 0.3, cactus: 0, scrub: 14, grass: 6, stones: 5, rocks: 4, trees: 0, fields: 0 },
 };
 // The share of the airport stage, from its start, that is built up.
 export const AIRPORT_CITY_SHARE = 0.4;
@@ -162,6 +168,10 @@ const THEME_MODELS: Partial<Record<NonNullable<CourseDef['theme']>, Partial<type
     palms: ['decor.pine'],
   },
   city: {
+    // Few kinds: the street itself takes most of the phone's download budget.
+    scrub: ['decor.bush.sage', 'decor.bush.thorn'],
+    rocks: ['decor.rock.boulderD'],
+    trees: ['decor.tree.olive'],
     palms: ['decor.palm.tall'],
   },
   airport: {
@@ -377,6 +387,8 @@ export function* scatterDecorSteps(course: BuiltCourse, def: CourseDef | null, s
     for (const box of mud) if (inBox(box, x, z, MUD_MARGIN)) return false;
     for (const box of wallCells.get(`${Math.floor(x / WALL_CELL)},${Math.floor(z / WALL_CELL)}`) ?? []) if (inBox(box, x, z, WALL_MARGIN)) return false;
     if (crowded(x, z, radius)) return false;
+    // No shop stands within sight of another with the same sign.
+    if (key.startsWith('decor.building.shop') && out.some((o) => o.model === key && Math.hypot(o.x - x, o.z - z) < SHOP_APART)) return false;
     const near = distance <= NEAR_MAX;
     const ground = corridor ? landHeight(course, x, z) : terrainHeight(course, x, z);
     const y = near ? (surfaceYAt(course, x, z) ?? ground) : ground;
@@ -392,6 +404,20 @@ export function* scatterDecorSteps(course: BuiltCourse, def: CourseDef | null, s
   if (theme === 'mountain') yield* scatterMountain();
   // So are Agafay's camps.
   if (corridor && def.id === 'agafay') yield* scatterCamps();
+  // And the stages' landmarks, groups and the soft plants of the strip.
+  if (corridor && STAGE_IDS.includes(def.id) && options.dressing !== false) {
+    yield* dressStage(def.id, {
+      seed,
+      total,
+      frameAt: (along) => frameAt(Math.min(total, Math.max(0, along))),
+      place: (key, x, z, yaw, scale, reach, radius, tint) => {
+        const placed = place(key, x, z, yaw, scale, reach, radius);
+        if (placed && tint !== undefined) out[out.length - 1]!.tint = tint;
+        return placed;
+      },
+      sizeOf,
+    });
+  }
   for (const zone of zones) {
     const table = tableFor(zone);
     const length = zone.to - zone.from;
