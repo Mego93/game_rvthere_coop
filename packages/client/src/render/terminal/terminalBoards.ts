@@ -5,7 +5,7 @@ import { panel, type Brush } from './terminalShapes';
 // The lettered boards drawn in code: the departures, the café's menu, the counters' headers. All on one canvas.
 
 const SIZE = 2048;
-export type BoardName = 'departures' | 'menu' | 'exchange' | 'hire' | 'lost' | 'duty' | 'screen';
+export type BoardName = 'departures' | 'menu' | 'exchange' | 'hire' | 'lost' | 'duty' | 'screen' | 'step';
 
 // x, y, width, height of each on the canvas.
 export const BOARD_CELLS: Record<BoardName, readonly [number, number, number, number]> = {
@@ -16,6 +16,7 @@ export const BOARD_CELLS: Record<BoardName, readonly [number, number, number, nu
   hire: [1024, 976, 1024, 256],
   lost: [0, 1232, 1024, 256],
   duty: [1024, 1232, 1024, 256],
+  step: [0, 1488, 1024, 256],
 };
 
 const FONT = '"Segoe UI", system-ui, Arial, sans-serif';
@@ -79,6 +80,7 @@ export function drawBoards(context: CanvasRenderingContext2D): void {
   header('exchange', '#1d5c4a', 'Bureau de change', 'Currency exchange', 'صرف العملات');
   header('hire', '#8a3327', 'Location de voitures', 'Car hire', 'كراء السيارات');
   header('lost', '#1d3a5f', 'Bagages perdus', 'Lost luggage', 'الأمتعة الضائعة');
+  header('step', '#9a6a12', 'Attention à la marche', 'Mind the step', 'انتبه للدرجة');
   header('duty', '#5a2a4e', 'Boutique hors taxes', 'Duty Free', 'السوق الحرة');
 }
 

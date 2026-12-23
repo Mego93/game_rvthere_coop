@@ -28,6 +28,7 @@ export interface ArrivalScene {
 }
 
 export const ARRIVAL_SEED = 4301;
+const PROP_SQUARE = 64;
 
 export interface ArrivalSceneOptions extends SceneOptions {
   // The room's time of day: the signs and the lamps are lit at dusk and at night on a desktop.
@@ -204,6 +205,10 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
   const placements = [...dressed, ...groups].filter(outOfTheTerminal);
   const props = createPropLayer(group, placements, MODEL_MANIFEST, { drawDistance: budget.drawDistance, shadows });
 
+  // The clutter's flat-coloured parts put together by square of the map; each square is left out past the draw distance.
+  const squares = mergeStatic(props.group, [props.group], PROP_SQUARE);
+  for (const mesh of squares) mesh.geometry.computeBoundingSphere();
+
   // The distant mountains, skyline and minarets.
   group.add(createBackdrop(ARRIVAL_SEED, phone).group);
 
@@ -232,6 +237,10 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
     terminal,
     update: (camera) => {
       props.update(camera);
+      for (const mesh of squares) {
+        const sphere = mesh.geometry.boundingSphere!;
+        mesh.visible = Math.hypot(sphere.center.x - camera.x, sphere.center.z - camera.z) - sphere.radius <= budget.drawDistance;
+      }
       terminal.update(camera);
       const seen = camera.y === undefined || camera.y > 8 || sees(zoneAt(camera.x, camera.y, camera.z), 'outside');
       for (const part of outdoors) part.visible = seen;
@@ -245,6 +254,7 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
     },
     dispose: () => {
       terminal.dispose();
+      for (const mesh of squares) mesh.geometry.dispose();
       props.dispose();
     },
   };

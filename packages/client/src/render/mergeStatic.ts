@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const KEPT = ['position', 'normal', 'uv', 'uv1', 'color'];
+// Instances are written out only where the copies stay small: a heavy model is cheaper drawn many times.
+const INSTANCE_VERTICES = 120_000;
+
 
 // Attributes as plain floats: model files pack them in integers, which a world matrix cannot be applied to.
 function plain(attribute: THREE.BufferAttribute | THREE.InterleavedBufferAttribute): THREE.BufferAttribute {
@@ -12,7 +15,7 @@ function plain(attribute: THREE.BufferAttribute | THREE.InterleavedBufferAttribu
   return new THREE.BufferAttribute(out, attribute.itemSize);
 }
 
-function baked(mesh: THREE.Mesh): THREE.BufferGeometry {
+function baked(mesh: THREE.Mesh, matrix: THREE.Matrix4): THREE.BufferGeometry {
   const geometry = new THREE.BufferGeometry();
   for (const name of KEPT) {
     const attribute = mesh.geometry.getAttribute(name);
@@ -21,9 +24,9 @@ function baked(mesh: THREE.Mesh): THREE.BufferGeometry {
   const count = geometry.getAttribute('position').count;
   const index = Array.from(mesh.geometry.index?.array ?? Array.from({ length: count }, (_, i) => i));
   // A mirrored placement turns its triangles inside out.
-  if (mesh.matrixWorld.determinant() < 0) for (let i = 0; i + 2 < index.length; i += 3) [index[i + 1], index[i + 2]] = [index[i + 2]!, index[i + 1]!];
+  if (matrix.determinant() < 0) for (let i = 0; i + 2 < index.length; i += 3) [index[i + 1], index[i + 2]] = [index[i + 2]!, index[i + 1]!];
   geometry.setIndex(index);
-  return geometry.applyMatrix4(mesh.matrixWorld);
+  return geometry.applyMatrix4(matrix);
 }
 
 // A flat-coloured opaque material, which a vertex colour says as well.
@@ -44,17 +47,38 @@ function painted(geometry: THREE.BufferGeometry, material: THREE.MeshStandardMat
   geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
 }
 
-// Draws the still meshes under the roots that share a material as one mesh each, added to the target; the originals are taken out.
-export function mergeStatic(target: THREE.Object3D, roots: readonly THREE.Object3D[]): THREE.Mesh[] {
+const matricesOf = (mesh: THREE.Mesh): THREE.Matrix4[] => {
+  const instanced = mesh as THREE.InstancedMesh;
+  if (!instanced.isInstancedMesh) return [mesh.matrixWorld];
+  return Array.from({ length: instanced.count }, (_, i) => {
+    const own = new THREE.Matrix4();
+    instanced.getMatrixAt(i, own);
+    return own.premultiply(mesh.matrixWorld);
+  });
+};
+
+// Draws the still meshes under the roots that share a material as one mesh each, added to the target; the originals are taken out. With `cell`, only meshes within the same square of that many metres are put together, so that far ones can still be left out.
+export function mergeStatic(target: THREE.Object3D, roots: readonly THREE.Object3D[], cell = 0): THREE.Mesh[] {
   const groups = new Map<string, THREE.Mesh[]>();
   for (const root of roots) {
     root.updateMatrixWorld(true);
     root.traverseVisible((object) => {
       const mesh = object as THREE.Mesh & { isInstancedMesh?: boolean; isSkinnedMesh?: boolean };
-      if (!mesh.isMesh || mesh.isInstancedMesh || mesh.isSkinnedMesh || Array.isArray(mesh.material)) return;
+      if (!mesh.isMesh || mesh.isSkinnedMesh || Array.isArray(mesh.material)) return;
+      let square = '';
+      if (mesh.isInstancedMesh) {
+        const instanced = mesh as unknown as THREE.InstancedMesh;
+        if (instanced.instanceColor || instanced.count * mesh.geometry.getAttribute('position').count > INSTANCE_VERTICES) return;
+      }
+      if (cell > 0) {
+        const instanced = mesh as unknown as THREE.InstancedMesh;
+        if (!instanced.boundingSphere) instanced.computeBoundingSphere();
+        const centre = instanced.boundingSphere!.center;
+        square = `${Math.floor(centre.x / cell)},${Math.floor(centre.z / cell)}`;
+      }
       const flat = flatOf(mesh.material);
       const shape = flat ? '' : KEPT.filter((name) => mesh.geometry.getAttribute(name)).join();
-      const key = `${flat ? `flat ${flat.side}` : mesh.material.uuid} ${shape} ${mesh.castShadow} ${mesh.receiveShadow} ${mesh.renderOrder}`;
+      const key = `${flat ? `flat ${flat.side}` : mesh.material.uuid} ${shape} ${mesh.castShadow} ${mesh.receiveShadow} ${mesh.renderOrder} ${square}`;
       const found = groups.get(key);
       if (found) found.push(mesh);
       else groups.set(key, [mesh]);
@@ -63,14 +87,16 @@ export function mergeStatic(target: THREE.Object3D, roots: readonly THREE.Object
   const flats = new Map<THREE.Side, THREE.MeshStandardMaterial>();
   const merged: THREE.Mesh[] = [];
   for (const meshes of groups.values()) {
-    if (meshes.length < 2) continue;
+    if (meshes.reduce((sum, m) => sum + matricesOf(m).length, 0) < 2) continue;
     const first = meshes[0]!;
     const flat = flatOf(first.material as THREE.Material);
-    const parts = meshes.map((mesh) => {
-      const part = baked(mesh);
-      if (flat) painted(part, mesh.material as THREE.MeshStandardMaterial);
-      return part;
-    });
+    const parts = meshes.flatMap((mesh) =>
+      matricesOf(mesh).map((matrix) => {
+        const part = baked(mesh, matrix);
+        if (flat) painted(part, mesh.material as THREE.MeshStandardMaterial);
+        return part;
+      }),
+    );
     const geometry = mergeGeometries(parts);
     for (const part of parts) part.dispose();
     if (!geometry) continue;

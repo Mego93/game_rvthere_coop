@@ -112,7 +112,7 @@ export function createTerminal(options: TerminalOptions): Terminal {
     const sources: Sources | null = assets ? { assets, game } : null;
     buildShell(batch, surfaces);
     furnish(pour, sources, options.lite, signs);
-    buildStaging(pour, options.lite);
+    buildStaging(pour, options.lite, signs);
     cabinEnds(pour);
     buildSigns(batch, surfaces, signs);
     buildDressing(pour, assets ? game : null, options.lite);

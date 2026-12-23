@@ -134,10 +134,10 @@ const apron: Draw = (context, w, h, rand) => {
 const wood: Draw = (context, w, h, rand) => {
   const slats = 6;
   const step = h / slats;
-  context.fillStyle = '#7a5537';
+  context.fillStyle = '#6f5340';
   context.fillRect(0, 0, w, h);
   for (let i = 0; i < slats; i++) {
-    context.fillStyle = `hsl(${24 + rand() * 6}, ${42 + rand() * 10}%, ${48 + rand() * 9}%)`;
+    context.fillStyle = `hsl(${26 + rand() * 6}, ${28 + rand() * 8}%, ${47 + rand() * 8}%)`;
     context.fillRect(0, i * step + 4, w, step - 8);
     for (let k = 0; k < 26; k++) {
       context.fillStyle = `rgba(${rand() < 0.5 ? '40,22,10' : '210,160,110'},${0.1 + rand() * 0.14})`;
@@ -195,8 +195,8 @@ const medallion: Draw = (context, w) => {
 const blob: Draw = (context, w, h) => {
   context.clearRect(0, 0, w, h);
   const round = context.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
-  round.addColorStop(0, 'rgba(0,0,0,0.85)');
-  round.addColorStop(0.55, 'rgba(0,0,0,0.55)');
+  round.addColorStop(0, 'rgba(0,0,0,0.95)');
+  round.addColorStop(0.66, 'rgba(0,0,0,0.78)');
   round.addColorStop(1, 'rgba(0,0,0,0)');
   context.fillStyle = round;
   context.fillRect(0, 0, w, h);
@@ -240,7 +240,7 @@ export function createSurfaces(assets: TerminalAssets | null): Surfaces {
     wood: { key: 'wood', kind: 'baked', map: drawn(512, 256, 8, wood), repeat: 1.6, fallback: 0x8a5a35 },
     medallion: { key: 'medallion', kind: 'baked', map: drawn(1024, 1024, 9, medallion), cutout: true, fallback: 0x1f7a78, layer: 2 },
     rug: { key: 'rug', kind: 'baked', map: drawn(256, 384, 10, rug), fallback: 0x8f2f26, layer: 2, doubleSide: true },
-    blob: { key: 'blob', kind: 'decal', map: drawn(128, 128, 11, blob), fallback: 0x000000, layer: 3, opacity: 0.55 },
+    blob: { key: 'blob', kind: 'decal', map: drawn(128, 128, 11, blob), fallback: 0x000000, layer: 3, opacity: 0.75 },
     paint: { key: 'paint', kind: 'lit', map: null, layer: 3 },
     glass: { key: 'glass', kind: 'glass', map: null },
     glow: { key: 'glow', kind: 'glow', map: null, doubleSide: true },

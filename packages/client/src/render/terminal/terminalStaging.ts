@@ -2,8 +2,10 @@ import { LOUNGE_FLOOR, ROOM_HEIGHT, TERMINAL, type ZoneName } from '@lodgy/share
 import * as THREE from 'three';
 import { board } from './terminalBoards';
 import { openCase, papers, suitcase } from './terminalGoods';
+import type { Surface } from './terminalBatch';
 import type { Pour } from './terminalModels';
-import { at, ball, block, slab, tube, type Brush } from './terminalShapes';
+import { posterCell, type SignSurfaces } from './terminalSigns';
+import { at, ball, block, panel, slab, tube, type Brush } from './terminalShapes';
 import { CEILING, PALETTE } from './terminalShell';
 import { zoneAt } from './terminalZones';
 
@@ -184,7 +186,117 @@ function evacuation(p: Pour, lite: boolean): void {
   }
 }
 
-export function buildStaging(p: Pour, lite: boolean): void {
+// The airliner's windows: rounded panes in a frame, over the model's own, which the curve of the liner cuts into.
+function cabinWindows(p: Pour): void {
+  const b = pen(p, 'bridge+cabin');
+  const rounded = (w: number, h: number) => {
+    const r = w * 0.45;
+    const outline = new THREE.Shape();
+    outline.moveTo(-w / 2, -h / 2 + r);
+    outline.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2);
+    outline.lineTo(w / 2 - r, -h / 2);
+    outline.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r);
+    outline.lineTo(w / 2, h / 2 - r);
+    outline.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2);
+    outline.lineTo(-w / 2 + r, h / 2);
+    outline.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r);
+    return new THREE.ShapeGeometry(outline, 6);
+  };
+  // The model's window places: from its origin at x -7, z 58, at 0.14 rad over the cabin's axis.
+  const tilt = 0.14;
+  for (let x = -16.2; x < 15.8; x += 0.85) {
+    for (const side of [1, -1]) {
+      if ((side < 0 && x > 12.4 && x < 16) || (side > 0 && x > -16.2 && x < -13.9)) continue;
+      for (const [geometry, radius, surface, colour] of [[rounded(0.4, 0.56), 1.898, p.s.plain, 0xb9b5aa], [rounded(0.3, 0.46), 1.89, p.s.glow, 0xcfe6f6]] as const) {
+        const matrix = at(x - 7, 4.45 + radius * Math.sin(tilt), 58 + side * radius * Math.cos(tilt), side > 0 ? Math.PI : 0).multiply(new THREE.Matrix4().makeRotationX(tilt));
+        p.batch.add(b.group, b.zone, surface, geometry, { matrix, colour });
+        geometry.dispose();
+      }
+    }
+  }
+}
+
+// The jet bridge: a handrail and a lit strip down each side, posters and the warning at the step into the cabin.
+function jetbridge(p: Pour, poster: (name: string) => [number, number, number, number], posters: Surface): void {
+  const b = pen(p, 'bridge+cabin');
+  const { s } = p;
+  const from = 26.4;
+  const to = 55.8;
+  const floor = (z: number) => 4 - (0.5 * (z - 26)) / 30.3;
+  const run = (x: number, lift: number, w: number, h: number, surface: Surface, colour: number) => {
+    const geometry = new THREE.BoxGeometry(w, h, to - from, 1, 1, 20);
+    const matrix = at(x, floor((from + to) / 2) + lift, (from + to) / 2).multiply(new THREE.Matrix4().makeRotationX(Math.atan2(0.5, 30.3)));
+    p.batch.add(b.group, b.zone, surface, geometry, { matrix, colour });
+    geometry.dispose();
+  };
+  for (const [wall, side] of [[6, 1], [9, -1]] as const) {
+    run(wall + side * 0.09, 0.95, 0.05, 0.06, s.plain, PALETTE.brass);
+    run(wall + side * 0.12, 0.02, 0.07, 0.02, s.glow, 0x9fe0ff);
+    for (let z = 27.5; z < to; z += 2.4) block(b, s.plain, wall + side * 0.045, floor(z) + 0.93, z, 0.09, 0.03, 0.04, PALETTE.frame);
+  }
+  const names = ['poster-koutoubia', 'poster-majorelle', 'poster-desert', 'poster-atlas', 'poster-palms'];
+  [30, 35, 40, 45, 50].forEach((z, i) => {
+    const side = i % 2 ? -1 : 1;
+    const x = (i % 2 ? 9 : 6) + side * 0.075;
+    panel(b, posters, x, floor(z) + 1.6, z, 0.72, 0.98, (side * Math.PI) / 2, { cell: poster(names[i]!) });
+    block(b, s.plain, x - side * 0.015, floor(z) + 1.6, z, 0.02, 1.06, 0.8, PALETTE.brass);
+  });
+  for (const [x, yaw] of [[6.085, Math.PI / 2], [8.915, -Math.PI / 2]] as const) board(b, 'step', x, floor(54) + 1.75, 54, 1.3, 0.33, yaw);
+}
+
+// Low things that fill the waiting lounge's floor: rugs, tables with magazines and cups, a play mat, charging posts under the windows.
+function lounge(p: Pour): void {
+  const { s } = p;
+  const b = pen(p, 'lounge');
+  const table = (x: number, z: number, n: number) => {
+    tube(b, s.wood, x, U + 0.36, z, 0.5, 0.06, 0xc9a684, 18);
+    tube(b, s.plain, x, U + 0.33, z, 0.51, 0.02, PALETTE.brass, 18);
+    tube(b, s.plain, x, U + 0.17, z, 0.06, 0.32, PALETTE.brass, 8);
+    tube(b, s.plain, x, U + 0.02, z, 0.26, 0.04, PALETTE.frame, 14);
+    for (let i = 0; i < 3; i++) block(b, s.plain, x - 0.14 + i * 0.05, U + 0.397 + i * 0.012, z + 0.08, 0.26, 0.012, 0.34, [0x2b4a7a, 0xf1eee4, 0xb8322a][(i + n) % 3], n + i * 0.4);
+    for (const [dx, dz] of [[0.22, -0.14], [0.12, -0.3]] as const) {
+      tube(b, s.plain, x + dx, U + 0.398, z + dz, 0.065, 0.012, 0xf5f1e6, 12);
+      tube(b, s.plain, x + dx, U + 0.45, z + dz, 0.03, 0.09, 0xf5f1e6, 8, 0.04);
+    }
+  };
+  const rug = (x: number, z: number, w: number, d: number, yaw = 0) => {
+    const geometry = new THREE.PlaneGeometry(w, d, 4, 4);
+    geometry.rotateX(-Math.PI / 2);
+    p.batch.add(b.group, b.zone, s.rug, geometry, { matrix: at(x, U + 0.036, z, yaw) });
+    geometry.dispose();
+  };
+  const pouf = (x: number, z: number, colour: number) => {
+    tube(b, s.plain, x, U + 0.16, z, 0.27, 0.3, colour, 14, 0.24);
+    tube(b, s.plain, x, U + 0.32, z, 0.24, 0.03, PALETTE.cream, 14);
+  };
+  [[-27, 14], [-15, 14], [17, 14], [-7, 11], [25, 13], [35, 13]].forEach(([x, z], i) => table(x!, z!, i));
+  // Before the gate and the windows.
+  for (const [x, z, n] of [[-3.6, 11, 1], [1.6, 10.6, 2], [13.4, 10.4, 0]] as const) {
+    rug(x, z, 3, 3.8, Math.PI / 2);
+    table(x, z, n);
+    pouf(x - 0.95, z + 0.5, 0xa8432f);
+    pouf(x + 0.9, z - 0.55, 0x1f6f6d);
+  }
+  rug(5.2, 17.5, 2.2, 9);
+  rug(-4.5, 24.2, 3, 2.4, Math.PI / 2);
+  // The play corner: a mat of squares and its blocks.
+  for (let i = 0; i < 5; i++) {
+    for (let j = 0; j < 4; j++) slab(b, s.plain, 19.6 + i * 0.6, 20.18 + i * 0.6, 22 + j * 0.6, 22.58 + j * 0.6, U + 0.03, [0xe0b23c, 0x2f8a88, 0xc9583f, 0x5a7ab0][(i + j * 3) % 4]);
+  }
+  for (let i = 0; i < 11; i++) block(b, s.plain, 19.8 + ((i * 1.31) % 2.7), U + 0.1, 22.2 + ((i * 0.83) % 2), 0.16, 0.14, 0.16, [0xb8322a, 0x2b4a7a, 0xd9a23c, 0x2e6b55][i % 4], i);
+  ball(b, s.plain, 22.1, U + 0.2, 23.6, 0.17, 0xc9583f);
+  // Phone-charging posts flush under the windows.
+  for (const x of [-27, -12.5, -5.5, 2.5, 19, 35]) {
+    block(b, s.plain, x, U + 0.55, TERMINAL.z0 - 0.21, 0.22, 1.1, 0.1, PALETTE.teal);
+    block(b, s.glow, x, U + 0.9, TERMINAL.z0 - 0.265, 0.12, 0.2, 0.01, 0x9fe0c8);
+    block(b, s.plain, x, U + 1.12, TERMINAL.z0 - 0.21, 0.26, 0.04, 0.14, PALETTE.brass);
+  }
+}
+
+export function buildStaging(p: Pour, lite: boolean, signs: SignSurfaces): void {
+  lounge(p);
+  cabinWindows(p);
+  jetbridge(p, posterCell, signs.posters);
   inlays(p);
   walls(p);
   focals(p);

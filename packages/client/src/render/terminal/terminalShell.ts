@@ -125,8 +125,8 @@ function ceilings(b: Build): void {
   const { s } = b;
   const hall = brush(b, 'hall', 'roof');
   const upstairs = brush(b, 'lounge', 'roof');
-  slab(hall, s.wood, TERMINAL.x0, TERMINAL.x1, TERMINAL.z1, 4, CEILING, 0xfff0da, true, 2);
-  slab(upstairs, s.wood, TERMINAL.x0, TERMINAL.x1, 4, TERMINAL.z0, CEILING, 0xfff0da, true, 2);
+  slab(hall, s.wood, TERMINAL.x0, TERMINAL.x1, TERMINAL.z1, 4, CEILING, 0xf4ede4, true, 2);
+  slab(upstairs, s.wood, TERMINAL.x0, TERMINAL.x1, 4, TERMINAL.z0, CEILING, 0xf4ede4, true, 2);
   // Carved plaster coffers between cedar beams, with a lit strip down each bay.
   for (let x = -32; x <= 32; x += 8) {
     block(hall, s.wood, x, CEILING - 0.18, (TERMINAL.z1 + 4) / 2, 0.45, 0.36, 4 - TERMINAL.z1, 0xe2c29c);
@@ -151,6 +151,26 @@ function ceilings(b: Build): void {
     const [z0, z1] = x < -32 ? [4.3, 14] : [4.3, TERMINAL.z0 - 0.3];
     block(brush(b, zone), s.plaster, x, ROOM_HEIGHT - 0.09, (z0 + z1) / 2, 0.42, 0.16, z1 - z0, PALETTE.cream);
     for (const side of [-0.23, 0.23]) block(brush(b, zone), s.zellige, x + side, ROOM_HEIGHT - 0.05, (z0 + z1) / 2, 0.06, 0.08, z1 - z0);
+  }
+  // Their ceilings: panel joints, air vents and round lamps.
+  for (const [zone, x0, x1] of [['baggage', TERMINAL.x0, -12], ['passport', -12, 12]] as const) {
+    const pen = brush(b, zone);
+    const z0 = zone === 'baggage' ? 14.2 : 4.3;
+    const left = zone === 'baggage' ? -31.8 : x0 + 0.2;
+    const under = ROOM_HEIGHT - 0.014;
+    for (let x = left + 1.4; x < x1; x += 2.4) slab(pen, s.plain, x - 0.014, x + 0.014, 4.3, TERMINAL.z0 - 0.3, under, 0x9a9890, true, 8);
+    for (let z = 5.5; z < 25.6; z += 2.4) slab(pen, s.plain, zone === 'baggage' && z > z0 ? left : x0 + 0.2, x1 - 0.2, z - 0.014, z + 0.014, under, 0x9a9890, true, 8);
+    const cool = ROOM_HEIGHT - 0.03;
+    for (let x = left + 2.6; x < x1 - 1; x += 4.8) {
+      for (const z of [7.9, 12.7, 17.5, 22.3]) {
+        tube(pen, s.plain, x, cool + 0.012, z, 0.33, 0.02, 0xb9bdbf, 18);
+        tube(pen, s.glow, x, cool, z, 0.25, 0.02, 0xe4f1ff, 18);
+      }
+      for (const z of [10.3, 19.9]) {
+        slab(pen, s.plain, x + 1.9, x + 2.7, z - 0.4, z + 0.4, cool + 0.005, 0x84888a, true);
+        for (let k = 0; k < 6; k++) slab(pen, s.plain, x + 1.96, x + 2.64, z - 0.32 + k * 0.12, z - 0.27 + k * 0.12, cool, 0xd9dcda, true);
+      }
+    }
   }
   // The duty free's ceiling in coffers, a lamp in every other one.
   const shop = brush(b, 'duty-free');
