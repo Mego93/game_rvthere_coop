@@ -1,6 +1,6 @@
 # Story mode: Tuesday, Luiz's birthday
 
-Status: draft, waiting for the owner's approval. From the 2026-12-23 design conversation. It builds on `2026-11-18-story-mode-design.md` (characters, traits, days), `2026-11-21-story-mode-framework-design.md` (the framework) and `2026-11-22-monday-design.md` (Monday), and does not repeat them. Roadmap step 41e, built in two parts. Building starts once 41d (the tailor and the souk) is in `main`.
+Status: approved by the owner on 2026-12-23; builder check done. It builds on `2026-11-18-story-mode-design.md` (characters, traits, days), `2026-11-21-story-mode-framework-design.md` (the framework) and `2026-11-22-monday-design.md` (Monday), and does not repeat them. Roadmap step 41e, built in two parts. Building starts once 41d (the tailor and the souk) is in `main`.
 
 "Owner" marks what the owner decided or accepted in the conversation. "My call" marks what the writer filled in.
 
