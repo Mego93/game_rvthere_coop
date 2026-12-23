@@ -1,8 +1,11 @@
 import { RUDE_REFUSAL_SECONDS, SELLER_RUDE_REACH, type ClientMessage, type HaggleResultMessage, type OfferMessage, type SoukKind } from '@lodgy/shared';
 import type { SoundName } from '../../audio/soundMap';
+import { cashText } from '../story/needsView';
 
 export const AMOUNT_STEP = 5;
 // The counter first shown, as a part of his price.
+export const priceLines = (price: number, cash: number): [string, string] => [cashText(price), `you have ${cashText(cash)}`];
+
 const OPENING = 0.6;
 // A new chip ignores presses this long, so that the second tap of a double tap is not a second refusal.
 export const CHIP_ARM_SECONDS = 0.6;

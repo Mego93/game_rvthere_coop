@@ -9,7 +9,8 @@ export const SOUK_STYLE = `
 .souk-art svg { width: 100%; height: 100%; }
 .souk-title { flex: 1; min-width: 0; display: grid; }
 .souk-title b { font: 700 15px/1.2 var(--font-display); }
-.souk-price { color: var(--hud); font-variant-numeric: tabular-nums; }
+.souk-price, .souk-cash { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.souk-price { color: var(--hud); }
 .souk-note { margin: 0; min-height: 1.25em; }
 .souk-amount { display: flex; align-items: center; gap: 8px; }
 .souk-amount b { flex: none; min-width: 4.6em; font: 700 18px/1 var(--font-display); font-variant-numeric: tabular-nums; }
@@ -22,10 +23,10 @@ export const SOUK_STYLE = `
 #souk-ui .souk-actions .souk-yes { background: var(--hud); border-color: var(--hud); color: var(--hud-ink); text-shadow: none; }
 #souk-ui button:disabled { opacity: 0.4; cursor: default; }
 #souk-ui .souk-close { flex: none; align-self: flex-start; width: 28px; min-height: 28px; padding: 0; font-size: 18px; }
-#souk-ui kbd { font: 700 10px/1 var(--font-mono); padding: 2px 4px; border: 1px solid currentColor; border-radius: 3px; }
+#souk-ui kbd { font: 700 12px/1 var(--font-mono); padding: 2px 4px; border: 1px solid currentColor; border-radius: 3px; }
 #souk-ui .souk-chip { position: absolute; right: calc(24px + var(--safe-right)); top: 34%; display: flex; gap: 6px; align-items: center; background: var(--glass-strong); border-color: var(--glass-bad); }
 .souk-banner { position: absolute; left: 50%; top: 20%; transform: translateX(-50%); white-space: nowrap; padding: 6px 28px; font: 700 clamp(18px, 3.4vw, 34px)/1.2 var(--font-display); text-transform: uppercase; letter-spacing: 0.04em; border-top: 2px solid var(--hud); border-bottom: 2px solid var(--hud); background: linear-gradient(90deg, transparent, var(--hud-box) 20%, var(--hud-box) 80%, transparent); }
-.souk-list { position: absolute; left: calc(var(--hud-margin) + var(--safe-left)); top: calc(var(--hud-margin) + var(--hud-radar) + 40px + var(--safe-top)); display: grid; gap: 3px; font-size: clamp(11px, calc(var(--v) * 1.5), 15px); }
+.souk-list { position: absolute; left: calc(var(--hud-margin) + var(--safe-left)); top: calc(var(--hud-margin) + var(--hud-radar) + 40px + var(--safe-top)); display: grid; gap: 3px; font-size: clamp(13px, calc(var(--v) * 1.75), 17px); }
 .souk-list b { color: var(--hud); }
 .souk-list ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
 .souk-list li { display: flex; align-items: center; gap: 6px; }
@@ -36,7 +37,7 @@ export const SOUK_STYLE = `
 #souk-ui.touch .souk-card { left: calc(50% + 14px); right: calc(160px + var(--safe-right)); top: calc(78px + var(--safe-top)); width: auto; min-width: 176px; max-width: 250px; gap: 5px; padding: 7px; }
 #souk-ui.touch .souk-art { width: 34px; height: 34px; }
 #souk-ui.touch .souk-title b { font-size: 13px; }
-#souk-ui.touch .souk-price, #souk-ui.touch .souk-note { font-size: 11px; }
+#souk-ui.touch .souk-price, #souk-ui.touch .souk-cash, #souk-ui.touch .souk-note { font-size: 11px; }
 #souk-ui.touch .souk-actions button { min-height: 44px; }
 #souk-ui.touch .souk-chip { right: calc(160px + var(--safe-right)); top: calc(96px + var(--safe-top)); max-width: 200px; min-height: 44px; }
 #souk-ui.touch .souk-list { left: calc(8px + var(--safe-left)); top: calc(148px + var(--safe-top)); }
@@ -53,7 +54,7 @@ body.souk-offer #story-hud.touch #story-buttons { display: none; }
 .souk-choices { flex: 1; min-width: 0; display: grid; gap: 4px; }
 .souk-row { display: flex; gap: 6px; }
 #souk-ui .souk-row .ui-btn { flex: 1; min-width: 0; min-height: 40px; padding: 3px 6px; flex-direction: column; gap: 0; font-size: 13px; line-height: 1.15; }
-.souk-row small { font-size: 10px; color: var(--ink-soft); }
+.souk-row small { font-size: 12px; color: var(--ink-soft); }
 .souk-row i { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--ink); }
 #souk-ui .souk-row .ui-btn[aria-pressed='true'] { background: var(--saffron); border-color: var(--ink); }
 .souk-money, .souk-error { margin: 0; text-align: center; min-height: 1.25em; }

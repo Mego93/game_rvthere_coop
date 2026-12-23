@@ -3,7 +3,7 @@ import type { SoundName } from '../../audio/soundMap';
 import { cashText } from '../story/needsView';
 import { checklist, createAreaEntries } from './areas';
 import { itemPicture } from './itemPictures';
-import { createOfferBook, type OfferNews } from './offerBook';
+import { createOfferBook, priceLines, type OfferNews } from './offerBook';
 import { OUTFIT_ROWS, createOutfitChoice } from './outfitChoice';
 import { createOutfitPreview, type OutfitPreview } from './outfitPreview';
 import { SOUK_STYLE } from './soukStyle';
@@ -98,6 +98,7 @@ export function createSoukUi(doc: Document, deps: SoukUiDeps): SoukUi {
   const title = el('div', head, 'souk-title');
   const nameLine = el('b', title);
   const priceLine = el('span', title, 'souk-price');
+  const cashLine = el('span', title, 'souk-cash');
   const close = button(head, 'souk-close', '×', () => refuse());
   close.title = 'No thanks';
   const noteLine = el('p', card, 'souk-note');
@@ -153,7 +154,7 @@ export function createSoukUi(doc: Document, deps: SoukUiDeps): SoukUi {
     drawn = signature;
     art.innerHTML = itemPicture(offer.kind);
     nameLine.textContent = offer.name;
-    priceLine.textContent = `${cashText(offer.price)} · you have ${cashText(cash)}`;
+    [priceLine.textContent, cashLine.textContent] = priceLines(offer.price, cash);
     noteLine.textContent = offer.note || (offer.rounds > 0 ? `${offer.rounds} ${offer.rounds === 1 ? 'counter-offer' : 'counter-offers'} left` : 'His last word');
     amountLine.textContent = cashText(offer.amount);
     slider.max = String(offer.price);

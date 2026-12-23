@@ -1,6 +1,6 @@
 import { RUDE_REFUSAL_SECONDS, SELLER_RUDE_REACH, type OfferMessage } from '@lodgy/shared';
 import { describe, expect, test } from 'vitest';
-import { CHIP_ARM_SECONDS, createOfferBook } from './offerBook';
+import { CHIP_ARM_SECONDS, createOfferBook, priceLines } from './offerBook';
 
 const offer: OfferMessage = { type: 'offer', sellerId: 's3', itemId: 'rolax', name: 'Rolax Submariner-ish', kind: 'watches', price: 3000, rounds: 3 };
 const near = () => 2;
@@ -141,5 +141,11 @@ describe('one answer at a time', () => {
     expect(book.refuseAgain(10 + CHIP_ARM_SECONDS / 2, near)).toBeNull();
     expect(book.chip(10 + CHIP_ARM_SECONDS / 2, near)).toBe('s3');
     expect(book.refuseAgain(10 + CHIP_ARM_SECONDS, near)).not.toBeNull();
+  });
+});
+
+describe('the price line', () => {
+  test('the price, and the money in hand below it', () => {
+    expect(priceLines(2390, 3000)).toEqual(['2,390 dh', 'you have 3,000 dh']);
   });
 });
