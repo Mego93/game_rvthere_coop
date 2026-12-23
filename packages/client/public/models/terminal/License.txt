@@ -1,0 +1,19 @@
+The other models of the folder are the project's own (no third-party content, no credit needed). The terminal loads them only with the arrival.
+
+File: lounge-chesterfield.glb
+"Couch" by victorberdugo1 (https://sketchfab.com/victorberdugo1)
+Source: https://sketchfab.com/3d-models/couch-20865e74c69a4a77b0fa81bc8d852906
+Licence: CC BY 4.0. Licence URL: http://creativecommons.org/licenses/by/4.0/
+Modified: decimated, textures reduced.
+
+File: lounge-armchair.glb
+"Santa Monica Lounge - armchair 3D lowpoly" by mustafasahinfb (https://sketchfab.com/mustafasahinfb)
+Source: https://sketchfab.com/3d-models/santa-monica-lounge-armchair-3d-lowpoly-8f66a8e01a6a40a48dd07e6312ad9368
+Licence: CC BY 4.0. Licence URL: http://creativecommons.org/licenses/by/4.0/
+Modified: scaled, recoloured terracotta, colour texture removed.
+
+File: lantern.glb
+"Lowpoly moroccan lantern" by n-malmberg (https://sketchfab.com/n-malmberg)
+Source: https://sketchfab.com/3d-models/lowpoly-moroccan-lantern-e9f56aaea13546ad8b889d5ccc47edd8
+Licence: CC BY 4.0. Licence URL: http://creativecommons.org/licenses/by/4.0/
+Modified: scaled, textures reduced, pierced brass.

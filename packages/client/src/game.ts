@@ -1,5 +1,6 @@
 import {
   NEUTRAL_INPUT,
+  TERMINAL_GROUND,
   PLAYER_CROUCH_EYE_HEIGHT,
   PLAYER_EYE_HEIGHT,
   add,
@@ -71,6 +72,7 @@ import { createVillaScene, type VillaScene } from './render/villaScene';
 import { createArrivalScene } from './render/arrivalScene';
 import { PODIUM_COLOUR } from './render/arrivalLayout';
 import { arrivalLook, arrivalSkyTime, warmHemisphere } from './render/arrivalLighting';
+import { ARRIVAL_CAMERA_CEILING } from './render/terminal/terminalCamera';
 import { createGolfScene, type GolfScene } from './render/golfScene';
 import { BALL_FOLLOW_AHEAD, ballFollowPose, golfAimPose, blendFollow, headingFrom, type Heading } from './render/golfCamera';
 import { createGolfHud, type GolfHud } from './ui/golf/golfHud';
@@ -211,7 +213,8 @@ export function createGame(
   const colourIn = (message: LobbyMessage) => message.players.find((info) => info.playerId === playerId)?.colour ?? '#ffffff';
   let ownColour = colourIn(firstLobby);
   const course = getCourse(lobby.courseId);
-  const cameraBoxes = [...course.ground, ...course.walls];
+  // The arrival's ceiling is drawn but not solid: the camera stops at it all the same.
+  const cameraBoxes = [...course.ground, ...course.walls, ...(course.id === 'arrival' ? [ARRIVAL_CAMERA_CEILING] : [])];
   const tint = tintFor(getCourseDef(course.id)?.theme);
   // PrimeGolf and the arrival draw their own ground and walls (the golf scene and the arrival scene below); the collision stays the shared course's.
   const isGolf = course.golf !== undefined;
@@ -222,7 +225,7 @@ export function createGame(
   // The camp draws its own walls (the fence and the tent); the collision stays the shared course's.
   const isCamp = course.id === 'camp';
   const isRace = course.id === 'agafay';
-  const sceneCourse = isGolf ? { ...course, ground: [], walls: [] } : isArrival || isCamp ? { ...course, walls: [] } : course;
+  const sceneCourse = isGolf ? { ...course, ground: [], walls: [] } : isCamp ? { ...course, walls: [] } : isArrival ? { ...course, walls: [], ...(arrivalStory ? { ground: course.ground.filter((box) => !TERMINAL_GROUND.includes(box)) } : {}) } : course;
   const scene = createScene(sceneCourse, { lite: view.touchUi !== null, flat: view.softwareGl === true, tint, ...(isArrival ? { kerb: PODIUM_COLOUR } : {}) });
   const decor = createDecorRenderer(decorFor(course.id), course.route, { touch: view.touchUi !== null, softwareGl: view.softwareGl === true });
   scene.add(decor.group);
@@ -995,7 +998,7 @@ export function createGame(
       conditions.dispose();
       decor.dispose();
       corridorTerrain?.dispose();
-      arrivalScene?.props?.dispose();
+      arrivalScene?.dispose();
       if (arrivalScene) renderer.localClippingEnabled = false;
       disposeScene(scene);
     },

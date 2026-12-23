@@ -1,0 +1,58 @@
+import { ARRIVAL_DECOR, ARRIVAL_ZONES, TERMINAL, type ZoneName } from '@lodgy/shared';
+import { zoneAt } from './terminalZones';
+
+// The inside is lit once, into the vertex colours: warm ambient, a soft key from above, a pool under every lamp, daylight through the glass front and a little shade where things meet the floor. It costs nothing to draw, on a phone too.
+
+export interface Lamp {
+  x: number;
+  y: number;
+  z: number;
+  zone: ZoneName;
+  strength: number;
+  radius: number;
+}
+
+const lamp = (x: number, y: number, z: number, strength: number, radius: number): Lamp => ({ x, y, z, zone: zoneAt(x, y, z), strength, radius });
+
+export const LAMPS: readonly Lamp[] = [
+  ...ARRIVAL_DECOR.filter((d) => d.kind === 'lantern').map((d) => lamp(d.pos.x, d.pos.y, d.pos.z, 0.42, 9)),
+  // Downlights: the café, the check-in, the rooms under the lounge, the lounge itself and the cabin.
+  ...[[22, -7], [-18, -12], [13, -19], [-13, -19], [0, -2]].map(([x, z]) => lamp(x!, 6.5, z!, 0.22, 10)),
+  ...[-32, -20, -6, 6, 20, 32].flatMap((x) => [8, 20].map((z) => lamp(x, 3.4, z, 0.2, 7))),
+  ...[-32, -10, 10, 32].flatMap((x) => [9, 21].map((z) => lamp(x, 7.4, z, 0.18, 8))),
+  ...[-18, -10, -2, 6].map((x) => lamp(x, 5.5, 58, 0.22, 5)),
+];
+
+const floorOf = (zone: ZoneName, y: number): number => (zone === 'lounge' || zone === 'bridge+cabin' ? (ARRIVAL_ZONES.find((z) => z.name === zone && y >= z.floor - 0.7)?.floor ?? 0) : 0);
+
+// The light on a point with this normal in this zone, as factors of the surface's colour (linear).
+export function bakedLight(x: number, y: number, z: number, nx: number, ny: number, nz: number, zone: ZoneName): [number, number, number] {
+  const sky = ny < -0.5 ? 0.6 : 0.62 + 0.16 * Math.max(0, ny) + 0.14 * Math.max(0, nx * 0.45 + ny * 0.55 + nz * 0.7) + 0.05 * Math.abs(nx);
+  let r = sky;
+  let g = sky * 0.955;
+  let b = sky * 0.885;
+  for (const l of LAMPS) {
+    if (l.zone !== zone) continue;
+    const dx = l.x - x;
+    const dy = l.y - y;
+    const dz = l.z - z;
+    const d = Math.hypot(dx, dy, dz);
+    if (d >= l.radius) continue;
+    const fall = (1 - d / l.radius) ** 2;
+    const facing = 0.45 + 0.55 * Math.max(0, (nx * dx + ny * dy + nz * dz) / (d || 1));
+    const add = l.strength * fall * facing * 1.6;
+    r += add;
+    g += add * 0.78;
+    b += add * 0.5;
+  }
+  if (zone === 'hall' && z < TERMINAL.z1 + 11) {
+    const day = 0.2 * (1 - Math.max(0, z - TERMINAL.z1) / 11);
+    r += day * 0.9;
+    g += day;
+    b += day * 1.1;
+  }
+  const height = y - floorOf(zone, y);
+  const shade = Math.abs(ny) < 0.5 && height < 0.7 ? 0.74 + (0.26 * Math.max(0, height)) / 0.7 : 1;
+  const cap = 1.35;
+  return [Math.min(cap, r * shade), Math.min(cap, g * shade), Math.min(cap, b * shade)];
+}

@@ -66,10 +66,7 @@ export function roofBlocks(camera: { x: number; y: number; z: number }): boolean
   return Math.abs(camera.x - t.center.x) < t.size.x / 2 + ROOF_OVERHANG && Math.abs(camera.z - t.center.z) < t.size.z / 2 + ROOF_OVERHANG && camera.y > t.size.y - 0.3;
 }
 
-// The light the hall is given: a pale stone floor, ceiling light strips, and (desktop only) three lamps.
-export const HALL_FLOOR_COLOUR = 0xd9d4c8;
 export const HALL_WALL_COLOUR = 0xf0efe8;
-export const HALL_LAMPS: readonly { x: number; z: number }[] = [{ x: -26, z: -7 }, { x: 0, z: -7 }, { x: 26, z: -7 }];
 
 export type CoverKind = 'planter' | 'desk' | 'taxi' | 'sedan' | 'hatch' | 'minibus';
 

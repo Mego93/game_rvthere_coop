@@ -143,7 +143,8 @@ function terminalWalls(course: BuiltCourse): Wall[] {
     if (Math.abs(w.center.x - t.center.x) > t.size.x / 2 + 0.3 || Math.abs(w.center.z - t.center.z) > t.size.z / 2 + 0.3) continue;
     const alongX = w.halfExtents.x >= w.halfExtents.z;
     const out = Math.sign(alongX ? w.center.z - t.center.z : w.center.x - t.center.x);
-    if (out === 0) continue;
+    // The side onto the apron is the terminal scene's: the lounge's glass and its facade.
+    if (out === 0 || (alongX && out > 0)) continue;
     walls.push({ alongX, along: alongX ? w.center.x : w.center.z, across: alongX ? w.center.z : w.center.x, half: alongX ? w.halfExtents.z : w.halfExtents.x, halfLength: alongX ? w.halfExtents.x : w.halfExtents.z, out: out as 1 | -1 });
   }
   return walls;

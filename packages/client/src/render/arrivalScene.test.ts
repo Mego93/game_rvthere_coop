@@ -1,4 +1,4 @@
-import { getCourse } from '@lodgy/shared';
+import { ARRIVAL_WALL_BOXES, getCourse } from '@lodgy/shared';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { coverPieces } from './arrivalLayout';
@@ -8,36 +8,39 @@ import { createArrivalScene } from './arrivalScene';
 const arrival = getCourse('arrival');
 
 describe('arrival scene', () => {
-  it('draws without any model loaded: the plain walls only, none for a cover box or the office, and a prop layer with nothing in it', () => {
+  it('draws without any model loaded: the plain walls outside the terminal only, none for a cover box or the office, and a prop layer with nothing in it', () => {
     const scene = createArrivalScene(arrival, { flat: true });
     const meshes = scene.group.children.filter((child) => (child as THREE.Mesh).isMesh && child.name === '') as THREE.Mesh[];
     const vertices = meshes.reduce((sum, mesh) => sum + mesh.geometry.getAttribute('position').count, 0);
-    const structure = arrival.walls.length - coverPieces(arrival).length - 1;
+    const inside = Object.values(ARRIVAL_WALL_BOXES).flat().length;
+    const covered = coverPieces(arrival).filter((p) => !Object.values(ARRIVAL_WALL_BOXES).flat().includes(p.box));
+    const structure = arrival.walls.length - covered.length - 1 - inside;
     // 6 faces of 4 vertices to a wall box, and the podium is one box of its own.
     expect(vertices).toBe(structure * 24 + 24);
     expect(scene.props?.stats.instances).toBe(0);
     scene.update({ x: 0, z: 0 });
   });
 
-  it('lights the hall: a pale floor, a ceiling and light strips always, glass on its outer walls, and three lamps on a desktop only', () => {
-    const named = (options: { lite?: boolean; flat?: boolean }) => {
+  it('builds the terminal at once, with real lamps on a desktop only', () => {
+    const count = (options: { lite?: boolean; flat?: boolean }) => {
       const scene = createArrivalScene(arrival, options);
-      return (name: string) => scene.group.children.filter((child) => child.name === name).length;
+      let lamps = 0;
+      scene.terminal.group.traverse((child) => (lamps += (child as THREE.PointLight).isPointLight ? 1 : 0));
+      expect(scene.terminal.group.getObjectByName('terminal-hall')).toBeDefined();
+      return lamps;
     };
-    const desktop = named({});
-    expect([desktop('hall-floor'), desktop('hall-ceiling'), desktop('hall-lights'), desktop('hall-glazing'), desktop('hall-lamp')]).toEqual([1, 1, 1, 1, 3]);
-    const phone = named({ lite: true });
-    expect([phone('hall-floor'), phone('hall-ceiling'), phone('hall-lights'), phone('hall-glazing'), phone('hall-lamp')]).toEqual([1, 1, 1, 1, 0]);
+    expect(count({})).toBe(4);
+    expect(count({ lite: true })).toBe(0);
   });
 
-  it('hides the ceiling from a camera over the hall above the walls, and shows it from under the roof and from outside', () => {
+  it('hides the hall\'s ceiling from a camera above the building, and shows it from under it and from outside', () => {
     const scene = createArrivalScene(arrival, { flat: true });
-    const ceiling = scene.group.children.find((child) => child.name === 'hall-ceiling')!;
-    scene.update({ x: 0, y: 8, z: -7 });
+    const ceiling = scene.terminal.group.getObjectByName('terminal-roof')!;
+    scene.update({ x: 0, y: 12, z: -7 });
     expect(ceiling.visible).toBe(false);
     scene.update({ x: 0, y: 2.5, z: -7 });
     expect(ceiling.visible).toBe(true);
-    scene.update({ x: 0, y: 8, z: -60 });
+    scene.update({ x: 0, y: 2.5, z: -60 });
     expect(ceiling.visible).toBe(true);
   });
 
