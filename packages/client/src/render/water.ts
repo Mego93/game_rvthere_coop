@@ -72,7 +72,7 @@ function waterMaterial({ lite = false, flat = false }: SceneOptions): { material
     color: WATER_COLOUR,
     transparent: true,
     opacity: 0.72,
-    roughness: lite || flat ? 1 : 0.12,
+    roughness: lite || flat ? 1 : 0.26,
     metalness: 0,
     envMapIntensity: lite || flat ? 0 : 1,
     depthWrite: false,
@@ -93,12 +93,14 @@ function shaded(material: THREE.MeshStandardMaterial, time: { value: number }): 
     shader.vertexShader = `attribute float depth;\nvarying float vDepth;\nvarying vec2 vRiverAt;\n${shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvDepth = depth;\nvRiverAt = ( modelMatrix * vec4( position, 1.0 ) ).xz;')}`;
     shader.fragmentShader = `uniform float uTime;\nvarying float vDepth;\nvarying vec2 vRiverAt;\n${shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       float wave = sin( vRiverAt.x * 2.1 + uTime * 1.3 ) * sin( vRiverAt.y * 1.7 - uTime ) * 0.5 + sin( ( vRiverAt.x + vRiverAt.y ) * 4.3 + uTime * 2.2 ) * 0.5;
-      vec3 shallow = vec3( 0.13, 0.2, 0.12 );
-      vec3 deep = vec3( 0.012, 0.075, 0.09 );
+      vec3 shallow = vec3( 0.17, 0.2, 0.09 );
+      vec3 deep = vec3( 0.035, 0.085, 0.06 );
       diffuseColor.rgb = mix( shallow, deep, smoothstep( 0.1, 1.6, vDepth ) ) * ( 1.0 + wave * 0.12 );
-      float foam = 1.0 - smoothstep( 0.02, 0.45 + wave * 0.18, vDepth );
+      // The waterline wanders: the bed is shaped in ruled lines, the river should not be.
+      float shore = 0.45 + 0.3 * sin( vRiverAt.x * 0.23 + 2.0 * sin( vRiverAt.y * 0.17 ) ) + 0.18 * sin( vRiverAt.y * 0.61 + vRiverAt.x * 0.47 );
+      float foam = 1.0 - smoothstep( shore, shore + 0.4 + wave * 0.18, vDepth );
       diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.75, 0.78, 0.74 ), foam * 0.85 );
-      diffuseColor.a = mix( 0.55, 0.9, smoothstep( 0.0, 1.2, vDepth ) ) + foam * 0.2;`)}`;
+      diffuseColor.a = ( mix( 0.55, 0.9, smoothstep( 0.0, 1.2, vDepth ) ) + foam * 0.2 ) * smoothstep( shore - 0.25, shore, vDepth );`)}`;
   };
   material.customProgramCacheKey = () => 'river';
 }
@@ -112,7 +114,10 @@ function waterPlane(material: THREE.Material, normals: THREE.DataTexture | null,
     for (let i = 0; i < local.count; i++) {
       const u = local.getX(i);
       const v = -local.getY(i);
-      depth[i] = at.y - landHeight(course, at.x + u * Math.cos(yaw) + v * Math.sin(yaw), at.z - u * Math.sin(yaw) + v * Math.cos(yaw));
+      // The ends of the reach are pushed out unevenly, so the water does not stop on a ruled line.
+      const end = Math.abs(u) > length / 2 - 0.01 ? Math.sign(u) * (5 + 4 * Math.sin(v * 0.11) + 3 * Math.sin(v * 0.37 + 1.3)) : 0;
+      local.setX(i, u + end);
+      depth[i] = at.y - landHeight(course, at.x + (u + end) * Math.cos(yaw) + v * Math.sin(yaw), at.z - (u + end) * Math.sin(yaw) + v * Math.cos(yaw));
     }
   }
   geometry.setAttribute('depth', new THREE.BufferAttribute(depth, 1));

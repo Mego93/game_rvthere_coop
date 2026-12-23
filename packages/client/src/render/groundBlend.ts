@@ -19,7 +19,7 @@ export interface GroundPalette {
 export const GROUND_PALETTES: Record<Theme, GroundPalette> = {
   desert: { far: 0xd9ad72, earth: 0xb98552, shoulder: 0xa8957d, patch: 0xc99763, ripples: 1 },
   valley: { far: 0x8d8a4a, earth: 0x8c6a42, shoulder: 0x9d9279, patch: 0xb7a05c, ripples: 0 },
-  mountain: { far: 0x9a7a5e, earth: 0x7d5b45, shoulder: 0x8f877c, patch: 0x6f6a58, ripples: 0 },
+  mountain: { far: 0x9a7a5e, earth: 0x7d5b45, shoulder: 0x9c8872, patch: 0x6f6a58, ripples: 0 },
   city: { far: 0xc59a72, earth: 0xa98668, shoulder: 0xb3a594, patch: 0x9d7d60, ripples: 0, paving: 1 },
   airport: { far: 0xcfae7e, earth: 0xa78b69, shoulder: 0xaea493, patch: 0x9a9155, ripples: 0.4 },
 };

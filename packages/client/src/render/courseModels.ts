@@ -22,7 +22,7 @@ const LIGHT_STAND_INS: Partial<Record<ModelKey, ModelKey>> = {
   'decor.stone.b': 'decor.stone.a', 'decor.rock.boulderB': 'decor.rock.boulderA', 'decor.rock.boulderC': 'decor.rock.boulderA', 'decor.rock.groupB': 'decor.rock.groupA',
   'decor.tree.poplarB': 'decor.tree.poplarA', 'decor.tree.acaciaB': 'decor.tree.acaciaA', 'decor.cliff.b': 'decor.cliff.a', 'decor.cliff.c': 'decor.cliff.a',
   'decor.house.ochreC': 'decor.house.ochreA', 'decor.house.ochreD': 'decor.house.ochreB', 'decor.house.ochreE': 'decor.house.ochreB', 'decor.house.mountainC': 'decor.house.mountainA',
-  'decor.building.shopC': 'decor.building.shopA', 'decor.crop.alfalfa': 'decor.crop.wheat', 'decor.car.minicab': 'decor.car.hatchback',
+  'decor.building.shopC': 'decor.building.shopA', 'decor.crop.alfalfa': 'decor.crop.wheat', 'decor.crop.maize': 'decor.crop.wheat', 'decor.street.well': 'decor.street.crates', 'decor.car.minicab': 'decor.car.hatchback',
 };
 
 export function forDevice(placements: readonly DecorPlacement[], light: boolean): readonly DecorPlacement[] {

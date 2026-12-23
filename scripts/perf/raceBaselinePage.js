@@ -15,7 +15,12 @@ import { createScene } from '../../packages/client/src/render/scene.ts';
 import { surfaceYAt, terrainHeight } from '../../packages/client/src/render/terrain.ts';
 import { createVehicleMesh } from '../../packages/client/src/render/vehicleMesh.ts';
 import { decorFor } from '../../packages/client/src/render/warm.ts';
+import * as airportSights from '../../packages/client/src/render/airportSights.ts';
+import * as stageBackdrop from '../../packages/client/src/render/backdrop.ts';
+import * as stageFlags from '../../packages/client/src/render/flags.ts';
 import { worldVehicleId } from '../../packages/client/src/render/worldVehicle.ts';
+
+const extras = { flags: stageFlags, backdrop: stageBackdrop, sights: airportSights };
 
 export const POINTS = [0.1, 0.3, 0.5, 0.7, 0.9];
 
@@ -40,6 +45,11 @@ async function measure(courseId, touch) {
   if (decals) scene.add(decals.group);
   const decor = createDecorRenderer(placements, course.route, { touch, softwareGl: false, theme });
   scene.add(decor.group);
+  // The dressing's own meshes, absent before step 43c.
+  if (extras && theme) {
+    scene.add(extras.flags.createFlags(placements).group, extras.backdrop.createStageBackdrop(theme).group);
+    if (courseId === 'airport-road') scene.add(extras.sights.createAirportSights(course).group);
+  }
   const terrain = createCorridorTerrain(course, (touch ? TOUCH_DECOR : DESKTOP_DECOR).radius, { lite: touch, tint, ground });
   if (terrain) scene.add(terrain.group);
   if (courseId === 'agafay') scene.add(createAgafayScene(course).group);

@@ -46,7 +46,7 @@ const DESERT = {
 const CITY = {
   palms: [['decor.palm.tall', 0, 2], ['decor.palm.tall', 6, 2], ['decor.palm.tall', 12, 2], ...row('decor.fence.iron', 4, 3.2, -1)],
   market: [['decor.street.crates', 0, -1.5, 1, 'along'], ['decor.stop.food', 4, 0, 1, 'road'], ['decor.street.crates', 8, -1.5, 1, 'along'], ['decor.street.bin', -2, -1.5], ['decor.stall', 13, 0, 1, 'road'], ['decor.moped', -5, -2, 1, 'across']],
-  mopeds: [['decor.moped', 0, -2, 1, 'across'], ['decor.moped', 1.2, -2, 1, 'across'], ['decor.moped', 2.4, -2.1, 1, 'across'], ['decor.car.hatchback', 8, -1, 1, 'across'], ['decor.street.bin', -2, -1]],
+  mopeds: [['decor.moped', 0, -2, 1, 'across'], ['decor.moped', 2.4, -2.1, 1, 'across'], ['decor.car.hatchback', 8, -1, 1, 'across'], ['decor.street.bin', -2, -1]],
   rampart: [...row('decor.fence.wall', 5, 9.1, 1, 2), ['decor.palm.tall', 4, -2.5], ['decor.palm.tall', 22, -2.5]],
   square: [['decor.stall', 0, 0, 1.2, 'road'], ['decor.palm.tall', -5, 3], ['decor.palm.tall', 5, 3], ['decor.stall', 7, -1, 1, 'road'], ['decor.stall', -7, -1, 1, 'road'], ['decor.street.crates', 3, -3]],
   works: [['decor.works.barrier', 0, -2, 1, 'along'], ['decor.works.cone', 2, -2.2], ['decor.works.cone', 3.5, -2.2], ['decor.works.gravel', 6, 0]],
@@ -62,12 +62,20 @@ const VALLEY = {
 } satisfies Record<string, Group>;
 
 const MOUNTAIN = {
-  village: [['decor.house.mountainA', 0, 5, 1, 'road'], ['decor.house.mountainB', 12, 8, 1, 'road'], ['decor.house.mountainC', -12, 10, 1, 'road'], ['decor.house.mountainB', 4, 20, 1, 'road'], ...row('decor.fence.wall', 4, 4.5, -1), ['decor.pine', 19, 4, 0.7]],
+  village: [['decor.house.mountainA', 0, 5, 1, 'road'], ['decor.house.mountainB', 12, 8, 1, 'road'], ['decor.house.mountainC', -12, 10, 1, 'road'], ['decor.house.mountainB', 4, 20, 1, 'road'], ...row('decor.fence.wall', 4, 4.5, -1)],
   pines: [['decor.pine', 0, 3, 0.8], ['decor.rock.boulderA', 9, 1], ['decor.rock.boulderB', -3, -1, 1.2], ['decor.bush.sage', 3, -2]],
-  scree: [['decor.rock.boulderA', 0, 0, 1.8], ['decor.rock.boulderC', 3, 2, 1.5], ['decor.rock.groupA', -5, 1], ['decor.stone.b', 4, -3], ['decor.stone.a', -2, -3], ['decor.pine', 7, 4, 0.45]],
-  stall: [['decor.stop.food', 0, 1, 1, 'road'], ['decor.street.crates', 5, -1, 1, 'along'], ['decor.moped', -4, -1, 1, 'across'], ['decor.sign.direction', -8, -2, 1, 'along'], ['decor.pine', 9, 5, 0.7]],
-  walls: [...row('decor.fence.wall', 5, 4.5, 0), ...row('decor.fence.wall', 4, 4.5, 6), ['decor.pine', 10, 10, 0.8], ['decor.bush.sage', 3, 3]],
+  scree: [['decor.rock.boulderA', 0, 0, 1.8], ['decor.rock.boulderC', 3, 2, 1.5], ['decor.rock.groupA', -5, 1], ['decor.stone.b', 4, -3], ['decor.stone.a', -2, -3], ['decor.bush.sage', 7, 4]],
+  stall: [['decor.stop.food', 0, 1, 1, 'road'], ['decor.street.crates', 5, -1, 1, 'along'], ['decor.moped', -4, -1, 1, 'across'], ['decor.sign.direction', -8, -2, 1, 'along']],
+  walls: [...row('decor.fence.wall', 5, 4.5, 0), ...row('decor.fence.wall', 4, 4.5, 6), ['decor.bush.sage', 3, 3]],
 } satisfies Record<string, Group>;
+
+// A round garden: a ring of low fence, a ring of palms and a pair in the middle.
+const ROUNDABOUT: Group = [
+  ['decor.palm.pair', 0, 9],
+  ...Array.from({ length: 8 }, (_, i) => ['decor.palm.slim', Math.cos((i * Math.PI) / 4) * 7, 9 + Math.sin((i * Math.PI) / 4) * 7] as const),
+  ...Array.from({ length: 16 }, (_, i) => ['decor.fence.iron', Math.cos((i * Math.PI) / 8) * 11, 9 + Math.sin((i * Math.PI) / 8) * 11, 1, 'any'] as const),
+  ...Array.from({ length: 6 }, (_, i) => ['decor.grass.poppy', Math.cos((i * Math.PI) / 3) * 4, 9 + Math.sin((i * Math.PI) / 3) * 4] as const),
+];
 
 const AIRPORT = {
   garden: [['decor.palm.pair', 0, 4], ['decor.palm.slim', 6, 2], ['decor.palm.slim', -6, 2], ['decor.palm.slim', 0, 10], ['decor.grass.poppy', 3, -1], ['decor.grass.poppy', -3, -1], ['decor.agave', 6, -2], ['decor.agave', -6, -2], ...row('decor.fence.iron', 4, 3.2, -3)],
@@ -92,6 +100,11 @@ interface StageLook {
   spots?: readonly Group[];
   spotEvery?: number;
   drifts?: number;
+  // m from the centre line of the recurring places, where not at the strip's edge.
+  spotLateral?: number;
+  // Stands of trees behind the strip, per 100 m per side.
+  woods?: readonly ModelKey[];
+  stands?: number;
 }
 
 export const STAGE_LOOKS: Readonly<Record<string, StageLook>> = {
@@ -109,6 +122,8 @@ export const STAGE_LOOKS: Readonly<Record<string, StageLook>> = {
   },
   mountain: {
     groups: [MOUNTAIN.pines, MOUNTAIN.scree, MOUNTAIN.walls, MOUNTAIN.village, MOUNTAIN.scree, MOUNTAIN.walls, MOUNTAIN.stall], every: 40,
+    spots: [MOUNTAIN.village], spotEvery: 220, spotLateral: 46,
+    woods: ['decor.pine'], stands: 1.1,
     landmarks: [[0.15, 1, [...MOUNTAIN.village, ['decor.house.mountainA', 24, 14, 1, 'road']]], [0.4, -1, MOUNTAIN.stall], [0.58, -1, [...MOUNTAIN.village, ['decor.house.mountainC', -22, 18, 1, 'road']]], [0.75, 1, [['decor.cliff.a', 0, 14, 1, 'road'], ['decor.cliff.b', 22, 15, 1, 'road'], ['decor.cliff.c', -22, 15, 1, 'road'], ...MOUNTAIN.scree]]],
     soft: ['decor.grass.dry', 'decor.grass.dry', 'decor.grass.dry', 'decor.bush.sage'], clumps: 2.5, fields: 0,
   },
@@ -119,6 +134,7 @@ export const STAGE_LOOKS: Readonly<Record<string, StageLook>> = {
   },
   'airport-road': {
     groups: [AIRPORT.garden, AIRPORT.hotel, AIRPORT.taxis, AIRPORT.works, AIRPORT.garage], every: 45,
+    spots: [AIRPORT.hotel, ROUNDABOUT, AIRPORT.hotel, AIRPORT.taxis], spotEvery: 130,
     landmarks: [[0.2, 1, AIRPORT.garage], [0.48, -1, AIRPORT.works], [0.68, 1, [...AIRPORT.garden, ['decor.palm.pair', 12, 8], ['decor.palm.pair', -12, 8]]], [0.88, -1, AIRPORT.hotel]],
     soft: ['decor.bush.sage', 'decor.grass.dry', 'decor.grass.green', 'decor.grass.poppy'], clumps: 2, fields: 0,
   },
@@ -131,7 +147,7 @@ const HOUSES: readonly ModelKey[] = ['decor.house.ochreA', 'decor.house.ochreB',
 const SHOPS: readonly ModelKey[] = ['decor.building.shopA', 'decor.building.shopB', 'decor.building.shopC'];
 const BLOCKS: readonly ModelKey[] = ['decor.building.modernA', 'decor.building.modernB'];
 const DOORSTEP: readonly (readonly [ModelKey, Turn, number])[] = [
-  ['decor.moped', 'across', 1], ['decor.moped', 'along', 1], ['decor.street.crates', 'along', 1], ['decor.street.crates', 'any', 0.8],
+  ['decor.moped', 'across', 1], ['decor.street.bin', 'road', 1], ['decor.street.crates', 'along', 1], ['decor.street.crates', 'any', 0.8],
   ['decor.stall', 'road', 0.9], ['decor.street.bin', 'road', 1], ['decor.street.cart', 'along', 0.9], ['decor.agave', 'any', 0.9],
 ];
 // The share of the airport road that is a built street.
@@ -166,11 +182,11 @@ export function* dressStage(id: string, site: DressingSite): Generator<void> {
   };
 
   // The group's first item is tried at a few places near the asked one; the others stand where it stands.
-  const group = (items: Group, along: number, side: number): boolean => {
+  const group = (items: Group, along: number, side: number, base = 35): boolean => {
     for (let attempt = 0; attempt < 8; attempt++) {
       const at = along + (attempt % 2 === 0 ? 1 : -1) * attempt * 4;
       const where = attempt < 6 ? side : -side;
-      const lateral = 35 + between(-0.5, 2) + (attempt % 3);
+      const lateral = base + between(-0.5, 2) + (attempt % 3);
       const [first] = items;
       const [key, dAlong, dOut, scale = 1, turn = 'any'] = first!;
       if (!put(key, at + dAlong, lateral + dOut, where, turn, scale)) continue;
@@ -251,7 +267,7 @@ export function* dressStage(id: string, site: DressingSite): Generator<void> {
 
   // What stands on the doorsteps, between the fronts and the edge of the drivable strip.
   for (const side of [-1, 1]) {
-    for (let along = between(3, 9); along < street; along += between(4, 8)) {
+    for (let along = between(3, 9); along < street; along += id === 'city' ? between(4, 8) : between(8, 14)) {
       yield;
       const [key, turn, scale] = pick(DOORSTEP);
       put(key, along, SOLID_FROM + between(0.3, 1.8), side, turn, scale, undefined, 0.5);
@@ -284,7 +300,22 @@ export function* dressStage(id: string, site: DressingSite): Generator<void> {
     let n = 0;
     for (let along = look.spotEvery! / 2; along < site.total; along += look.spotEvery!, n++) {
       yield;
-      group(look.spots[n % look.spots.length]!, along + between(-30, 30), n % 2 === 0 ? 1 : -1);
+      group(look.spots[n % look.spots.length]!, along + between(-30, 30), n % 2 === 0 ? 1 : -1, look.spotLateral);
+    }
+  }
+
+  // Woods: the far card is four triangles, so trees behind the strip cost next to nothing.
+  if (look.woods) {
+    for (const side of [-1, 1]) {
+      for (let from = 0; from < site.total; from += 100) {
+        for (let k = Math.floor(look.stands! + random()); k > 0; k--) {
+          yield;
+          const along = from + between(0, 100);
+          // Past the far-version switch as seen from the road.
+          const lateral = between(88, 115);
+          for (let i = 6 + Math.floor(random() * 9); i > 0; i--) put(pick(look.woods), along + between(-12, 12), lateral + between(-9, 9), side, 'any', between(0.45, 1.15), undefined, 0.9);
+        }
+      }
     }
   }
 

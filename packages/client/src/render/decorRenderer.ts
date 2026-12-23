@@ -44,6 +44,9 @@ interface Primitive {
 const SLIGHT = /^decor\.(bush|grass|crop|agave|stone|works|sign|street|fence|moped|tyres)\b/;
 // How much farther than the far-version switch those are still drawn.
 const SLIGHT_REACH = 1.6;
+const HEAVY_REACH = 0.75;
+// Their shadows cost a second draw of many triangles and are thin or fall well away from the road.
+const NO_SHADOW = /^decor\.(pine|moped|pole|building\.modern)/;
 
 interface ModelParts {
   height: number;
@@ -93,7 +96,9 @@ export function createDecorRenderer(placements: readonly DecorPlacement[], route
     const farRoot = key.startsWith('decor.stone') || key === 'decor.pole' ? null : instantiateFar(key);
     // Small things with no far version are not drawn far off: they are too small to be seen there and too many to pay for.
     const slight = !farRoot && SLIGHT.test(key);
-    const switchAt = slight ? distance * SLIGHT_REACH : distance;
+    // Pines and mopeds are by far the heaviest of the small things: they give way sooner.
+    const heavy = key === 'decor.pine' || key === 'decor.moped';
+    const switchAt = heavy ? distance * HEAVY_REACH : slight ? distance * SLIGHT_REACH : distance;
     const tinted = decorKind(key) === null ? null : tint;
     const sway = shadows ? swayReach(key) : 0;
     const parts: ModelParts['parts'] = [];
@@ -116,7 +121,7 @@ export function createDecorRenderer(placements: readonly DecorPlacement[], route
         }
         parts.push({ primitive: index, local: mesh.matrixWorld.clone() });
         // The far version is only ever seen from beyond the sun's shadows.
-        if (side !== 'far' && top > SHADOW_MIN_HEIGHT && shadows) primitives[index]!.castShadow = true;
+        if (side !== 'far' && !heavy && !NO_SHADOW.test(key) && top > SHADOW_MIN_HEIGHT && shadows) primitives[index]!.castShadow = true;
       });
     }
     const entry = { height, parts };
