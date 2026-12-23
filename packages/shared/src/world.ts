@@ -476,8 +476,8 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
         ...splitCandidates(found),
       });
       if (action?.kind === 'board') {
-        // No vehicle use in a golf world.
-        if (golf) continue;
+        // No vehicle use in a golf world, or of a parked one.
+        if (golf || course.parked) continue;
         // No boarding mid-slide.
         if (player.slideTicks > 0) continue;
         // Unreachable with the hook in the hands (interact drops it first); kept so a seat never holds it.
@@ -660,7 +660,7 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
     });
     const apply = (intent: PushIntent, body: RigidBody) =>
       body.applyImpulseAtPoint({ x: intent.force.x * TICK_DT, y: 0, z: intent.force.z * TICK_DT }, intent.point, true);
-    const vehicleIntents = live.filter((intent) => intent.bodyId === 'vehicle').slice(0, PUSH_MAX_PUSHERS_VEHICLE);
+    const vehicleIntents = course.parked ? [] : live.filter((intent) => intent.bodyId === 'vehicle').slice(0, PUSH_MAX_PUSHERS_VEHICLE);
     for (const intent of vehicleIntents) apply(intent, vehicle.body);
     const needed = requiredPushers(players.all().length);
     for (const prop of props.all()) {

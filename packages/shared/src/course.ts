@@ -2,6 +2,7 @@ import type { Surface } from './constants';
 import type { Pose, Quat, Vec3 } from './math';
 import type { EnemyEvent } from './enemies';
 import type { SpotKind } from './story/days';
+import type { SoukKind } from './story/souk';
 
 export interface Box {
   center: Vec3;
@@ -63,6 +64,23 @@ export interface Spot {
   radius: number;
 }
 
+// Where a seller stands by their stall; `goods` is what the stall sells.
+export interface SellerPost {
+  id: string;
+  areaId: string;
+  goods: SoukKind;
+  pos: Vec3;
+  yaw: number;
+}
+
+export interface Market {
+  posts: SellerPost[];
+  // Closed walks the crowd follows, as ground points.
+  loops: [x: number, z: number][][];
+  // Where no seller approaches anyone.
+  quiet: Box[];
+}
+
 export interface BuiltCourse {
   id: string;
   // The name the lobby shows, for a course with no def.
@@ -102,6 +120,12 @@ export interface BuiltCourse {
   // Present on courses that opt in to the solid land beside the road: the along-route spans (m) of the obstacles that get a berm, sorted and disjoint, and the index in `walls` where the obstacle walls and caps start (they are not drawn).
   // Story worlds only: where `use` emits a spot event.
   spots?: Spot[];
+  // Parts of a world that count as visited once a friend stands in them.
+  areas?: { id: string; box: Box }[];
+  // Sellers and a crowd walk this course (sellers.ts); story worlds only.
+  market?: Market;
+  // The vehicle stands where it is: nobody boards or pushes it.
+  parked?: true;
   // Golf worlds: the tee, where the player on turn stands (the origin of field coordinates).
   golf?: { tee: Vec3 };
   corridor?: { obstacles: { from: number; to: number }[]; wallsFrom: number };
