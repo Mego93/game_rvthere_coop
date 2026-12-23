@@ -154,6 +154,8 @@ describe('the souk scene', () => {
     const night = soukLook(conditionsLook('night', 'clear'), 'night');
     expect(night.sky & 0xff).toBeGreaterThan(0x60);
     expect(night.hdriBackground).toBe(false);
+    // The game's night light sits inside a walker's body and burns it white; the lanterns light the souk.
+    expect(night.playerLights).toBe(false);
     const day = conditionsLook('midday', 'clear');
     expect(soukLook(day, 'midday')).toBe(day);
   });
