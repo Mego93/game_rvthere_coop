@@ -15,6 +15,7 @@ export * from './courses/build';
 export * from './courses/index';
 export { ARRIVAL_BUILDINGS, ARRIVAL_ROUTES } from './courses/arrival';
 export * from './courses/terminalLayout';
+export * from './courses/campProps';
 export * from './groups';
 export * from './health';
 export * from './holds';

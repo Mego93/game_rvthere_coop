@@ -4,7 +4,9 @@ import { GRAVITY, PLAYER_HEIGHT, PLAYER_RADIUS, PLAYER_STEP_HEIGHT } from '../co
 import { groundHeightAt } from '../groundProbe';
 import { buildStatics } from '../statics';
 import { createWorld, type World } from '../world';
+import { terrainHeightAt } from '../terrain';
 import { camp } from './camp';
+import { CAMP_SOLIDS } from './campProps';
 import { courseIds, getCourse } from './index';
 
 beforeAll(async () => {
@@ -37,8 +39,8 @@ describe('the camp', () => {
   });
 
   test('spans about 40 m by 30 m', () => {
-    const xs = camp.ground.flatMap((box) => [box.center.x - box.halfExtents.x, box.center.x + box.halfExtents.x]);
-    const zs = camp.ground.flatMap((box) => [box.center.z - box.halfExtents.z, box.center.z + box.halfExtents.z]);
+    const xs = [...camp.ground.flatMap((box) => [box.center.x - box.halfExtents.x, box.center.x + box.halfExtents.x]), ...camp.terrain!.flatMap((p) => [p.x0, p.x0 + p.cols * p.cell])];
+    const zs = [...camp.ground.flatMap((box) => [box.center.z - box.halfExtents.z, box.center.z + box.halfExtents.z]), ...camp.terrain!.flatMap((p) => [p.z0, p.z0 + p.rows * p.cell])];
     expect(Math.max(...xs) - Math.min(...xs)).toBe(40);
     expect(Math.max(...zs) - Math.min(...zs)).toBe(30);
   });
@@ -61,6 +63,8 @@ describe('the camp', () => {
   });
 });
 
+const floorAt = (x: number, z: number): number | null => terrainHeightAt(camp, x, z) ?? groundHeightAt(camp.ground, x, z);
+
 // A walkability grid over the static scene: a cell is free when a player capsule (two balls) fits, and neighbours connect when the ground differs by at most a step.
 function reachable(from: { x: number; z: number }) {
   const world = new RAPIER.World({ x: 0, y: -GRAVITY, z: 0 });
@@ -73,7 +77,7 @@ function reachable(from: { x: number; z: number }) {
   const heightOf = (i: number, j: number): number | null => {
     const k = key(i, j);
     if (!heights.has(k)) {
-      const h = groundHeightAt(camp.ground, i * CELL, j * CELL);
+      const h = floorAt(i * CELL, j * CELL);
       const blocked =
         h === null ||
         [PLAYER_STEP_HEIGHT + PLAYER_RADIUS + 0.02, PLAYER_HEIGHT - PLAYER_RADIUS].some(
@@ -114,7 +118,44 @@ describe('the camp: walking', () => {
   test('the table is inside the tent, which is closed except for its door', () => {
     const can = reachable({ x: table().pos.x, z: table().pos.z });
     expect(can(spawn().x, spawn().z)).toBe(true);
-    expect(can(-10, -8)).toBe(true);
+    expect(can(-8.7, -8)).toBe(true);
     expect(can(-8, -8), 'the tent wall').toBe(false);
+  });
+});
+
+describe('the camp: what stands and where', () => {
+  const solids = () => camp.walls.slice(camp.walls.length - CAMP_SOLIDS.length);
+  const toBox = (i: number, x: number, z: number) => {
+    const s = CAMP_SOLIDS[i]!;
+    const dx = x - s.x;
+    const dz = z - s.z;
+    const lx = Math.cos(s.yaw) * dx - Math.sin(s.yaw) * dz;
+    const lz = Math.sin(s.yaw) * dx + Math.cos(s.yaw) * dz;
+    return Math.hypot(Math.max(Math.abs(lx) - s.w / 2, 0), Math.max(Math.abs(lz) - s.d / 2, 0));
+  };
+
+  test('each solid thing is one box, standing on the ground inside the fence', () => {
+    solids().forEach((box, i) => {
+      const s = CAMP_SOLIDS[i]!;
+      expect(box.halfExtents.x * 2).toBeCloseTo(s.w);
+      const inTent = Math.abs(s.x) < 8 && s.z > -13 && s.z < -3;
+      expect(box.center.y - box.halfExtents.y, s.kind).toBeCloseTo(inTent ? 0.05 : floorAt(s.x, s.z)!);
+      expect(Math.abs(s.x)).toBeLessThan(19);
+      expect(Math.abs(s.z)).toBeLessThan(14);
+    });
+  });
+
+  test('keeps the dunes under 25 degrees and 1.5 m, and the middle flat for the buggy', () => {
+    for (const patch of camp.terrain!) expect(Math.max(...patch.heights)).toBeLessThanOrEqual(1.5);
+    for (let x = -12; x <= 12; x += 1) for (let z = -15; z <= 15; z += 1) expect(floorAt(x, z), `${x},${z}`).toBeCloseTo(Math.abs(x) <= 8 && z >= -13 && z <= -3 ? 0.05 : 0);
+    expect(Math.max(...camp.terrain!.flatMap((p) => p.heights))).toBeGreaterThan(1.3);
+  });
+
+  test('leaves the table spot, the door and the way to it free', () => {
+    CAMP_SOLIDS.forEach((s, i) => {
+      expect(toBox(i, table().pos.x, table().pos.z), s.kind).toBeGreaterThan(0.5);
+      for (let z = -5; z <= 6; z += 0.2) expect(toBox(i, 0, z), `${s.kind} on the way`).toBeGreaterThan(1.2);
+      for (let x = -2; x <= 2; x += 0.2) expect(toBox(i, x, -3), `${s.kind} at the door`).toBeGreaterThan(0.05);
+    });
   });
 });
