@@ -1,8 +1,8 @@
 // Test helpers: steps and holes in a course's ground, measured on the boxes themselves.
-import type { GroundBox } from './course';
+import type { Box, BuiltCourse, GroundBox } from './course';
 import { add, rotate, vec3 } from './math';
 import { surfaceYAt } from './surfaceHeight';
-import type { BuiltCourse } from './course';
+
 
 // m, how far to each side of a box edge the two heights are read.
 const NUDGE = 0.001;
@@ -41,4 +41,25 @@ export function largestStep(course: BuiltCourse, boxes: readonly GroundBox[], wa
     }
   }
   return worst;
+}
+
+// The heights a box covers on the vertical line through (x, z), or null when the line misses it.
+export function columnAt(box: Box, x: number, z: number): [low: number, high: number] | null {
+  const inverse = { x: -box.rot.x, y: -box.rot.y, z: -box.rot.z, w: box.rot.w };
+  const origin = rotate(inverse, vec3(x - box.center.x, -box.center.y, z - box.center.z));
+  const up = rotate(inverse, vec3(0, 1, 0));
+  let low = -Infinity;
+  let high = Infinity;
+  for (const axis of ['x', 'y', 'z'] as const) {
+    const half = box.halfExtents[axis];
+    if (Math.abs(up[axis]) < 1e-12) {
+      if (Math.abs(origin[axis]) > half) return null;
+      continue;
+    }
+    const a = (-half - origin[axis]) / up[axis];
+    const b = (half - origin[axis]) / up[axis];
+    low = Math.max(low, Math.min(a, b));
+    high = Math.min(high, Math.max(a, b));
+  }
+  return high >= low ? [low, high] : null;
 }

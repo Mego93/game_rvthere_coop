@@ -1,4 +1,4 @@
-import { MOUNTAIN_ANCHOR_SLOPE, MOUNTAIN_CLIMB_SCALE, MOUNTAIN_FLAT_BELOW, MOUNTAIN_FLAT_LINK, MOUNTAIN_MAX_SLOPE, ROAD_WIDTH, BOULDER_EDGE_INSET, SEGMENT_MIN_LENGTH } from '../constants';
+import { CURVE_MAX_SLOPE, MOUNTAIN_ANCHOR_SLOPE, MOUNTAIN_CLIMB_SCALE, MOUNTAIN_FLAT_BELOW, MOUNTAIN_MAX_SLOPE, MOUNTAIN_SLOPE_CHANGE, MOUNTAIN_SOFT_SLOPE, ROAD_WIDTH, BOULDER_EDGE_INSET, SEGMENT_MIN_LENGTH } from '../constants';
 import { degToRad } from '../math';
 import { buildSegment, type Placement, type SegmentDef } from '../segments';
 import { centreLine, fitRoute } from './fit';
@@ -44,7 +44,7 @@ export interface OurikaReport {
   extras: ExtrasReport;
 }
 
-// The Ourika route (x, z, height) as mountain segments: fit, slope each straight, flat links, boulders, extras, a flat 80 m end road.
+// The Ourika route (x, z, height) as mountain segments: fit, slope each segment, boulders, extras, a flat 80 m end road.
 export function planOurika(data: readonly (readonly [number, number, number])[] = OURIKA_ROUTE): { segments: SegmentDef[]; report: OurikaReport } {
   // The real road ends in a bend, so the flat end road (the square) is a straight run on from its last heading.
   const [px, pz] = data[data.length - 2]!;
@@ -101,39 +101,28 @@ export function planOurika(data: readonly (readonly [number, number, number])[] 
     input.push({ type: 'road', length: END_ROAD });
   }
 
-  // Slopes from the height change over each straight's span (the start and end roads stay flat). Curves stay flat, so each gives half its climb to the straight on either side.
+  // Every segment's slope from the height change over its own span (the start and end roads stay flat). Every bend has a slope, 0 included, which makes it a fine curve.
   let at = 0;
   input.forEach((s, i) => {
     const from = at;
     at += s.length;
-    if (s.curve || i === 0 || i === input.length - 1) return;
-    const before = input[i - 1]?.curve ? input[i - 1]!.length / 2 : 0;
-    const after = input[i + 1]?.curve ? input[i + 1]!.length / 2 : 0;
-    const degrees = (Math.atan((MOUNTAIN_CLIMB_SCALE * (heightAt(at + after) - heightAt(from - before))) / s.length) * 180) / Math.PI;
-    const slope = Math.abs(degrees) < MOUNTAIN_FLAT_BELOW ? 0 : round1(Math.max(-MOUNTAIN_MAX_SLOPE, Math.min(MOUNTAIN_MAX_SLOPE, degrees)));
+    if (s.curve) s.slope = 0;
+    if (i === 0 || i === input.length - 1) return;
+    const degrees = (Math.atan((MOUNTAIN_CLIMB_SCALE * (heightAt(at) - heightAt(from))) / s.length) * 180) / Math.PI;
+    const limit = s.curve ? CURVE_MAX_SLOPE : MOUNTAIN_MAX_SLOPE;
+    const slope = Math.abs(degrees) < MOUNTAIN_FLAT_BELOW ? 0 : round1(Math.max(-limit, Math.min(limit, degrees)));
     if (slope === 0) return;
     s.slope = slope;
-    // The route a sloped straight advances is its horizontal run, which must stay at least SEGMENT_MIN_LENGTH.
+    // The route a sloped segment advances is its horizontal run, which must stay at least SEGMENT_MIN_LENGTH.
     s.length = Math.max(s.length, Math.ceil((SEGMENT_MIN_LENGTH / Math.cos(degToRad(slope))) * 100) / 100);
   });
 
-  // A flat link wherever a curve meets a sloped straight.
-  const link = (): RoadDef[] => {
-    const out: RoadDef[] = [];
-    input.forEach((s, i) => {
-      const prev = input[i - 1];
-      if (prev && ((prev.curve && s.slope) || (prev.slope && s.curve))) out.push({ type: 'road', length: MOUNTAIN_FLAT_LINK });
-      out.push(s);
-    });
-    return out;
-  };
-  // Flat sites for the fuel stops: walking on from the last site, the farthest straight of 60 m or more whose middle lies STOP_REACH_MIN to STOP_REACH_MAX m on is flattened. A flattened straight takes its links with it, so the walk is run again.
+  // Flat sites for the fuel stops: walking on from the last site, the farthest straight of 60 m or more whose middle lies STOP_REACH_MIN to STOP_REACH_MAX m on is flattened.
   const flattened = new Set<RoadDef>();
   for (let pass = 0; pass < 8; pass++) {
-    const trial = link();
     const starts: number[] = [];
     let total = 0;
-    for (const s of trial) {
+    for (const s of input) {
       starts.push(total);
       total += s.length;
     }
@@ -143,17 +132,17 @@ export function planOurika(data: readonly (readonly [number, number, number])[] 
       // The farthest straight in reach, else the farthest gentle bend.
       let pick = -1;
       for (const bends of [false, true]) {
-        trial.forEach((s, i) => {
+        input.forEach((s, i) => {
           const m = starts[i]! + s.length / 2;
           if (Boolean(s.curve) !== bends || (bends && Math.abs(s.curve!) > MOUNTAIN_STOP_BEND)) return;
-          if (s.length < 60 || i === 0 || i === trial.length - 1 || m < (from === 0 ? 0 : from + STOP_REACH_MIN) || m > from + STOP_REACH_MAX) return;
-          if (pick < 0 || m > starts[pick]! + trial[pick]!.length / 2) pick = i;
+          if (s.length < 60 || i === 0 || i === input.length - 1 || m < (from === 0 ? 0 : from + STOP_REACH_MIN) || m > from + STOP_REACH_MAX) return;
+          if (pick < 0 || m > starts[pick]! + input[pick]!.length / 2) pick = i;
         });
         if (pick >= 0) break;
       }
       if (pick < 0 && added) break;
       if (pick < 0) throw new Error(`No straight for a fuel stop after ${Math.round(from)} m`);
-      const site = trial[pick]!;
+      const site = input[pick]!;
       if ((site.slope || site.curve) && !flattened.has(site)) {
         if (site.curve) straighten(site);
         delete site.slope;
@@ -164,16 +153,27 @@ export function planOurika(data: readonly (readonly [number, number, number])[] 
     }
     if (!added) break;
   }
-  const linked = link();
+  // No change of slope over SLOPE_STEP_MAX between neighbours: the steeper of the two gives way.
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (let i = 1; i < input.length; i++) {
+      const [a, b] = [input[i - 1]!, input[i]!];
+      const over = Math.abs((a.slope ?? 0) - (b.slope ?? 0)) - MOUNTAIN_SLOPE_CHANGE;
+      if (over <= 1e-9) continue;
+      const steep = Math.abs(a.slope ?? 0) > Math.abs(b.slope ?? 0) ? a : b;
+      steep.slope = round1(steep.slope! - Math.sign(steep.slope!) * over);
+      changed = true;
+    }
+  }
 
   // Boulders on the steep straights, as hillSegments places them (the pair moves in on a short one).
-  for (const s of linked) {
+  for (const s of input) {
     if (Math.abs(s.slope ?? 0) < MOUNTAIN_ANCHOR_SLOPE) continue;
     const [a, b] = s.length >= 60 ? [20, 45] : [round1(s.length / 3), round1((2 * s.length) / 3)];
     s.anchors = [boulder(a, -1), boulder(b, 1)];
   }
 
-  const extras = planExtras(linked, [], { mud: MOUNTAIN_MUD, rocks: MOUNTAIN_ROCKS, seed: 'mountain', onBends: true });
+  const extras = planExtras(input, [], { mud: MOUNTAIN_MUD, rocks: MOUNTAIN_ROCKS, seed: 'mountain', onBends: true, slopesBelow: MOUNTAIN_SOFT_SLOPE });
   const segments = extras.segments;
 
   let climb = 0;

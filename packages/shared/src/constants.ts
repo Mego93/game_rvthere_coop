@@ -305,6 +305,10 @@ export const SHOULDER_OVERLAP = 0.05;
 export const ROAD_JOINT_OVERLAP = 0.6;
 // m, the largest step between two pieces of a fine curve (a curve with a slope given), anywhere on the road's width.
 export const ROAD_JOINT_LIP = 0.04;
+// m of route between two points that makes them different stretches of the road, which must keep off each other.
+export const STRETCH_APART = 60;
+// m a shoulder keeps beyond the midline rule: its edge stays this much nearer its own road than the other, clear of the bank between them.
+export const BANK_GAP = 9;
 // Degrees, the steepest bend: below MOUNTAIN_ANCHOR_SLOPE, so none needs the winch.
 export const CURVE_MAX_SLOPE = 9;
 // m between the walls.
@@ -543,8 +547,10 @@ export const MOUNTAIN_CLIMB_SCALE = 3;
 export const MOUNTAIN_MAX_SLOPE = 14;
 // Degrees: a mountain straight at or above this gets two boulders.
 export const MOUNTAIN_ANCHOR_SLOPE = 10;
-// m, the flat straight put between a curve and a sloped straight.
-export const MOUNTAIN_FLAT_LINK = 15;
+// Degrees: mud, rocks and dirt lie only on mountain road sloping less than this, as the RV on dirt stops climbing at 8.
+export const MOUNTAIN_SOFT_SLOPE = 6;
+// Degrees, the largest change of slope between two neighbouring mountain segments.
+export const MOUNTAIN_SLOPE_CHANGE = 14;
 // Degrees: a mountain straight that would slope less than this stays flat, so the road keeps flat runs for stops.
 export const MOUNTAIN_FLAT_BELOW = 1;
 

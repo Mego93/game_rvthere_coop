@@ -27,7 +27,7 @@ function survey(segments: SegmentDef[], from: number, to: number): { holes: numb
   }
   const onRoad = (x: number, z: number) => {
     const hit = frame.nearest(x, z);
-    return hit.along > from && hit.along < to && hit.d < HALF - 0.02;
+    return hit.along > from && hit.along < to && hit.d < HALF - 0.1;
   };
   return { holes, step: largestStep(course, course.ground.filter((b) => !b.bump), onRoad).step };
 }

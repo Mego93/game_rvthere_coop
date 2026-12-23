@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MOUNTAIN_ANCHOR_SLOPE, MOUNTAIN_FLAT_LINK, MOUNTAIN_MAX_SLOPE, STAGE_MAX_LENGTH, STAGE_MIN_LENGTH } from '../constants';
+import { CURVE_MAX_SLOPE, MOUNTAIN_ANCHOR_SLOPE, MOUNTAIN_MAX_SLOPE, MOUNTAIN_SLOPE_CHANGE, MOUNTAIN_SOFT_SLOPE, STAGE_MAX_LENGTH, STAGE_MIN_LENGTH } from '../constants';
 import { buildSegment, type SegmentDef } from '../segments';
 import { buildCourse } from './build';
 import { getCourse, getCourseDef } from './index';
@@ -47,23 +47,42 @@ describe('mountain course (C4)', () => {
 
   it('builds with the registered fields, and the length fits a stage', () => {
     const def = getCourseDef('mountain')!;
-    expect(def).toMatchObject({ id: 'mountain', label: '3 Mountains', theme: 'mountain', targetTime: 280, ambient: true, corridor: true });
+    expect(def).toMatchObject({ id: 'mountain', label: '3 Mountains', theme: 'mountain', targetTime: 250, ambient: true, corridor: true });
     expect(() => buildCourse(def)).not.toThrow();
     expect(getCourse('mountain').id).toBe('mountain');
     expect(length).toBeGreaterThanOrEqual(STAGE_MIN_LENGTH);
     expect(length).toBeLessThanOrEqual(STAGE_MAX_LENGTH);
   });
 
-  it('has no curve next to a slope, and curves are flat', () => {
-    roads.forEach((s, i) => {
-      if (s.curve) expect(s.slope ?? 0).toBe(0);
-      const next = roads[i + 1];
-      if (next) expect(Boolean(s.curve && next.slope) || Boolean(s.slope && next.curve)).toBe(false);
-    });
+  it('gives every bend a slope of at most the curve maximum, so that all are fine curves', () => {
+    const bends = roads.filter((s) => s.curve);
+    expect(bends.length).toBeGreaterThan(20);
+    for (const s of bends) {
+      expect(s.slope).toBeDefined();
+      expect(Math.abs(s.slope!)).toBeLessThanOrEqual(CURVE_MAX_SLOPE);
+    }
+    expect(bends.filter((s) => s.slope !== 0).length).toBeGreaterThan(20);
   });
 
-  it('puts a flat link between a curve and a sloped straight', () => {
-    expect(roads.some((s) => s.length === MOUNTAIN_FLAT_LINK && !s.slope && !s.curve)).toBe(true);
+  it('changes slope by at most 14 degrees between neighbours', () => {
+    for (let i = 1; i < roads.length; i++) expect(Math.abs((roads[i]!.slope ?? 0) - (roads[i - 1]!.slope ?? 0)), `segment ${i}`).toBeLessThanOrEqual(MOUNTAIN_SLOPE_CHANGE + 1e-9);
+  });
+
+  it('lays no mud, rocks or dirt on a steep road, so the RV is never stopped by grip', () => {
+    for (const s of roads) {
+      const soft = s.surface === 'dirt' || (s.hazards ?? []).some((h) => h.kind === 'mud' || h.kind === 'rocks');
+      if (soft) expect(Math.abs(s.slope ?? 0)).toBeLessThan(MOUNTAIN_SOFT_SLOPE);
+    }
+    expect(roads.some((s) => s.surface === 'dirt')).toBe(true);
+  });
+
+  it('keeps the start road and the fuel sites flat', () => {
+    expect(roads[0]!.slope ?? 0).toBe(0);
+    for (const s of roads) {
+      if (!s.stop) continue;
+      expect(s.slope ?? 0).toBe(0);
+      expect(s.curve).toBeUndefined();
+    }
   });
 
   it('keeps every slope within 14 degrees, in tenths', () => {
@@ -80,10 +99,10 @@ describe('mountain course (C4)', () => {
     for (const s of roads) if (Math.abs(s.slope ?? 0) < MOUNTAIN_ANCHOR_SLOPE) expect(s.anchors ?? []).toHaveLength(0);
   });
 
-  it("climbs 40 to 260 m in total (the plan said 120; the road climbs in its bends, which stay flat)", () => {
+  it('climbs 150 to 230 m in total, bends included', () => {
     const { report } = planOurika();
-    expect(report.climb).toBeGreaterThanOrEqual(40);
-    expect(report.climb).toBeLessThanOrEqual(260);
+    expect(report.climb).toBeGreaterThanOrEqual(150);
+    expect(report.climb).toBeLessThanOrEqual(230);
   });
 
   it('ends on a flat 80 m road before the finish pad', () => {

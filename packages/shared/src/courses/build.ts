@@ -3,6 +3,7 @@ import type { Box, BuiltCourse, Checkpoint, GroundBox, Placed } from '../course'
 import { add, deepFreeze, quatMul, rotate, vec3, type Pose, type Vec3 } from '../math';
 import { routeFrame } from '../corridor';
 import { createRouteIndex } from '../routeAlong';
+import { createStretches } from './trimStretches';
 import { buildSegment, hazardSpan, obstacleSpans, yawPitchQuat, yawQuat, type LocalSegment, type SegmentDef } from '../segments';
 
 export interface CourseDef {
@@ -195,6 +196,10 @@ export function buildCourse(def: CourseDef): BuiltCourse {
     ...(def.enemyCityShare !== undefined ? { enemyCityShare: def.enemyCityShare } : {}),
   };
 
+  // The boxes that reach out beside a road, by segment, so that a course with sloped bends can draw them back from each other.
+  const sloped = def.segments.some((s) => s.type === 'road' && s.curve && s.slope);
+  const spans: { from: number; to: number; ground: [number, number]; walls: [number, number] }[] = [];
+
   const raw: { from: number; to: number }[] = [];
   const obstacles: { from: number; to: number }[] = [];
   let routeAt = 0;
@@ -212,6 +217,8 @@ export function buildCourse(def: CourseDef): BuiltCourse {
     const local = buildSegment(segmentDef);
     const at = placer(frame);
     const prefix = `s${index}-`;
+    const groundFrom = ground.length;
+    const wallsFrom = course.walls.length;
     ground.push(...local.ground.map(at.box));
     course.walls.push(...local.walls.map(at.box));
     if (local.lowGear) (course.lowGear ??= []).push(...local.lowGear.map(at.box));
@@ -247,6 +254,7 @@ export function buildCourse(def: CourseDef): BuiltCourse {
     addRoute(local, at, index === 0);
     const alongFrom = alongAt;
     for (let i = 1; i < local.route.length; i++) alongAt += Math.hypot(local.route[i]![0] - local.route[i - 1]![0], local.route[i]![1] - local.route[i - 1]![1]);
+    spans.push({ from: alongFrom, to: alongAt, ground: [groundFrom, ground.length], walls: [wallsFrom, course.walls.length] });
     if (segmentDef.type === 'bridge') course.ravines.push({ from: alongFrom, to: alongAt });
     const from = routeAt;
     if (def.ambient || def.corridor) {
@@ -274,6 +282,17 @@ export function buildCourse(def: CourseDef): BuiltCourse {
     halfExtents: FINISH_TRIGGER,
     rot: at.q,
   };
+
+  if (sloped) {
+    const stretches = createStretches(course.route);
+    // The finish pad runs on after the last segment.
+    spans.push({ from: alongAt, to: alongAt + FINISH_PAD, ground: [spans[spans.length - 1]!.ground[1], ground.length], walls: [course.walls.length, course.walls.length] });
+    const trimmed = <T extends Box>(boxes: T[], key: 'ground' | 'walls'): T[] => spans.flatMap((span) => stretches(boxes.slice(...span[key]), span.from, span.to));
+    const groundKept = trimmed(ground, 'ground');
+    const wallsKept = trimmed(course.walls, 'walls');
+    ground.splice(0, ground.length, ...groundKept);
+    course.walls.splice(0, course.walls.length, ...wallsKept);
+  }
 
   if (def.ambient) {
     const total = createRouteIndex(course.route).length;
