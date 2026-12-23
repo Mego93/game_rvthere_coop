@@ -5,7 +5,7 @@ import { CHARACTER_LOOKS } from './characterLooks';
 import type { HumanPart } from './humanRig';
 import { loadHumanSources } from './modelTestHelper';
 import type { HumanSources } from './models';
-import { GOLF_STAND_BACK, HEAD_RADIUS, NAME_TAG_OFFSET, createPlayerMesh, disposePlayerMesh, placePlayerMesh, playEmote, playGetUp, playGolfStroke, playShot, seatPlayerMesh, setGolfClub, setNameVisible } from './playerMesh';
+import { GOLF_STAND_BACK, HEAD_RADIUS, NAME_TAG_FULL, NAME_TAG_OFFSET, createPlayerMesh, disposePlayerMesh, nameTagScale, placePlayerMesh, playEmote, playGetUp, playGolfStroke, playShot, seatPlayerMesh, setGolfClub, setNameVisible } from './playerMesh';
 
 const shared = { geometry: new THREE.BoxGeometry(0.1, 0.1, 0.4), material: new THREE.MeshStandardMaterial() };
 shared.geometry.userData.shared = true;
@@ -489,4 +489,24 @@ test('rule 3: a crouching carrier keeps the legs crouched and holds the arms as 
   hold(empty, at(0, 0, { stance: 'crouch' }), 0.5);
   expect(bone(carrying, 'thigh_r').quaternion.angleTo(bone(empty, 'thigh_r').quaternion)).toBeLessThan(1e-3);
   for (const side of ['l', 'r']) expect(bone(carrying, `lowerarm_${side}`).quaternion.angleTo(bone(empty, `lowerarm_${side}`).quaternion), side).toBeGreaterThan(0.2);
+});
+
+test('a name close to the camera never looks bigger than it does at the full-size distance', () => {
+  const onScreen = (distance: number): number => nameTagScale(distance) / distance;
+  for (const distance of [1.5, 2, 4, 6, 7.9]) expect(onScreen(distance)).toBeCloseTo(onScreen(NAME_TAG_FULL), 6);
+  expect(nameTagScale(NAME_TAG_FULL)).toBe(1);
+  expect(nameTagScale(30)).toBe(1);
+  expect(nameTagScale(0)).toBeGreaterThan(0);
+});
+
+test('the drawn name follows the camera distance', () => {
+  const mesh = createPlayerMesh('Amal', '#ff0000');
+  const label = mesh.getObjectByName('label') as THREE.Sprite;
+  mesh.updateMatrixWorld(true);
+  const camera = new THREE.PerspectiveCamera();
+  camera.position.setFromMatrixPosition(label.matrixWorld).add(new THREE.Vector3(0, 0, NAME_TAG_FULL / 2));
+  camera.updateMatrixWorld(true);
+  label.onBeforeRender(null as never, null as never, camera, null as never, null as never, null as never);
+  expect(label.scale.x).toBeCloseTo(0.5, 5);
+  expect(label.scale.y).toBeCloseTo(0.125, 5);
 });
