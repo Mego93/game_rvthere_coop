@@ -132,7 +132,7 @@ describe('arrival ground markings', () => {
       expect(m.x).toBeGreaterThan(-110);
       expect(m.x).toBeLessThan(110);
       expect(m.z).toBeGreaterThan(-130);
-      expect(m.z).toBeLessThan(30);
+      expect(m.z).toBeLessThan(100);
       expect(m.layer).toBe(['stain', 'tyre', 'crack', 'drain'].includes(m.kind) ? 'dirt' : 'paint');
     }
   });

@@ -1,4 +1,4 @@
-import { ARRIVAL_BUILDINGS, ARRIVAL_ROUTES, type Box, type BuiltCourse } from '@lodgy/shared';
+import { ARRIVAL_BUILDINGS, ARRIVAL_ROUTES, ARRIVAL_STAIRS, ARRIVAL_ZONES, type Box, type BuiltCourse } from '@lodgy/shared';
 import type { Avoid } from './dressMap';
 
 // The arrival's dressing, in the course's frame (x east, z south, the route runs toward -z). The shared course owns every collision box; the scene draws real models over them, and these are the numbers that tie the two together.
@@ -25,6 +25,14 @@ export function garageFit(): { scaleY: number; offsetY: number } {
 // The deck's sides drawn as a podium of light concrete, a hair outside the deck box.
 export const PODIUM_COLOUR = 0xb9b6ad;
 export const PARAPET_COLOUR = 0xc9c6bd;
+
+// The rectangles composed by hand in the shared course (the terminal, the jet bridge, the plane and its stair), where the ground's highest surface is an upper floor.
+export const COMPOSED_RECTS: readonly { x0: number; x1: number; z0: number; z1: number }[] = [
+  ...ARRIVAL_ZONES.filter((z) => z.name !== 'apron'),
+  ...ARRIVAL_STAIRS.filter((s) => s.id === 'aircraft-stair').map((s) => ({ x0: s.x0, x1: s.x1, z0: ARRIVAL_ZONES.find((z) => z.floor === s.top && z.name === 'bridge+cabin')!.z1, z1: s.zFoot })),
+];
+
+export const composedAt = (x: number, z: number, margin = 0): boolean => COMPOSED_RECTS.some((r) => x > r.x0 - margin && x < r.x1 + margin && z > r.z0 - margin && z < r.z1 + margin);
 
 export function terminalFront(course: BuiltCourse): Box[] {
   const terminal = buildingOf('terminal');
@@ -58,10 +66,7 @@ export function roofBlocks(camera: { x: number; y: number; z: number }): boolean
   return Math.abs(camera.x - t.center.x) < t.size.x / 2 + ROOF_OVERHANG && Math.abs(camera.z - t.center.z) < t.size.z / 2 + ROOF_OVERHANG && camera.y > t.size.y - 0.3;
 }
 
-// The light the hall is given: a pale stone floor, ceiling light strips, and (desktop only) three lamps.
-export const HALL_FLOOR_COLOUR = 0xd9d4c8;
 export const HALL_WALL_COLOUR = 0xf0efe8;
-export const HALL_LAMPS: readonly { x: number; z: number }[] = [{ x: -26, z: -7 }, { x: 0, z: -7 }, { x: 26, z: -7 }];
 
 export type CoverKind = 'planter' | 'desk' | 'taxi' | 'sedan' | 'hatch' | 'minibus';
 

@@ -199,13 +199,31 @@ describe('openSocket', () => {
     expect(native.sent).toEqual(['{"type":"pong"}']);
   });
 
-  it('still notices a dead connection within about the timeout of running time after a stall', () => {
+  it('looks for waiting messages after a stall, then notices a dead connection soon', () => {
     const { native, stall, advance, closes } = setup();
     native.open();
     stall(20);
-    advance(SERVER_SILENCE - 1.5);
+    advance(1);
     expect(closes).toEqual([]);
-    advance(1.6);
+    advance(0.6);
+    expect(closes).toEqual([{ code: 4001, byPage: false }]);
+  });
+
+  it('survives several stalls in a row when messages wait after each', () => {
+    const { native, stall, closes } = setup();
+    native.open();
+    for (let i = 0; i < 4; i++) {
+      stall(9);
+      stall(9);
+      native.message(ping);
+    }
+    expect(closes).toEqual([]);
+  });
+
+  it('notices a dead connection in time on a page that draws a frame every 2 s', () => {
+    const { native, stall, closes } = setup();
+    native.open();
+    for (let frame = 0; frame < 7; frame++) stall(2);
     expect(closes).toEqual([{ code: 4001, byPage: false }]);
   });
 

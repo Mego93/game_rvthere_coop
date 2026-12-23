@@ -175,6 +175,9 @@ export function createRoomServer(deps: RoomDeps, options: RoomServerOptions = {}
       case 'loading':
         session.loadingUntil = now + LOAD_SILENCE_GRACE;
         return;
+      case 'loaded':
+        session.loadingUntil = now;
+        return;
       case 'input': {
         // Input from a connection that is not in a room is ignored.
         if (!session.room || !session.player) return;

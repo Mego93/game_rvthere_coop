@@ -143,7 +143,8 @@ function terminalWalls(course: BuiltCourse): Wall[] {
     if (Math.abs(w.center.x - t.center.x) > t.size.x / 2 + 0.3 || Math.abs(w.center.z - t.center.z) > t.size.z / 2 + 0.3) continue;
     const alongX = w.halfExtents.x >= w.halfExtents.z;
     const out = Math.sign(alongX ? w.center.z - t.center.z : w.center.x - t.center.x);
-    if (out === 0) continue;
+    // The side onto the apron is the terminal scene's: the lounge's glass and its facade.
+    if (out === 0 || (alongX && out > 0)) continue;
     walls.push({ alongX, along: alongX ? w.center.x : w.center.z, across: alongX ? w.center.z : w.center.x, half: alongX ? w.halfExtents.z : w.halfExtents.x, halfLength: alongX ? w.halfExtents.x : w.halfExtents.z, out: out as 1 | -1 });
   }
   return walls;
@@ -159,7 +160,6 @@ function onWall(part: FacePart, wall: Wall, s: number, out: number, y: number, l
 const yawOut = (wall: Wall) => (wall.alongX ? (wall.out === 1 ? 0 : Math.PI) : wall.out === 1 ? Math.PI / 2 : -Math.PI / 2);
 
 const GLASS_FOOT = 0.9;
-const GLASS_HEAD = 3.4;
 const PILLAR_SPACING = 5.5;
 const MULLION_SPACING = 2;
 
@@ -168,6 +168,7 @@ function terminalFaces(course: BuiltCourse, faces: Faces): void {
   const walls = terminalWalls(course);
   const doors = terminalDoors(course);
   const front = terminalFront(course)[0]!;
+  const glassHead = t.size.y - 0.6;
   const frontOuter = front.center.z - front.halfExtents.z;
   const pillars: { wall: Wall; s: number; x: number; z: number; interior: boolean }[] = [];
   for (const wall of walls) {
@@ -190,9 +191,9 @@ function terminalFaces(course: BuiltCourse, faces: Faces): void {
     const mine = pillars.filter((p) => p.wall === wall);
     for (let s = -glassHalf; s <= glassHalf + 1e-6; s += MULLION_SPACING) {
       if (mine.some((p) => Math.abs(p.s - s) < 0.55)) continue;
-      faces.boxes.push(onWall('mullion', wall, s, 0.13, (GLASS_FOOT + GLASS_HEAD) / 2, 0.08, GLASS_HEAD - GLASS_FOOT, 0.14, ALUMINIUM));
+      faces.boxes.push(onWall('mullion', wall, s, 0.13, (GLASS_FOOT + glassHead) / 2, 0.08, glassHead - GLASS_FOOT, 0.14, ALUMINIUM));
     }
-    for (const y of [GLASS_FOOT, (GLASS_FOOT + GLASS_HEAD) / 2, GLASS_HEAD]) faces.boxes.push(onWall('transom', wall, 0, 0.13, y, glassHalf * 2, 0.09, 0.14, ALUMINIUM));
+    for (const y of [GLASS_FOOT, (GLASS_FOOT + glassHead) / 2, glassHead]) faces.boxes.push(onWall('transom', wall, 0, 0.13, y, glassHalf * 2, 0.09, 0.14, ALUMINIUM));
   }
 
   // A canopy over each exit, cantilevered from the wall, with a terracotta fascia and a lit strip under it.
@@ -248,7 +249,10 @@ function terminalFaces(course: BuiltCourse, faces: Faces): void {
   faces.panels.push(...posters);
 }
 
-const isParapet = (w: Box) => w.center.y - w.halfExtents.y >= DECK_TOP - 0.05 && w.halfExtents.y * 2 <= 1.2;
+const isParapet = (w: Box) => {
+  const park = buildingOf('carPark');
+  return w.center.y - w.halfExtents.y >= DECK_TOP - 0.05 && w.halfExtents.y * 2 <= 1.2 && Math.abs(w.center.x - park.center.x) < park.size.x / 2 + 0.3;
+};
 
 function carParkFaces(course: BuiltCourse, faces: Faces): void {
   const park = buildingOf('carPark');

@@ -1,11 +1,12 @@
-import type { Box, BuiltCourse, TimeOfDay } from '@lodgy/shared';
+import { ARRIVAL_WALL_BOXES, type Box, type BuiltCourse, type TimeOfDay } from '@lodgy/shared';
 import * as THREE from 'three';
-import { DECK_TOP, BACKDROPS, BACKDROP_SINK, FLAGS, FOUNTAIN, GARAGE_BAND, GARAGE_PARTS, PARAPET_COLOUR, PODIUM_COLOUR, RENTAL_SIGN, buildingOf, coverPieces, garageFit, landmarkAvoids, officeContainers, palmAvenue, terminalRoof, roofBlocks, HALL_FLOOR_COLOUR, HALL_LAMPS, HALL_WALL_COLOUR, type CoverKind } from './arrivalLayout';
+import { DECK_TOP, BACKDROPS, BACKDROP_SINK, FLAGS, FOUNTAIN, GARAGE_BAND, GARAGE_PARTS, PARAPET_COLOUR, PODIUM_COLOUR, RENTAL_SIGN, buildingOf, coverPieces, garageFit, landmarkAvoids, officeContainers, palmAvenue, terminalRoof, roofBlocks, HALL_WALL_COLOUR, type CoverKind } from './arrivalLayout';
 import { createBackdrop } from './arrivalBackdrop';
 import { createFaceMeshes } from './arrivalFacesMesh';
 import { groupAvoids, groupItemsFor, groupPlacements, nearTerminal } from './arrivalGroups';
 import { createGroundDetail } from './arrivalGround';
 import { signsLit } from './arrivalLighting';
+import { atlasPictures, flattenPictures, mergeStatic } from './mergeStatic';
 import { PROP_BUDGET, dressMap, groundYAt } from './dressMap';
 import { mergeBoxes, toGeometry } from './groundMerge';
 import type { SceneOptions } from './groundTextures';
@@ -13,15 +14,23 @@ import { MODEL_MANIFEST } from './modelManifest';
 import { fitted, hasModel, instantiate, shadowed, type FitSize } from './models';
 import { createPropLayer, type PropLayer } from './propLayer';
 import { textSignTexture } from './signTexture';
+import { loadTerminalAssets } from './terminal/terminalAssets';
+import { createTerminal, type Terminal } from './terminal/terminalScene';
+import { sees, zoneAt } from './terminal/terminalZones';
 
 export interface ArrivalScene {
   group: THREE.Group;
-  // Each frame: hides the dressing beyond the draw distance of the camera, and the hall's roof while the camera is over the hall inside it.
-  update(camera: { x: number; y?: number; z: number }): void;
+  // Each frame: hides the dressing beyond the draw distance of the camera, what the camera's zone cannot see, and the hall's roof while the camera is over the hall inside it.
+  update(camera: { x: number; y?: number; z: number }, player?: { x: number; y: number; z: number }): void;
   props: PropLayer | null;
+  terminal: Terminal;
+  dispose(): void;
 }
 
 export const ARRIVAL_SEED = 4301;
+const PROP_SQUARE = 128;
+// The side of a picture on the sheet the district's models share.
+const SHEET_CELL = { desktop: 256, phone: 128 };
 
 export interface ArrivalSceneOptions extends SceneOptions {
   // The room's time of day: the signs and the lamps are lit at dusk and at night on a desktop.
@@ -30,7 +39,6 @@ export interface ArrivalSceneOptions extends SceneOptions {
 
 const solid = (colour: number, roughness = 0.9) => new THREE.MeshStandardMaterial({ color: colour, roughness, metalness: 0 });
 
-const GLASS = 0x7ea0b8;
 const FENCE = 0x4f5a63;
 const SIGN_RED = '#b8322a';
 
@@ -46,11 +54,15 @@ function modelAt(key: keyof typeof MODEL_MANIFEST, x: number, y: number, z: numb
 
 // The materials of a model copied with clipping planes: the copies are this scene's own, the originals stay as they are.
 function clippedTo<T extends THREE.Object3D>(root: T, planes: THREE.Plane[]): T {
+  const copies = new Map<THREE.Material, THREE.Material>();
   root.traverse((object) => {
     const mesh = object as THREE.Mesh;
     if (!mesh.isMesh) return;
     const clip = (material: THREE.Material) => {
+      const found = copies.get(material);
+      if (found) return found;
       const copy = material.clone();
+      copies.set(material, copy);
       copy.clippingPlanes = planes;
       copy.clipShadows = true;
       copy.userData = { ...copy.userData, shared: false };
@@ -79,17 +91,29 @@ const COVER_FIT: Record<CoverKind, { key: keyof typeof MODEL_MANIFEST; yaw: numb
   minibus: { key: 'airport.minibus', yaw: -Math.PI / 2 },
 };
 
+const outOfTheTerminal = (p: { x: number; y?: number; z: number }) => zoneAt(p.x, (p.y ?? 0) + 1, p.z) === 'outside';
+
+// The clutter, roadside props, wall signs and crowd of the district, dressed by the rules. The terminal and its apron are furnished by hand: the rules leave them alone.
+export function placementsOf(course: BuiltCourse, phone: boolean) {
+  const groups = groupPlacements(course, phone);
+  const dressed = dressMap(course, 'airport', ARRIVAL_SEED, { phone, avoid: [...landmarkAvoids(course), ...groupAvoids()], dense: nearTerminal, reserve: groupItemsFor(phone).length });
+  return [...dressed, ...groups].filter(outOfTheTerminal);
+}
+
 // The airport district the friends arrive at, drawn over the shared course's boxes: the plain walls inside, the painted ground and the building faces, the terminal, the car park and the rental office as models, a real model on every cover box, the fountain, flags and palms by hand, and the rest dressed by the rules of dressMap. Purely visual; the shared course owns every collision.
 export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOptions = {}): ArrivalScene {
   const group = new THREE.Group();
   const phone = options.lite === true || options.flat === true;
   const shadows = !phone;
 
-  // Plain walls: every wall box that no model stands on. The tall ones are the hall's and the boundary, the low ones the lane's pen and the deck's parapet.
-  const covered = new Set<Box>(coverPieces(course).map((p) => p.box));
+  // Plain walls: every wall box outside the terminal that no model stands on. The tall ones are the boundary, the low ones the lane's pen and the deck's parapet.
+  // The terminal's own furniture is the terminal scene's, even where a box has a cover's size.
+  const inTerminal = new Set<Box>(Object.values(ARRIVAL_WALL_BOXES).flat());
+  const cover = coverPieces(course).filter((p) => !inTerminal.has(p.box));
+  const covered = new Set<Box>(cover.map((p) => p.box));
   const office = buildingOf('rentalOffice');
   const isOffice = (box: Box) => box.center.x === office.center.x && box.center.z === office.center.z;
-  const plain = course.walls.filter((box) => !covered.has(box) && !isOffice(box));
+  const plain = course.walls.filter((box) => !covered.has(box) && !isOffice(box) && !inTerminal.has(box));
   const onDeck = (box: Box) => box.center.y - box.halfExtents.y > 1;
   const hall = wallMesh(plain.filter((box) => box.halfExtents.y > 1), HALL_WALL_COLOUR);
   if (hall) (hall.material as THREE.MeshStandardMaterial).emissive.set(0x2c2c2c);
@@ -97,7 +121,7 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
   const fences = wallMesh(plain.filter((box) => box.halfExtents.y <= 1 && !onDeck(box)), FENCE);
   for (const mesh of [hall, parapets, fences]) if (mesh) group.add(mesh);
 
-  // The main terminal: the concourse model's glass roof over the hall's walls, its legs cut away.
+  // The main terminal: the concourse model's glass roof over the terminal's walls, its legs cut away.
   const fit = terminalRoof();
   const roofParts: THREE.Object3D[] = [];
   const roof = hasModel('airport.concourse') ? modelAt('airport.concourse', fit.center.x, fit.lift, fit.center.z, fit.size) : null;
@@ -111,61 +135,6 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
     });
     roofParts.push(roof);
   }
-  // Dark glass on the outside of the hall's walls, below the roof and clear of the exits.
-  const terminal = buildingOf('terminal');
-  const glass: Box[] = [];
-  for (const wall of plain.filter((box) => box.halfExtents.y > 1)) {
-    const alongX = wall.halfExtents.x >= wall.halfExtents.z;
-    const length = alongX ? wall.halfExtents.x : wall.halfExtents.z;
-    if (length < 1.5) continue;
-    const out = Math.sign(alongX ? wall.center.z - terminal.center.z : wall.center.x - terminal.center.x);
-    if (out === 0) continue;
-    const half = alongX ? wall.halfExtents.z : wall.halfExtents.x;
-    const at = (alongX ? wall.center.z : wall.center.x) + out * (half + 0.03);
-    const y0 = 0.9;
-    const y1 = terminal.size.y - 0.6;
-    glass.push({
-      center: { x: alongX ? wall.center.x : at, y: (y0 + y1) / 2, z: alongX ? at : wall.center.z },
-      halfExtents: { x: alongX ? length - 0.5 : 0.03, y: (y1 - y0) / 2, z: alongX ? 0.03 : length - 0.5 },
-      rot: { x: 0, y: 0, z: 0, w: 1 },
-    });
-  }
-  const glazing = wallMesh(glass, GLASS);
-  if (glazing) {
-    (glazing.material as THREE.MeshStandardMaterial).roughness = 0.25;
-    (glazing.material as THREE.MeshStandardMaterial).emissive.set(0x24394a);
-    glazing.name = 'hall-glazing';
-    group.add(glazing);
-  }
-  // The hall inside: a pale floor and light strips under the roof, and three lamps on a desktop.
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(terminal.size.x - 0.4, 0.04, terminal.size.z - 0.4), solid(HALL_FLOOR_COLOUR, 0.6));
-  floor.position.set(terminal.center.x, 0.02, terminal.center.z);
-  floor.receiveShadow = true;
-  floor.name = 'hall-floor';
-  group.add(floor);
-  // The model's roof does not cover the corners of the hall, so a flat ceiling under it makes the inside an interior.
-  const ceiling = new THREE.Mesh(new THREE.BoxGeometry(terminal.size.x - 0.3, 0.1, terminal.size.z - 0.3), solid(HALL_WALL_COLOUR, 0.8));
-  (ceiling.material as THREE.MeshStandardMaterial).emissive.set(0x2c2c2c);
-  ceiling.position.set(terminal.center.x, terminal.size.y - 0.1, terminal.center.z);
-  ceiling.name = 'hall-ceiling';
-  group.add(ceiling);
-  roofParts.push(ceiling);
-  const strips: Box[] = [-6, -16].flatMap((z) => [-26, 0, 26].map((x) => ({ center: { x, y: terminal.size.y - 0.17, z }, halfExtents: { x: 9, y: 0.04, z: 0.3 }, rot: { x: 0, y: 0, z: 0, w: 1 } })));
-  const lit = mergeBoxes(strips, undefined, true);
-  if (lit) {
-    const lights = new THREE.Mesh(toGeometry(lit), new THREE.MeshBasicMaterial({ color: 0xfff4d6, toneMapped: false }));
-    lights.name = 'hall-lights';
-    group.add(lights);
-  }
-  if (!phone) {
-    for (const lamp of HALL_LAMPS) {
-      const light = new THREE.PointLight(0xfff0d8, 35, 46, 1.4);
-      light.position.set(lamp.x, terminal.size.y - 0.6, lamp.z);
-      light.name = 'hall-lamp';
-      group.add(light);
-    }
-  }
-
   // The car park: the garage model, its second-floor slab the deck, cut to the band from just under the deck to the parapet.
   const park = buildingOf('carPark');
   if (hasModel('airport.garage')) {
@@ -201,7 +170,7 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
   }
 
   // A real model on every cover box, matched by size: three urns along a planter, two booths along a desk, one vehicle on each car box.
-  for (const { kind, box } of coverPieces(course)) {
+  for (const { kind, box } of cover) {
     const { key, yaw } = COVER_FIT[kind];
     const base = box.center.y - box.halfExtents.y;
     const w = box.halfExtents.x * 2;
@@ -224,6 +193,7 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
   }
   const palms = ['airport.palmTall', 'airport.palmSlim', 'airport.palmPair'] as const;
   palmAvenue(course).forEach((p, i) => {
+    if (!outOfTheTerminal(p)) return;
     const palm = modelAt(palms[i % palms.length]!, p.x, groundYAt(course, p.x, p.z) ?? 0, p.z, {}, i * 2.1);
     if (palm) group.add(palm);
   });
@@ -231,15 +201,32 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
   // Two big buildings beyond the boundary walls.
   for (const b of BACKDROPS) {
     const backdrop = modelAt(b.key, b.x, -BACKDROP_SINK, b.z, b.size);
-    if (backdrop) group.add(backdrop);
+    if (!backdrop) continue;
+    // Far off, and a hundred little pictures otherwise.
+    flattenPictures([backdrop]);
+    group.add(backdrop);
   }
 
-  // The rest: clutter, roadside props, wall signs and the crowd, dressed by the rules.
   const budget = phone ? PROP_BUDGET.phone : PROP_BUDGET.desktop;
-  const groups = groupPlacements(course, phone);
-  const dressed = dressMap(course, 'airport', ARRIVAL_SEED, { phone, avoid: [...landmarkAvoids(course), ...groupAvoids()], dense: nearTerminal, reserve: groupItemsFor(phone).length });
-  const placements = [...dressed, ...groups];
+  const placements = placementsOf(course, phone);
   const props = createPropLayer(group, placements, MODEL_MANIFEST, { drawDistance: budget.drawDistance, shadows });
+
+  // The district's models put their pictures on one sheet, so that different models are drawn together.
+  const standing = group.children.filter((child) => (child as THREE.Group).isGroup && !roofParts.includes(child) && child !== props.group);
+  atlasPictures([...standing, props.group], phone ? SHEET_CELL.phone : SHEET_CELL.desktop);
+  mergeStatic(group, standing);
+
+  // The glass roof is hundreds of parts in one look: few meshes too, hidden with the roof.
+  flattenPictures(roofParts);
+  roofParts.push(...mergeStatic(group, [...roofParts]));
+
+  // The clutter's flat-coloured parts put together by square of the map; each square is left out past the draw distance.
+  const squares = mergeStatic(props.group, [props.group], PROP_SQUARE);
+  for (const mesh of squares) {
+    mesh.geometry.computeBoundingSphere();
+    // Clutter's shadows would draw every square a second time for very little.
+    mesh.castShadow = false;
+  }
 
   // The distant mountains, skyline and minarets.
   group.add(createBackdrop(ARRIVAL_SEED, phone).group);
@@ -247,13 +234,47 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
   // The paving, the painted ground, the kerbs and the contact shadows (phones), then the faces of the buildings.
   group.add(createGroundDetail(course, { phone, flat: options.flat === true, seed: ARRIVAL_SEED, placements }).group);
   group.add(createFaceMeshes(course, { phone, lit: signsLit(options.timeOfDay, phone) }).group);
+  // Everything so far is out of doors and is left out where the camera cannot see out. Lights stay: hiding one rebuilds every shader.
+  const outdoors: THREE.Object3D[] = [];
+  const collect = (object: THREE.Object3D) => {
+    let lit = false;
+    object.traverse((child) => (lit ||= (child as THREE.Light).isLight === true));
+    if (!lit) outdoors.push(object);
+    else for (const child of object.children) collect(child);
+  };
+  for (const child of group.children) collect(child);
+
+  const casters: THREE.Object3D[] = [];
+  for (const part of outdoors) part.traverse((object) => object.castShadow && casters.push(object));
+
+  const terminal = createTerminal({ lite: phone });
+  group.add(terminal.group);
+  if (typeof window !== 'undefined') void loadTerminalAssets().then((assets) => terminal.build(assets));
   return {
     group,
     props,
-    update: (camera) => {
+    terminal,
+    update: (camera, player) => {
       props.update(camera);
+      for (const mesh of squares) {
+        const sphere = mesh.geometry.boundingSphere!;
+        mesh.visible = Math.hypot(sphere.center.x - camera.x, sphere.center.z - camera.z) - sphere.radius <= budget.drawDistance;
+      }
+      terminal.update(camera, player);
+      const seen = camera.y === undefined || camera.y > 8 || sees(zoneAt(camera.x, camera.y, camera.z), 'outside');
+      for (const part of outdoors) part.visible = seen;
+      // Under the roof nobody sees the sun's shadows outside, and drawing them costs as much as the models.
+      const open = camera.y === undefined || camera.y > 8 || ['outside', 'apron'].includes(zoneAt(camera.x, camera.y, camera.z));
+      for (const part of casters) part.castShadow = open;
+      // The kerbside clutter is not made out through the glass, and costs hundreds of draws.
+      if (camera.y !== undefined) props.group.visible = camera.y > 8 || zoneAt(camera.x, camera.y, camera.z) === 'outside';
       const shown = camera.y === undefined || !roofBlocks({ x: camera.x, y: camera.y, z: camera.z });
-      for (const part of roofParts) part.visible = shown;
+      for (const part of roofParts) part.visible = seen && shown;
+    },
+    dispose: () => {
+      terminal.dispose();
+      for (const mesh of squares) mesh.geometry.dispose();
+      props.dispose();
     },
   };
 }
