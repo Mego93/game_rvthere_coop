@@ -24,7 +24,7 @@ const fire = (yaw: number, power: number, curve: number): WorldEvent => {
   throw new Error('the ball never landed');
 };
 
-// Recorded on the ground of step 43c: [name, yaw, power, curve, ring, x, y, z]. No shot reaches white or jackpot, so their two stop short.
+// Recorded on the flat ground of step 43c, all between the grass banks: [name, yaw, power, curve, ring, x, y, z]. No shot reaches white or jackpot, so their two stop short.
 const SHOTS: [string, number, number, number, string | null, number, number, number][] = [
   ['red', -0.54, 0.327, 0, 'red', 11.9635, 0.01708, -19.9581],
   ['yellow', 0.236, 0.508, 0, 'yellow', -12.0373, 0.01688, -50.0555],
@@ -37,7 +37,7 @@ const SHOTS: [string, number, number, number, string | null, number, number, num
   ['curved right', 0.05, 0.6, 0.7, null, 4.5231, 0.01676, -70.6797],
   ['curved left, long', -0.1, 0.9, -1, null, -8.798, 0.01636, -155.0918],
   ['wide left', 0.5, 0.5, 0, null, -23.9657, 0.01691, -43.8689],
-  ['wide right', -0.55, 0.55, 0.3, null, 33.7378, 0.01684, -49.3659],
+  ['wide right', -0.47, 0.55, 0.3, null, 29.6848, 0.01683, -51.9041],
 ];
 
 describe('where the balls of PrimeGolf land (step 43d)', () => {
