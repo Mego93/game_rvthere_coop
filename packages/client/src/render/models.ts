@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { HUMAN_FILES, MODEL_KEYS, MODEL_MANIFEST, MODELS_BASE_URL, type ModelKey, type ModelTarget } from './modelManifest';
+import { HUMAN_FILES, MODEL_KEYS, MODEL_MANIFEST, MODELS_BASE_URL, modelFile, type ModelKey, type ModelTarget } from './modelManifest';
 import { dressTent } from './tentLook';
 
 interface Vec3Like {
@@ -196,7 +196,7 @@ export function instantiate(key: string): THREE.Group | null {
 // The files a device fetches: the buggy comes in a full and a light one, and it draws only one of them.
 export function modelFiles(light: boolean): string[] {
   const unused: ModelKey = light ? 'vehicle.buggy' : 'vehicle.buggy.phone';
-  return [...new Set(MODEL_KEYS.filter((key) => key !== unused).map((key) => MODEL_MANIFEST[key].file))];
+  return [...new Set(MODEL_KEYS.filter((key) => key !== unused).map((key) => modelFile(MODEL_MANIFEST[key], light)))];
 }
 
 async function load(light: boolean, onProgress?: (done: number, total: number) => void): Promise<void> {
@@ -234,7 +234,8 @@ async function load(light: boolean, onProgress?: (done: number, total: number) =
   if (body && motion) human = { body: body.scene, clips: motion.animations };
   for (const key of MODEL_KEYS) {
     const entry = MODEL_MANIFEST[key];
-    const scene = parsed.get(entry.file);
+    const file = modelFile(entry, light);
+    const scene = parsed.get(file);
     if (!scene) continue;
     try {
       // Keys that share a file each normalise their own copy of the node tree; geometry and materials stay shared.
@@ -242,7 +243,7 @@ async function load(light: boolean, onProgress?: (done: number, total: number) =
       // The tent file is plain white; its canopy and stripes are dressed in code.
       if (key === 'decor.tent') dressTent(prepared);
       templates.set(key, prepared);
-      clips.set(key, animations.get(entry.file) ?? []);
+      clips.set(key, animations.get(file) ?? []);
     } catch (error) {
       console.warn(`model ${key} could not be prepared`, error);
     }

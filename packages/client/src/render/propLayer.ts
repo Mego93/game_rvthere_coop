@@ -8,6 +8,8 @@ const SHADOW_MIN_HEIGHT = 1.2;
 export interface PropLayerOptions {
   // Metres from the camera past which a chunk of props is not drawn.
   drawDistance: number;
+  // Models drawn less far than the rest.
+  near?: Readonly<Record<string, number>>;
   shadows: boolean;
   // Where a model comes from; the game's loaded models unless a test gives its own.
   model?: (key: string) => THREE.Object3D | null;
@@ -26,6 +28,7 @@ interface Chunk {
   x: number;
   z: number;
   radius: number;
+  limit: number;
 }
 
 // One InstancedMesh set per model: each mesh of a model gets one instanced mesh per chunk of the map it appears in, so the frustum and the draw distance can leave chunks out.
@@ -52,6 +55,7 @@ export function createPropLayer(scene: THREE.Object3D, placements: readonly Prop
     let white = whites.get(material);
     if (!white) {
       white = Object.assign(material.clone(), { color: new THREE.Color(1, 1, 1) });
+      white.userData = { ...white.userData, shared: false };
       whites.set(material, white);
     }
     return white;
@@ -82,7 +86,8 @@ export function createPropLayer(scene: THREE.Object3D, placements: readonly Prop
         if (body) members.forEach((p, i) => instanced.setColorAt(i, paint.setHex(p.paint ?? (mesh.material as THREE.MeshStandardMaterial).color.getHex(), THREE.SRGBColorSpace)));
         members.forEach((p, i) => {
           turn.setFromAxisAngle(up, p.yaw);
-          place.compose(new THREE.Vector3(p.x, p.y, p.z), turn, new THREE.Vector3(p.scale, p.scale, p.scale));
+          const [sx, sy, sz] = p.stretch ?? [1, 1, 1];
+          place.compose(new THREE.Vector3(p.x, p.y, p.z), turn, new THREE.Vector3(p.scale * sx, p.scale * sy, p.scale * sz));
           instanced.setMatrixAt(i, matrix.multiplyMatrices(place, local));
         });
         instanced.instanceMatrix.needsUpdate = true;
@@ -90,7 +95,7 @@ export function createPropLayer(scene: THREE.Object3D, placements: readonly Prop
         instanced.receiveShadow = true;
         instanced.computeBoundingSphere();
         const sphere = instanced.boundingSphere!;
-        chunks.push({ mesh: instanced, x: sphere.center.x, z: sphere.center.z, radius: sphere.radius });
+        chunks.push({ mesh: instanced, x: sphere.center.x, z: sphere.center.z, radius: sphere.radius, limit: options.near?.[key] ?? options.drawDistance });
         group.add(instanced);
       }
       instances += members.length;
@@ -101,7 +106,7 @@ export function createPropLayer(scene: THREE.Object3D, placements: readonly Prop
     group,
     stats: { instances, meshes: chunks.length },
     update(camera) {
-      for (const c of chunks) c.mesh.visible = Math.hypot(c.x - camera.x, c.z - camera.z) - c.radius <= options.drawDistance;
+      for (const c of chunks) c.mesh.visible = Math.hypot(c.x - camera.x, c.z - camera.z) - c.radius <= c.limit;
     },
     dispose() {
       for (const c of chunks) c.mesh.dispose();

@@ -45,7 +45,7 @@ export const SPILLS: readonly (readonly [number, number, number, number?])[] = [
   // Just outside each exit.
   [-33.6, -25.3, 0.3], [-4.6, -26, -0.5], [26.4, -26.4, 0.9],
   // At the shelters, the trolleys and the open taxi doors.
-  [-20.4, -37, 0.2], [23.6, -37, 1.1], [-27.2, -63, 0.4], [18.9, -26, -0.2], [-31.2, -63.6, 1.4], [-17.6, -63.4, -0.8],
+  [-20.4, -37, 0.2], [23.6, -37, 1.1], [-27.2, -63, 0.4], [18.9, -26, -0.2], [-31.2, -64, 1.4], [-17.6, -63.4, -0.8],
   [93.4, -33.6, 0.6, DECK], [62.4, -33.6, -0.4, DECK], [80.5, -112.4, 0.1],
 ];
 const CONES: readonly (readonly [number, number])[] = [

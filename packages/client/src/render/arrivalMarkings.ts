@@ -349,7 +349,7 @@ export function arrivalKerbs(course: BuiltCourse): Box[] {
       if (keep && (z0 === front - 4.8 || z0 === -35.6) && doors.some(([from, to]) => x > from - 0.3 && x < to + 0.3)) keep = false;
       if (keep) {
         const reach = KERB_STEP / 2;
-        for (const [px, pz] of alongX ? [[x - reach, z - KERB_WIDTH / 2], [x + reach, z + KERB_WIDTH / 2]] : [[x - KERB_WIDTH / 2, z - reach], [x + KERB_WIDTH / 2, z + reach]]) {
+        for (const [px, pz] of [-1, 0, 1].flatMap((u) => [-1, 0, 1].map((v) => (alongX ? [x + u * reach, z + (v * KERB_WIDTH) / 2] : [x + (v * KERB_WIDTH) / 2, z + u * reach])))) {
           const ground = groundYAt(course, px!, pz!);
           if (ground === null || Math.abs(ground - base!) > FLAT || inWall(course, px!, pz!, base! + KERB_HEIGHT / 2)) keep = false;
         }

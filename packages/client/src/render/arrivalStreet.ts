@@ -1,4 +1,4 @@
-import { ARRIVAL_STREET, type Box, type BuiltCourse, type StreetItem, type StreetKind } from '@lodgy/shared';
+import { ARRIVAL_STREET, ROAD_SIGN_AT, ROAD_SIGN_WIDTH, type Box, type BuiltCourse, type StreetItem, type StreetKind } from '@lodgy/shared';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { groundYAt, type PropPlacement } from './dressMap';
@@ -13,28 +13,32 @@ export interface StreetModel {
   // Added to the item's turn to lay the model along the item's width.
   turn: number;
   scale: number;
+  // Where the model's middle is from its origin, along its own x and z, before scaling.
+  off?: readonly [number, number];
+  // A further stretch of the model's own axes, for a thing whose shape may give.
+  stretch?: readonly [number, number, number];
 }
 
 const QUARTER = Math.PI / 2;
-const model = (key: ModelKey, turn = 0, scale = 1): StreetModel => ({ key, turn, scale });
+const model = (key: ModelKey, turn = 0, scale = 1, more: Pick<StreetModel, 'off' | 'stretch'> = {}): StreetModel => ({ key, turn, scale, ...more });
 
 export const STREET_MODELS: Partial<Record<StreetKind, StreetModel>> = {
   bollard: model('airport.bollard'),
   palm: model('airport.palmTall'),
-  hedge: model('airport.hedge', 0, 0.8),
-  fountain: model('airport.fountain', 0, 0.75),
-  flag: model('airport.flagPole', 0, 0.7),
-  lamp: model('airport.lampPost'),
+  hedge: model('airport.hedge', 0, 0.8, { stretch: [1, 1.3, 1.39] }),
+  fountain: model('airport.fountain', 0, 0.72),
+  flag: model('airport.flagPole', 0, 0.7, { off: [0, 0.48] }),
+  lamp: model('airport.lampPost', 0, 1, { off: [0.52, 0] }),
   bench: model('airport.bench'),
   cafe: model('airport.cafeTerrace', 0, 0.8),
   bin: model('airport.bin'),
-  'bus-shelter': model('airport.busStopGlass'),
-  'taxi-shelter': model('airport.busStopShelter'),
+  'bus-shelter': model('airport.busStopShelter', QUARTER),
+  'taxi-shelter': model('airport.busStopShelter', QUARTER),
   totem: model('airport.wayfindingTotem', 0, 1.7),
   booth: model('airport.boothGuard', 0, 0.9),
   taxi: model('airport.taxiYellow', -QUARTER),
-  sedan: model('airport.carSedan', QUARTER),
-  hatch: model('airport.carHatch', -QUARTER),
+  sedan: model('airport.carSedan', QUARTER, 0.75),
+  hatch: model('airport.carHatch', -QUARTER, 0.72),
   cart: model('airport.baggageCart', QUARTER),
 };
 
@@ -48,12 +52,18 @@ const floorOf = (course: BuiltCourse, i: number): number => {
 
 export function streetPlacements(course: BuiltCourse): PropPlacement[] {
   const out: PropPlacement[] = [];
-  const add = (key: ModelKey, x: number, y: number, z: number, yaw: number, scale: number, paint?: number) => out.push({ key, role: 'roadside', x, y, z, yaw, scale, ...(paint === undefined ? {} : { paint }) });
+  const add = (key: ModelKey, x: number, y: number, z: number, yaw: number, scale: number, more: Pick<PropPlacement, 'paint' | 'stretch'> = {}) => out.push({ key, role: 'roadside', x, y, z, yaw, scale, ...more });
   ARRIVAL_STREET.forEach((s, i) => {
     const drawn = STREET_MODELS[s.kind];
     const y = floorOf(course, i);
     const paint = s.kind === 'sedan' || s.kind === 'hatch' ? CAR_PAINTS[(i * 5 + Math.floor(i / 7)) % CAR_PAINTS.length] : undefined;
-    if (drawn) add(drawn.key, s.x, y, s.z, s.yaw + drawn.turn, drawn.scale, paint);
+    if (drawn) {
+      const yaw = s.yaw + drawn.turn;
+      const [ox, oz] = drawn.off ?? [0, 0];
+      const x = s.x - (ox * Math.cos(yaw) + oz * Math.sin(yaw)) * drawn.scale;
+      const z = s.z - (oz * Math.cos(yaw) - ox * Math.sin(yaw)) * drawn.scale;
+      add(drawn.key, x, y, z, yaw, drawn.scale, { ...(paint === undefined ? {} : { paint }), ...(drawn.stretch ? { stretch: drawn.stretch } : {}) });
+    }
     // Three trolleys stand in each shelter.
     if (s.kind === 'trolley-shelter') for (const dx of [-1.1, 0, 1.1]) add('airport.luggageTrolley', s.x + dx * Math.cos(s.yaw), y, s.z - dx * Math.sin(s.yaw), s.yaw, 0.75);
   });
@@ -92,7 +102,7 @@ export const STREET_BUILDERS: Partial<Record<StreetKind, (item: StreetItem, inde
     }
     return parts;
   },
-  'road-sign': (s) => [block(METAL, 0.14, s.h, 0.14, -s.w / 2 + 0.07), block(METAL, 0.14, s.h, 0.14, s.w / 2 - 0.07)],
+  'sign-post': (s) => [block(METAL, s.w, s.h, s.d)],
   'trolley-shelter': (s) => [
     ...[-1, 1].flatMap((x) => [-1, 1].map((z) => block(METAL, 0.1, 2.2, 0.1, x * (s.w / 2 - 0.05), 0, z * (s.d / 2 - 0.05)))),
     block(0x2c6e75, s.w + 0.3, 0.12, s.d + 0.3, 0, 2.2),
@@ -128,7 +138,7 @@ export const STREET_BUILDERS: Partial<Record<StreetKind, (item: StreetItem, inde
     return parts;
   },
   tractor: (s) => [
-    block(OCHRE, s.w * 0.9, 0.55, s.d * 0.8, 0, 0.35),
+    block(OCHRE, s.w, 0.55, s.d * 0.8, 0, 0.35),
     block(OCHRE, s.w * 0.32, 0.55, s.d * 0.76, -s.w * 0.27, 0.9),
     block(DARK, 0.5, 0.45, 0.5, s.w * 0.2, 0.9),
     block(METAL, 0.06, 0.7, 0.06, s.w * 0.02, 0.9, -s.d * 0.3),
@@ -138,7 +148,7 @@ export const STREET_BUILDERS: Partial<Record<StreetKind, (item: StreetItem, inde
 };
 
 // The kinds whose shapes follow the model too: the shelter's trolleys are placed apart.
-export const drawnKinds = (): StreetKind[] => [...Object.keys(STREET_MODELS), ...Object.keys(STREET_BUILDERS)] as StreetKind[];
+export const drawnKinds = (): StreetKind[] => [...Object.keys(STREET_MODELS), ...Object.keys(STREET_BUILDERS), 'flag-base'] as StreetKind[];
 
 function coloured(parts: readonly Part[], matrix: THREE.Matrix4): THREE.BufferGeometry[] {
   const tint = new THREE.Color();
@@ -277,12 +287,12 @@ export function createStreet(course: BuiltCourse, options: { shadows: boolean; p
     welcome.rotation.y = Math.PI;
     group.add(welcome);
   }
-  ARRIVAL_STREET.forEach((s, i) => {
-    const text = s.kind === 'road-sign' ? ROAD_SIGNS[String(s.x)] : undefined;
-    const sign = text ? signMesh(text, s.w + 0.8, 0.8) : null;
-    if (!sign) return;
-    sign.position.set(s.x, floorOf(course, i) + s.h - 0.4, s.z + 0.1);
+  for (const [x, z] of ROAD_SIGN_AT) {
+    const text = ROAD_SIGNS[String(x)];
+    const sign = text ? signMesh(text, ROAD_SIGN_WIDTH + 0.8, 0.8) : null;
+    if (!sign) continue;
+    sign.position.set(x, (groundYAt(course, x, z) ?? 0) + 3.2, z + 0.1);
     group.add(sign);
-  });
+  }
   return group;
 }

@@ -5,9 +5,13 @@ export type ModelTarget = number | { x: number; y: number; z: number };
 // targetSize: a number is the longest side in metres (uniform scale); an object gives each axis in metres (non-uniform).
 export interface ModelEntry {
   file: string;
+  // A lighter version for phones and software GL.
+  phone?: string;
   targetSize: ModelTarget;
   pack: string;
 }
+
+export const modelFile = (entry: ModelEntry, light: boolean): string => (light && entry.phone) || entry.file;
 
 // The longest side of a collision box in metres; the prop, item and animal code stretches the model to the other sides.
 const longest = (half: { x: number; y: number; z: number }) => 2 * Math.max(half.x, half.y, half.z);
@@ -201,8 +205,8 @@ export const MODEL_MANIFEST = {
   'airport.signWc': model('sketchfab', 'sign-wc', 2),
   'airport.taxi': model('sketchfab', 'taxi', 4.6),
   'airport.minibus': model('sketchfab', 'minibus', 5.3),
-  'airport.carSedan': model('sketchfab', 'car-sedan', 4.5),
-  'airport.carHatch': model('sketchfab', 'car-hatch', 3.8),
+  'airport.carSedan': { ...model('sketchfab', 'car-sedan', 4.5), phone: 'sketchfab/car-sedan-phone.glb' },
+  'airport.carHatch': { ...model('sketchfab', 'car-hatch', 3.8), phone: 'sketchfab/car-hatch-phone.glb' },
   'airport.personSuit': model('sketchfab', 'person-suit', 1.78),
   'airport.fountain': model('sketchfab', 'fountain', 5),
   'airport.garage': model('sketchfab', 'building-garage', 40),

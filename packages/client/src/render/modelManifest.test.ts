@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fitToTarget } from './models';
-import { HUMAN_FILES, MODEL_KEYS, MODEL_MANIFEST } from './modelManifest';
+import { HUMAN_FILES, MODEL_KEYS, MODEL_MANIFEST , type ModelEntry } from './modelManifest';
 import { PROP_THEMES } from './propLibrary';
 
 const PUBLIC = join(import.meta.dirname, '../../public');
@@ -121,7 +121,7 @@ describe('Sketchfab models (step 33)', () => {
   });
 
   it('every Sketchfab file in the folder is named by a manifest key', () => {
-    const named = new Set(MODEL_KEYS.map((key) => MODEL_MANIFEST[key].file).filter((file) => file.startsWith('sketchfab/')));
+    const named = new Set(MODEL_KEYS.flatMap((key) => { const entry: ModelEntry = MODEL_MANIFEST[key]; return [entry.file, ...(entry.phone ? [entry.phone] : [])]; }).filter((file) => file.startsWith('sketchfab/')));
     const files = readdirSync(join(PUBLIC, 'models/sketchfab')).filter((name) => name.endsWith('.glb'));
     expect(files.filter((name) => !named.has(`sketchfab/${name}`))).toEqual([]);
   });

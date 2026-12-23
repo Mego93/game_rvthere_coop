@@ -2,13 +2,13 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { HUMAN_FILES, MODEL_MANIFEST, type ModelKey } from './modelManifest';
+import { HUMAN_FILES, MODEL_MANIFEST, modelFile, type ModelEntry, type ModelKey } from './modelManifest';
 import { prepareModel, type HumanSources } from './models';
 
 // Test only: a manifest model parsed from its file in Node (textures are not decoded, geometry and materials are real) and prepared the way the game's loader prepares it.
-export async function loadManifestModel(key: ModelKey): Promise<THREE.Group> {
-  const entry = MODEL_MANIFEST[key];
-  const bytes = readFileSync(join(import.meta.dirname, '../../public/models', entry.file));
+export async function loadManifestModel(key: ModelKey, phone = false): Promise<THREE.Group> {
+  const entry: ModelEntry = MODEL_MANIFEST[key];
+  const bytes = readFileSync(join(import.meta.dirname, '../../public/models', modelFile(entry, phone)));
   const loader = new GLTFLoader();
   loader.register(() => ({ name: 'TEST_NO_TEXTURES', loadTexture: () => Promise.resolve(new THREE.Texture()) }));
   const gltf = await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');

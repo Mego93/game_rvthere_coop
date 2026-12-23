@@ -116,9 +116,14 @@ function paintBody(car: THREE.Object3D, colour: number): void {
   car.traverse((object) => {
     const mesh = object as THREE.Mesh;
     const material = mesh.material as THREE.MeshStandardMaterial | undefined;
-    if (mesh.isMesh && material?.name === 'Chassis') mesh.material = Object.assign(material.clone(), { color: new THREE.Color().setHex(colour, THREE.SRGBColorSpace) });
+    if (!mesh.isMesh || material?.name !== 'Chassis') return;
+    const painted = Object.assign(material.clone(), { color: new THREE.Color().setHex(colour, THREE.SRGBColorSpace) });
+    painted.userData = { ...painted.userData, shared: false };
+    mesh.material = painted;
   });
 }
+
+const PHONE_CAR_DISTANCE = 60;
 
 // The airport district the friends arrive at, drawn over the shared course's boxes: the plain walls inside, the painted ground and the building faces, the terminal, the car park and the rental office as models, a real model on every cover box, the fountain, flags and palms by hand, and the rest dressed by the rules of dressMap. Purely visual; the shared course owns every collision.
 export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOptions = {}): ArrivalScene {
@@ -210,7 +215,9 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
   const placements = placementsOf(course);
   group.add(createStreet(course, { shadows, parapets: plain.filter((box) => box.halfExtents.y <= 1 && onDeck(box)) }));
   group.add(createGardens(course, { flat: options.flat === true }));
-  const props = createPropLayer(group, placements, MODEL_MANIFEST, { drawDistance: budget.drawDistance, shadows });
+  // A phone leaves the far cars out.
+  const near: Record<string, number> = phone ? { 'airport.carSedan': PHONE_CAR_DISTANCE, 'airport.carHatch': PHONE_CAR_DISTANCE } : {};
+  const props = createPropLayer(group, placements, MODEL_MANIFEST, { drawDistance: budget.drawDistance, near, shadows });
 
   // The district's models put their pictures on one sheet, so that different models are drawn together.
   const standing = group.children.filter((child) => (child as THREE.Group).isGroup && !roofParts.includes(child) && child !== props.group);

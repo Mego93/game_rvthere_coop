@@ -76,10 +76,9 @@ export interface CoverPiece {
 
 const near = (a: number, b: number) => Math.abs(a - b) < 0.05;
 
-// Which model a cover box is drawn as, by its size: planters 3 x 1 x 1.2, check-in desks 8 x 1.1 x 1.2, cars 4.4 x 1.5 x 1.9 (a taxi on the ground, a sedan or hatch on the deck) and the minibus 7 x 2.2 x 2.4.
+// Which model a cover box is drawn as, by its size: planters 3 x 1 x 1.2, check-in desks 8 x 1.1 x 1.2, taxis 4.4 x 1.5 x 1.9, sedans 3.4 x 1.5 x 1.6, hatches 2.75 x 1.5 x 1.5 and the minibus 7 x 2.2 x 2.4.
 export function coverPieces(course: BuiltCourse): CoverPiece[] {
   const pieces: CoverPiece[] = [];
-  let parked = 0;
   // The street's own boxes are drawn from its list.
   const street = new Set(course.walls.slice(course.walls.length - ARRIVAL_STREET.length));
   for (const box of course.walls) {
@@ -87,7 +86,9 @@ export function coverPieces(course: BuiltCourse): CoverPiece[] {
     const h = box.halfExtents;
     if (near(h.x, 1.5) && near(h.y, 0.5) && near(h.z, 0.6)) pieces.push({ kind: 'planter', box });
     else if (near(h.x, 4) && near(h.y, 0.55) && near(h.z, 0.6)) pieces.push({ kind: 'desk', box });
-    else if (near(h.x, 2.2) && near(h.y, 0.75) && near(h.z, 0.95)) pieces.push({ kind: box.center.y - h.y < 0.5 ? 'taxi' : parked++ % 2 === 0 ? 'sedan' : 'hatch', box });
+    else if (near(h.x, 2.2) && near(h.y, 0.75) && near(h.z, 0.95)) pieces.push({ kind: 'taxi', box });
+    else if (near(h.x, 1.7) && near(h.y, 0.75) && near(h.z, 0.8)) pieces.push({ kind: 'sedan', box });
+    else if (near(h.x, 1.375) && near(h.y, 0.75) && near(h.z, 0.75)) pieces.push({ kind: 'hatch', box });
     else if (near(h.x, 3.5) && near(h.y, 1.1) && near(h.z, 1.2)) pieces.push({ kind: 'minibus', box });
   }
   return pieces;

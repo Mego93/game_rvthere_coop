@@ -514,13 +514,15 @@ Low-Poly Sedan car by scailman
 https://sketchfab.com/3d-models/aeb2699532b4402e8b75ec8888b800b9
 Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
 File: car-sedan.glb
-Modified: textures resized, normal/ORM maps dropped, welded and quantised; simplified to 50%; chunky proportions (2.0 m tall for 4.5 m long) as modelled; yaw 180 so the front faces -Z.
+File: car-sedan-phone.glb
+Modified: textures resized, normal/ORM maps dropped, welded and quantised; simplified to 50%; chunky proportions (2.0 m tall for 4.5 m long) as modelled; yaw 180 so the front faces -Z. Phone copy car-sedan-phone.glb: merged into one vertex-coloured mesh and decimated.
 
 Low Poly Small car by scailman
 https://sketchfab.com/3d-models/ebe7c5e98a7448b5abb2eaf0cb22b766
 Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
 File: car-hatch.glb
-Modified: textures resized, normal/ORM maps dropped, welded and quantised; simplified to 50%; chunky proportions as modelled; yaw 180 so the front faces -Z.
+File: car-hatch-phone.glb
+Modified: textures resized, normal/ORM maps dropped, welded and quantised; simplified to 50%; chunky proportions as modelled; yaw 180 so the front faces -Z. Phone copy car-hatch-phone.glb: merged into one vertex-coloured mesh and decimated.
 
 Simple 90's Kiosk by Vagabondare
 https://sketchfab.com/3d-models/a04e69a838054f7cb39a635943ab9b0d

@@ -100,12 +100,27 @@ describe('the street outside the terminal', () => {
         if (overlapHeight(box, other) && points.some(([x, z]) => away(other, x, z) < 0.02)) clash.push(`${label(i)} in ${other.center.x},${other.center.z}`);
       });
       street.forEach((other, j) => {
-        // A door hangs on its taxi.
-        if (j <= i || ARRIVAL_STREET[i]!.kind === 'taxi-door' || ARRIVAL_STREET[j]!.kind === 'taxi-door') return;
+        // A door hangs on its taxi, and a flag stands in its foot.
+        const joined = (kind: string) => kind === 'taxi-door' || kind === 'flag-base';
+        if (j <= i || joined(ARRIVAL_STREET[i]!.kind) || joined(ARRIVAL_STREET[j]!.kind)) return;
         if (overlapHeight(box, other) && points.some(([x, z]) => away(other, x, z) < 0.02)) clash.push(`${label(i)} in ${label(j)}`);
       });
     });
     expect(clash).toEqual([]);
+  });
+
+  test('keeps a metre clear of every pickup, prop, spot, the vehicle and the finish', () => {
+    const places = [
+      ...[...arrival.pickups, ...arrival.props].map((p) => p.pose.pos),
+      ...(arrival.spots ?? []).map((p) => p.pos),
+      arrival.playerStart!.pos,
+      arrival.finish.center,
+    ];
+    const near: string[] = [];
+    street.forEach((box, i) => {
+      for (const p of places) if (Math.abs(box.center.y - box.halfExtents.y - p.y) < 1.5 && away(box, p.x, p.z) < 1) near.push(`${label(i)} by ${p.x},${p.z}`);
+    });
+    expect(near).toEqual([]);
   });
 
   test('leaves the three exits open onto the forecourt', () => {

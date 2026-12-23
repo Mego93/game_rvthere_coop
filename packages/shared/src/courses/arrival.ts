@@ -138,6 +138,9 @@ const COVER_HEIGHT = 1;
 // A solid box on the ground (or the deck) standing in for a planter or a parked car.
 const solid = (x: number, z: number, halfX: number, halfZ: number, height: number, base = 0): Box => ({ center: vec3(x, base + height / 2, z), halfExtents: vec3(halfX, height / 2, halfZ), rot: IDENTITY });
 const car = (x: number, z: number, base = 0): Box => solid(x, z, 2.2, 0.95, 1.5, base);
+// The deck's hire cars, sized as their models at a car's height.
+const sedan = (x: number, z: number): Box => solid(x, z, 1.7, 0.8, 1.5, DECK_TOP);
+const hatch = (x: number, z: number): Box => solid(x, z, 1.375, 0.75, 1.5, DECK_TOP);
 
 const walls: Box[] = [
   // The district's boundary.
@@ -161,9 +164,9 @@ const walls: Box[] = [
   wall(DECK.x1, DECK.z0, DECK.x1, DECK.z1, PARAPET, DECK_TOP),
   ...wallWithGaps('x', DECK.z1, DECK.x0, DECK.x1, [[STAIRS_SOUTH.x0, STAIRS_SOUTH.x1]], PARAPET, DECK_TOP),
   // Parked cars on the deck: two rows along the north and south sides, and two in the middle.
-  ...[64, 72, 80].flatMap((x) => [car(x, -36, DECK_TOP), car(x, -64, DECK_TOP)]),
-  car(72, -47, DECK_TOP),
-  car(82, -55, DECK_TOP),
+  ...[64, 72, 80].flatMap((x) => [sedan(x, -36), hatch(x, -64)]),
+  sedan(72, -47),
+  hatch(82, -55),
   // The rental office beside the stop.
   solid(OFFICE.x, OFFICE.z, OFFICE.halfX, OFFICE.halfZ, OFFICE.height),
 ];

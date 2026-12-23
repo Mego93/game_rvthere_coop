@@ -28,7 +28,8 @@ describe('the street drawn', () => {
     const placements = streetPlacements(arrival);
     for (const s of ARRIVAL_STREET) {
       if (!STREET_MODELS[s.kind]) continue;
-      const at = placements.find((p) => p.key === STREET_MODELS[s.kind]!.key && p.x === s.x && p.z === s.z);
+      // A model whose middle is off its origin is set over to stand on its item.
+      const at = placements.find((p) => p.key === STREET_MODELS[s.kind]!.key && Math.hypot(p.x - s.x, p.z - s.z) < 0.6);
       expect(at, `${s.kind} ${s.x},${s.z}`).toBeDefined();
       expect(at!.y).toBeCloseTo(s.y ?? groundYAt(arrival, s.x, s.z)!, 1);
     }
