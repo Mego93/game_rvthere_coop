@@ -3,9 +3,10 @@ import { afterEach, beforeAll, describe, expect, test } from 'vitest';
 import { ENEMY_KNIFE_DAMAGE, PLAYER_EYE_HEIGHT, TICK_RATE } from './constants';
 import { getCourse } from './courses/index';
 import { SOUK_LOOPS, SOUK_POSTS } from './courses/soukLayout';
+import type { Enemies } from './enemies';
 import { buildEnemyNav } from './enemyNav';
 import { NEUTRAL_INPUT, parseServerMessage, type InputFields } from './protocol';
-import type { SellerSnapshot } from './sellers';
+import { createSellers, type SellerSnapshot } from './sellers';
 import {
   CROWD_WALKERS, HOSTILE_CROWD, HOSTILE_KO_SECONDS, HOSTILE_SECONDS, SELLERS_MAX_NEAR, SELLER_FOLLOW_MAX, SELLER_OFFER_DISTANCE, SELLER_OFFER_SECONDS, SELLER_PAUSE_SECONDS,
 } from './story/constants';
@@ -227,6 +228,31 @@ describe('sellers and the crowd', () => {
     expect(seller('s9').state).not.toBe('down');
     expect(until(60, () => at(seller('s9'), post('s9')) < 0.1)).toBe(true);
     expect(world.snapshot().enemies).toBeUndefined();
+  });
+
+  test('a restart from the checkpoint in a fight keeps the fighters and the world going', () => {
+    const { world, put, run, sellers } = make();
+    put('p1', 18, 34);
+    world.provokeSeller('s9', 'p1');
+    run(0.5);
+    world.restartCheckpoint();
+    expect(() => run(1)).not.toThrow();
+    expect(hostiles(sellers())).toHaveLength(1 + HOSTILE_CROWD);
+    run(HOSTILE_SECONDS);
+    expect(hostiles(sellers())).toHaveLength(0);
+  });
+
+  test('a seller whose fighter is gone walks off', () => {
+    const physics = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+    let gone = false;
+    const enemies = { add: () => 1, get: () => (gone ? null : { id: 1, x: post('s9').x, y: 0.7, z: post('s9').z, yaw: 0, state: 'run' as const }), drop: () => {} };
+    const crowd = createSellers(RAPIER, physics, souk.market!, nav, enemies as unknown as Enemies, 1);
+    crowd.provoke('s9', 'p1');
+    crowd.step([]);
+    gone = true;
+    expect(() => crowd.step([])).not.toThrow();
+    expect(crowd.snapshot().filter((s) => s.hostile)).toEqual([]);
+    physics.free();
   });
 
   test('a fight ends the offer in progress and the walkers around it step aside', () => {

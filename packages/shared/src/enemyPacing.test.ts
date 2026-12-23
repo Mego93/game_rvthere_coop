@@ -299,3 +299,14 @@ describe('P4: on the arrival', () => {
     expect(JSON.stringify(walk(['taxi', 'service'], 25).lists)).toBe(JSON.stringify(walk(['taxi', 'service'], 25).lists));
   }, 60_000);
 });
+
+describe('an enemy kept for another', () => {
+  test('is left alone by the pacing and by a rearm', () => {
+    const world = run(field(), []);
+    const id = world.enemies.add(vec3(70, 0, 70), 0, 100);
+    world.wait(ENEMY_PACE_IDLE_SECONDS + 1, crew(-70, -70));
+    expect(world.enemies.get(id)).not.toBeNull();
+    world.enemies.rearm(vec3(0, 0, 0));
+    expect(world.enemies.get(id)).not.toBeNull();
+  });
+});

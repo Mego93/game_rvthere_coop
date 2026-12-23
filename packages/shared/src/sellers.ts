@@ -2,7 +2,7 @@ import { mulberry32 } from './ambient';
 import { ENEMY_HALF, ENEMY_HEALTH, TICK_DT, TICK_RATE } from './constants';
 import { insideBox } from './checkpoints';
 import type { Market } from './course';
-import type { Enemies, EnemyTarget } from './enemies';
+import type { Enemies, EnemySnapshot, EnemyTarget } from './enemies';
 import type { EnemyNav, NavField } from './enemyNav';
 import { GROUP_ENEMY, GROUP_GROUND, GROUP_WORLD, groups } from './groups';
 import type { Vec3 } from './math';
@@ -328,8 +328,7 @@ export function createSellers(rapier: Rapier, physics: RapierWorld, market: Mark
   };
 
   // Where the enemies have taken a fighter.
-  const follow = (p: Person) => {
-    const body = enemies.get(p.enemy!)!;
+  const follow = (p: Person, body: EnemySnapshot) => {
     p.x = body.x;
     p.y = body.y - HALF_HEIGHT;
     p.z = body.z;
@@ -388,8 +387,14 @@ export function createSellers(rapier: Rapier, physics: RapierWorld, market: Mark
             break;
           }
           case 'fight': {
-            follow(p);
-            const state = enemies.get(p.enemy!)!.state;
+            const body = enemies.get(p.enemy!);
+            // His fighter was taken away: he walks off.
+            if (!body) {
+              calm(p);
+              break;
+            }
+            follow(p, body);
+            const { state } = body;
             if (state === 'down' || state === 'dead') {
               p.mode = 'ko';
               p.calmAt = tick + ticksOf(HOSTILE_KO_SECONDS);
