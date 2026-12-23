@@ -1,5 +1,5 @@
 import { PLAYER_CROUCH_EYE_HEIGHT, PLAYER_EYE_HEIGHT } from '@lodgy/shared';
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type Page, type Request } from '@playwright/test';
 
 // Reads one numeric field of the debug overlay, for example the tick or the vehicle's z position.
 async function overlayNumber(page: Page, pattern: RegExp): Promise<number> {
@@ -74,6 +74,23 @@ async function chooseTestGround(page: Page) {
 async function startRun(page: Page) {
   await page.locator('#lobby-start').click();
   await expect(page.locator('#lobby')).toBeHidden();
+}
+
+// Follows the page's downloads from now on. The function it returns waits until none is open and none has started or ended for a second.
+function followDownloads(page: Page): () => Promise<void> {
+  const open = new Set<Request>();
+  let changedAt = Date.now();
+  page.on('request', (request) => {
+    open.add(request);
+    changedAt = Date.now();
+  });
+  const ended = (request: Request) => {
+    open.delete(request);
+    changedAt = Date.now();
+  };
+  page.on('requestfinished', ended);
+  page.on('requestfailed', ended);
+  return () => expect.poll(() => open.size === 0 && Date.now() - changedAt >= 1000, { message: 'the downloads settle' }).toBe(true);
 }
 
 // Pressing a button once, held long enough for a tick to see it.
@@ -234,9 +251,12 @@ test('a name already used in the room is refused, and another name gets in', asy
 });
 
 test('the name is remembered, and a reload keeps the player in the room', async ({ page }) => {
+  const downloadsSettled = followDownloads(page);
   await createRoom(page, 'Amal');
   await startRun(page);
 
+  // WebKit logs a download cut off by the reload as an error, and Playwright reports that as a page error.
+  await downloadsSettled();
   await page.reload();
   await expect(page.locator('#home-name')).toHaveValue('Amal');
   await page.locator('#home-primary').click();
