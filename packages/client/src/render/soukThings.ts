@@ -393,7 +393,9 @@ function overflow(souk: Souk): void {
 function shoeSpreads(souk: Souk): void {
   const { kit } = souk;
   const random = seeded(771);
-  for (const [x, z, w, d] of ([[34.5, -23.2, 4, 1.4], [44.5, -23.2, 4, 1.4], [46.6, -33, 1.4, 3]] as const).filter(([x, z, w, d]) => clear(x, z, w, d))) {
+  // Some against the walls, some out on the square where the goods leave room.
+  const places: readonly (readonly [number, number, number, number])[] = [[34.5, -23.2, 4, 1.4], [44.5, -23.2, 4, 1.4], [46.6, -33, 1.4, 3], [36.5, -29.5, 2.2, 1.3], [41.5, -27, 2.2, 1.3], [37.5, -25, 1.8, 1.2], [40.5, -31.5, 1.8, 1.2], [44, -23.5, 1.4, 1.8], [34.5, -32.5, 1.4, 1.8]];
+  for (const [x, z, w, d] of places.filter((r) => clear(r[0], r[1], r[2], r[3]))) {
     draped(souk, 'art', 0xffffff, x, z, w, d, 0.016, 'rug6');
     kit.softly(() => {
       for (let px = x - w / 2 + 0.22; px < x + w / 2 - 0.1; px += 0.3) for (let pz = z - d / 2 + 0.25; pz < z + d / 2 - 0.2; pz += 0.42) souk.put('babouche', px, walkHeight(px, pz) + 0.02, pz, Math.PI / 2 + random() * 0.2 - 0.1, { tint: pick([...DYES, 0xffffff], random) });
