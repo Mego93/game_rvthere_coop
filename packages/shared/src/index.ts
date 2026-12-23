@@ -14,7 +14,7 @@ export * from './course';
 export * from './courses/build';
 export * from './courses/index';
 export { ARRIVAL_BUILDINGS, ARRIVAL_ROUTES } from './courses/arrival';
-export { ARRIVAL_STREET, type StreetItem, type StreetKind } from './courses/arrivalStreet';
+export { ARRIVAL_STREET, PARKING, type StreetItem, type StreetKind } from './courses/arrivalStreet';
 export * from './courses/terminalLayout';
 export * from './groups';
 export * from './health';

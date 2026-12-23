@@ -68,7 +68,26 @@ const CROSSINGS: readonly (readonly [number, number])[] = [[-35, -25], [-5, 5], 
 const BOLLARDS: [number, number][] = [];
 for (let x = -38.75; x <= 39; x += 2.5) if (!CROSSINGS.some(([a, b]) => x > a && x < b)) BOLLARDS.push([x, -28.7]);
 
+// The hire and staff cars in painted bays: the yard north of the deck and the long-stay park behind the taxi lane. A null leaves a bay empty.
+export const PARKING: readonly { x: number; z: number; car: 'sedan' | 'hatch' | null }[] = [
+  ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => ({ x: 62 + i * 2.75, z: -23, car: i % 4 === 2 ? null : i % 3 === 0 ? ('hatch' as const) : ('sedan' as const) })),
+  ...[-97, -108].flatMap((z, row) => Array.from({ length: 24 }, (_, i) => ({ x: -40 + i * 2.75, z, car: (i * 7 + row * 3) % 5 < 2 ? null : (i + row) % 3 === 0 ? ('hatch' as const) : ('sedan' as const) }))),
+];
+
 export const ARRIVAL_STREET: readonly StreetItem[] = [
+  ...PARKING.flatMap((bay) => (bay.car ? [item(bay.car, bay.x, bay.z, QUARTER)] : [])),
+  ...many('lamp', [[-30, -102.5], [-8, -102.5], [14, -102.5]]),
+  // The goods yard east of the terminal.
+  item('container', 56, -5),
+  item('container', 56, -12),
+  item('container', 68, -14, TURNED),
+  ...many('pallets', [[64, 2], [65.8, 2], [88, -6], [88, -8]]),
+  item('tractor', 76, 4),
+  item('cart', 79.2, 4),
+  item('cart', 82.4, 4),
+  // Palms in rows past the ends of the forecourt.
+  ...[-100, -90, -80, -70].flatMap((x) => many('palm', [[x, -30], [x, -45], [x, -60]])),
+  ...many('hedge', [[-85, -37.5], [-75, -52.5]]),
   // Under the canopy.
   ...many('canopy-post', [[-37, -28.2], [-23, -28.2], [-12, -28.2], [-6, -28.2], [6, -28.2], [12, -28.2], [23, -28.2], [37, -28.2]]),
   ...many('bollard', BOLLARDS),

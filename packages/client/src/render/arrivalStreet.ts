@@ -1,7 +1,7 @@
 import { ARRIVAL_STREET, type Box, type BuiltCourse, type StreetItem, type StreetKind } from '@lodgy/shared';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { PropPlacement } from './dressMap';
+import { groundYAt, type PropPlacement } from './dressMap';
 import type { ModelKey } from './modelManifest';
 import { textSignTexture } from './signTexture';
 
@@ -152,6 +152,32 @@ function coloured(parts: readonly Part[], matrix: THREE.Matrix4): THREE.BufferGe
   });
 }
 
+// Flower beds, shrubs and stones on the gravel gardens: all low enough to step through. x, z, width, depth.
+export const BEDS: readonly (readonly [number, number, number, number])[] = [
+  [-52, -41, 5, 2], [-44, -41, 5, 2], [-36, -41, 5, 2], [-28, -41, 5, 2], [-52, -54, 5, 2], [-44, -54, 5, 2], [-36, -54, 5, 2], [-22, -48, 2, 6],
+  [22, -37, 5, 1.6], [30, -58, 5, 2], [37, -57, 3, 2], [-58, -50, 2, 8],
+];
+const FLOWERS = [0xc8456b, 0xe08a2c, 0xf1e4c0, 0x8a4fb0];
+
+function bedParts(course: BuiltCourse): Part[] {
+  const parts: Part[] = [];
+  BEDS.forEach(([x, z, w, d], k) => {
+    const floor = (px: number, pz: number) => groundYAt(course, px, pz) ?? 0;
+    for (let i = 0; i < Math.round(w / 0.5); i++) {
+      for (let j = 0; j < Math.round(d / 0.5); j++) {
+        const px = x - w / 2 + 0.25 + i * 0.5;
+        const pz = z - d / 2 + 0.25 + j * 0.5;
+        const y = floor(px, pz) - 0.05;
+        const edge = i === 0 || j === 0 || i === Math.round(w / 0.5) - 1 || j === Math.round(d / 0.5) - 1;
+        parts.push(block(edge ? 0xb5623a : 0x4f7a35, 0.5, edge ? 0.2 : 0.14, 0.5, px, y, pz));
+        if (!edge && (i * 3 + j) % 2 === 0) parts.push(block(FLOWERS[(k + i) % FLOWERS.length]!, 0.2, 0.14, 0.2, px, y + 0.14, pz));
+        else if (!edge && (i + j * 5) % 3 === 0) parts.push(block(0x3f6a2c, 0.3, 0.24, 0.3, px, y + 0.1, pz));
+      }
+    }
+  });
+  return parts;
+}
+
 // The canopy along the front: its roof of glass, the fascia and the beams; over heads, nothing to walk into.
 export const CANOPY = { x0: -39.5, x1: 39.5, z0: -24.1, z1: -28.6, y: 4 };
 // The blade signs over the road signs' posts, and the welcome sign on the canopy's fascia.
@@ -191,6 +217,7 @@ export function createStreet(course: BuiltCourse, options: { shadows: boolean })
   ];
   for (let x = CANOPY.x0; x <= CANOPY.x1 + 0.01; x += canopyWidth / 16) beams.push(block(METAL, 0.08, 0.1, CANOPY.z0 - CANOPY.z1, x, CANOPY.y + 0.2, (CANOPY.z0 + CANOPY.z1) / 2));
   halves[0]!.push(...coloured(beams, matrix.identity()));
+  halves[0]!.push(...coloured(bedParts(course), matrix));
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.05 });
   for (const parts of halves) {
     if (parts.length === 0) continue;

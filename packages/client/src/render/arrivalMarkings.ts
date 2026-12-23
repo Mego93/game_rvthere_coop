@@ -1,4 +1,4 @@
-import { mulberry32, terrainHeightAt, type Box, type BuiltCourse } from '@lodgy/shared';
+import { PARKING, mulberry32, terrainHeightAt, type Box, type BuiltCourse } from '@lodgy/shared';
 import { FLAGS, FOUNTAIN, buildingOf, composedAt, coverPieces, palms, terminalDoors, terminalFront } from './arrivalLayout';
 import { groundYAt, walkLines, type PropPlacement } from './dressMap';
 import { PROP_THEMES } from './propLibrary';
@@ -153,6 +153,7 @@ function fixed(course: BuiltCourse): Candidate[] {
   out.push(stroke(-43.5, -63.9, -15.8, -63.9, 0.18, PAINT_YELLOW), stroke(-43.5, -68.4, -15.8, -68.4, 0.18, PAINT_YELLOW));
   out.push(stroke(58, 15.3, 96, 15.3), stroke(58, 24.6, 96, 24.6), stroke(98.6, 15, 98.6, -92), stroke(103.6, 15, 103.6, -92));
   out.push(...bay(1000, 68, -110, 4, 8).map((l) => ({ ...l, colour: PAINT_YELLOW })));
+  PARKING.forEach(({ x, z }, i) => out.push(...bay(1001 + i, x, z, 2.75, 5)));
   // The taxi lane: its edge lines, a yellow stop line at its mouth and arrows down its middle.
   out.push(stroke(-4, -76.6, 44, -76.6), stroke(-4, -83.4, 44, -83.4), candidate('line', 'solid', -4.5, -80, 0.4, 6.6, 0, PAINT_YELLOW));
   for (const x of [10, 22, 34]) out.push(candidate('arrow', 'arrow', x, -80, 1.4, 3.2, -Math.PI / 2));
