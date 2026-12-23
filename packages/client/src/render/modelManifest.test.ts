@@ -76,7 +76,7 @@ describe('step 41 models', () => {
 
 describe('step 41b models', () => {
   it('the golf and arrival models are manifest keys in the sketchfab pack', () => {
-    const files = { 'golf.ball': 'golf-ball', 'golf.driver': 'golf-driver', 'golf.flag': 'range-flag', 'golf.screen': 'range-screen', 'arrival.booth': 'rental-booth', 'arrival.terminal': 'terminal' } as const;
+    const files = { 'golf.ball': 'golf-ball', 'golf.driver': 'golf-driver', 'arrival.booth': 'rental-booth', 'arrival.terminal': 'terminal' } as const;
     for (const [key, name] of Object.entries(files)) {
       const entry = MODEL_MANIFEST[key as keyof typeof files];
       expect(entry.file, key).toBe(`sketchfab/${name}.glb`);

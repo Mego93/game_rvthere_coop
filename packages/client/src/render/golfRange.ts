@@ -1,7 +1,9 @@
 import { GOLF_BUILDING, GOLF_SOLIDS, terrainHeightAt, type BuiltCourse, type GolfSolidKind } from '@lodgy/shared';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GOLF_DRAW, GOLF_MODELS, PAINT } from './golfFurniture';
 import { createKit, noise, type Kit } from './golfKit';
+import { HILL_RADIUS, golfHills, golfLand, golfOuterGround } from './golfLand';
 import { BAY_SCREEN, BOARD_DISTANCES, BOARD_X, FLAG_HEIGHT, LABEL_HEIGHT, NET_HEIGHT, NET_SPACING, NET_X, ringsInField } from './golfLayout';
 import { ATLAS, SIGN_CELLS, asphaltTexture, netTexture, plankTexture, poolTexture, roughTexture, signAtlas, turfTexture } from './golfTextures';
 import { instantiate } from './models';
@@ -175,8 +177,8 @@ function greens(): THREE.BufferGeometry {
 // Everything in the field that stands: flags, rim lights, distance boards, net poles.
 function fieldPieces(kit: Kit, glow: Kit, signs: ReturnType<typeof createSigns>, night: boolean): void {
   for (const { ring, colour } of ringsInField()) {
-    kit.cylinder(0.05, 0.07, FLAG_HEIGHT, ring.x, FLAG_HEIGHT / 2, ring.z, PAINT.white, 6);
-    for (let i = 0; i < 4; i++) kit.box(0.36, 0.72 - i * 0.16, 0.04, ring.x + 0.23 + i * 0.36, FLAG_HEIGHT - 0.42, ring.z + Math.sin(i * 1.7) * 0.05, colour);
+    (night ? glow : kit).cylinder(0.05, 0.07, FLAG_HEIGHT, ring.x, FLAG_HEIGHT / 2, ring.z, PAINT.white, 6);
+    for (let i = 0; i < 4; i++) (night ? glow : kit).box(0.36, 0.72 - i * 0.16, 0.04, ring.x + 0.23 + i * 0.36, FLAG_HEIGHT - 0.42, ring.z + Math.sin(i * 1.7) * 0.05, colour);
     signs.plane(`p${ring.points}`, 2.4, 1.2, ring.x, LABEL_HEIGHT, ring.z);
     const count = Math.max(10, Math.round(ring.radius * 3));
     for (let i = 0; i < count; i++) {
@@ -198,7 +200,7 @@ function fieldPieces(kit: Kit, glow: Kit, signs: ReturnType<typeof createSigns>,
   }
 }
 
-function nets(kit: Kit, glow: Kit, night: boolean): THREE.BufferGeometry {
+function nets(kit: Kit, glow: Kit, night: boolean, heads: [number, number, number][]): THREE.BufferGeometry {
   const positions: number[] = [];
   const uvs: number[] = [];
   const curtain = (ax: number, az: number, bx: number, bz: number, from: number, to: number) => {
@@ -218,7 +220,10 @@ function nets(kit: Kit, glow: Kit, night: boolean): THREE.BufferGeometry {
       kit.box(0.5, 0.24, 0.5, x, NET_HEIGHT + 0.1, z, PAINT.green);
       // A floodlight turned in toward the field.
       const inX = Math.abs(x) >= NET_X - 0.01 && z > FIELD_FAR ? -Math.sign(x) * 0.34 : 0;
-      glow.box(0.5, 0.34, 0.5, x + inX, NET_HEIGHT - 0.35, z + (inX === 0 ? 0.34 : 0), night ? 0xfff6dc : 0xc9d0d4);
+      const head: [number, number, number] = [x + inX, NET_HEIGHT - 0.35, z + (inX === 0 ? 0.34 : 0)];
+      kit.box(1.15, 0.75, 0.3, head[0], head[1], head[2] - 0.08, PAINT.dark);
+      glow.box(0.95, 0.55, 0.3, head[0], head[1], head[2] + 0.04, night ? 0xfff6dc : 0xc9d0d4);
+      heads.push(head);
       if (i === bays) continue;
       const nx = ax + ((bx - ax) * (i + 1)) / bays;
       const nz = az + ((bz - az) * (i + 1)) / bays;
@@ -338,6 +343,34 @@ function building(kit: Kit, glow: Kit, glass: Kit, signs: ReturnType<typeof crea
     glow.box(x1 - x0 - 0.6, 0.06, 0.1, (x0 + x1) / 2, roof - 0.06, z0 + 0.25, lamp);
     for (let x = x0 + 1; x < x1; x += 2.2) kit.box(0.16, 0.14, back + 0.6 - z0, x, roof - 0.06, (back + 0.6 + z0) / 2, PAINT.woodDark);
   };
+  const roofTop = (x0: number, x1: number, z0: number) => {
+    const top = roof + 0.22;
+    const z1 = back + 0.8;
+    const mid = (x0 + x1) / 2;
+    // Standing seams, gutters round the edges, a row of skylights and the plant at the back.
+    for (let x = x0 + 0.75; x < x1; x += 1.5) kit.box(0.08, 0.07, z1 - z0 - 0.3, x, top + 0.035, (z0 + z1) / 2, PAINT.metal);
+    for (const z of [z0 + 0.12, z1 - 0.12]) kit.box(x1 - x0, 0.14, 0.18, mid, top + 0.07, z, PAINT.cream);
+    for (const x of [x0 + 0.1, x1 - 0.1]) kit.box(0.18, 0.14, z1 - z0, x, top + 0.07, (z0 + z1) / 2, PAINT.cream);
+    const lights = Math.max(2, Math.floor((x1 - x0) / 5));
+    for (let i = 0; i < lights; i++) {
+      const x = x0 + ((i + 0.5) * (x1 - x0)) / lights;
+      const z = z0 + (z1 - z0) * 0.34;
+      kit.box(1.9, 0.18, 2.6, x, top + 0.09, z, PAINT.white);
+      (night ? glow : kit).box(1.6, 0.05, 2.3, x, top + 0.2, z, night ? 0x8a6a3c : 0x6f93ad);
+      kit.box(0.08, 0.04, 2.3, x, top + 0.24, z, PAINT.white);
+      if (i % 2 === 0) {
+        kit.box(1.4, 0.7, 1, x + 0.6, top + 0.35, z1 - 1.7, PAINT.metal);
+        kit.cylinder(0.34, 0.34, 0.1, x + 0.6, top + 0.75, z1 - 1.7, PAINT.dark, 10);
+        kit.box(0.14, 0.14, 2.4, x + 0.6, top + 0.1, z1 - 3.2, PAINT.metal);
+      } else {
+        kit.cylinder(0.2, 0.2, 0.6, x - 0.5, top + 0.3, z1 - 1.5, PAINT.cream, 8);
+        kit.cylinder(0.3, 0.3, 0.1, x - 0.5, top + 0.65, z1 - 1.5, PAINT.dark, 8);
+      }
+    }
+  };
+  roofTop(bayHalf, halfX + 0.6, stallFront - 0.8);
+  roofTop(-halfX - 0.6, -bayHalf, stallFront - 0.8);
+  roofTop(-bayHalf, bayHalf, lounge - 0.6);
   roofAt(bayHalf, halfX + 0.6, stallFront - 0.8);
   roofAt(-halfX - 0.6, -bayHalf, stallFront - 0.8);
   roofAt(-bayHalf, bayHalf, lounge - 0.6);
@@ -475,6 +508,96 @@ function carPark(kit: Kit, glow: Kit, night: boolean): void {
   for (const s of GOLF_SOLIDS) if (s.kind === 'lampPost') glow.box(0.28, 0.06, 0.28, s.x, s.h - 0.23, s.z, night ? WARM : 0xdfe6ea);
 }
 
+function joined(a: THREE.BufferGeometry, b: THREE.BufferGeometry): THREE.BufferGeometry {
+  const merged = mergeGeometries([a, b]);
+  a.dispose();
+  b.dispose();
+  return merged;
+}
+
+// How much floodlight falls at each point, as a vertex colour.
+function bakeFloodlight(geometry: THREE.BufferGeometry): void {
+  const position = geometry.getAttribute('position');
+  const colours = new Float32Array(position.count * 3);
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i);
+    const z = position.getZ(i);
+    let pool = 0;
+    for (let pole = RAIL_Z; pole >= FIELD_FAR; pole -= (RAIL_Z - FIELD_FAR - 0.7) / Math.ceil((RAIL_Z - FIELD_FAR - 0.7) / NET_SPACING)) {
+      const across = Math.abs(x) - (NET_X - 7);
+      pool = Math.max(pool, Math.exp(-(across * across + (z - pole) * (z - pole)) / 70));
+    }
+    const light = 0.62 + 0.55 * pool;
+    colours.set([light * 1.02, light, light * 0.9], i * 3);
+  }
+  geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+}
+
+// Halos round the floodlight heads, facing the tee.
+function haloes(heads: readonly [number, number, number][]): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  for (const [x, y, z] of heads) {
+    for (const [dx, dy] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]] as const) {
+      positions.push(x + dx * 2.4, y + dy * 2.4, z + 0.25);
+      uvs.push((dx + 1) / 2, (dy + 1) / 2);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  return geometry;
+}
+
+// Spots on the walls of a house where a window can show: found by looking at the model from each side.
+function windowSpots(template: THREE.Object3D): { at: THREE.Vector3; out: THREE.Vector3 }[] {
+  template.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(template);
+  const ray = new THREE.Raycaster();
+  const spots: { at: THREE.Vector3; out: THREE.Vector3 }[] = [];
+  for (const out of [new THREE.Vector3(1, 0, 0), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, -1)]) {
+    for (const t of [0.3, 0.7]) {
+      for (const up of [0.28, 0.55]) {
+        const from = new THREE.Vector3(box.min.x + (box.max.x - box.min.x) * t, box.min.y + (box.max.y - box.min.y) * up, box.min.z + (box.max.z - box.min.z) * t);
+        from.addScaledVector(out, 40);
+        ray.set(from, out.clone().negate());
+        const hit = ray.intersectObject(template, true)[0];
+        if (hit) spots.push({ at: hit.point.clone().addScaledVector(out, 0.06), out });
+      }
+    }
+  }
+  return spots;
+}
+
+// The town's lit windows and the far villages' lamps, one mesh.
+function townLights(lite: boolean): THREE.BufferGeometry | null {
+  const kit = createKit(0.2);
+  let seed = 0;
+  for (const [key, places] of Object.entries(townPlacements(lite))) {
+    const template = key.startsWith('decor.house.') ? instantiate(key) : null;
+    if (!template) continue;
+    const spots = windowSpots(template);
+    for (const p of places) {
+      const turn = new THREE.Matrix4().makeRotationY(p.yaw ?? 0);
+      for (const spot of spots) {
+        if (noise(seed++) > 0.3) continue;
+        const s = p.s ?? 1;
+        const at = spot.at.clone().multiplyScalar(s).applyMatrix4(turn);
+        const facing = Math.atan2(spot.out.x, spot.out.z) + (p.yaw ?? 0);
+        kit.box(0.7 * s, 0.8 * s, 0.06, p.x + at.x, at.y, p.z + at.z, 0xffc878, facing);
+      }
+    }
+  }
+  for (let i = 0; i < (lite ? 90 : 180); i++) {
+    const a = noise(i + 70) * Math.PI * 2;
+    const r = HILL_RADIUS - 45 - noise(i + 90) * 150;
+    const x = Math.sin(a) * r;
+    const z = -115 + Math.cos(a) * r;
+    for (let n = 0; n < 3; n++) kit.box(1, 0.8, 1, x + (noise(i * 5 + n) - 0.5) * 16, 1 + noise(i + n * 7) * 3, z + (noise(i * 11 + n) - 0.5) * 16, noise(i + n) < 0.8 ? 0xffb868 : 0xdfeaff);
+  }
+  return kit.build();
+}
+
 export function createGolfRange(course: BuiltCourse, options: GolfRangeOptions = {}): GolfRange {
   const root = new THREE.Group();
   const night = options.night === true;
@@ -505,12 +628,31 @@ export function createGolfRange(course: BuiltCourse, options: GolfRangeOptions =
     }
     return material;
   };
-  const turf = lit(textured(turfTexture(lite), 0x4f9a45), 0x6a7a66);
+  // After dark the field is unlit paint with the floodlights baked into it: bright everywhere, brighter under each pole.
+  const turfMap = turfTexture(lite);
+  if (turfMap) own(turfMap);
+  const turf = night
+    ? own(new THREE.MeshBasicMaterial({ color: turfMap ? 0xffffff : 0x4f9a45, map: turfMap, vertexColors: true, toneMapped: false, fog: false }))
+    : own(new THREE.MeshStandardMaterial({ color: turfMap ? 0xffffff : 0x4f9a45, map: turfMap, roughness: 1, metalness: 0 }));
   const bank = (x: number, z: number) => (terrainHeightAt(course, Math.max(-39.999, Math.min(39.999, x)), z) ?? 0) + 0.02;
-  add('field', sheet(-32, 32, FIELD_FAR, RAIL_Z, 80, 32, 10, () => 0.02), turf);
-  for (const s of SIDES) add('bank', sheet(s < 0 ? -40 : 32, s < 0 ? -32 : 40, FIELD_FAR, RAIL_Z, lite ? 4 : 2, 32, 10, bank), turf);
+  const fieldSheet = (x0: number, x1: number, step: number, height: (x: number, z: number) => number) => {
+    const geometry = sheet(x0, x1, FIELD_FAR, RAIL_Z, step, 32, 10, height);
+    if (night) bakeFloodlight(geometry);
+    return geometry;
+  };
+  add('field', fieldSheet(-32, 32, night ? (lite ? 5.4 : 3.2) : 80, () => 0.02), turf);
+  for (const s of SIDES) add('bank', fieldSheet(s < 0 ? -40 : 32, s < 0 ? -32 : 40, lite ? 4 : 2, bank), turf);
   const rough = textured(roughTexture(), 0x6d7f45);
-  add('outer', sheet(-364, 364, -546, 182, 364, 14, 14, () => -0.06), rough);
+  // The far ground fades out at its rim, so it has a material of its own.
+  const outer = own(rough.clone());
+  outer.vertexColors = true;
+  outer.transparent = true;
+  outer.depthWrite = false;
+  add('outer', golfOuterGround(), outer);
+  // Before the nets and the glass, which it lies behind.
+  const far = root.getObjectByName('outer');
+  if (far) far.renderOrder = -1;
+  add('land', joined(golfLand(lite), golfHills()), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
   for (const s of SIDES) add('verge', sheet(s < 0 ? -40 : halfX, s < 0 ? -halfX : 40, RAIL_Z, PARK_END, 40, 14, 14, () => 0.012), rough);
   add('planks', sheet(-halfX, halfX, RAIL_Z, back, 40, 4, 4, () => 0.035), lit(textured(plankTexture(), 0xa8763f), 0x55361c));
   add('asphalt', sheet(-halfX, halfX, back, PARK_END, 40, 4, 4, () => 0.035), lit(textured(asphaltTexture(), 0x575a5e), 0x1c1a18));
@@ -528,19 +670,20 @@ export function createGolfRange(course: BuiltCourse, options: GolfRangeOptions =
   boundary(kit, course, lite);
   townGround(kit);
   railing(kit, glass, -halfX, RAIL_Z, halfX, RAIL_Z, 0);
-  const netGeometry = nets(kit, glow, night);
+  const heads: [number, number, number][] = [];
+  const netGeometry = nets(kit, glow, night, heads);
   const netMap = netTexture();
   if (netMap) own(netMap);
   add('nets', netGeometry, new THREE.MeshBasicMaterial({ color: night ? 0x56605c : 0xffffff, map: netMap, transparent: true, opacity: netMap ? (night ? 0.5 : 0.65) : 0.1, depthWrite: false, side: THREE.DoubleSide }));
   // A little light of their own, so the shaded floor of the bays is not murk.
   add('solids', kit.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, emissive: night ? 0x1c130b : 0x231a11 }), true);
-  add('glow', glow.build(), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
+  add('glow', glow.build(), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: !night }));
   add('glass', glass.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.15, metalness: 0, transparent: true, opacity: 0.16, depthWrite: false }));
   const atlas = signAtlas(ringsInField().map((r) => r.colour));
   if (atlas) own(atlas);
-  add('signs', signs.geometry(), new THREE.MeshBasicMaterial({ color: atlas ? (night ? 0xd8d8d8 : 0xffffff) : 0x0d3526, map: atlas, side: THREE.DoubleSide, transparent: true, alphaTest: 0.5 }));
+  add('signs', signs.geometry(), new THREE.MeshBasicMaterial({ toneMapped: !night, fog: !night, color: atlas ? (night ? 0xe4e4e4 : 0xffffff) : 0x0d3526, map: atlas, side: THREE.DoubleSide, transparent: true, alphaTest: 0.5 }));
   // Unlit, so the targets stay bright after dark.
-  add('greens', greens(), new THREE.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+  add('greens', greens(), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: !night, fog: !night, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
 
   if (night) {
     // Pools of warm light on the floor under the lamps.
@@ -552,7 +695,8 @@ export function createGolfRange(course: BuiltCourse, options: GolfRangeOptions =
     const pools = createSheets(spots);
     const map = poolTexture();
     if (map) own(map);
-    add('pools', pools, new THREE.MeshBasicMaterial({ map, color: map ? 0xffffff : WARM, transparent: true, opacity: map ? 1 : 0.12, blending: THREE.AdditiveBlending, depthWrite: false }));
+    // The pools on the floor and the haloes round the floodlight heads are one glow.
+    add('pools', joined(pools, haloes(heads)), new THREE.MeshBasicMaterial({ map, color: map ? 0xffffff : WARM, transparent: true, opacity: map ? 1 : 0.12, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide }));
     if (!lite) {
       for (const [x, z, power] of [[0, 7, 60], [5.8, 12.4, 26], [-5.9, 13.6, 26]] as const) {
         const light = new THREE.PointLight(WARM, power, 18, 2);
@@ -569,6 +713,7 @@ export function createGolfRange(course: BuiltCourse, options: GolfRangeOptions =
     furnish() {
       if (furnished) return;
       furnished = true;
+      if (night) add('windows', townLights(lite), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false }));
       const kinds = Object.entries(GOLF_MODELS) as [GolfSolidKind, string][];
       const groups = [
         ...kinds.map(([kind, key]): [string, Placement[]] => [key, GOLF_SOLIDS.filter((s) => s.kind === kind).map((s) => ({ x: s.x, y: s.y, z: s.z, yaw: s.yaw }))]),

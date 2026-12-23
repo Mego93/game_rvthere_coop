@@ -280,18 +280,6 @@ Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
 File: golf-driver.glb
 Modified: textures resized to at most 256 px and re-encoded; one club of the bundle kept (head and shaft), the other three removed; the brand marks painted out of the head texture.
 
-Low poly Golf Flag Animated by prorookie123
-https://sketchfab.com/3d-models/a6ebddcfff9a4c8a912551530ebfdb45
-Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
-File: range-flag.glb
-Modified: textures resized; the animation and morph targets removed, so the flag stands in its base pose.
-
-Projector Screen_7MB by ahmagh2e
-https://sketchfab.com/3d-models/cac0e255058348558715109b97697e07
-Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
-File: range-screen.glb
-Modified: textures resized to at most 512 px and re-encoded; unused data removed.
-
 Ticket Booth by daedalJS
 https://sketchfab.com/3d-models/7e12559eed534b5699c4262e7e1a6bb1
 Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/

@@ -176,8 +176,6 @@ export const MODEL_MANIFEST = {
   // Step 41b: PrimeGolf and the arrival (the longest side in metres; the ball is its real 42.7 mm and the scene draws it larger).
   'golf.ball': model('sketchfab', 'golf-ball', 0.0427),
   'golf.driver': model('sketchfab', 'golf-driver', 1.12),
-  'golf.flag': model('sketchfab', 'range-flag', 2.2),
-  'golf.screen': model('sketchfab', 'range-screen', 8.06),
   // The range's furniture (step 43d), fetched only with PrimeGolf; each size is that of its box in the shared course.
   'decor.golf.sofa': model('terminal', 'lounge-sofa', { x: 2.36, y: 0.89, z: 0.88 }),
   'decor.golf.bar': golf('bar-counter', { x: 4, y: 1.02, z: 1.22 }),
