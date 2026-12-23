@@ -51,7 +51,7 @@ const AIRSIDE = ['Accès piste', 'Airside', 'منطقة الطائرات'] as co
 
 export const SIGNS: readonly Sign[] = [
   // Passport hall, read by the friends as they start.
-  sign('passport-booths', PASSPORT, 0, 3.18, 14.7, NORTHWARD, 4.6, { from: 3.7 }),
+  sign('passport-booths', PASSPORT, 0, 3.18, 16.2, NORTHWARD, 4.6, { from: 3.7 }),
   sign('passport-baggage', BAGGAGE, -6.4, 3.05, 19.4, NORTHWARD, 3, { to: [-20, 19], from: 3.7 }),
   sign('passport-duty', DUTY, 6.4, 3.05, 19.4, NORTHWARD, 3, { to: [20, 19], from: 3.7 }),
   sign('passport-arrivals', ARRIVALS, 0, 3.05, 7.6, NORTHWARD, 3.2, { to: [0, -4], from: 3.7 }),
@@ -78,7 +78,7 @@ export const SIGNS: readonly Sign[] = [
   sign('lounge-toilets', TOILETS, 24, 6.75, 14, WESTWARD, 2.8, { to: [30, 20.5], from: CEILING }),
   sign('gate-door', GATE, 7.5, 6.85, 25.75, SOUTHWARD, 3),
   sign('toilet-block', TOILETS, 30, 6.75, 20.4, SOUTHWARD, 2.6),
-  sign('lounge-bar', CAFE, -20.2, 6.2, 25.75, SOUTHWARD, 3.6),
+  sign('lounge-bar', CAFE, -20.2, 7.42, 25.75, SOUTHWARD, 3.6),
   // Seen from the apron.
   sign('apron-gate', GATE, 0, 5.6, 26.2, NORTHWARD, 4),
 ];
