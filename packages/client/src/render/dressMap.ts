@@ -11,6 +11,8 @@ export interface PropPlacement {
   z: number;
   yaw: number;
   scale: number;
+  // The body colour of a car.
+  paint?: number;
 }
 
 export interface Avoid {

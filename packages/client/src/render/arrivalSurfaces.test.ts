@@ -33,7 +33,7 @@ describe('arrival surfaces (D1)', () => {
     rects.forEach((a, i) => rects.slice(i + 1).forEach((b) => expect(overlap(a, b), `${a.kind} and ${b.kind} overlap`).toBe(false)));
   });
 
-  it('puts the slabs on the terrace and along the terminal front, grass round the palms and the planters, concrete on the rental apron', () => {
+  it('puts the slabs on the terrace and along the terminal front, grass round the palms and the planters, the rental stop left as road', () => {
     const at = (x: number, z: number) => rects.find((r) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1)?.kind;
     expect(at(0.2, -43.3)).toBe('large');
     expect(at(-18.2, -27.3)).toBe('large');
@@ -41,7 +41,7 @@ describe('arrival surfaces (D1)', () => {
     expect(at(-18.2, -32.3)).toBeUndefined();
     expect(at(-11.2, -45.3)).toBe('pavers');
     expect(at(-14.2, -43.3)).toBe('grass');
-    expect(at(65.2, -110.3)).toBe('concrete');
+    expect(at(65.2, -110.3)).toBeUndefined();
     const palm = palms().find((p) => Math.abs(p.x) < 18 && p.z < -50)!;
     expect(at(palm.x + 1.2, palm.z + 0.7)).toBe('grass');
     const planter = coverPieces(arrival).find((p) => p.kind === 'planter' && p.box.center.z === -56)!;

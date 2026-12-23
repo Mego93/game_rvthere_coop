@@ -5,7 +5,7 @@ import { PROP_THEMES } from './propLibrary';
 
 // The arrival's painted ground, as plain data: rectangles lying flat on the ground, each drawn from a named cell of a texture atlas. The mesh builder turns them into two merged decal meshes (paint, and dirt with the contact shadows); a later texture only has to supply the cells.
 
-export type MarkingKind = 'line' | 'zebra' | 'bay' | 'arrow' | 'text' | 'stain' | 'tyre' | 'crack' | 'drain' | 'blob' | 'edge';
+export type MarkingKind = 'line' | 'zebra' | 'bay' | 'arrow' | 'text' | 'number' | 'joint' | 'stain' | 'tyre' | 'crack' | 'drain' | 'blob' | 'edge';
 // paint: opaque white or yellow lines; dirt: dark, soft-edged marks that blend over the ground.
 export type MarkingLayer = 'paint' | 'dirt';
 
@@ -37,7 +37,7 @@ export const KERB_COLOUR = 0xcdc9be;
 export const MARKING_LIFT = 0.012;
 
 const LINE = 0.14;
-const KIND_LAYER: Record<MarkingKind, MarkingLayer> = { line: 'paint', zebra: 'paint', bay: 'paint', arrow: 'paint', text: 'paint', stain: 'dirt', tyre: 'dirt', crack: 'dirt', drain: 'dirt', blob: 'dirt', edge: 'dirt' };
+const KIND_LAYER: Record<MarkingKind, MarkingLayer> = { line: 'paint', zebra: 'paint', bay: 'paint', arrow: 'paint', text: 'paint', number: 'paint', joint: 'paint', stain: 'dirt', tyre: 'dirt', crack: 'dirt', drain: 'dirt', blob: 'dirt', edge: 'dirt' };
 
 type Candidate = Omit<Marking, 'y'>;
 
@@ -139,6 +139,54 @@ const STOP_BAY_Z = -115;
 const STOP_BAYS_X = [79.75, 82.25, 96.5, 99, 101.5, 104];
 const RANK_X = [-43.5, -36.5, -29.5, -22.5, -15.8];
 
+const JOINT = 0x26262a;
+
+// Expansion joints across a slab, in pieces, so that one is only missing where something stands.
+function joints(x0: number, x1: number, z0: number, z1: number, every: number): Candidate[] {
+  const out: Candidate[] = [];
+  const piece = 2;
+  const line = (x: number, z: number, w: number, d: number) => out.push(candidate('joint', 'solid', x, z, w, d, 0, JOINT, 0.7));
+  for (let x = x0 + every; x < x1 - 1; x += every) for (let z = z0; z + piece <= z1; z += piece) line(x, z + piece / 2, 0.08, piece);
+  for (let z = z0 + every; z < z1 - 1; z += every) for (let x = x0; x + piece <= x1; x += piece) line(x + piece / 2, z, piece, 0.08);
+  return out;
+}
+
+const stain = (x: number, z: number, size: number, turn: number): Candidate => candidate('stain', turn % 2 < 1 ? 'stain-a' : 'crack-a', x, z, size, size * 0.8, turn, 0xffffff, 0.75);
+const tyre = (x: number, z: number, length: number, yaw: number): Candidate => candidate('tyre', 'tyre', x, z, 0.6, length, yaw, 0xffffff, 0.7);
+// A soft dark band where the asphalt has worn along an edge; its darkest is at local -z.
+const wornEdge = (x: number, z: number, w: number, yaw: number): Candidate => candidate('edge', 'edge', x, z, w, 1.4, yaw, 0xffffff, 0.45);
+
+function deckWear(): Candidate[] {
+  const out = joints(56, 98, -72, -30, 7);
+  DECK_BAYS.forEach(([x, z], i) => {
+    // The bay's number, in the gap before it, read from the west.
+    const digits = String(i + 1).split('');
+    digits.forEach((digit, k) => out.push(candidate('number', `d${digit}`, x - 3.45, z + (k - (digits.length - 1) / 2) * 0.55, 0.5, 0.8, -Math.PI / 2)));
+    out.push(stain(x + 3.3, z + ((i % 3) - 1) * 0.4, 1.1 + (i % 4) * 0.25, i * 1.3));
+  });
+  for (const [x, z, length, yaw] of [[66, -50.6, 7, 1.5], [74, -49.2, 9, 1.62], [84, -50.4, 6, 1.45], [68, -46, 5, 0.6], [77, -54, 5, -0.7], [92, -52, 6, 0.4], [60, -48, 5, 1.2]] as const) out.push(tyre(x, z, length, yaw), tyre(x + 0.3, z + 1.3, length, yaw));
+  return out;
+}
+
+// The goods yard, the strip south of the deck and the rental's ground: asphalt with lanes, loading boxes, joints, stains and worn edges.
+function yardWear(): Candidate[] {
+  const out = [...joints(44, 96, -28, 12, 9), ...joints(44, 96, -98, -76, 9), ...joints(58, 96, -124, -100, 9)];
+  out.push(stroke(46, -17.5, 95, -17.5), stroke(46, -10.5, 95, -10.5), ...dashes(46, -14, 95, -14, 2, 2, LINE, PAINT_YELLOW));
+  out.push(stroke(46, -82, 95, -82), stroke(46, -90, 95, -90), ...dashes(46, -86, 95, -86, 2, 2, LINE, PAINT_YELLOW));
+  for (const x of [58, 74, 88]) out.push(candidate('arrow', 'arrow', x, -15.8, 1.1, 2.4, -Math.PI / 2), candidate('arrow', 'arrow', x, -84, 1.1, 2.4, Math.PI / 2));
+  // Loading boxes, hatched.
+  for (const [x, z] of [[64.9, 2], [88, -7], [57, -76]] as const) {
+    out.push(...bay(2000 + x, x, z, 5, 6).map((l) => ({ ...l, kind: 'line' as const, colour: PAINT_YELLOW })));
+    for (let k = -2; k <= 2; k++) out.push(stroke(x - 2.3, z + k - 0.6, x + 2.3, z + k + 0.6, 0.1, PAINT_YELLOW));
+  }
+  // The way into the Lodgy's bay.
+  out.push(stroke(64, -100.5, 64, -105.5), stroke(72, -100.5, 72, -105.5), candidate('arrow', 'arrow', 68, -102.5, 1.4, 3, 0));
+  for (let i = 0; i < 34; i++) out.push(stain(47 + ((i * 17) % 48), [-24, -6, 6, -79, -93, -103, -119][i % 7]! + ((i * 5) % 4), 1 + (i % 5) * 0.35, i * 2.1));
+  for (const [x, z, length, yaw] of [[52, -15, 8, 1.55], [70, -12.5, 9, 1.6], [83, -88, 8, 1.5], [66, -101, 6, 0.3], [70, -117, 5, -0.2], [52, -4, 6, 0.7]] as const) out.push(tyre(x, z, length, yaw), tyre(x + 0.4, z + 1.4, length, yaw));
+  for (let x = 48; x < 96; x += 4) out.push(wornEdge(x, -27.2, 4, 0), wornEdge(x, 11.2, 4, Math.PI), wornEdge(x, -96.6, 4, 0), wornEdge(x, -76.8, 4, Math.PI));
+  return out;
+}
+
 function fixed(course: BuiltCourse): Candidate[] {
   const out: Candidate[] = [];
   const front = terminalFront(course)[0]!.center.z;
@@ -166,6 +214,7 @@ function fixed(course: BuiltCourse): Candidate[] {
   for (const x of [62, 76, 86]) out.push(candidate('arrow', 'arrow', x, -50, 1.4, 3.2, -Math.PI / 2));
   DECK_BAYS.forEach(([x, z], i) => out.push(...bay(i, x, z, 5.6, 2.5)));
   STOP_BAYS_X.forEach((x, i) => out.push(...bay(DECK_BAYS.length + i, x, STOP_BAY_Z, 2.5, 5)));
+  out.push(...deckWear(), ...yardWear());
   return out;
 }
 

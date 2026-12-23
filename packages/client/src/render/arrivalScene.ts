@@ -1,9 +1,10 @@
 import { ARRIVAL_WALL_BOXES, type Box, type BuiltCourse, type TimeOfDay } from '@lodgy/shared';
 import * as THREE from 'three';
-import { DECK_TOP, BACKDROPS, BACKDROP_SINK, GARAGE_BAND, GARAGE_PARTS, PARAPET_COLOUR, PODIUM_COLOUR, RENTAL_SIGN, buildingOf, coverPieces, garageFit, officeContainers, terminalRoof, roofBlocks, HALL_WALL_COLOUR, type CoverKind } from './arrivalLayout';
+import { DECK_TOP, BACKDROPS, BACKDROP_SINK, PARAPET_COLOUR, PODIUM_COLOUR, RENTAL_SIGN, buildingOf, coverPieces, officeContainers, terminalRoof, roofBlocks, HALL_WALL_COLOUR, type CoverKind } from './arrivalLayout';
 import { createBackdrop } from './arrivalBackdrop';
 import { createFaceMeshes } from './arrivalFacesMesh';
 import { groupPlacements } from './arrivalGroups';
+import { CAR_PAINTS, createDeck, createDepot, createGardens } from './arrivalYards';
 import { OCHRE, createStreet, streetBoxes, streetPlacements } from './arrivalStreet';
 import { createGroundDetail } from './arrivalGround';
 import { signsLit } from './arrivalLighting';
@@ -110,6 +111,15 @@ function paintOchre(): void {
   });
 }
 
+// One car's body in its own colour; the other copies keep theirs.
+function paintBody(car: THREE.Object3D, colour: number): void {
+  car.traverse((object) => {
+    const mesh = object as THREE.Mesh;
+    const material = mesh.material as THREE.MeshStandardMaterial | undefined;
+    if (mesh.isMesh && material?.name === 'Chassis') mesh.material = Object.assign(material.clone(), { color: new THREE.Color().setHex(colour, THREE.SRGBColorSpace) });
+  });
+}
+
 // The airport district the friends arrive at, drawn over the shared course's boxes: the plain walls inside, the painted ground and the building faces, the terminal, the car park and the rental office as models, a real model on every cover box, the fountain, flags and palms by hand, and the rest dressed by the rules of dressMap. Purely visual; the shared course owns every collision.
 export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOptions = {}): ArrivalScene {
   const group = new THREE.Group();
@@ -146,21 +156,9 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
     });
     roofParts.push(roof);
   }
-  // The car park: the garage model, its second-floor slab the deck, cut to the band from just under the deck to the parapet.
+  // The car park's deck: its own old asphalt, painted by the ground's marks.
   const park = buildingOf('carPark');
-  if (hasModel('airport.garage')) {
-    const probe = instantiate('airport.garage')!;
-    const { scaleY, offsetY } = garageFit();
-    const height = new THREE.Box3().setFromObject(probe).getSize(new THREE.Vector3()).y;
-    const garage = modelAt('airport.garage', park.center.x, offsetY, park.center.z, { x: park.size.x, y: height * scaleY, z: park.size.z });
-    if (garage) {
-      garage.traverse((object) => {
-        const mesh = object as THREE.Mesh;
-        if (mesh.isMesh && !GARAGE_PARTS.includes(mesh.name)) mesh.visible = false;
-      });
-      group.add(clippedTo(garage, [new THREE.Plane(new THREE.Vector3(0, 1, 0), -GARAGE_BAND.from), new THREE.Plane(new THREE.Vector3(0, -1, 0), GARAGE_BAND.to)]));
-    }
-  }
+  group.add(createDeck(course, { flat: options.flat === true }));
   // The deck's sides as a podium of light concrete.
   const podium = new THREE.Mesh(new THREE.BoxGeometry(park.size.x + 0.04, DECK_TOP - 0.04, park.size.z + 0.04), solid(PODIUM_COLOUR));
   podium.position.set(park.center.x, (DECK_TOP - 0.04) / 2 - 0.02, park.center.z);
@@ -181,6 +179,7 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
   }
 
   // A real model on every cover box, matched by size: three urns along a planter, two booths along a desk, one vehicle on each car box.
+  let painted = 0;
   for (const { kind, box } of cover) {
     const { key, yaw } = COVER_FIT[kind];
     const base = box.center.y - box.halfExtents.y;
@@ -191,12 +190,14 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
     for (let i = 0; i < parts; i++) {
       const x = box.center.x - w / 2 + ((i + 0.5) * w) / parts;
       const model = modelAt(key, x, base, box.center.z, { x: w / parts, y: h, z: d }, yaw);
+      if (model && (kind === 'sedan' || kind === 'hatch')) paintBody(model, CAR_PAINTS[(painted++ * 5 + 1) % CAR_PAINTS.length]!);
       if (model) group.add(model);
     }
   }
 
   // Two big buildings beyond the boundary walls.
-  for (const b of BACKDROPS) {
+  group.add(createDepot());
+  for (const b of BACKDROPS.filter((q) => q.key !== 'airport.shop')) {
     const backdrop = modelAt(b.key, b.x, -BACKDROP_SINK, b.z, b.size);
     if (!backdrop) continue;
     // Far off, and a hundred little pictures otherwise.
@@ -207,7 +208,8 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
   const budget = phone ? PROP_BUDGET.phone : PROP_BUDGET.desktop;
   paintOchre();
   const placements = placementsOf(course);
-  group.add(createStreet(course, { shadows }));
+  group.add(createStreet(course, { shadows, parapets: plain.filter((box) => box.halfExtents.y <= 1 && onDeck(box)) }));
+  group.add(createGardens(course, { flat: options.flat === true }));
   const props = createPropLayer(group, placements, MODEL_MANIFEST, { drawDistance: budget.drawDistance, shadows });
 
   // The district's models put their pictures on one sheet, so that different models are drawn together.

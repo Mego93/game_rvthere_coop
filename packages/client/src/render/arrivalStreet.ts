@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { groundYAt, type PropPlacement } from './dressMap';
 import type { ModelKey } from './modelManifest';
+import { CAR_PAINTS, gardenHedges, gardenShrubs } from './arrivalYards';
 import { textSignTexture } from './signTexture';
 
 // The street outside the terminal, drawn from the shared list: a model for what the game has one of, and painted shapes built here for the rest.
@@ -47,11 +48,12 @@ const floorOf = (course: BuiltCourse, i: number): number => {
 
 export function streetPlacements(course: BuiltCourse): PropPlacement[] {
   const out: PropPlacement[] = [];
-  const add = (key: ModelKey, x: number, y: number, z: number, yaw: number, scale: number) => out.push({ key, role: 'roadside', x, y, z, yaw, scale });
+  const add = (key: ModelKey, x: number, y: number, z: number, yaw: number, scale: number, paint?: number) => out.push({ key, role: 'roadside', x, y, z, yaw, scale, ...(paint === undefined ? {} : { paint }) });
   ARRIVAL_STREET.forEach((s, i) => {
     const drawn = STREET_MODELS[s.kind];
     const y = floorOf(course, i);
-    if (drawn) add(drawn.key, s.x, y, s.z, s.yaw + drawn.turn, drawn.scale);
+    const paint = s.kind === 'sedan' || s.kind === 'hatch' ? CAR_PAINTS[(i * 5 + Math.floor(i / 7)) % CAR_PAINTS.length] : undefined;
+    if (drawn) add(drawn.key, s.x, y, s.z, s.yaw + drawn.turn, drawn.scale, paint);
     // Three trolleys stand in each shelter.
     if (s.kind === 'trolley-shelter') for (const dx of [-1.1, 0, 1.1]) add('airport.luggageTrolley', s.x + dx * Math.cos(s.yaw), y, s.z - dx * Math.sin(s.yaw), s.yaw, 0.75);
   });
@@ -157,6 +159,8 @@ export const BEDS: readonly (readonly [number, number, number, number])[] = [
   [-52, -41, 5, 2], [-44, -41, 5, 2], [-36, -41, 5, 2], [-28, -41, 5, 2], [-52, -54, 5, 2], [-44, -54, 5, 2], [-36, -54, 5, 2], [-22, -48, 2, 6],
   [22, -37, 5, 1.6], [30, -58, 5, 2], [37, -57, 3, 2], [-58, -50, 2, 8],
 ];
+const tuft = (colour: number, size: number, x: number, y: number, z: number): Part => ({ geometry: new THREE.IcosahedronGeometry(size, 0).translate(x, y, z), colour });
+
 const FLOWERS = [0xc8456b, 0xe08a2c, 0xf1e4c0, 0x8a4fb0];
 
 function bedParts(course: BuiltCourse): Part[] {
@@ -170,13 +174,34 @@ function bedParts(course: BuiltCourse): Part[] {
         const y = floor(px, pz) - 0.05;
         const edge = i === 0 || j === 0 || i === Math.round(w / 0.5) - 1 || j === Math.round(d / 0.5) - 1;
         parts.push(block(edge ? 0xb5623a : 0x4f7a35, 0.5, edge ? 0.2 : 0.14, 0.5, px, y, pz));
-        if (!edge && (i * 3 + j) % 2 === 0) parts.push(block(FLOWERS[(k + i) % FLOWERS.length]!, 0.2, 0.14, 0.2, px, y + 0.14, pz));
-        else if (!edge && (i + j * 5) % 3 === 0) parts.push(block(0x3f6a2c, 0.3, 0.24, 0.3, px, y + 0.1, pz));
+        if (!edge && (i * 3 + j) % 2 === 0) parts.push(tuft(FLOWERS[(k + i) % FLOWERS.length]!, 0.13, px, y + 0.2, pz));
+        else if (!edge && (i + j * 5) % 3 === 0) parts.push(tuft(0x3f6a2c, 0.2, px, y + 0.18, pz));
       }
     }
   });
   return parts;
 }
+
+// Low shrubs of the gardens, lumps of leaves half in the ground.
+const LEAVES = [0x4c7a37, 0x6d8c3f, 0x3c6436, 0x8a8f45];
+
+function shrubParts(course: BuiltCourse): Part[] {
+  const hedges = gardenHedges().map(({ x, z, turn }, i) => ({
+    geometry: new THREE.BoxGeometry(1.8, 0.5, 0.45).rotateY(turn).translate(x, (groundYAt(course, x, z) ?? 0) + 0.2, z),
+    colour: LEAVES[(i % 2) * 2]!,
+  }));
+  return [...hedges, ...gardenShrubs().map(({ x, z, size }, i) => ({
+    geometry: new THREE.IcosahedronGeometry(size, 0).scale(1, 0.75, 1).translate(x, (groundYAt(course, x, z) ?? 0) + size * 0.35, z),
+    colour: LEAVES[i % LEAVES.length]!,
+  }))];
+}
+
+// A yellow band along the top of the deck's parapets.
+const stripeParts = (parapets: readonly Box[]): Part[] =>
+  parapets.map((b) => ({
+    geometry: new THREE.BoxGeometry(2 * b.halfExtents.x + 0.03, 0.16, 2 * b.halfExtents.z + 0.03).translate(b.center.x, b.center.y + b.halfExtents.y - 0.2, b.center.z),
+    colour: 0xd8a426,
+  }));
 
 // The canopy along the front: its roof of glass, the fascia and the beams; over heads, nothing to walk into.
 // It stops at each exit, so that the signs over the doors stay readable from the forecourt.
@@ -195,7 +220,7 @@ function signMesh(text: string, width: number, height: number): THREE.Mesh | nul
   return new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map, toneMapped: false }));
 }
 
-export function createStreet(course: BuiltCourse, options: { shadows: boolean }): THREE.Group {
+export function createStreet(course: BuiltCourse, options: { shadows: boolean; parapets?: readonly Box[] }): THREE.Group {
   const group = new THREE.Group();
   group.name = 'street';
   // Two halves, so that the one behind the camera can be left out.
@@ -223,6 +248,10 @@ export function createStreet(course: BuiltCourse, options: { shadows: boolean })
   });
   halves[0]!.push(...coloured(beams, matrix.identity()));
   halves[0]!.push(...coloured(bedParts(course), matrix));
+  // The shrubs have no index, and a merge takes one sort only.
+  halves[0]!.push(...coloured(shrubParts(course), matrix));
+  halves[1]!.push(...coloured(stripeParts(options.parapets ?? []), matrix));
+  for (const half of halves) for (let i = 0; i < half.length; i++) if (half[i]!.index) half[i] = half[i]!.toNonIndexed();
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.05 });
   for (const parts of halves) {
     if (parts.length === 0) continue;

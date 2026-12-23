@@ -46,6 +46,16 @@ export function createPropLayer(scene: THREE.Object3D, placements: readonly Prop
   const turn = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0);
   const matrix = new THREE.Matrix4();
+  const paint = new THREE.Color();
+  const whites = new Map<THREE.Material, THREE.Material>();
+  const whiteOf = (material: THREE.MeshStandardMaterial): THREE.Material => {
+    let white = whites.get(material);
+    if (!white) {
+      white = Object.assign(material.clone(), { color: new THREE.Color(1, 1, 1) });
+      whites.set(material, white);
+    }
+    return white;
+  };
   for (const [key, list] of byKey) {
     const root = source(key);
     if (!root) continue;
@@ -65,7 +75,11 @@ export function createPropLayer(scene: THREE.Object3D, placements: readonly Prop
     }
     for (const members of cells.values()) {
       for (const { mesh, local } of parts) {
-        const instanced = new THREE.InstancedMesh(mesh.geometry, mesh.material, members.length);
+        // A car's body is painted copy by copy, over a white one of its material.
+        const body = !Array.isArray(mesh.material) && mesh.material.name === 'Chassis' && members.some((p) => p.paint !== undefined);
+        const material = body ? whiteOf(mesh.material as THREE.MeshStandardMaterial) : mesh.material;
+        const instanced = new THREE.InstancedMesh(mesh.geometry, material, members.length);
+        if (body) members.forEach((p, i) => instanced.setColorAt(i, paint.setHex(p.paint ?? (mesh.material as THREE.MeshStandardMaterial).color.getHex(), THREE.SRGBColorSpace)));
         members.forEach((p, i) => {
           turn.setFromAxisAngle(up, p.yaw);
           place.compose(new THREE.Vector3(p.x, p.y, p.z), turn, new THREE.Vector3(p.scale, p.scale, p.scale));

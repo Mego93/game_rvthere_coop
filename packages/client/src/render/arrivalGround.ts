@@ -22,8 +22,9 @@ export const PAINT_CELLS: Readonly<Record<string, CellRect>> = {
   solid: [8, 8, 32, 32],
   arrow: [64, 8, 128, 256],
   taxi: [224, 8, 512, 128],
+  ...Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`d${i}`, [8 + i * 72, 280, 64, 96] as const])),
 };
-export const PAINT_SIZE = { width: 768, height: 272 };
+export const PAINT_SIZE = { width: 768, height: 384 };
 
 export const DIRT_CELLS: Readonly<Record<string, CellRect>> = {
   'stain-a': [8, 8, 256, 256],
@@ -69,6 +70,11 @@ export function drawPaintAtlas(context: CanvasRenderingContext2D): void {
   context.textBaseline = 'middle';
   context.fillText('TAXI', tx + tw / 2, ty + th / 2 + 6, tw - 24);
   speckle(context, PAINT_CELLS.taxi!, 12, 700);
+  context.font = '800 92px system-ui, "Arial Black", Arial, sans-serif';
+  for (let i = 0; i < 10; i++) {
+    const [x, y, w, h] = PAINT_CELLS[`d${i}`]!;
+    context.fillText(String(i), x + w / 2, y + h / 2 + 4, w);
+  }
 }
 
 function blotch(context: CanvasRenderingContext2D, cx: number, cy: number, radius: number, rgb: string, alpha: number): void {

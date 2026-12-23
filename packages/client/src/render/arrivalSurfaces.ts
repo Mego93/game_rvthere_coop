@@ -25,13 +25,10 @@ const FLAT = 0.015;
 type Rect = { x0: number; x1: number; z0: number; z1: number };
 // The sidewalk under the canopy; south of it the drop-off lane is left as road.
 const SIDEWALK = { x0: -41, x1: 41, z0: -28.8, z1: -24.4 };
-// The forecourt plaza between the gravel gardens, the terrace on top of it, the rental stop's apron and the loading yard behind the terminal.
+// The forecourt plaza between the gravel gardens, the terrace on top of it and the loading yard behind the terminal.
 const PLAZA = { x0: -18, x1: 16, z0: -62, z1: -35.5 };
 const TERRACE = { x0: -10, x1: 10, z0: -48, z1: -38 };
-const APRON = { x0: 58.2, x1: 77, z0: -120, z1: -100 };
 const YARD = { x0: -34, x1: 34, z0: 26.7, z1: 30.8 };
-// The goods yard north of the deck and the paving south of it.
-const YARDS: readonly Rect[] = [{ x0: 45, x1: 96, z0: -28, z1: 12 }, { x0: 44, x1: 96, z0: -97, z1: -76 }];
 // The sidewalk of the rank, behind the taxis.
 const RANK_WALK = { x0: -46, x1: -13, z0: -64.2, z1: -61.8 };
 // Grass: a square round each palm, the planted medians and lawns, and a margin round each planter.
@@ -56,13 +53,13 @@ function inWall(course: BuiltCourse, x: number, z: number, y: number): boolean {
   return false;
 }
 
-// What a point's surface is, by priority: grass beds, then the concrete yards, then slabs, the sidewalks and the terrace, then the plaza's pavers.
+// What a point's surface is, by priority: grass beds, then the concrete yard, then slabs, the sidewalks and the terrace, then the plaza's pavers.
 function kindAt(palms: readonly { x: number; z: number }[], planters: readonly Box[], x: number, z: number): SurfaceKind | null {
   if (palms.some((p) => Math.abs(x - p.x) < PALM_BED && Math.abs(z - p.z) < PALM_BED) || MEDIANS.some((r) => inside(r, x, z))) return 'grass';
   for (const p of planters) {
     if (Math.abs(x - p.center.x) < p.halfExtents.x + PLANTER_BED && Math.abs(z - p.center.z) < p.halfExtents.z + PLANTER_BED) return 'grass';
   }
-  if (inside(APRON, x, z) || inside(YARD, x, z) || YARDS.some((r) => inside(r, x, z))) return 'concrete';
+  if (inside(YARD, x, z)) return 'concrete';
   if (inside(TERRACE, x, z) || inside(SIDEWALK, x, z) || inside(RANK_WALK, x, z)) return 'large';
   if (inside(PLAZA, x, z)) return 'pavers';
   return null;
