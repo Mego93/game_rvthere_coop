@@ -115,8 +115,6 @@ These models come from Sketchfab and are licensed CC BY 4.0 (Creative Commons At
 - "Treadmill - Household Props Challenge" by Pixel-bit (https://sketchfab.com/Pixel-bit). Source: https://sketchfab.com/3d-models/cdb3a9f5c21f40d8bb4bd938edbac826 . Licence: CC BY 4.0. Used as `treadmill.glb`. Modified: textures resized to at most 256 px and re-encoded; unused data removed.
 - "Golf Ball" by germydan (https://sketchfab.com/germydan). Source: https://sketchfab.com/3d-models/5f158949c1084575abf02437f6b43028 . Licence: CC BY 4.0. Used as `golf-ball.glb`. Modified: textures resized to at most 96 KB and re-encoded; unused data removed.
 - "Golf driver (modified)" by paulekins2007 (https://sketchfab.com/paulekins2007). Source: https://sketchfab.com/3d-models/805c5f9ed00b4f30a84ee272f156fddb . Licence: CC BY 4.0. Used as `golf-driver.glb`. Modified: textures resized to at most 256 px and re-encoded; one club of the bundle kept (head and shaft), the other three removed; the brand marks painted out of the head texture.
-- "Low poly Golf Flag Animated" by prorookie123 (https://sketchfab.com/prorookie123). Source: https://sketchfab.com/3d-models/a6ebddcfff9a4c8a912551530ebfdb45 . Licence: CC BY 4.0. Used as `range-flag.glb`. Modified: textures resized; the animation and morph targets removed, so the flag stands in its base pose.
-- "Projector Screen_7MB" by ahmagh2e (https://sketchfab.com/ahmagh2e). Source: https://sketchfab.com/3d-models/cac0e255058348558715109b97697e07 . Licence: CC BY 4.0. Used as `range-screen.glb`. Modified: textures resized to at most 512 px and re-encoded; unused data removed.
 - "Ticket Booth" by daedalJS (https://sketchfab.com/daedalJS). Source: https://sketchfab.com/3d-models/7e12559eed534b5699c4262e7e1a6bb1 . Licence: CC BY 4.0. Used as `rental-booth.glb`. Modified: textures resized to at most 512 px and re-encoded; unused data removed.
 - "Airport Building" by Gerhald (https://sketchfab.com/Gerhald). Source: https://sketchfab.com/3d-models/31f007ca421840509221c3c7a1db8622 . Licence: CC BY 4.0. Used as `terminal.glb`. Modified: textures resized to at most 512 px and re-encoded; welded and quantised (KHR_mesh_quantization) to cut its size.
 - "Six-seat buggy": original model and decals made for this game (no third-party art). Used as `buggy.glb`.
@@ -153,8 +151,8 @@ These models come from Sketchfab and are licensed CC BY 4.0 (Creative Commons At
 - "Bus Stop - low" by milionna (https://sketchfab.com/milionna). Source: https://sketchfab.com/3d-models/977fe8fc309548299cbc537f382e1a03 . Licence: CC BY 4.0. Used as `bus-stop-shelter.glb`. Modified: textures resized, normal/ORM maps dropped, welded and quantised; no other change.
 - "E7 Taxi (modified)" by TSB3DMODELS (https://sketchfab.com/TSB3DMODELS). Source: https://sketchfab.com/3d-models/210f95a0ea374c4fbdd27849f8c3c7a0 . Licence: CC BY 4.0. Used as `taxi.glb`. Modified: textures resized, normal/ORM maps dropped, welded and quantised; door stickers painted out; the roof and door "TAXI" lettering stays (generic); yaw 180 so the front faces -Z; the original title named a car maker and a game, so the credit gives a modified title.
 - "Passenger Van L2H3 GLX 2020 (modified)" by aeroux (https://sketchfab.com/aeroux). Source: https://sketchfab.com/3d-models/cddcf39773b84b62ac5f247d18eadda2 . Licence: CC BY 4.0. Used as `minibus.glb`. Modified: textures resized, normal/ORM maps dropped, welded and quantised; rotated 180 degrees so the front faces -Z; no readable emblem at the 256 px texture; the original title named a brand and a game, so the credit gives a modified title.
-- "Low-Poly Sedan car" by scailman (https://sketchfab.com/scailman). Source: https://sketchfab.com/3d-models/aeb2699532b4402e8b75ec8888b800b9 . Licence: CC BY 4.0. Used as `car-sedan.glb`. Modified: textures resized, normal/ORM maps dropped, welded and quantised; simplified to 50%; chunky proportions (2.0 m tall for 4.5 m long) as modelled; yaw 180 so the front faces -Z.
-- "Low Poly Small car" by scailman (https://sketchfab.com/scailman). Source: https://sketchfab.com/3d-models/ebe7c5e98a7448b5abb2eaf0cb22b766 . Licence: CC BY 4.0. Used as `car-hatch.glb`. Modified: textures resized, normal/ORM maps dropped, welded and quantised; simplified to 50%; chunky proportions as modelled; yaw 180 so the front faces -Z.
+- "Low-Poly Sedan car" by scailman (https://sketchfab.com/scailman). Source: https://sketchfab.com/3d-models/aeb2699532b4402e8b75ec8888b800b9 . Licence: CC BY 4.0. Used as `car-sedan.glb`. Modified: textures resized, normal/ORM maps dropped, welded and quantised; simplified to 50%; chunky proportions (2.0 m tall for 4.5 m long) as modelled; yaw 180 so the front faces -Z. Phone copy `car-sedan-phone.glb`: merged into one vertex-coloured mesh and decimated.
+- "Low Poly Small car" by scailman (https://sketchfab.com/scailman). Source: https://sketchfab.com/3d-models/ebe7c5e98a7448b5abb2eaf0cb22b766 . Licence: CC BY 4.0. Used as `car-hatch.glb`. Modified: textures resized, normal/ORM maps dropped, welded and quantised; simplified to 50%; chunky proportions as modelled; yaw 180 so the front faces -Z. Phone copy `car-hatch-phone.glb`: merged into one vertex-coloured mesh and decimated.
 - "Simple 90's Kiosk" by Vagabondare (https://sketchfab.com/Vagabondare). Source: https://sketchfab.com/3d-models/a04e69a838054f7cb39a635943ab9b0d . Licence: CC BY 4.0. Used as `kiosk.glb`. Modified: textures resized, normal/ORM maps dropped, welded and quantised; no other change.
 - "Small Guard Booth" by fdgasd7 (https://sketchfab.com/fdgasd7). Source: https://sketchfab.com/3d-models/422ec83e0bd64687a0026c67abb6bc07 . Licence: CC BY 4.0. Used as `guard-booth.glb`. Modified: textures resized, normal/ORM maps dropped, welded and quantised; no other change.
 - "Low Poly Turnstiles" by anDDDres (https://sketchfab.com/anDDDres). Source: https://sketchfab.com/3d-models/12536f966f9048dcba7e33fa08d9d6b5 . Licence: CC BY 4.0. Used as `turnstile.glb`. Modified: textures resized, normal/ORM maps dropped, welded and quantised; no other change.
@@ -176,6 +174,58 @@ These models come from Sketchfab and are licensed CC BY 4.0 (Creative Commons At
 - "Taxi stylized lowpoly" by strielecki (https://sketchfab.com/strielecki). Source: https://sketchfab.com/3d-models/7bfb46d51c3a432ca6b33b439f4dea1e . Licence: CC BY 4.0. Used as `taxi-yellow.glb`. Modified: textures resized to 512 px; yaw 180 so the front faces -Z; the roof and door "TAXI" lettering and the plate are generic.
 - "Suitcase" by sergeilihandristov (https://sketchfab.com/sergeilihandristov). Source: https://sketchfab.com/3d-models/73505b69be8f4be09194deafdd96c684 . Licence: CC BY 4.0. Used as `suitcase-brown.glb`. Modified: textures resized; meshes joined by material (fewer draw calls).
 - "Old Suitcase // Game Ready" by Xlay3D (https://sketchfab.com/Xlay3D). Source: https://sketchfab.com/3d-models/1c927d3999e643bcaba078f03b7b2ee7 . Licence: CC BY 4.0. Used as `suitcase-trunk.glb`. Modified: textures resized; meshes joined by material (fewer draw calls).
+
+## models/villa
+
+The villa's furniture and fittings (step 43d). `near/` is drawn on desktop and `phone/` (same triangles, smaller textures) on phones; a model keeps its file name in both. Models by others are licensed CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) and were modified as noted.
+
+- "French Door Refrigerator - Stainless" by Smokahontas. Source: https://sketchfab.com/3d-models/ebe62ed6dd9b446a9c9b7d7d6a8086e7 . Licence: CC BY 4.0. Used as `fridge.glb`. Modified: reduced, textures resized.
+- "FREE Rectangular Cooker Hood 60 X 40 cm" by marcin_malcherek. Source: https://sketchfab.com/3d-models/a3ec10632d83426aaa5dad54422a6aec . Licence: CC BY 4.0. Used as `cooker-hood.glb`. Modified: reduced, textures resized.
+- "Modular kitchen cabinets" by sauti. Source: https://sketchfab.com/3d-models/4b765920f7c34676acda91c0bfd87abd . Licence: CC BY 4.0. Used as `kitchen-dresser.glb`. Modified: two tall glazed units split from the set, repainted off-white.
+- "Wall pan rack" by sousinho. Source: https://sketchfab.com/3d-models/30670ee10e524344bad2030a7833c8d6 . Licence: CC BY 4.0. Used as `pan-rack.glb`. Modified: reduced, textures resized.
+- "Fruit Bowl" by meerschaumdigital. Source: https://sketchfab.com/3d-models/373c679b7bd644aea12373945834e973 . Licence: CC BY 4.0. Used as `fruit-bowl.glb`. Modified: reduced, textures resized.
+- "Bread" by topfrank2013. Source: https://sketchfab.com/3d-models/35c647c3231b4d7ba3dfdc1d0ba4d036 . Licence: CC BY 4.0. Used as `bread.glb`. Modified: reduced, textures resized.
+- "Pots And Pans Kitchen Set" by alekswistle12. Source: https://sketchfab.com/3d-models/8fcb576caba0460b903a562e889a37b3 . Licence: CC BY 4.0. Used as `pots-pans.glb`. Modified: one pan and one pot kept.
+- "Bar stool" by zhmyhers. Source: https://sketchfab.com/3d-models/e319d61521a64d1c91d77552ce5f5047 . Licence: CC BY 4.0. Used as `bar-stool.glb`. Modified: reduced, textures resized.
+- "Velvet Chair" by grapxly. Source: https://sketchfab.com/3d-models/b3c2196f2bf943b281ae4448c9279b6f . Licence: CC BY 4.0. Used as `velvet-chair.glb`. Modified: recoloured dark green.
+- "Modern Dining Room Table Set" by shooter24994. Source: https://sketchfab.com/3d-models/fc73e8d591ba45f8a3b369596593dcf5 . Licence: CC BY 4.0. Used as `long-table.glb`. Modified: table only (chairs dropped), black top, brass details.
+- "Gray L-Shaped Couch" by AleixoAlonso. Source: https://sketchfab.com/3d-models/f3a71dc05afb46f8a2fae64eba0acc64 . Licence: CC BY 4.0. Used as `corner-sofa.glb`. Modified: 82k reduced to 4k.
+- "Giotto-C Coffee Table" by Digital_MHC. Source: https://sketchfab.com/3d-models/f440fa9d5c074f3aa6af5902c71d109d . Licence: CC BY 4.0. Used as `coffee-table.glb`. Modified: reduced, textures resized.
+- "TV Stand" by wagnerlima07. Source: https://sketchfab.com/3d-models/b9c6fe06f20e41cc911952f2da866975 . Licence: CC BY 4.0. Used as `tv-unit.glb`. Modified: stand and TV combined.
+- "Flat Screen Television" by hippostance. Source: https://sketchfab.com/3d-models/f90d4fb91dd34b6791e8d66d00f96591 . Licence: CC BY 4.0. Used as `tv-unit.glb`. Modified: stand and TV combined.
+- "Bed" by buresin.eduard. Source: https://sketchfab.com/3d-models/94478363372f4ab592b338778b01549d . Licence: CC BY 4.0. Used as `bed.glb`. Modified: reduced, textures resized.
+- "Modern Nightstand" by Mraz3D. Source: https://sketchfab.com/3d-models/65bf302726be4dbdb31fc9394cd83746 . Licence: CC BY 4.0. Used as `bedside-table.glb`. Modified: reduced, textures resized.
+- "Wardrobe Dual" by andrej.grave. Source: https://sketchfab.com/3d-models/531560e036f64eec985fdf66508f6162 . Licence: CC BY 4.0. Used as `wardrobe.glb`. Modified: reduced, textures resized.
+- "Briefcase empty (low poly, game ready)" by TampaJoey. Source: https://sketchfab.com/3d-models/a655a45905a4463d8a390def53a9a25e . Licence: CC BY 4.0. Used as `suitcase-open.glb`. Modified: shell recoloured brown; inside is empty foam.
+- "Office Chair Modern" by thethieme. Source: https://sketchfab.com/3d-models/675f34f7304e4d92812a41e9750539aa . Licence: CC BY 4.0. Used as `office-chair.glb`. Modified: reduced, textures resized.
+- "Computer Monitor Lowpoly Model" by marcoZakaria. Source: https://sketchfab.com/3d-models/1d4ee42eda804b02b05b63721921c1d7 . Licence: CC BY 4.0. Used as `monitor.glb`. Modified: screen blanked dark.
+- "Monstera Deliciosa Potted Mid-Century plant" by ChubbyPanda. Source: https://sketchfab.com/3d-models/1ab9bf841df04c07b1819be596327629 . Licence: CC BY 4.0. Used as `plant-monstera.glb`. Modified: reduced, textures resized.
+- "Solar Panel" by rivetech. Source: https://sketchfab.com/3d-models/83483a66f8974d7e8f2e7bbde518d606 . Licence: CC BY 4.0. Used as `solar-panel.glb`. Modified: reduced, textures resized.
+- "BBQ Grills" by caboose3d. Source: https://sketchfab.com/3d-models/99f8e23e8d38459eb75a82d5092251af . Licence: CC BY 4.0. Used as `barbecue.glb`. Modified: gas grill only.
+- "Tables And Chairs" by OfekDavid. Source: https://sketchfab.com/3d-models/7193b868ef684578afd230a59ef9be8f . Licence: CC BY 4.0. Used as `outdoor-dining.glb`. Modified: reduced, textures resized.
+- "deck chair" by MaX3Dd. Source: https://sketchfab.com/3d-models/38de6171cbeb41c5bdc49c07df76ede9 . Licence: CC BY 4.0. Used as `deck-chair.glb`. Modified: reduced, textures resized.
+- "Modern Outdoor Bollard Light" by ptl.king. Source: https://sketchfab.com/3d-models/da027f300b8541519dc1dc84f4f42468 . Licence: CC BY 4.0. Used as `garden-light.glb`. Modified: reduced, textures resized.
+- "Dumbbell Rack" by MH.... Source: https://sketchfab.com/3d-models/868439c605cf441e83d54a5fcfd64ab6 . Licence: CC BY 4.0. Used as `weight-rack.glb`. Modified: mat removed.
+- "FREE LowPoly Crossfit - Weight Bench 1" by 3dworldvibes. Source: https://sketchfab.com/3d-models/22f9da426b1e48619b7660e2e2886e4e . Licence: CC BY 4.0. Used as `gym-bench.glb`. Modified: reduced, textures resized.
+- "Yoga Mats PSX" by Bonvikt. Source: https://sketchfab.com/3d-models/9f0abefee90647439d35e285b025f740 . Licence: CC BY 4.0. Used as `yoga-mat.glb`. Modified: one mat and its roll.
+
+Made for this game, no third-party source: `cushion-teal.glb`, `cushion-red.glb`.
+
+## models/camp
+
+The files are in `near/` and, smaller, in `phone/`.
+
+- "Nomad's Haven" by mana5677. Source: https://sketchfab.com/3d-models/d401552b1f414652a6220f18cc35217f . Licence: CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/). Used as `tent-small.glb`. Modified: recoloured sand canvas; textures resized.
+- "Fire Pit (Game Ready / 2K PBR)" by meerschaumdigital. Source: https://sketchfab.com/3d-models/9490039432e94536b05ac5bd3406ed61 . Licence: CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/). Used as `fire-pit.glb`. Modified: warm stone tint; textures resized.
+- "Woodpile (game ready asset)" by apariciosilva3D. Source: https://sketchfab.com/3d-models/fcd5d5993be64ca38ef8ae2926574874 . Licence: CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/). Used as `firewood.glb`. Modified: reduced, textures resized; textures resized.
+- "Terracotta Pot" by Draft_Mach. Source: https://sketchfab.com/3d-models/3495b88f605a46c18d3edbfa802fe2a8 . Licence: CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/). Used as `jar-tall.glb`. Modified: terracotta tint; textures resized.
+- "Ancient vase" by Eleanie. Source: https://sketchfab.com/3d-models/4bb5d53be21d4cbd9bf39fc4a8043cac . Licence: CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/). Used as `jar-vase.glb`. Modified: reduced, textures resized; textures resized.
+- "Burlap Sack" by clockworkcreations. Source: https://sketchfab.com/3d-models/e3b01fcc08e745758e65b1a997d52bf2 . Licence: CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/). Used as `sack.glb`. Modified: reduced, textures resized; textures resized.
+- "Hand Cart" by E.A.Cornell. Source: https://sketchfab.com/3d-models/46f64ce7a6614bf7b59e887d58bcbffa . Licence: CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/). Used as `handcart.glb`. Modified: reduced, textures resized; textures resized.
+- `rug-camp-a.glb`: made for this game, no third-party source.
+- `rug-camp-b.glb`: made for this game, no third-party source.
+- `cushion-red.glb`: made for this game, no third-party source.
+- `cushion-teal.glb`: made for this game, no third-party source.
 
 ## models/terminal
 
@@ -271,3 +321,10 @@ Poly Haven `leafy_grass` (Leafy Grass). https://polyhaven.com/a/leafy_grass. CC0
 ## sounds
 
 See `sounds/LICENSE.md` for the source page, author and licence of every sound file.
+
+## models/golf
+
+- "Pub counter" by chris_models (https://sketchfab.com/chris_models). Source: https://sketchfab.com/3d-models/e3fe5390541649a0bb4dee299e3b07e7 . Licence: CC BY 4.0. Used as `bar-counter.glb` (desktop and phone versions). Modified: the counter only, its stools dropped; simplified; textures resized.
+- "Bar stool" by zhmyhers (https://sketchfab.com/zhmyhers). Source: https://sketchfab.com/3d-models/e319d61521a64d1c91d77552ce5f5047 . Licence: CC BY 4.0. Used as `bar-stool.glb` (desktop and phone versions). Modified: simplified; textures resized.
+- "Bar Stool High Table" by MelaSoliToll (https://sketchfab.com/MelaSoliToll). Source: https://sketchfab.com/3d-models/0baa106db71c488795d86f70b2febf5f . Licence: CC BY 4.0. Used as `high-table.glb` (desktop and phone versions). Modified: simplified; textures resized.
+- "floor lamp" by li82545683 (https://sketchfab.com/li82545683). Source: https://sketchfab.com/3d-models/3e2a60cb3d2c42e5bdfab33d396f85e2 . Licence: CC BY 4.0. Used as `floor-lamp-modern.glb` (desktop and phone versions). Modified: simplified; textures resized.

@@ -296,3 +296,28 @@ describe('the world with golf', () => {
     expect(JSON.parse(JSON.stringify(golf))).toEqual(golf);
   });
 });
+
+describe('on foot in the bay', () => {
+  // Heads for each point in turn; `jump` presses the button again and again.
+  const walk = (world: World, legs: [x: number, z: number, jump: boolean, ticks: number][]) => {
+    let highest = 0;
+    for (const [x, z, jump, ticks] of legs) {
+      for (let i = 0; i < ticks; i++) {
+        const { pos } = world.snapshot().players[0]!;
+        highest = Math.max(highest, pos.y);
+        const [dx, dz] = [x - pos.x, z - pos.z];
+        world.step(new Map([['p1', input({ yaw: Math.atan2(-dx, -dz), moveY: Math.hypot(dx, dz) > 0.15 ? 1 : 0, jump: jump && i % 40 < 20, sprint: ticks > 100 })]]));
+      }
+    }
+    return { ...world.snapshot().players[0]!.pos, highest };
+  };
+
+  test.each([[-6.6, 7.4, -1], [6.8, 4.5, 1]])('nobody jumps from the high table at %d, %d into the next bay', (x, z, side) => {
+    const world = createWorld(RAPIER, { courseId: 'primegolf', vehicleId: 'lodgy', story: true }, { ...course, playerStart: { pos: vec3(x - side * 2, 0, z), yaw: 0 } } as BuiltCourse);
+    worlds.push(world);
+    world.addPlayer('p1');
+    const end = walk(world, [[x - side * 1.2, z, false, 90], [x, z, true, 45], [side * 14, z, true, 300]]);
+    expect(end.highest).toBeGreaterThan(1.3);
+    expect(Math.abs(end.x)).toBeLessThan(9);
+  });
+});

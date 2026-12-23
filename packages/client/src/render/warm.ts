@@ -81,7 +81,7 @@ function* pipeline(courseId: string): Generator<void, void> {
   yield* warmCorridor(course);
   yield* warmTerrainGrid(course);
   yield* decorSteps(courseId);
-  if (typeof window !== 'undefined') void loadModels(courseModelKeys(courseId, forDevice(decorFor(courseId), isLightDevice())));
+  if (typeof window !== 'undefined') void loadModels(courseModelKeys(courseId, forDevice(decorFor(courseId), isLightDevice()), isLightDevice()));
 }
 
 // Builds the course's corridor, terrain and decor in the lobby, in short slices, once the course has stayed selected for a while. Stops when `active` turns false.

@@ -15,6 +15,8 @@ export interface ModelEntry {
   pack: string;
 }
 
+const camp = (name: string, targetSize: ModelTarget): ModelEntry => ({ file: `camp/near/${name}.glb`, phone: `camp/phone/${name}.glb`, targetSize, pack: 'camp' });
+
 // The longest side of a collision box in metres; the prop, item and animal code stretches the model to the other sides.
 const longest = (half: { x: number; y: number; z: number }) => 2 * Math.max(half.x, half.y, half.z);
 
@@ -30,6 +32,10 @@ const race = (name: string, targetSize: ModelTarget, far: boolean): ModelEntry =
 });
 // A file another theme already ships, with a far version of its own.
 const reused = (name: string, targetSize: ModelTarget): ModelEntry => ({ ...model('sketchfab', name, targetSize), far: `race/far/reuse-${name}.glb` });
+
+// The villa's own models (step 43d): near/ and phone/ hold a model under the same file name.
+const villaModel = (name: string, targetSize: ModelTarget): ModelEntry => ({ file: `villa/near/${name}.glb`, phone: `villa/phone/${name}.glb`, targetSize, pack: 'villa' });
+const golf = (name: string, targetSize: ModelTarget): ModelEntry => ({ file: `golf/near/${name}.glb`, phone: `golf/phone/${name}.glb`, targetSize, pack: 'golf' });
 
 export const MODEL_MANIFEST = {
   // vehicle
@@ -172,11 +178,45 @@ export const MODEL_MANIFEST = {
   'villa.kiosk': model('sketchfab', 'shop-kiosk', 3.5),
   'villa.court': model('sketchfab', 'tennis-court-net', 20),
   'villa.treadmill': model('sketchfab', 'treadmill', 1.8),
+  'villa.fridge': villaModel('fridge', 1.85),
+  'villa.barStool': villaModel('bar-stool', 1),
+  'villa.dresser': villaModel('kitchen-dresser', 2.77),
+  'villa.cafeTable': villaModel('outdoor-dining', 2),
+  'villa.longTable': villaModel('long-table', 2.6),
+  'villa.velvetChair': villaModel('velvet-chair', 0.96),
+  'villa.cornerSofa': villaModel('corner-sofa', 3),
+  'villa.coffeeTable': villaModel('coffee-table', 1.1),
+  'villa.tvUnit': villaModel('tv-unit', 1.8),
+  'villa.monstera': villaModel('plant-monstera', 1.35),
+  'villa.cushionTeal': villaModel('cushion-teal', 0.45),
+  'villa.cushionRed': villaModel('cushion-red', 0.45),
+  'villa.bedMade': villaModel('bed', 2.2),
+  'villa.bedsideTable': villaModel('bedside-table', 0.55),
+  'villa.wardrobe': villaModel('wardrobe', 2.1),
+  'villa.suitcase': villaModel('suitcase-open', 0.7),
+  'villa.officeChair': villaModel('office-chair', 0.95),
+  'villa.monitor': villaModel('monitor', 0.6),
+  'villa.barbecue': villaModel('barbecue', 1.15),
+  'villa.deckChair': villaModel('deck-chair', 1.3),
+  'villa.gardenLight': villaModel('garden-light', 0.6),
+  'villa.weightRack': villaModel('weight-rack', 1.5),
+  'villa.gymBench': villaModel('gym-bench', 1.6),
+  'villa.yogaMat': villaModel('yoga-mat', 1.8),
+  'villa.solarPanel': villaModel('solar-panel', 1.7),
+  'villa.fruitBowl': villaModel('fruit-bowl', 0.34),
+  'villa.bread': villaModel('bread', 0.28),
+  'villa.pans': villaModel('pots-pans', 0.6),
+  'villa.hood': villaModel('cooker-hood', 1.3),
+  'villa.panRack': villaModel('pan-rack', 1.2),
   // Step 41b: PrimeGolf and the arrival (the longest side in metres; the ball is its real 42.7 mm and the scene draws it larger).
   'golf.ball': model('sketchfab', 'golf-ball', 0.0427),
   'golf.driver': model('sketchfab', 'golf-driver', 1.12),
-  'golf.flag': model('sketchfab', 'range-flag', 2.2),
-  'golf.screen': model('sketchfab', 'range-screen', 8.06),
+  // The range's furniture (step 43d), fetched only with PrimeGolf; each size is that of its box in the shared course.
+  'decor.golf.sofa': model('terminal', 'lounge-sofa', { x: 2.36, y: 0.89, z: 0.88 }),
+  'decor.golf.bar': golf('bar-counter', { x: 4, y: 1.02, z: 1.22 }),
+  'decor.golf.stool': golf('bar-stool', { x: 0.37, y: 1, z: 0.4 }),
+  'decor.golf.highTable': golf('high-table', { x: 1.21, y: 1.3, z: 1.36 }),
+  'decor.golf.lamp': golf('floor-lamp-modern', { x: 0.59, y: 1.6, z: 0.34 }),
   'arrival.booth': model('sketchfab', 'rental-booth', 4.07),
   'arrival.terminal': model('sketchfab', 'terminal', 23.8),
   // Step 41c: the buggy is built at its own size in metres (ground at y 0, wheels at the config's track and wheelbase, so the size is the file's real 4.016 m); the tent, camel, table and cushion are fitted by the scenes.
@@ -184,6 +224,19 @@ export const MODEL_MANIFEST = {
   'vehicle.buggy.phone': model('sketchfab', 'buggy-phone', 4.2167),
   'decor.tent': model('sketchfab', 'desert-tent', 7.4),
   'decor.camel': model('sketchfab', 'camel', 2.9),
+  // The camp's own set (step 43d), fetched with the camp only.
+  'decor.camp.tent': camp('tent-small', 2.99),
+  'decor.camp.firePit': camp('fire-pit', 1.3),
+  'decor.camp.firewood': camp('firewood', 1.1),
+  'decor.camp.jarTall': camp('jar-tall', 0.75),
+  'decor.camp.jarVase': camp('jar-vase', 0.6),
+  'decor.camp.sack': camp('sack', 0.6),
+  'decor.camp.handcart': camp('handcart', 2.2),
+  'decor.camp.rugA': camp('rug-camp-a', 3.22),
+  'decor.camp.rugB': camp('rug-camp-b', 2.62),
+  'decor.camp.cushionRed': camp('cushion-red', 0.45),
+  'decor.camp.cushionTeal': camp('cushion-teal', 0.45),
+  'decor.camp.lantern': model('terminal', 'lantern', 0.85),
   'camp.table': model('sketchfab', 'low-table', 1.05),
   'camp.cushion': model('sketchfab', 'floor-cushion', 1.98),
   // Step 43a: the airport theme's props and buildings (metres, origin at the footprint centre, vehicles face -Z); the number is the longest side in metres.
@@ -217,8 +270,8 @@ export const MODEL_MANIFEST = {
   'airport.signWc': model('sketchfab', 'sign-wc', 2),
   'airport.taxi': model('sketchfab', 'taxi', 4.6),
   'airport.minibus': model('sketchfab', 'minibus', 5.3),
-  'airport.carSedan': model('sketchfab', 'car-sedan', 4.5),
-  'airport.carHatch': model('sketchfab', 'car-hatch', 3.8),
+  'airport.carSedan': { ...model('sketchfab', 'car-sedan', 4.5), phone: 'sketchfab/car-sedan-phone.glb' },
+  'airport.carHatch': { ...model('sketchfab', 'car-hatch', 3.8), phone: 'sketchfab/car-hatch-phone.glb' },
   'airport.personSuit': model('sketchfab', 'person-suit', 1.78),
   'airport.fountain': model('sketchfab', 'fountain', 5),
   'airport.garage': model('sketchfab', 'building-garage', 40),

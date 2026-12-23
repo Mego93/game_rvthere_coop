@@ -1,6 +1,6 @@
 import { getCourse } from '@lodgy/shared';
 import { describe, expect, it } from 'vitest';
-import { coverPieces, palmAvenue } from './arrivalLayout';
+import { coverPieces, palms } from './arrivalLayout';
 import { arrivalSurfaces, createSurfaceMeshes, SURFACE_LIFT, type SurfaceRect } from './arrivalSurfaces';
 import { groundYAt } from './dressMap';
 
@@ -22,7 +22,10 @@ describe('arrival surfaces (D1)', () => {
       for (const [x, z] of [[r.x0 + 0.01, r.z0 + 0.01], [r.x1 - 0.01, r.z0 + 0.01], [r.x0 + 0.01, r.z1 - 0.01], [r.x1 - 0.01, r.z1 - 0.01], [(r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2]] as const) {
         expect(groundYAt(arrival, x, z), `${r.kind} at ${x}, ${z}`).toBeCloseTo(r.y, 1);
         for (const w of arrival.walls) {
-          const inside = Math.abs(x - w.center.x) < w.halfExtents.x && Math.abs(z - w.center.z) < w.halfExtents.z && r.y + 0.05 < w.center.y + w.halfExtents.y && r.y + 0.05 > w.center.y - w.halfExtents.y;
+          const yaw = 2 * Math.atan2(w.rot.y, w.rot.w);
+          const lx = Math.cos(yaw) * (x - w.center.x) - Math.sin(yaw) * (z - w.center.z);
+          const lz = Math.sin(yaw) * (x - w.center.x) + Math.cos(yaw) * (z - w.center.z);
+          const inside = Math.abs(lx) < w.halfExtents.x && Math.abs(lz) < w.halfExtents.z && r.y + 0.05 < w.center.y + w.halfExtents.y && r.y + 0.05 > w.center.y - w.halfExtents.y;
           expect(inside, `${r.kind} at ${x}, ${z} in a wall box`).toBe(false);
         }
       }
@@ -30,14 +33,17 @@ describe('arrival surfaces (D1)', () => {
     rects.forEach((a, i) => rects.slice(i + 1).forEach((b) => expect(overlap(a, b), `${a.kind} and ${b.kind} overlap`).toBe(false)));
   });
 
-  it('puts the slabs on the terrace and along the terminal front, grass round the palms and the planters, concrete on the rental apron', () => {
+  it('puts the slabs on the terrace and along the terminal front, grass round the palms and the planters, the rental stop left as road', () => {
     const at = (x: number, z: number) => rects.find((r) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1)?.kind;
-    expect(at(0, -43)).toBe('large');
-    expect(at(-8, -31)).toBe('large');
-    expect(at(-12, -45)).toBe('pavers');
-    expect(at(65, -110)).toBe('concrete');
-    const palm = palmAvenue(arrival).find((p) => Math.abs(p.x) < 18 && p.z < -50)!;
-    expect(at(palm.x + 0.4, palm.z + 0.4)).toBe('grass');
+    expect(at(0.2, -43.3)).toBe('large');
+    expect(at(-18.2, -27.3)).toBe('large');
+    // The drop-off lane is road.
+    expect(at(-18.2, -32.3)).toBeUndefined();
+    expect(at(-11.2, -45.3)).toBe('pavers');
+    expect(at(-14.2, -43.3)).toBe('grass');
+    expect(at(65.2, -110.3)).toBeUndefined();
+    const palm = palms().find((p) => Math.abs(p.x) < 18 && p.z < -50)!;
+    expect(at(palm.x + 1.2, palm.z + 0.7)).toBe('grass');
     const planter = coverPieces(arrival).find((p) => p.kind === 'planter' && p.box.center.z === -56)!;
     expect(at(planter.box.center.x, planter.box.center.z + 1.4)).toBe('grass');
     expect(at(-8, 0)).toBeUndefined();

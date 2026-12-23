@@ -275,7 +275,7 @@ describe('A3: walking', () => {
   test('a vehicle dropped on the forecourt mound lands on it and does not fall through', () => {
     const world = make();
     const body = world.debugBody('vehicle')!;
-    const at = { x: -50, z: -38 };
+    const at = { x: -50, z: -45 };
     const h = terrainHeightAt(arrival, at.x, at.z)!;
     expect(h).toBeGreaterThan(1);
     body.setTranslation({ x: at.x, y: h + 4, z: at.z }, true);

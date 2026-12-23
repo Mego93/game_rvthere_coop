@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { isCourseModel } from './courseModels';
 import { fitToTarget } from './models';
-import { HUMAN_FILES, MODEL_KEYS, MODEL_MANIFEST } from './modelManifest';
+import { HUMAN_FILES, MODEL_KEYS, MODEL_MANIFEST , type ModelEntry } from './modelManifest';
 import { PROP_THEMES } from './propLibrary';
 
 const PUBLIC = join(import.meta.dirname, '../../public');
@@ -76,7 +76,7 @@ describe('step 41 models', () => {
 
 describe('step 41b models', () => {
   it('the golf and arrival models are manifest keys in the sketchfab pack', () => {
-    const files = { 'golf.ball': 'golf-ball', 'golf.driver': 'golf-driver', 'golf.flag': 'range-flag', 'golf.screen': 'range-screen', 'arrival.booth': 'rental-booth', 'arrival.terminal': 'terminal' } as const;
+    const files = { 'golf.ball': 'golf-ball', 'golf.driver': 'golf-driver', 'arrival.booth': 'rental-booth', 'arrival.terminal': 'terminal' } as const;
     for (const [key, name] of Object.entries(files)) {
       const entry = MODEL_MANIFEST[key as keyof typeof files];
       expect(entry.file, key).toBe(`sketchfab/${name}.glb`);
@@ -123,7 +123,7 @@ describe('Sketchfab models (step 33)', () => {
   });
 
   it('every Sketchfab file in the folder is named by a manifest key', () => {
-    const named = new Set(MODEL_KEYS.map((key) => MODEL_MANIFEST[key].file).filter((file) => file.startsWith('sketchfab/')));
+    const named = new Set(MODEL_KEYS.flatMap((key) => { const entry: ModelEntry = MODEL_MANIFEST[key]; return [entry.file, ...(entry.phone ? [entry.phone] : [])]; }).filter((file) => file.startsWith('sketchfab/')));
     const files = readdirSync(join(PUBLIC, 'models/sketchfab')).filter((name) => name.endsWith('.glb'));
     expect(files.filter((name) => !named.has(`sketchfab/${name}`))).toEqual([]);
   });
@@ -144,7 +144,7 @@ describe('model triangle budgets', () => {
   };
 
   // The models drawn once or a few times: the first-person arms (7240, one pair on screen) and, in the story's own worlds, the arrival terminal (9948), the buggy (24986 drawn; 8308 on phones), the tent (18190) and the camel (9262).
-  const STORY_LIMITS: Record<string, number> = { 'view.arms': 7_500, 'arrival.terminal': 10_500, 'vehicle.buggy': 25_000, 'vehicle.buggy.phone': 9_000, 'decor.tent': 18_500, 'decor.camel': 9_500 };
+  const STORY_LIMITS: Record<string, number> = { 'view.arms': 7_500, 'arrival.terminal': 10_500, 'vehicle.buggy': 25_000, 'vehicle.buggy.phone': 9_000, 'decor.golf.bar': 2_600, 'decor.tent': 18_500, 'decor.camel': 9_500, 'villa.weightRack': 4_000, 'villa.cornerSofa': 4_000, 'villa.bedMade': 3_000, 'villa.monstera': 3_000 };
 
   // Step 43c's table, per group of the race set; the young palm is 12 over its 1500.
   const RACE_LIMITS: [RegExp, number][] = [[/^(stop\.|decor\.stop\.)/, 3000], [/^decor\.(building|house|street)\./, 2000], [/^(anchor\.palm|decor\.palm\.young)$/, 1520], [/^decor\.(palm|tree|cliff)\./, 1500], [/^decor\.works\./, 800], [/^(decor\.(rock|stone)\.|anchor\.milestone)/, 600], [/^anchor\./, 1500], [/./, 500]];

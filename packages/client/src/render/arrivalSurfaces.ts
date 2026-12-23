@@ -1,6 +1,6 @@
 import { terrainHeightAt, type Box, type BuiltCourse } from '@lodgy/shared';
 import * as THREE from 'three';
-import { composedAt, coverPieces, palmAvenue, terminalDoors } from './arrivalLayout';
+import { composedAt, coverPieces, palms as streetPalms } from './arrivalLayout';
 import { groundYAt } from './dressMap';
 import { groundTexture, type TextureSet } from './groundTextures';
 
@@ -22,15 +22,18 @@ export const SURFACE_LIFT = 0.006;
 const CELL = 1;
 const FLAT = 0.015;
 
-// The forecourt plaza between the gravel mounds, the slab strip along the terminal's front, the terrace on top of the plaza, the rental stop's apron and the loading yard behind the terminal.
-const PLAZA = { x0: -18, x1: 16, z0: -62, z1: -24.4 };
-const SLABS = { x0: -40, x1: 40, z0: -36, z1: -24.4 };
+type Rect = { x0: number; x1: number; z0: number; z1: number };
+// The sidewalk under the canopy; south of it the drop-off lane is left as road.
+const SIDEWALK = { x0: -41, x1: 41, z0: -28.8, z1: -24.4 };
+// The forecourt plaza between the gravel gardens, the terrace on top of it and the loading yard behind the terminal.
+const PLAZA = { x0: -18, x1: 16, z0: -62, z1: -35.5 };
 const TERRACE = { x0: -10, x1: 10, z0: -48, z1: -38 };
-const APRON = { x0: 58.2, x1: 77, z0: -120, z1: -100 };
 const YARD = { x0: -34, x1: 34, z0: 26.7, z1: 30.8 };
-// Grass beds: a square round each palm, the strips along the terminal front between the exits, and a margin round each planter.
-const PALM_BED = 2;
-const FRONT_BEDS = { z0: -27.6, z1: -24.6, spans: [[-24.5, -9.5], [9.5, 24.5]] as const };
+// The sidewalk of the rank, behind the taxis.
+const RANK_WALK = { x0: -46, x1: -13, z0: -64.2, z1: -61.8 };
+// Grass: a square round each palm, the planted medians and lawns, and a margin round each planter.
+const PALM_BED = 1.6;
+export const MEDIANS: readonly Rect[] = [{ x0: -15.5, x1: -12.5, z0: -54, z1: -38 }, { x0: 12, x1: 15, z0: -54, z1: -38 }];
 const PLANTER_BED = 1;
 
 const inside = (r: { x0: number; x1: number; z0: number; z1: number }, x: number, z: number) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1;
@@ -50,15 +53,14 @@ function inWall(course: BuiltCourse, x: number, z: number, y: number): boolean {
   return false;
 }
 
-// What a point's surface is, by priority: grass beds, then the apron and the yard, then slabs and the terrace, then the plaza's pavers.
-function kindAt(course: BuiltCourse, palms: readonly { x: number; z: number }[], planters: readonly Box[], doors: readonly (readonly [number, number])[], x: number, z: number): SurfaceKind | null {
-  if (palms.some((p) => Math.abs(x - p.x) < PALM_BED && Math.abs(z - p.z) < PALM_BED)) return 'grass';
-  if (z > FRONT_BEDS.z0 && z < FRONT_BEDS.z1 && FRONT_BEDS.spans.some(([a, b]) => x > a && x < b) && !doors.some(([a, b]) => x > a - 1 && x < b + 1)) return 'grass';
+// What a point's surface is, by priority: grass beds, then the concrete yard, then slabs, the sidewalks and the terrace, then the plaza's pavers.
+function kindAt(palms: readonly { x: number; z: number }[], planters: readonly Box[], x: number, z: number): SurfaceKind | null {
+  if (palms.some((p) => Math.abs(x - p.x) < PALM_BED && Math.abs(z - p.z) < PALM_BED) || MEDIANS.some((r) => inside(r, x, z))) return 'grass';
   for (const p of planters) {
     if (Math.abs(x - p.center.x) < p.halfExtents.x + PLANTER_BED && Math.abs(z - p.center.z) < p.halfExtents.z + PLANTER_BED) return 'grass';
   }
-  if (inside(APRON, x, z) || inside(YARD, x, z)) return 'concrete';
-  if (inside(TERRACE, x, z) || (inside(SLABS, x, z) && inside(PLAZA, x, z))) return 'large';
+  if (inside(YARD, x, z)) return 'concrete';
+  if (inside(TERRACE, x, z) || inside(SIDEWALK, x, z) || inside(RANK_WALK, x, z)) return 'large';
   if (inside(PLAZA, x, z)) return 'pavers';
   return null;
 }
@@ -70,20 +72,19 @@ function flatBase(course: BuiltCourse, x: number, z: number): number | null {
   if (heights.some((v) => v === null)) return null;
   const known = heights as number[];
   if (Math.max(...known) - Math.min(...known) > FLAT) return null;
-  for (const [dx, dz] of [[0, 0], [-h, -h], [h, -h], [-h, h], [h, h]]) {
+  for (const [dx, dz] of [-h, -h / 2, 0, h / 2, h].flatMap((dx) => [-h, -h / 2, 0, h / 2, h].map((dz) => [dx, dz] as const))) {
     if (composedAt(x + dx!, z + dz!) || terrainHeightAt(course, x + dx!, z + dz!) !== null || inWall(course, x + dx!, z + dz!, known[0]! + 0.05)) return null;
   }
   return known[0]!;
 }
 
 export function arrivalSurfaces(course: BuiltCourse): SurfaceRect[] {
-  const palms = palmAvenue(course);
+  const palms = streetPalms();
   const planters = coverPieces(course).filter((p) => p.kind === 'planter').map((p) => p.box);
-  const doors = terminalDoors(course);
   const cells = new Map<string, { kind: SurfaceKind; y: number }>();
   for (let x = -63.5; x < 100; x += CELL) {
     for (let z = -125.5; z < 31; z += CELL) {
-      const kind = kindAt(course, palms, planters, doors, x, z);
+      const kind = kindAt(palms, planters, x, z);
       if (!kind) continue;
       const y = flatBase(course, x, z);
       if (y === null) continue;

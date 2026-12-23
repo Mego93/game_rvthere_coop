@@ -1,9 +1,10 @@
-import { CHARACTER_IDS, getCourse, type Box } from '@lodgy/shared';
+import { CHARACTER_IDS, VILLA_SOLIDS, VILLA_WALLS, getCourse, type Box } from '@lodgy/shared';
 import { describe, expect, it } from 'vitest';
-import { COUCH_Z, OLIVES, PALMS, PLACEMENTS, VILLA_COURT, VILLA_POOL, seatFor } from './villaLayout';
+import { COUCH_Z, OLIVES, PALMS, PLACEMENTS, SHADE_TREES, VILLA_COURT, VILLA_POOL, seatFor } from './villaLayout';
+import { THINGS } from './villaThings';
 
 const villa = getCourse('villa');
-const walls = villa.walls as readonly Box[];
+const walls = VILLA_WALLS;
 const inside = (box: Box, x: number, z: number, margin = 0) => Math.abs(x - box.center.x) <= box.halfExtents.x + margin && Math.abs(z - box.center.z) <= box.halfExtents.z + margin;
 
 describe('villa layout', () => {
@@ -34,7 +35,7 @@ describe('villa layout', () => {
     for (const kind of ['bed', 'laptop'] as const) {
       const spots = villa.spots!.filter((spot) => spot.kind === kind);
       expect(spots).toHaveLength(6);
-      const key = kind === 'bed' ? 'villa.bed' : 'villa.laptop';
+      const key = kind === 'bed' ? 'villa.bedMade' : 'villa.laptop';
       const placed = PLACEMENTS.filter((p) => p.key === key);
       expect(placed).toHaveLength(6);
       for (const spot of spots) expect(placed.some((p) => Math.abs(p.x - spot.pos.x) < 0.01), `${spot.id}`).toBe(true);
@@ -55,9 +56,10 @@ describe('villa layout', () => {
     expect(COUCH_Z).toBeLessThan(couch[0]!.pos.z + 1);
   });
 
-  it('stretches the court onto the pickleball court box and keeps the pool inside its hole', () => {
-    const court = PLACEMENTS.find((p) => p.key === 'villa.court')!;
-    expect([court.size.x, court.size.z]).toEqual([VILLA_COURT.x1 - VILLA_COURT.x0, VILLA_COURT.z1 - VILLA_COURT.z0]);
+  it('spans the pickleball net across its court and keeps the pool inside its hole', () => {
+    const net = VILLA_SOLIDS.find((solid) => solid.key === 'proc.net')!;
+    expect(net.x).toBeCloseTo((VILLA_COURT.x0 + VILLA_COURT.x1) / 2);
+    expect(net.z).toBeCloseTo((VILLA_COURT.z0 + VILLA_COURT.z1) / 2);
     const hole = villa.ground.find((box) => box.center.y < -1);
     expect(hole).toBeDefined();
     expect(hole!.center.x).toBeCloseTo((VILLA_POOL.x0 + VILLA_POOL.x1) / 2);
@@ -66,5 +68,32 @@ describe('villa layout', () => {
   it('adds both olive trees and palms', () => {
     expect(OLIVES.length).toBeGreaterThanOrEqual(8);
     expect(PALMS.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('gives every solid model of the shared list a placement that fills its box', () => {
+    // Further boxes of one model ('part.') and tree trunks place nothing of their own.
+    for (const solid of VILLA_SOLIDS.filter((s) => /^(villa|airport)\./.test(s.key))) {
+      const at = solid.drawn ?? solid;
+      const placed = PLACEMENTS.filter((p) => p.key === solid.key && p.x === at.x && p.z === at.z);
+      expect(placed, `${solid.key} ${solid.x},${solid.z}`).toHaveLength(1);
+      expect(placed[0]!.y).toBe(solid.floor);
+      expect(placed[0]!.size).toEqual({ x: at.w, y: solid.h, z: at.d });
+    }
+  });
+
+  it('gives every tree and palm a slim box at its trunk, clear of the paths from the gravel court', () => {
+    const trunks = VILLA_SOLIDS.filter((s) => s.key === 'tree.trunk');
+    const trees = [...OLIVES, ...SHADE_TREES, ...PALMS];
+    expect(trunks).toHaveLength(trees.length);
+    for (const tree of trees) expect(trunks.some((t) => Math.hypot(t.x - tree.x, t.z - tree.z) < 0.6), `${tree.x},${tree.z}`).toBe(true);
+    for (const trunk of trunks) {
+      expect(Math.max(trunk.w, trunk.d)).toBeLessThanOrEqual(0.7);
+      // The Lodgy's way out.
+      expect(Math.abs(trunk.x) > 5 || trunk.z < 20, `${trunk.x},${trunk.z}`).toBe(true);
+    }
+  });
+
+  it('draws a hand-made thing for every other solid', () => {
+    for (const solid of VILLA_SOLIDS.filter((s) => s.key.startsWith('proc.'))) expect(THINGS[solid.key], solid.key).toBeTypeOf('function');
   });
 });

@@ -30,7 +30,8 @@ import {
   type Rapier,
   type SnapshotMessage,
   type Vec3,
-  type VehicleState, type TallyMessage
+  type VehicleState, type TallyMessage,
+  VILLA_WALLS,
 } from '@lodgy/shared';
 import * as THREE from 'three';
 import { engineRate, rainOn, winchOn } from './audio/engine';
@@ -81,6 +82,7 @@ import { createCampScene, type CampScene } from './render/campScene';
 import { soukLook } from './render/soukLook';
 import { createSoukScene, stripPlainGround, type SoukScene } from './render/soukScene';
 import { createVillaScene, type VillaScene } from './render/villaScene';
+import { VILLA_CAMERA_BOXES } from './render/villaLayout';
 import { createArrivalScene } from './render/arrivalScene';
 import { PODIUM_COLOUR } from './render/arrivalLayout';
 import { arrivalLook, arrivalSkyTime, warmHemisphere } from './render/arrivalLighting';
@@ -246,7 +248,7 @@ export function createGame(
   let ownColour = colourIn(firstLobby);
   const course = getCourse(lobby.courseId);
   // The arrival's ceiling is drawn but not solid: the camera stops at it all the same.
-  const cameraBoxes = [...course.ground, ...course.walls, ...(course.id === 'arrival' ? [ARRIVAL_CAMERA_CEILING] : [])];
+  const cameraBoxes = [...course.ground, ...(course.id === 'villa' ? [...VILLA_WALLS, ...VILLA_CAMERA_BOXES] : course.walls), ...(course.id === 'arrival' ? [ARRIVAL_CAMERA_CEILING] : [])];
   const tint = tintFor(getCourseDef(course.id)?.theme);
   // PrimeGolf and the arrival draw their own ground and walls (the golf scene and the arrival scene below); the collision stays the shared course's.
   const isGolf = course.golf !== undefined;
@@ -257,15 +259,16 @@ export function createGame(
   // The camp draws its own walls (the fence and the tent); the collision stays the shared course's.
   const isCamp = course.id === 'camp';
   const isRace = course.id === 'agafay';
-  // The souk draws its own paving, walls and everything in them.
+  // The souk and the villa draw their own ground, patches and walls.
   const isSouk = course.id === 'souk';
-  const sceneCourse = isGolf ? { ...course, ground: [], walls: [] } : isSouk ? { ...course, ground: [], walls: [], terrain: [], checkpoints: [] } : isCamp ? { ...course, walls: [] } : isArrival ? { ...course, walls: [], ...(arrivalStory ? { ground: course.ground.filter((box) => !TERMINAL_GROUND.includes(box)) } : {}) } : course;
+  const sceneCourse = course.id === 'villa' && lobby.mode === 'story' && view.story !== undefined ? { ...course, ground: [], walls: [], terrain: [] } : isGolf ? { ...course, ground: [], walls: [], terrain: [] } : isSouk ? { ...course, ground: [], walls: [], terrain: [], checkpoints: [] } : isCamp ? { ...course, walls: [] } : isArrival ? { ...course, walls: [], ...(arrivalStory ? { ground: course.ground.filter((box) => !TERMINAL_GROUND.includes(box)) } : {}) } : course;
   const theme = getCourseDef(course.id)?.theme;
   const ground = theme && !isArrival ? createGroundLook(course.route, theme, { lite: view.touchUi !== null, flat: view.softwareGl === true }) : undefined;
   const scene = createScene(sceneCourse, { lite: view.touchUi !== null, flat: view.softwareGl === true, tint, ground, ...(isArrival ? { kerb: PODIUM_COLOUR, wholeTerrain: true } : {}) });
   // The course's own scenery is usually in from the lobby; when it is not, it appears as soon as it arrives.
-  const placements = forDevice(decorFor(course.id), view.touchUi !== null || view.softwareGl === true);
-  const sceneryKeys = courseModelKeys(course.id, placements);
+  const light = view.touchUi !== null || view.softwareGl === true;
+  const placements = forDevice(decorFor(course.id), light);
+  const sceneryKeys = courseModelKeys(course.id, placements, light);
   let stopped = false;
   const withScenery = (build: () => void) => withModels(sceneryKeys, () => stopped, build);
   const decals = theme && !isArrival ? createRoadDecals(course, getCourseDef(course.id)!) : null;
@@ -281,7 +284,7 @@ export function createGame(
     scene.add(decor.group);
   });
   const decorLimits = view.softwareGl === true ? SOFTWARE_DECOR : view.touchUi !== null ? TOUCH_DECOR : DESKTOP_DECOR;
-  const corridorTerrain = createCorridorTerrain(course, decorLimits.radius, { lite: view.touchUi !== null, flat: view.softwareGl === true, tint, ground });
+  const corridorTerrain = isGolf ? null : createCorridorTerrain(course, decorLimits.radius, { lite: view.touchUi !== null, flat: view.softwareGl === true, tint, ground });
   if (corridorTerrain) {
     scene.add(corridorTerrain.group);
     const start = course.route[0]!;
@@ -514,8 +517,11 @@ export function createGame(
     });
   }
   // PrimeGolf: the range, the golf HUD, and the shot being made.
-  const golfScene: GolfScene | null = story && isGolf ? createGolfScene(course, { lite: view.touchUi !== null, flat: view.softwareGl === true }) : null;
-  if (golfScene) scene.add(golfScene.group);
+  const golfScene: GolfScene | null = story && isGolf ? createGolfScene(course, { lite: view.touchUi !== null, flat: view.softwareGl === true, night: firstLobby.timeOfDay === 'night' }) : null;
+  if (golfScene) {
+    scene.add(golfScene.group);
+    withScenery(() => golfScene.furnish());
+  }
   const golfHud: GolfHud | null = golfScene ? createGolfHud(document, { touch: view.touchUi !== null }) : null;
   view.touchUi?.setFireLabel(golfScene ? 'Shoot' : 'Fire');
   let shot: ShotState = IDLE_SHOT;
@@ -929,7 +935,7 @@ export function createGame(
       const feet = local ? local.pos : null;
       const state = story.state();
       story.setPlace(feet, course.spots ?? []);
-      villa?.update({ feet, absent: buffer.latestAbsent(), now: now / 1000, night: state?.night === true });
+      villa?.update({ feet, absent: buffer.latestAbsent(), now: now / 1000, night: state?.night === true, rain: rainOn(weatherTracker.weather()) });
       camp?.update({ feet, now: now / 1000 });
       for (const text of story.takeToasts()) eventToast.showText(text, now / 1000);
       const friend = story.friend();

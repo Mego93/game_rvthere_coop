@@ -1,4 +1,4 @@
-import { ARRIVAL_WALL_BOXES, getCourse } from '@lodgy/shared';
+import { ARRIVAL_STREET, ARRIVAL_WALL_BOXES, getCourse } from '@lodgy/shared';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { coverPieces } from './arrivalLayout';
@@ -14,7 +14,7 @@ describe('arrival scene', () => {
     const vertices = meshes.reduce((sum, mesh) => sum + mesh.geometry.getAttribute('position').count, 0);
     const inside = Object.values(ARRIVAL_WALL_BOXES).flat().length;
     const covered = coverPieces(arrival).filter((p) => !Object.values(ARRIVAL_WALL_BOXES).flat().includes(p.box));
-    const structure = arrival.walls.length - covered.length - 1 - inside;
+    const structure = arrival.walls.length - covered.length - 1 - inside - ARRIVAL_STREET.length;
     // 6 faces of 4 vertices to a wall box, and the podium is one box of its own.
     expect(vertices).toBe(structure * 24 + 24);
     expect(scene.props?.stats.instances).toBe(0);

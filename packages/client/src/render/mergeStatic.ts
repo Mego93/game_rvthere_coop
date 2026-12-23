@@ -47,6 +47,16 @@ function painted(geometry: THREE.BufferGeometry, material: THREE.MeshStandardMat
   geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
 }
 
+// The colour of one copy, put into its vertices.
+function tinted(geometry: THREE.BufferGeometry, mesh: THREE.Mesh, index: number): void {
+  const instanced = mesh as THREE.InstancedMesh;
+  if (!instanced.isInstancedMesh || !instanced.instanceColor) return;
+  const tint = new THREE.Color();
+  instanced.getColorAt(index, tint);
+  const colours = geometry.getAttribute('color') as THREE.BufferAttribute;
+  for (let i = 0; i < colours.count; i++) colours.setXYZ(i, colours.getX(i) * tint.r, colours.getY(i) * tint.g, colours.getZ(i) * tint.b);
+}
+
 const matricesOf = (mesh: THREE.Mesh): THREE.Matrix4[] => {
   const instanced = mesh as THREE.InstancedMesh;
   if (!instanced.isInstancedMesh) return [mesh.matrixWorld];
@@ -206,7 +216,9 @@ export function mergeStatic(target: THREE.Object3D, roots: readonly THREE.Object
       let square = '';
       if (mesh.isInstancedMesh) {
         const instanced = mesh as unknown as THREE.InstancedMesh;
-        if (instanced.instanceColor || instanced.count * mesh.geometry.getAttribute('position').count > INSTANCE_VERTICES) return;
+        // Copies of their own colours can be written out only where the colour has a vertex colour to go into.
+        const tintable = flatOf(mesh.material) !== null || ((mesh.material as THREE.MeshStandardMaterial).vertexColors && mesh.geometry.getAttribute('color') !== undefined);
+        if ((instanced.instanceColor && !tintable) || instanced.count * mesh.geometry.getAttribute('position').count > INSTANCE_VERTICES) return;
       }
       if (cell > 0) {
         const centre = new THREE.Box3().setFromObject(mesh).getCenter(new THREE.Vector3());
@@ -227,9 +239,10 @@ export function mergeStatic(target: THREE.Object3D, roots: readonly THREE.Object
     const first = meshes[0]!;
     const flat = flatOf(first.material as THREE.Material);
     const parts = meshes.flatMap((mesh) =>
-      matricesOf(mesh).map((matrix) => {
+      matricesOf(mesh).map((matrix, i) => {
         const part = baked(mesh, matrix);
         if (flat) painted(part, mesh.material as THREE.MeshStandardMaterial);
+        tinted(part, mesh, i);
         return part;
       }),
     );
