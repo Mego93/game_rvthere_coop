@@ -5,7 +5,7 @@ export interface BeatTiming {
 }
 
 // How far the ring stands outside its target just after a beat.
-const OPEN_SCALE = 1.2;
+const OPEN_SCALE = 0.7;
 
 const nearest = (t: number, period: number) => Math.round(t / period);
 
@@ -63,14 +63,14 @@ export interface BeatRingOptions {
 }
 
 const STYLE = `
-#beat-ring { position: fixed; z-index: 11; left: 50%; bottom: calc(var(--v) * 34 + var(--safe-bottom)); transform: translateX(-50%); width: 92px; height: 92px; padding: 0; border-radius: 50%; border: 2px solid var(--glass-line-strong); background: var(--hud-box); color: var(--on-glass); font: 700 18px/1 var(--font-display); text-shadow: var(--glass-text-shadow); pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+#beat-ring { position: fixed; z-index: 11; left: 50%; bottom: calc(var(--v) * 38 + var(--safe-bottom)); transform: translateX(-50%); width: 92px; height: 92px; padding: 0; border-radius: 50%; border: 2px solid var(--glass-line-strong); background: var(--hud-box); color: var(--on-glass); font: 700 18px/1 var(--font-display); text-shadow: var(--glass-text-shadow); pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 #beat-ring[hidden] { display: none; }
 #beat-ring i { position: absolute; inset: -2px; border: 4px solid var(--hud); border-radius: 50%; pointer-events: none; will-change: transform; }
 #beat-ring.open { border-color: var(--glass-good); }
 #beat-ring.open i { border-color: var(--glass-good); }
 #beat-ring.hit { background: var(--glass-press); }
 #beat-ring.miss { border-color: var(--glass-bad); }
-#beat-ring.touch { left: auto; right: calc(30px + var(--safe-right)); bottom: calc(168px + var(--safe-bottom)); transform: none; width: 84px; height: 84px; }
+#beat-ring.touch { left: auto; right: calc(30px + var(--safe-right)); bottom: calc(184px + var(--safe-bottom)); transform: none; width: 84px; height: 84px; }
 `;
 
 export function createBeatRing(doc: Document, opts: BeatRingOptions): BeatRing {
