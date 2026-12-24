@@ -12,7 +12,7 @@ import { createWorld, type World } from '../world';
 import { courseIds, getCourse } from './index';
 import { quarter } from './quarter';
 import {
-  QUARTER_ASPHALT, QUARTER_BAY, QUARTER_BLOCKS, QUARTER_BOUNDS, QUARTER_JUNCTIONS, QUARTER_KERB, QUARTER_LANDMARKS, QUARTER_OPEN, QUARTER_PARK, QUARTER_PAVEMENTS, QUARTER_ROADS, QUARTER_ROUNDABOUTS, QUARTER_SIGNS, QUARTER_SOLIDS, QUARTER_WORKS,
+  QUARTER_ASPHALT, QUARTER_BAY, QUARTER_BLOCKS, QUARTER_BOUNDS, QUARTER_JUNCTIONS, QUARTER_KERB, QUARTER_LANDMARKS, QUARTER_OPEN, QUARTER_PARK, QUARTER_PAVEMENTS, QUARTER_ROADS, QUARTER_ROUNDABOUTS, QUARTER_SIGNS, QUARTER_SOLIDS, QUARTER_TOWER, QUARTER_WORKS,
   quarterFloor, quarterInside, roadDistance, type QuarterSolid,
 } from './quarterLayout';
 
@@ -439,6 +439,47 @@ describe('the parking space (rule 5)', () => {
       rig.world.free();
     });
   }
+});
+
+describe('the tower, to find the way by', () => {
+  test('its top 10 m is seen from at least 7 points in 10 along the open roads, the start road included', () => {
+    expect([QUARTER_TOWER.size, QUARTER_TOWER.height >= 75]).toEqual([12, true]);
+    const tower = QUARTER_SOLIDS.find((s) => s.key === 'quarter.tower')!;
+    const top = tower.floor + tower.h;
+    // From eye height, a straight line that meets nothing before the tower.
+    const sees = (x: number, z: number) =>
+      [0.5, 5, 9.5].some((below) => {
+        const eye = { x, y: floorAt(x, z) + 1.6, z };
+        const to = { x: QUARTER_TOWER.x - x, y: top - below - eye.y, z: QUARTER_TOWER.z - z };
+        const length = Math.hypot(to.x, to.y, to.z);
+        const hit = physics.castRay(new RAPIER.Ray(eye, { x: to.x / length, y: to.y / length, z: to.z / length }), length, true);
+        if (!hit) return true;
+        const at = { x: eye.x + (to.x / length) * hit.timeOfImpact, z: eye.z + (to.z / length) * hit.timeOfImpact };
+        return inSolid(tower, at.x, at.z, 0.05);
+      });
+    let seen = 0;
+    let all = 0;
+    const start: boolean[] = [];
+    for (const e of QUARTER_ROADS.edges.filter((e) => !e.closed)) {
+      const [a, b] = [QUARTER_ROADS.nodes[e.from]!, QUARTER_ROADS.nodes[e.to]!];
+      const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      for (let s = 2.5; s < length; s += 5) {
+        const found = sees(a[0] + ((b[0] - a[0]) * s) / length, a[1] + ((b[1] - a[1]) * s) / length);
+        all += 1;
+        if (found) seen += 1;
+        if (e.id === 'boulevard') start.push(found);
+      }
+    }
+    const share = seen / all;
+    console.info(`tower seen from ${(share * 100).toFixed(1)}% of ${all} road points, from ${start.filter(Boolean).length} of ${start.length} on the start road`);
+    expect(share).toBeGreaterThanOrEqual(0.7);
+    expect(start.filter(Boolean).length / start.length).toBeGreaterThanOrEqual(0.7);
+    expect(sees(43, 290)).toBe(true);
+  });
+
+  test('the hotels are still there', () => {
+    expect(QUARTER_BLOCKS.filter((b) => b.kind === 'hotel').length).toBeGreaterThan(120);
+  });
 });
 
 describe('the course', () => {

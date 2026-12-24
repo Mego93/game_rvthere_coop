@@ -602,4 +602,21 @@ describe('joining and leaving', () => {
     expect(ctx.state().pool).toBeUndefined();
     ctx.room.dispose();
   });
+
+  test("the traffic's part of a snapshot holds only who has news, and a friend who joins is told every vehicle", async () => {
+    const ctx = await tuesday();
+    ctx.leave();
+    const all = ctx.world().snapshot().traffic!.length;
+    ctx.seconds(1);
+    const before = ctx.ofType('snapshot').length;
+    ctx.seconds(20);
+    const sent = ctx.ofType('snapshot').slice(before).filter((message) => !message.full);
+    const told = sent.reduce((sum, message) => sum + (message.traffic?.length ?? 0), 0) / sent.length;
+    expect(told).toBeLessThan(all * 0.8);
+    expect(sent.some((message) => (message.traffic?.length ?? 0) > 0)).toBe(true);
+    ctx.join('huu');
+    ctx.seconds(0.2);
+    expect(ctx.ofType('snapshot').some((message) => message.full && message.traffic?.length === all)).toBe(true);
+    ctx.room.dispose();
+  });
 });
