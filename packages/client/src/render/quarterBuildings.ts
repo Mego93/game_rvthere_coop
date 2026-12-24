@@ -113,13 +113,13 @@ export function bougainvillea(build: QuarterBuild, face: Face, u: number, y0: nu
   const { kit } = build;
   const flower = random() < 0.72 ? [0xd9207f, 0xe8409a, 0xb01464] : random() < 0.5 ? [0xd93a28, 0xf06030, 0xb02818] : [0x9a2fc0, 0xb85ae0, 0x7a2098];
   const green = [0x2f6b2a, 0x3f7a30, 0x23501f];
-  const count = Math.round(width * (y1 - y0) * 2.1);
+  const count = Math.round(width * (y1 - y0) * 3.4);
   for (let i = 0; i < count; i++) {
     const t = random();
     // Thick at the top, a trail at the foot.
     const y = y0 + (y1 - y0) * Math.sqrt(t);
     const cu = Math.min(hi - 0.5, Math.max(lo + 0.5, u + (random() - 0.5) * width * (0.25 + 0.75 * t)));
-    const r = 0.22 + random() * 0.3;
+    const r = 0.2 + random() * 0.24;
     const turn = random() * Math.PI;
     const d = 0.02 + random() * 0.07;
     const [dx, dy] = [Math.cos(turn) * r, Math.sin(turn) * r];
@@ -380,25 +380,47 @@ function partyWall(build: QuarterBuild, block: QuarterBlock, face: Face, u0: num
   });
 }
 
-const HEDGE = [0x3f7a34, 0x4f8a3a, 0x2f6a2c, 0x6a8f42];
+const HEDGE = [0x56964a, 0x6aa850, 0x3f7a3a, 0x86b05a];
 
 // The planting that stands over a garden wall: clumps of leaves of uneven height, inside the block's edge.
 function hedge(build: QuarterBuild, block: QuarterBlock, face: Face, u0: number, u1: number, random: () => number): void {
   const { kit } = build;
   const top = topOf(block);
   kit.tagged('closed', block.id, () => {
-    for (const [level, step, cards] of [[NEAR, 0.62, 10], [FAR, 1.7, 5]] as const) {
+    for (const [level, step, cards] of [[NEAR, 0.72, 9], [FAR, 2.2, 3]] as const) {
       kit.detail(level, () => {
-        for (let u = u0 + 0.6; u <= u1 - 0.6; u += step * (0.8 + random() * 0.4)) {
-          const tall = random() < 0.18 ? 1.6 : 1;
-          const r = 0.3 + random() * 0.14 + (level === FAR ? 0.14 : 0);
-          const ry = (0.2 + random() * 0.18) * tall;
-          const p = face.at(u, 0, -r * 1.45);
-          foliage(kit, p.x, top + ry * 0.45, p.z, r, ry, cards, HEDGE, random);
+        for (let u = u0 + 0.7; u <= u1 - 0.7; u += step * (0.8 + random() * 0.4)) {
+          const tall = random() < 0.2 ? 1.7 : 1;
+          const r = 0.46 + random() * 0.2 + (level === FAR ? 0.14 : 0);
+          const ry = (0.34 + random() * 0.3) * tall;
+          // A card reaches this far from the middle of its clump.
+          const reach = r * 1.45;
+          if (u1 - u0 < reach * 2) continue;
+          const p = face.at(Math.min(u1 - reach, Math.max(u0 + reach, u)), 0, -reach);
+          foliage(kit, p.x, top + ry * 0.7, p.z, r, ry, cards, HEDGE, random);
         }
       });
     }
   });
+}
+
+// Low bushes over the garden behind a wall, as far in as the street can see them.
+function shrubs(build: QuarterBuild, block: QuarterBlock, random: () => number): void {
+  const { x0, x1, z0, z1 } = block;
+  const top = topOf(block);
+  const REACH = 7;
+  const RIM = 1.8;
+  for (let gx = x0 + RIM; gx <= x1 - RIM; gx += 3.6) {
+    for (let gz = z0 + RIM; gz <= z1 - RIM; gz += 3.6) {
+      const x = Math.min(x1 - RIM, gx + random() * 1.4);
+      const z = Math.min(z1 - RIM, gz + random() * 1.4);
+      if (Math.min(x - x0, x1 - x, z - z0, z1 - z) > REACH) continue;
+      const r = 0.7 + random() * 0.35;
+      const ry = 0.3 + random() * 0.45;
+      build.kit.detail(NEAR, () => foliage(build.kit, x, top - 0.2 + ry * 0.4, z, r, ry, 5, HEDGE, random));
+      build.kit.detail(FAR, () => foliage(build.kit, x, top - 0.2 + ry * 0.4, z, r + 0.15, ry, 1, HEDGE, random));
+    }
+  }
 }
 
 // A garden wall, plastered and coped, with blind arches, lamps, doors and flowers.
@@ -692,7 +714,8 @@ function crown(build: QuarterBuild, block: QuarterBlock, seed: number): void {
   const flat = (material: 'soil' | 'grass' | 'render', y: number, tint: number) => kit.polygon(material, [new THREE.Vector3(x0, y, z1), new THREE.Vector3(x1, y, z1), new THREE.Vector3(x1, y, z0), new THREE.Vector3(x0, y, z0)], tint);
   kit.tagged('closed', block.id, () => {
     if (block.kind === 'garden' || block.kind === 'wall') {
-      flat('grass', top - 0.25, 0x5a7a48);
+      flat('grass', top - 0.25, 0x6c8650);
+      shrubs(build, block, random);
       const n = Math.floor((w * d) / (block.kind === 'garden' ? 55 : 30));
       for (let i = 0; i < n; i++) {
         const x = x0 + 1.5 + random() * Math.max(0, w - 3);
