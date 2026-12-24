@@ -161,9 +161,9 @@ function blendCable(a: CableSnapshot, b: CableSnapshot, t: number): CableSnapsho
 
 // Far vehicles are told of twice a second: each keeps its own last words.
 const TRAFFIC_SAMPLES = 6;
-// s without a word after which a vehicle is gone, and that a vehicle is carried on past its last one.
-const TRAFFIC_FORGET = 1.2;
+// s that a vehicle is carried on past its last word, and a silence longer than which means it stood still.
 const TRAFFIC_COAST = 0.5;
+const TRAFFIC_STILL = 0.6;
 // m: further than any vehicle drives between two words, so it was taken away and put elsewhere.
 const TRAFFIC_JUMP = 20;
 
@@ -229,13 +229,19 @@ export function createSnapshotBuffer(): SnapshotBuffer {
       for (const prop of snapshot.props) propMap.set(prop.id, copyProp(prop));
       if (snapshot.full) sellerMap = new Map();
       for (const seller of snapshot.sellers ?? []) sellerMap.set(seller.id, copySeller(seller));
+      // The server tells a vehicle only when it has news, so silence means it is where it was; a full snapshot lists all there are.
+      if (snapshot.full) {
+        const listed = new Set((snapshot.traffic ?? []).map((vehicle) => vehicle.id));
+        for (const id of tracks.keys()) if (!listed.has(id)) tracks.delete(id);
+      }
       for (const vehicle of snapshot.traffic ?? []) {
         const track = tracks.get(vehicle.id) ?? [];
+        const last = track[track.length - 1];
+        if (last && time - last.time > TRAFFIC_STILL && newest) track.push({ time: newest.time, at: last.at });
         track.push({ time, at: { ...vehicle } });
-        if (track.length > TRAFFIC_SAMPLES) track.shift();
+        while (track.length > TRAFFIC_SAMPLES) track.shift();
         tracks.set(vehicle.id, track);
       }
-      for (const [id, track] of tracks) if (time - track[track.length - 1]!.time > TRAFFIC_FORGET) tracks.delete(id);
       const measured = time - receivedAt;
       // A snapshot that arrives early shows the true offset at once; late ones only nudge it,
       // so one delayed packet does not move the clock but a lasting change is followed.
