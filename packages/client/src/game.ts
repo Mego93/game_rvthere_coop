@@ -979,7 +979,7 @@ export function createGame(
       if (atVilla) applySlump(entry.mesh, slump);
       if (golfScene) setGolfClub(entry.mesh, golfNow !== null && golfNow.turn !== null && info.appearance.characterId === golfNow.turn);
       // Seated riders carry no tag, as in the other vehicles: the buggy's roof would cut it.
-      setNameVisible(entry.mesh, sitting === null && player.playerId !== playerId && distance <= LABEL_RANGE);
+      setNameVisible(entry.mesh, !jamArrived && sitting === null && player.playerId !== playerId && distance <= LABEL_RANGE);
     }
     for (const [id, entry] of playerMeshes) {
       if (present.has(id)) continue;
