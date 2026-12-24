@@ -2,7 +2,7 @@ import { JAM_RIAD, JAM_STREET, getCourse, jamFloor, quarterInside } from '@lodgy
 import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { courseModelKeys } from './courseModels';
-import { ARGUMENT, JAM_ATTENDANT, createJamPeople } from './jamPeople';
+import { ARGUMENT, JAM_ATTENDANT, bubbleHeight, createJamPeople } from './jamPeople';
 import { ORANGES, createJamScene, jamPropMesh, withFlankers } from './jamScene';
 import { SCREEN_NAMES } from './laptopScreens';
 import { buildQuarter } from './quarterScene';
@@ -116,6 +116,13 @@ describe('the riad and the people', () => {
     const attendant = people.group.getObjectByName('attendant')!;
     expect([attendant.position.x, attendant.position.z]).toEqual([JAM_ATTENDANT.x, JAM_ATTENDANT.z]);
     people.dispose();
+  });
+
+  test('a driver\'s words stand tall enough to be read from the distance they are seen at', () => {
+    // The bubble's height as an angle of sight: its two rows of words are then 12 pixels or more on a phone at 15 m.
+    for (const away of [5, 10, 15, 20]) expect(bubbleHeight(away) / away).toBeGreaterThanOrEqual(0.12);
+    expect(bubbleHeight(2)).toBeLessThanOrEqual(0.6);
+    expect(bubbleHeight(60)).toBeLessThanOrEqual(2.6);
   });
 
   test('no brand is named in any of the words', () => {
