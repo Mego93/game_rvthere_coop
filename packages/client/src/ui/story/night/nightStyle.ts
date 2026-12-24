@@ -38,13 +38,14 @@ export const NIGHT_STYLE = `
 #night-result.bad { color: var(--glass-bad); }
 #night-ui.touch #night-result { font-size: 22px; }
 
-#night-luiz { position: absolute; left: calc(12px + var(--safe-left)); bottom: calc(14px + var(--safe-bottom)); width: 230px; padding: 8px 12px; display: grid; gap: 5px; }
+#night-luiz { position: absolute; left: calc(12px + var(--safe-left)); bottom: calc(14px + var(--safe-bottom)); min-width: 200px; padding: 8px 12px; display: grid; gap: 5px; }
 #night-luiz .night-level { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
 #night-luiz .night-level i { height: 12px; border-radius: 3px; background: var(--glass-track); }
 #night-luiz .night-level i.on { background: var(--hud); }
-#night-luiz span { min-height: 2.6em; font-size: 13px; }
-#night-ui.touch #night-luiz { width: 180px; bottom: calc(8px + var(--safe-bottom)); padding: 5px 8px; font-size: 12px; }
-#night-ui.touch #night-luiz span { font-size: 11px; }
+#night-luiz b { font-size: 13px; white-space: nowrap; }
+#night-luiz span { width: 0; min-width: 100%; min-height: 2.6em; font-size: 13px; }
+#night-ui.touch #night-luiz { min-width: 160px; bottom: calc(8px + var(--safe-bottom)); padding: 5px 8px; font-size: 12px; }
+#night-ui.touch #night-luiz b, #night-ui.touch #night-luiz span { font-size: 11px; }
 
 #night-flash { position: absolute; inset: 0; background: var(--on-glass); opacity: 0; }
 #night-flash.on { animation: night-flash 0.7s ease-out; }
@@ -118,7 +119,7 @@ body.night-room #hud-minimap, body.night-room #hud-goal-notch, body.night-room #
 body.night-busy #touch-actions, body.night-busy #touch-slots, body.night-busy #touch-view, body.night-busy #touch-joystick { display: none !important; }
 /* A phone has no room for both the cloth and the team and the clock. */
 body.night-touch.night-busy #hud-team, body.night-touch.night-busy #hud-clock, body.night-touch.night-busy #hud-message { display: none !important; }
-body.night-room #touch-slots { display: none !important; }
+body.night-room #touch-slots, body.night-room #hud-slots { display: none !important; }
 body.night-busy #story-needs, body.night-busy #hud-cash, body.night-busy #hud-health { display: none !important; }
 @media (prefers-reduced-motion: reduce) { #night-flash.on { animation-duration: 0.2s; } }
 `;

@@ -96,6 +96,7 @@ function copyPlayer(p: PlayerSnapshot): PlayerSnapshot {
     ...(p.gun ? { gun: true as const } : {}),
     ...(p.ammo === undefined ? {} : { ammo: p.ammo }),
     ...(p.flying ? { flying: true as const } : {}),
+    ...(p.pinned ? { pinned: true as const } : {}),
     ...(p.stance === undefined ? {} : { stance: p.stance }),
     ...(p.slide === undefined ? {} : { slide: { ...p.slide } }),
   };

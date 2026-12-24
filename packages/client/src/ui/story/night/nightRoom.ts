@@ -27,7 +27,7 @@ import { createBeatRing } from '../beatRing';
 import { complaintText } from '../complaints';
 import { atTable, spinLine, tapCell, type ClothSpot } from './casinoModel';
 import { beatPress, createBeatAnchor, createGestureClock, createViewAge, dinnerModel, tipResult, type BeatPlan } from './dinnerModel';
-import { musicPlan, roomTagScale } from './music';
+import { musicPlan, roomTagScale, wheelPlan } from './music';
 import { nightShot, turned, type ShotKind } from './nightCamera';
 import { createNightUi, GESTURES } from './nightUi';
 
@@ -131,7 +131,6 @@ export function createNightRoom(deps: NightRoomDeps): NightRoom {
   let betting = false;
   let hidden = false;
   let spinSeen = 0;
-  let wheelSpin = 0;
   let note: { text: string; bad: boolean; until: number } | null = null;
   let shot: ShotKind | null = null;
   let shotName = '';
@@ -319,10 +318,8 @@ export function createNightRoom(deps: NightRoomDeps): NightRoom {
       hidden = false;
       note = null;
     }
-    if (game?.phase === 'wheel' && wheelSpin !== game.spin) {
-      wheelSpin = game.spin;
-      if (left > 4) audio.play('wheel');
-    }
+    const wheel = wheelPlan(game?.phase ?? null, left, frame.playing);
+    audio.setLoop('wheel', wheel !== null, wheel ? { volume: 1, offset: wheel.offset } : undefined);
     const showing = open && !hidden;
     if (showing && !betting) deps.releasePointer();
     betting = showing;
@@ -403,7 +400,7 @@ export function createNightRoom(deps: NightRoomDeps): NightRoom {
     },
     dispose() {
       disposed = true;
-      for (const name of MUSIC) audio.setLoop(name, false);
+      for (const name of [...MUSIC, 'wheel'] as const) audio.setLoop(name, false);
       doc.body.classList.remove('night-room', 'night-busy', 'night-touch');
       beatRing.dispose();
       ui.dispose();

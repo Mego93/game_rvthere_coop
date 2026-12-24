@@ -1,8 +1,8 @@
 import type { EventMessage } from '@lodgy/shared';
 
-export type SoundName = 'impact' | 'hookAttach' | 'pickup' | 'use' | 'coin' | 'purchase' | 'hurt' | 'downed' | 'revive' | 'checkpoint' | 'vehicleLost' | 'click' | 'win' | 'beat' | 'honk' | 'splash' | 'alarm' | 'chime' | 'whoosh' | 'laugh' | 'shutter' | 'fanfare' | 'ballDrop' | 'wheel';
+export type SoundName = 'impact' | 'hookAttach' | 'pickup' | 'use' | 'coin' | 'purchase' | 'hurt' | 'downed' | 'revive' | 'checkpoint' | 'vehicleLost' | 'click' | 'win' | 'beat' | 'honk' | 'splash' | 'alarm' | 'chime' | 'whoosh' | 'laugh' | 'shutter' | 'fanfare' | 'ballDrop';
 // 'crowd' has no file: it is synthesised.
-export type LoopName = 'engine' | 'winch' | 'rain' | 'crowd' | 'traffic' | 'dinnerMusic' | 'finaleMusic' | 'casinoMusic';
+export type LoopName = 'engine' | 'winch' | 'rain' | 'crowd' | 'traffic' | 'dinnerMusic' | 'finaleMusic' | 'casinoMusic' | 'wheel';
 
 // Absolute paths under public/; null means no file, and the sound is skipped.
 export const SOUND_FILES: Record<SoundName | Exclude<LoopName, 'crowd'>, string | null> = {

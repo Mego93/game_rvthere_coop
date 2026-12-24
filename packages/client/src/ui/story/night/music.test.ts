@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { musicPlan, roomTagScale } from './music';
+import { musicPlan, roomTagScale, wheelPlan } from './music';
 
 describe('the music', () => {
   test('is the dinner’s, then the finale’s, and another at the casino', () => {
@@ -20,5 +20,20 @@ describe('name tags in a small room', () => {
     expect(roomTagScale(0.7)).toBeCloseTo(0.1);
     expect(roomTagScale(3)).toBeCloseTo(0.375);
     expect(roomTagScale(20)).toBe(1);
+  });
+});
+
+describe('the wheel’s sound', () => {
+  test('runs with the wheel, from as far in as the spin is', () => {
+    expect(wheelPlan('wheel', 6, true)).toEqual({ offset: 0 });
+    expect(wheelPlan('wheel', 2.5, true)!.offset).toBeCloseTo(3.5);
+    expect(wheelPlan('wheel', 7, true)).toEqual({ offset: 0 });
+  });
+  test('stops while nothing is played, when the wheel has stopped and before it would start over', () => {
+    expect(wheelPlan('wheel', 3, false)).toBeNull();
+    expect(wheelPlan('result', 4, true)).toBeNull();
+    expect(wheelPlan('bets', 10, true)).toBeNull();
+    expect(wheelPlan('wheel', 0.05, true)).toBeNull();
+    expect(wheelPlan(null, 0, true)).toBeNull();
   });
 });
