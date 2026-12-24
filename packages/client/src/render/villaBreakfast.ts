@@ -1,5 +1,6 @@
 import { VILLA_FLOOR } from '@lodgy/shared';
 import * as THREE from 'three';
+import { mergeStatic } from './mergeStatic';
 import { fitted, hasModel, instantiate } from './models';
 import { Kit, painted } from './villaKit';
 import type { WednesdayModel } from './wednesdayModels';
@@ -109,7 +110,10 @@ export function createBreakfast(lite: boolean): Breakfast {
     kit.cyl(m.silver, 0.19, 0.18, 0.012, -0.78, 0, 0, sides + 6);
     for (const [x, z] of [[-0.66, 0.08], [-0.65, -0.07]] as const) glass(x, z);
   });
-  kit.flush(group);
+  const laid = new THREE.Group();
+  kit.flush(laid);
+  group.add(laid);
+  const merged = mergeStatic(group, [laid]);
   const place = (name: WednesdayModel, x: number, y: number, z: number, yaw: number) => {
     const model = hasModel(`wed.${name}`) ? instantiate(`wed.${name}`) : null;
     if (!model) return;
@@ -126,6 +130,7 @@ export function createBreakfast(lite: boolean): Breakfast {
       group.traverse((object) => {
         if (object instanceof THREE.Mesh && object.name.startsWith('villa-')) object.geometry.dispose();
       });
+      for (const mesh of merged) mesh.geometry.dispose();
       for (const made of Object.values(m)) made.dispose();
       dough?.dispose();
       label?.dispose();

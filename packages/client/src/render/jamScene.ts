@@ -19,6 +19,7 @@ const BRAKE = 1;
 // At the foot of the new street's east wall, near where one comes into it.
 export const JAM_LAMP = { x: 46.9, z: 30 };
 const SHOWN = 1.3;
+const MERGE_CELL = 30;
 
 // The fixed vehicles beside each blockage's way, as the traffic view draws them; add them to the snapshot's list.
 export function withFlankers(traffic: readonly TrafficSnapshot[]): TrafficSnapshot[] {
@@ -116,7 +117,13 @@ export function createJamScene(course: BuiltCourse, opts: { lite: boolean; flat:
     lamp: material('jam-lamp', 0xffdfa8, { emissive: 0xffb45a, emissiveIntensity: 1.1 }),
   };
   const goods = [material('jam-citrus', 0xf08a1c), material('jam-green', 0x5c8a2c), material('jam-tomato', 0xc22c1c), material('jam-lemon', 0xe8cc30)];
-  const kit = new Kit(lite);
+  // One kit for each closed side, so that those out of view are not drawn.
+  let kit = new Kit(lite);
+  const built = new THREE.Group();
+  const flush = () => {
+    kit.flush(built);
+    kit = new Kit(lite);
+  };
   const standing = new THREE.Group();
   group.add(standing);
   const stand = (key: string, x: number, z: number, fit: FitSize, yaw: number, tint?: number) => {
@@ -156,6 +163,8 @@ export function createJamScene(course: BuiltCourse, opts: { lite: boolean; flat:
     const long = Math.min(2, JAM_DIVIDER.z1 - z) - 0.06;
     kit.add(i % 4 === 0 ? m.red : i % 4 === 2 ? m.white : m.concrete, new THREE.ExtrudeGeometry(profile, { depth: long, bevelEnabled: false }), cx, jamFloor(cx, z + 1), z);
   }
+
+  flush();
 
   // The closed sides, each by its kind.
   for (const barrier of JAM_BARRIERS) {
@@ -200,6 +209,7 @@ export function createJamScene(course: BuiltCourse, opts: { lite: boolean; flat:
         });
       }
     }
+    flush();
   }
 
   // The new street's own lamp, the ribbon from its opening still tied to it.
@@ -218,10 +228,9 @@ export function createJamScene(course: BuiltCourse, opts: { lite: boolean; flat:
       kit.add(m.ribbon, tail, -0.12, 1.12, side * 0.05, new THREE.Euler(0, -Math.PI / 2, 0));
     }
   });
-  const built = new THREE.Group();
-  kit.flush(built);
+  flush();
   group.add(built);
-  mergeStatic(group, [standing, built]);
+  owned.push(...mergeStatic(group, [standing, built], MERGE_CELL).map((mesh) => mesh.geometry));
 
   // The oranges out of the cart, rolled over the way.
   const site = JAM_SITES[1]!;
