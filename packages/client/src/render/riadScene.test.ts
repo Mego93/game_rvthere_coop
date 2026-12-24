@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { loadHumanSources } from './modelTestHelper';
 import type { HumanSources } from './models';
+import { MASSEURS } from './riadPeople';
 import { createRiadScene, massageCamera, riadLook, type RiadFriend, type RiadScene } from './riadScene';
 import { conditionsLook } from './conditions';
 
@@ -46,11 +47,56 @@ describe('the riad', () => {
     scene.dispose();
   });
 
+  test('the towel covers the seat of a quiet friend, clear of his shoulders and his feet', () => {
+    const scene = createRiadScene({ lite: true });
+    run(scene, [lying('huu', 2)], null);
+    const root = find(scene, 'friend-huu');
+    const towel = find(scene, 'towel-2') as THREE.Mesh;
+    const at = towel.geometry.getAttribute('position');
+    expect(Array.from(at.array).every(Number.isFinite)).toBe(true);
+    const box = new THREE.Box3().setFromBufferAttribute(at as THREE.BufferAttribute).translate(towel.position);
+    const hips = bone(root, 'pelvis');
+    expect(box.min.z).toBeLessThan(hips.z - 0.1);
+    expect(box.min.z).toBeGreaterThan(bone(root, 'neck_01').z + 0.25);
+    expect(box.max.z).toBeLessThan(bone(root, 'foot_l').z - 0.12);
+    scene.dispose();
+  });
+
+  test('he wears no shoes on the table, and his slippers wait on the floor', () => {
+    const scene = createRiadScene({ lite: true });
+    run(scene, [lying('huu', 2)], null);
+    const slippers = find(scene, 'towel-2').children.filter((o) => o.name === 'slipper');
+    expect(slippers).toHaveLength(2);
+    for (const shoe of slippers) expect(shoe.getWorldPosition(new THREE.Vector3()).y - RIAD_TABLES[2]!.y).toBeLessThan(0.1);
+    scene.dispose();
+  });
+
+  test('a yell lifts his head, opens his mouth and kicks one leg, and the masseur does not move', () => {
+    const scene = createRiadScene({ lite: true });
+    run(scene, [lying('huu', 2)], null, 1);
+    const root = find(scene, 'friend-huu');
+    const before = { head: bone(root, 'Head'), left: bone(root, 'foot_l'), right: bone(root, 'foot_r'), masseur: bone(find(scene, 'masseur-2'), 'Head') };
+    scene.yell('huu', 2);
+    run(scene, [lying('huu', 2)], null, 2.4);
+    expect(bone(root, 'Head').y).toBeGreaterThan(before.head.y + 0.03);
+    expect(root.getObjectByName('open-mouth')!.visible).toBe(true);
+    expect(bone(root, 'foot_l').distanceTo(before.left)).toBeGreaterThan(0.05);
+    expect(bone(root, 'foot_r').distanceTo(before.right)).toBeLessThan(0.02);
+    expect(bone(find(scene, 'masseur-2'), 'Head').distanceTo(before.masseur)).toBeLessThan(0.03);
+    scene.dispose();
+  });
+
+  test('the six masseurs are six different men', () => {
+    expect(new Set(MASSEURS.map((m) => m.look.skin)).size).toBe(6);
+    expect(new Set(MASSEURS.map((m) => `${m.look.hair.style} ${m.look.hair.colour} ${m.look.facial}`)).size).toBe(6);
+    expect(new Set(MASSEURS.map((m) => `${m.wide} ${m.tall}`)).size).toBe(6);
+  });
+
   test('a masseur faces the back he works on', () => {
     const scene = createRiadScene({ lite: true });
     run(scene, [lying('huu', 2)], null);
     const masseur = find(scene, 'masseur-2');
-    expect(bone(masseur, 'ball_l').x).toBeGreaterThan(bone(masseur, 'foot_l').x + 0.05);
+    expect(bone(masseur, 'ball_l').x).toBeLessThan(bone(masseur, 'foot_l').x - 0.05);
     scene.dispose();
   });
 
@@ -116,7 +162,7 @@ describe('the riad', () => {
         eye.updateMatrixWorld();
         const at = RIAD_TABLES[table]!;
         const back = new THREE.Vector3(at.x, at.y + 1.05, at.z - 0.3).project(eye);
-        expect(back.y).toBeGreaterThan(0.2);
+        expect(back.y).toBeGreaterThan(0.12);
         expect(back.y).toBeLessThan(0.65);
         expect(Math.abs(back.x)).toBeLessThan(0.35);
       }

@@ -7,6 +7,7 @@ import type { Look } from './conditions';
 import { mergeStatic } from './mergeStatic';
 import { fitted, hasModel, instantiate, type FitSize } from './models';
 import { archPoints, caustic, cedar, glowSpot, plaster, stucco, zellige } from './riadFront';
+import { masseurSide } from './riadActing';
 import { createRiadPeople, type RiadFriend } from './riadPeople';
 import { Kit, painted, seeded, type Paint } from './villaKit';
 
@@ -40,10 +41,11 @@ const FLICKER_SECONDS = 0.9;
 // From beside the friend's own table, so that his back and the hands on it stand in the upper half, clear of the lanes.
 export function massageCamera(table: number): { position: THREE.Vector3; target: THREE.Vector3; fov: number } {
   const at = RIAD_TABLES[table]!;
+  const side = -masseurSide(at.x);
   return {
-    position: new THREE.Vector3(at.x + 1.2, at.y + 2.2, at.z + 0.2),
-    target: new THREE.Vector3(at.x - 0.2, at.y + 0.57, at.z - 0.3),
-    fov: 52,
+    position: new THREE.Vector3(at.x + side * 1.28, at.y + 1.62, at.z - 0.95),
+    target: new THREE.Vector3(at.x - side * 0.3, at.y + 0.66, at.z - 0.02),
+    fov: 62,
   };
 }
 
@@ -70,6 +72,34 @@ const painting: Paint = (c, s, r) => {
       c.lineTo(r() * s, r() * s);
     }
     c.fill();
+  }
+};
+
+// A knotted rug: a deep red field, bordered, with diamonds down the middle.
+const carpet: Paint = (c, s, r) => {
+  const inks = ['#8c2f26', '#1f3a6e', '#d9a441', '#efe0bd'];
+  c.fillStyle = inks[0]!;
+  c.fillRect(0, 0, s, s);
+  for (const [inset, ink, wide] of [[0.04, 1, 0.07], [0.13, 2, 0.02], [0.17, 3, 0.012]] as const) {
+    c.strokeStyle = inks[ink]!;
+    c.lineWidth = s * wide;
+    c.strokeRect(s * inset, s * inset, s * (1 - 2 * inset), s * (1 - 2 * inset));
+  }
+  for (let j = 0; j < 4; j++) {
+    for (const [reach, ink] of [[0.13, 1], [0.09, 2], [0.045, 0]] as const) {
+      const y = s * (0.27 + j * 0.155);
+      c.fillStyle = inks[ink]!;
+      c.beginPath();
+      c.moveTo(s / 2, y - s * reach * 0.62);
+      c.lineTo(s / 2 + s * reach * 1.5, y);
+      c.lineTo(s / 2, y + s * reach * 0.62);
+      c.lineTo(s / 2 - s * reach * 1.5, y);
+      c.fill();
+    }
+  }
+  for (let i = 0; i < 2200; i++) {
+    c.fillStyle = r() < 0.5 ? 'rgba(0,0,0,0.14)' : 'rgba(255,230,190,0.1)';
+    c.fillRect(r() * s, r() * s, 2, 2);
   }
 };
 
@@ -124,6 +154,11 @@ export function createRiadScene(opts: { lite: boolean }): RiadScene {
     darkWood: make('riad-darkWood', 0x3c1f10, { roughness: 0.55 }),
     iron: make('riad-iron', 0x14110f, { roughness: 0.45, metalness: 0.6 }),
     brass: make('riad-brass', 0xd1a552, { roughness: 0.3, metalness: 0.85, emissive: 0x2a1c06 }),
+    leather: make('riad-leather', 0x1d5960, { roughness: 0.55, emissive: 0x041416 }),
+    water: make('riad-water', 0x2a86c8, { roughness: 0.08, emissive: 0x0a3a66 }),
+    petal: make('riad-petal', 0xd23a5a, { roughness: 0.8, emissive: 0x300814, side: THREE.DoubleSide }),
+    amberOil: make('riad-oil', 0xd8901c, { roughness: 0.15, metalness: 0.3, emissive: 0x3a2000 }),
+    greenOil: make('riad-oil-green', 0x4a7a2a, { roughness: 0.15, metalness: 0.3, emissive: 0x102000 }),
     silver: make('riad-silver', 0xd8dce0, { roughness: 0.18, metalness: 0.9 }),
     velvet: make('riad-velvet', 0x1d3f9e, { roughness: 1, emissive: 0x050c26 }),
     white: make('riad-white', 0xf2ede2, { roughness: 1 }),
@@ -273,12 +308,24 @@ export function createRiadScene(opts: { lite: boolean }): RiadScene {
         for (const h of [0.14, 0.59, 1.04]) for (let i = 0; i < 5; i++) kit.add(i % 3 === 2 ? m.stripe : m.towel, new THREE.CylinderGeometry(0.13, 0.13, s.d * 0.8, 10).rotateX(Math.PI / 2), -s.w / 2 + 0.25 + i * 0.33, h + 0.13, 0);
       } else if (s.key === 'riad.table') {
         const { w, d, h } = RIAD_TABLE_SIZE;
-        for (const x of [-w / 2 + 0.07, w / 2 - 0.07]) for (const z of [-d / 2 + 0.1, d / 2 - 0.1]) kit.box(m.cedar, 0.07, h - 0.1, 0.07, x, 0, z);
-        kit.box(m.cedar, w, 0.06, d, 0, h - 0.14, 0, 0.02);
-        kit.box(m.white, w - 0.04, 0.09, d - 0.04, 0, h - 0.09, 0, 0.035);
+        // Turned legs, a shelf of rolled towels, a deep carved apron studded with brass under a leather top.
+        for (const x of [-w / 2 + 0.07, w / 2 - 0.07]) for (const z of [-d / 2 + 0.1, d / 2 - 0.1]) {
+          kit.cyl(m.cedar, 0.045, 0.03, h - 0.2, x, 0, z, sides);
+          for (const y of [0.12, 0.4]) kit.ball(m.cedar, 0.055, x, y, z, 1, 0.8, 1);
+        }
+        kit.box(m.cedar, w - 0.1, 0.04, d - 0.3, 0, 0.2, 0, 0.01);
+        for (const z of [-0.45, 0, 0.45]) kit.add(m.white, new THREE.CylinderGeometry(0.09, 0.09, w - 0.3, 10).rotateZ(Math.PI / 2), 0, 0.33, z);
+        kit.box(m.cedar, w + 0.04, 0.15, d + 0.04, 0, h - 0.23, 0, 0.015);
+        for (const x of [-w / 2 - 0.024, w / 2 + 0.024]) {
+          for (let z = -d / 2 + 0.1; z <= d / 2 - 0.09; z += 0.2) {
+            kit.add(m.darkWood, new THREE.TorusGeometry(0.05, 0.012, 4, 8), x, h - 0.155, z, new THREE.Euler(0, Math.PI / 2, 0));
+            kit.ball(m.brass, 0.014, x, h - 0.155, z + 0.1);
+          }
+        }
+        for (const y of [h - 0.23, h - 0.095]) kit.box(m.brass, w + 0.055, 0.012, d + 0.055, 0, y, 0);
+        kit.box(m.leather, w - 0.02, 0.085, d - 0.02, 0, h - 0.08, 0, 0.035);
         // The cushion his face rests in, and rolled towels below.
-        kit.add(m.towel, new THREE.TorusGeometry(0.12, 0.05, 6, 14).rotateX(Math.PI / 2), 0, h + 0.03, -d / 2 + 0.14);
-        kit.add(m.towel, new THREE.CylinderGeometry(0.09, 0.09, w * 0.8, 10).rotateZ(Math.PI / 2), 0, 0.3, 0.3);
+        kit.add(m.towel, new THREE.TorusGeometry(0.12, 0.05, 8, 18).rotateX(Math.PI / 2), 0, h + 0.03, -d / 2 + 0.14);
       } else if (s.key === 'riad.chair') {
         kit.box(m.velvet, 0.55, 0.14, 0.52, 0, 0.32, 0, 0.06);
         kit.box(m.velvet, 0.55, 0.5, 0.12, 0, 0.42, 0.23, 0.06);
@@ -309,6 +356,44 @@ export function createRiadScene(opts: { lite: boolean }): RiadScene {
     if (s.key === 'riad.bananaTree') stand('wed.banana', s.x, s.z, { y: s.h }, 0.8);
     if (s.key === 'riad.oliveTree') stand('decor.tree.olive', s.x, s.z, { y: s.h }, 2.1);
   });
+  // By every table: a rug, a stool with oils, candles and a tray, a bowl of water, and petals on the floor.
+  const rug = make('riad-rug', 0x8c2f26, { map: picture(carpet, 256, false), emissive: 0x140604 });
+  const flames: [number, number, number][] = [];
+  const candle = (x: number, y: number, z: number, high: number) => {
+    kit.cyl(m.white, 0.032, 0.036, high, x, y, z, 8);
+    kit.ball(m.glow, 0.018, x, y + high + 0.028, z, 0.8, 1.7, 0.8);
+    flames.push([x, y + high + 0.04, z]);
+  };
+  for (const [i, t] of RIAD_TABLES.entries()) {
+    const side = masseurSide(t.x);
+    kit.add(rug, new THREE.PlaneGeometry(1.75, 2.7).rotateX(-Math.PI / 2), t.x, t.y + 0.006 + i * 0.0004, t.z);
+    // The stool by his head, on the masseur's side.
+    const [sx, sz] = [t.x + side * 0.72, t.z - 1.02];
+    kit.with(sx, t.y, sz, 0, () => {
+      for (const x of [-0.13, 0.13]) for (const z of [-0.13, 0.13]) kit.cyl(m.cedar, 0.025, 0.035, 0.5, x, 0, z, 8);
+      kit.cyl(m.cedar, 0.23, 0.23, 0.045, 0, 0.5, 0, sides + 4);
+      kit.cyl(m.brass, 0.21, 0.21, 0.014, 0, 0.545, 0, sides + 4);
+      for (const [dx, dz, material, high] of [[-0.09, -0.06, m.amberOil, 0.17], [0.0, -0.11, m.greenOil, 0.13], [0.09, -0.03, m.amberOil, 0.11]] as const) {
+        kit.cyl(material, 0.032, 0.04, high, dx, 0.56, dz, 10);
+        kit.cyl(material, 0.012, 0.02, 0.04, dx, 0.56 + high, dz, 8);
+        kit.ball(m.brass, 0.017, dx, 0.61 + high, dz);
+      }
+      kit.cyl(m.niche, 0.07, 0.04, 0.04, 0.02, 0.56, 0.08, 12);
+    });
+    candle(sx - side * 0.12, t.y + 0.56, sz + 0.11, 0.09);
+    // Candles on the floor and a brass bowl of water with petals afloat, on the side the friend sees.
+    const [bx, bz] = [t.x - side * 0.68, t.z - 0.55];
+    kit.cyl(m.brass, 0.2, 0.12, 0.11, bx, t.y, bz, sides + 4);
+    kit.cyl(m.water, 0.178, 0.178, 0.006, bx, t.y + 0.106, bz, sides + 4);
+    for (let k = 0; k < 6; k++) kit.ball(m.petal, 0.026, bx + Math.cos(k * 2.3) * 0.1, t.y + 0.116, bz + Math.sin(k * 2.3) * 0.1, 1, 0.25, 0.7);
+    candle(bx + 0.02, t.y, bz - 0.3, 0.16);
+    candle(bx - side * 0.13, t.y, bz - 0.19, 0.09);
+    for (let k = 0; k < (lite ? 16 : 34); k++) {
+      const [x, z] = [t.x + (rand() < 0.5 ? -1 : 1) * (0.5 + rand() * 0.45), t.z - 1.25 + rand() * 2.4];
+      kit.ball(m.petal, 0.028, x, t.y + 0.012, z, 1, 0.12, 0.65);
+    }
+  }
+
   // The banana's purple flower, hung where it can be seen, and the pots of both trees.
   for (const s of RIAD_SOLIDS.filter((s) => s.key === 'riad.bananaTree' || s.key === 'riad.oliveTree')) {
     kit.cyl(m.clay, 0.55, 0.4, 0.55, s.x, 0, s.z, sides);
@@ -379,6 +464,14 @@ export function createRiadScene(opts: { lite: boolean }): RiadScene {
   lay(halo, P.x1 - P.x0 + 5, P.z1 - P.z0 + 4.4, 0, 0.02, 0, -Math.PI / 2, 0, 0);
   const warm = shine('riad-lamp-glow', glowSpot, 0xff9a40, 0.3, false);
   for (const s of RIAD_SOLIDS.filter((s) => s.key === 'riad.lantern')) lay(warm, 2.6, 2.6, s.x, 0.025, s.z, -Math.PI / 2, 0, 0);
+  const flame = shine('riad-flames', glowSpot, 0xff9c3a, 0.5, false);
+  for (const [x, y, z] of flames) {
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: flame.map, color: 0xff9c3a, transparent: true, opacity: flame.map ? 0.55 : 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    halo.position.set(x, y, z);
+    halo.scale.setScalar(0.2);
+    materials.push(halo.material);
+    group.add(halo);
+  }
   const gold = shine('riad-gold', glowSpot, 0xffc24a, 0, false);
   const golden = lay(gold, wide, deep, 0, 1.6, 0, -Math.PI / 2, 0, 0);
   golden.name = 'calm-gold';

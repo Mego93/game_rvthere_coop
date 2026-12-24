@@ -10,6 +10,9 @@ export const LANE_COLOURS = [0xffb02e, 0xff4d6d, 0x35c8ff, 0x6ee05a] as const;
 const LEAD = 0.36;
 const TAIL = 0.24;
 
+// The masseur stands on the side of a table away from the middle of the room's long axis, so that his friend's camera looks past him to the others.
+export const masseurSide = (tableX: number): -1 | 1 => (tableX < 0 ? 1 : -1);
+
 export interface Stroke {
   // The left hand's move and the right hand's; the same for a single move.
   lanes: readonly [Lane, Lane];
