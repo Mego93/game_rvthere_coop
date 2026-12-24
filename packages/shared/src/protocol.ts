@@ -396,8 +396,8 @@ export interface StoryStateMessage {
   areas?: string[];
   // Tuesday. `gym`: the shared reps, the total wanted and each present friend's own.
   gym?: { done: number; goal: number; mine: Partial<Record<CharacterId, number>> };
-  // The friends who have been in the water long enough.
-  pool?: { stayed: CharacterId[] };
+  // The friends who have been in the water long enough, and those floating on their backs.
+  pool?: { stayed: CharacterId[]; floating?: CharacterId[] };
   sunset?: true;
   gateOpen?: true;
   // Seconds until the group leaves by the gate, present only during the notice.
@@ -770,7 +770,7 @@ const isStoryState = (data: Record<string, unknown>): boolean =>
   isRecord(data.friends) &&
   Object.entries(data.friends).every(([id, view]) => isCharacterId(id) && isFriendView(view)) &&
   (data.gym === undefined || isGymView(data.gym)) &&
-  (data.pool === undefined || (isRecord(data.pool) && isCharacterList(data.pool.stayed))) &&
+  (data.pool === undefined || (isRecord(data.pool) && isCharacterList(data.pool.stayed) && (data.pool.floating === undefined || isCharacterList(data.pool.floating)))) &&
   (data.sunset === undefined || data.sunset === true) &&
   (data.gateOpen === undefined || data.gateOpen === true) &&
   (data.leavingIn === undefined || finite(data.leavingIn)) &&
