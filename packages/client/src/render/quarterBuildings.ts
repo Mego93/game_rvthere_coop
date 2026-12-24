@@ -1,6 +1,6 @@
 import { QUARTER_BLOCKS, QUARTER_BOUNDS, QUARTER_DOOR, QUARTER_KERB, QUARTER_LANDMARKS, quarterHeight, type QuarterBlock } from '@lodgy/shared';
 import * as THREE from 'three';
-import { Face, archBand, archRise, pane, wallAround, type Opening } from './quarterFacade';
+import { Face, archBand, archRise, outline, pane, wallAround, type Opening } from './quarterFacade';
 import { BOTH, FAR, NEAR, type QuarterKit } from './quarterKit';
 import type { QuarterGlow } from './quarterLight';
 import { signUv } from './quarterSigns';
@@ -403,7 +403,7 @@ function wallStretch(build: QuarterBuild, block: QuarterBlock, face: Face, u0: n
         archBand(face, 'tile', o, 0.22, 0.05, 0xffffff);
         lantern(build, face, u - 1.3, block.floor + 2.3);
       } else {
-        face.shape((i + seed) % 3 === 0 ? 'tile' : 'render', [[u - o.w / 2, o.sill], [u + o.w / 2, o.sill], [u + o.w / 2, o.spring], [u, o.spring + archRise(o.w, 'pointed')], [u - o.w / 2, o.spring]], -0.09, (i + seed) % 3 === 0 ? 0xffffff : shade(tint, 0.86));
+        face.shape((i + seed) % 3 === 0 ? 'tile' : 'render', outline(o, 6), -0.09, (i + seed) % 3 === 0 ? 0xffffff : shade(tint, 0.86));
         archBand(face, 'render', o, 0.12, 0.04, shade(tint, 1.18));
       }
       if (random() < 0.45) bougainvillea(build, face, a + random() * bay * 0.6 + bay * 0.2, block.floor + 0.8 + random() * 1.4, top - 0.62, 1.6 + random() * 2, random, u0, u1);
