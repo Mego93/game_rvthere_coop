@@ -69,7 +69,7 @@ test('substitutes a neutral input after the silent-tick limit, keeping the aim a
   for (let i = 0; i < NEUTRAL_AFTER_TICKS - 1; i++) {
     expect(queue.next().input).toMatchObject({ moveY: 1, jump: true });
   }
-  expect(queue.next()).toEqual({ input: { ...NEUTRAL_INPUT, yaw: 1.5, pitch: 0.2, slot: 1 }, fresh: false });
+  expect(queue.next()).toEqual({ input: { ...NEUTRAL_INPUT, yaw: 1.5, pitch: 0.2, slot: 1 }, fresh: false, lost: true });
 });
 
 test('ackSeq is unchanged through the neutral substitute', () => {

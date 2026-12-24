@@ -177,7 +177,8 @@ export interface World {
   readonly course: BuiltCourse;
   readonly vehicleConfig: VehicleConfig;
   // Advances one fixed tick and returns that tick's events.
-  step(inputs: ReadonlyMap<string, InputFields>): WorldEvent[];
+  // `lost`: the players whose input stands in for one that has not arrived.
+  step(inputs: ReadonlyMap<string, InputFields>, lost?: ReadonlySet<string>): WorldEvent[];
   snapshot(): WorldSnapshot;
   // Placed at the first valid spawn slot.
   addPlayer(id: string): void;
@@ -426,13 +427,14 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
 
   const sellerEvent = (event: SellerEvent): WorldEvent => ({ ...event, tick: tick + 1 });
 
-  const stepInputsFor = (inputs: ReadonlyMap<string, InputFields>): Map<string, StepInputs> => {
+  const stepInputsFor = (inputs: ReadonlyMap<string, InputFields>, lost?: ReadonlySet<string>): Map<string, StepInputs> => {
     const result = new Map<string, StepInputs>();
     usePressed.clear();
     for (const { id, slot } of players.all()) {
       const raw = inputs.get(id) ?? { ...NEUTRAL_INPUT, slot };
       const before = previous.get(id) ?? NEUTRAL_INPUT;
-      previous.set(id, raw);
+      // A button held across a hole in the inputs stays one press.
+      if (!lost?.has(id)) previous.set(id, raw);
       const downed = players.get(id)!.downed !== null;
       if (downed) {
         // Rule H5: a downed player's input is neutral; previous still records the raw one.
@@ -1097,7 +1099,7 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
   return {
     course,
     vehicleConfig,
-    step(inputs) {
+    step(inputs, lost) {
       if (schedule) {
         const next = weatherAt(schedule, runTicks);
         if (next !== weather) {
@@ -1105,7 +1107,7 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
           vehicle.setGripScale(gripOf(weather));
         }
       }
-      const onFoot = stepInputsFor(inputs);
+      const onFoot = stepInputsFor(inputs, lost);
       for (const player of players.all()) player.slot = slotOf(onFoot.get(player.id)?.fields.slot ?? 0) ?? player.slot;
       const events: WorldEvent[] = queuedEvents.splice(0);
       if (golf) events.push(...golf.take(tick + 1));

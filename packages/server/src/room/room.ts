@@ -429,8 +429,14 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
   // Returns true when this tick won the run.
   const stepOnce = (current: World): boolean => {
     const inputs = new Map<string, InputFields>();
-    for (const player of players) if (player.connected) inputs.set(player.playerId, player.queue.next().input);
-    const events = current.step(inputs);
+    const lost = new Set<string>();
+    for (const player of players) {
+      if (!player.connected) continue;
+      const next = player.queue.next();
+      inputs.set(player.playerId, next.input);
+      if (next.lost) lost.add(player.playerId);
+    }
+    const events = current.step(inputs, lost);
     if (events.some((event) => event.kind === 'vehicleLost')) restarted = true;
     for (const event of events) {
       broadcast({ type: 'event', ...event, tick: event.tick + tickOffset } satisfies EventMessage);

@@ -83,6 +83,8 @@ interface Drive {
   placed: Set<CharacterId>;
   kitted: Set<CharacterId>;
   toSeat: Set<string>;
+  // The seats of friends whose connection dropped in the car, kept for their return.
+  seats: Map<CharacterId, string>;
   // Players who held a kit when the whole group was restarted.
   restore: Set<string>;
   shown: string;
@@ -187,9 +189,13 @@ export function createTuesday(ctx: TuesdayContext) {
     const d = drive!;
     for (const playerId of d.toSeat) {
       const taken = new Set(world.snapshot().players.map((entry) => entry.seat));
-      // Passenger seats first, the wheel last.
-      const free = [...VEHICLES.lodgy.seats.slice(1), VEHICLES.lodgy.seats[0]!].find((seat) => !taken.has(seat.id));
-      if (free && characterOf(playerId)) world.debugSeat(playerId, free.id);
+      const id = characterOf(playerId);
+      if (!id) continue;
+      // His own seat, else passenger seats first, the wheel last.
+      const own = VEHICLES.lodgy.seats.find((seat) => seat.id === d.seats.get(id));
+      const free = [...(own ? [own] : []), ...VEHICLES.lodgy.seats.slice(1), VEHICLES.lodgy.seats[0]!].find((seat) => !taken.has(seat.id));
+      if (free) world.debugSeat(playerId, free.id);
+      d.seats.delete(id);
     }
     d.toSeat.clear();
     for (const player of host.connected()) {
@@ -270,6 +276,12 @@ export function createTuesday(ctx: TuesdayContext) {
 
     left(playerId: string) {
       asking.delete(playerId);
+      const id = characterOf(playerId);
+      const seat = drive && host.world().snapshot().players.find((entry) => entry.playerId === playerId)?.seat;
+      if (id && seat) {
+        drive!.seats.set(id, seat);
+        drive!.placed.delete(id);
+      }
       drive?.synced.delete(playerId);
       drive?.toSeat.delete(playerId);
     },
@@ -329,7 +341,7 @@ export function createTuesday(ctx: TuesdayContext) {
       gone = true;
       drive = {
         parking: newParking(), lost: newLost(), lastDriver: null, signal: null, waveIn: 0, waves: 0, paid: false, allDownFor: 0, atDoor: [], ending: null,
-        synced: new Set(), placed: new Set(), kitted: new Set(), toSeat: new Set(), restore: new Set(), shown: '',
+        synced: new Set(), placed: new Set(), kitted: new Set(), toSeat: new Set(), seats: new Map(), restore: new Set(), shown: '',
       };
       for (const player of host.connected()) {
         drive.synced.add(player.playerId);

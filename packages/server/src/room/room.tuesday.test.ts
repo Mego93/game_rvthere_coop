@@ -74,7 +74,7 @@ async function tuesday(options: Options = {}) {
       if (world && !patched.has(world)) {
         patched.add(world);
         const step = world.step.bind(world);
-        world.step = (inputs) => [...step(inputs), ...pending.splice(0)];
+        world.step = (...args) => [...step(...args), ...pending.splice(0)];
       }
       for (const player of players) {
         const fields = holding.get(player.playerId);
@@ -131,7 +131,7 @@ async function tuesday(options: Options = {}) {
     world().teleportPlayer(player.playerId, quarter().door);
     run(2);
   };
-  return { room, store, players, admin, join, run, seconds, ofType, lastOf, world, snapOf, week: week_, friend, status, state, toasts, useSpot, at, leave, putCar, park, press, toDoor, holding, pending };
+  return { room, store, players, admin, join, run, seconds, ofType, lastOf, world, snapOf, week: week_, week_, friend, status, state, toasts, useSpot, at, leave, putCar, park, press, toDoor, holding, pending };
 }
 
 type Ctx = Awaited<ReturnType<typeof tuesday>>;
@@ -274,6 +274,29 @@ describe('the gate', () => {
     ctx.room.dispose();
   });
 
+  test('takes a use button held across a hole in the inputs as one press', async () => {
+    const ctx = await tuesday();
+    ctx.week_().clock = SUNSET_CLOCK;
+    ctx.at(ctx.admin, 'gate');
+    ctx.holding.set(ctx.admin.playerId, {});
+    ctx.run(30);
+    ctx.holding.set(ctx.admin.playerId, { use: true });
+    ctx.run(10);
+    // A slow page: nothing arrives for half a second, then the same held button.
+    ctx.holding.delete(ctx.admin.playerId);
+    ctx.run(30);
+    ctx.holding.set(ctx.admin.playerId, { use: true });
+    ctx.run(10);
+    expect(ctx.toasts().filter((text) => text.startsWith('Leaving for dinner'))).toHaveLength(1);
+    expect(ctx.toasts()).not.toContain('Staying at the villa for now');
+    // Let go and pressed again, it is a second press.
+    ctx.holding.set(ctx.admin.playerId, {});
+    ctx.run(5);
+    ctx.holding.set(ctx.admin.playerId, { use: true });
+    ctx.run(5);
+    expect(ctx.toasts()).toContain('Staying at the villa for now');
+  });
+
   test('warns for 5 s, is cancelled by a second use, and leaving marks nothing', async () => {
     const ctx = await tuesday({ week: (w) => { w.clock = SUNSET_CLOCK; } });
     ctx.week().clock = SUNSET_CLOCK;
@@ -348,6 +371,21 @@ describe('the drive', () => {
     ctx.seconds(1);
     expect(kits(ctx, huu)).toBe(1);
     ctx.room.dispose();
+  });
+
+  test('gives a friend whose connection drops his own seat back', async () => {
+    const ctx = await tuesday({ characters: ['luiz', 'huu'] });
+    ctx.leave();
+    ctx.seconds(1);
+    const friend = ctx.players[1]!;
+    ctx.press(ctx.admin, { interact: true });
+    const seat = ctx.snapOf(friend).seat;
+    expect(seat).not.toBeNull();
+    ctx.room.hold(friend, 0);
+    ctx.seconds(1);
+    ctx.room.rejoin(friend, { send: () => {}, close: () => {} }, 0);
+    ctx.seconds(1);
+    expect(ctx.snapOf(friend).seat).toBe(seat);
   });
 
   test('loses the day after a downed friend waits 60 real seconds, the day clock paused', async () => {
