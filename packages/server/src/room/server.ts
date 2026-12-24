@@ -230,6 +230,21 @@ export function createRoomServer(deps: RoomDeps, options: RoomServerOptions = {}
           room.complain(player);
           return null;
         });
+      case 'beat':
+        return command(session, (room, player) => {
+          room.beat(player, message.place);
+          return null;
+        });
+      case 'float':
+        return command(session, (room, player) => {
+          room.float(player, message.on);
+          return null;
+        });
+      case 'attendantParks':
+        return command(session, (room, player) => {
+          room.attendantParks(player);
+          return null;
+        });
       case 'golfShot':
         return command(session, (room, player) => {
           room.golfShot(player, { yaw: message.yaw, power: message.power, curve: message.curve });
