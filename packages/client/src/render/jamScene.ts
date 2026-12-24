@@ -29,8 +29,9 @@ const STRIP_REACH = { full: 110, lite: 70 };
 // The fixed vehicles beside each blockage's way, as the traffic view draws them; add them to the snapshot's list.
 export function withFlankers(traffic: readonly TrafficSnapshot[]): TrafficSnapshot[] {
   return [
-    ...traffic,
+    // First, so that a phone's few drivers reach the carriage.
     ...JAM_SITES.flatMap((site, i) => site.flankers.map((f, k) => ({ id: `flank-${i}-${k}`, kind: f.kind, x: f.x, y: jamFloor(f.x, f.z), z: f.z, yaw: f.yaw, speed: 0 }))),
+    ...traffic,
   ];
 }
 

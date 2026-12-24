@@ -102,9 +102,9 @@ import { createQuarterScene, type QuarterScene } from './render/quarterScene';
 import { createJamScene, jamPropMesh, withFlankers, type JamScene } from './render/jamScene';
 import { applySlump, slumpAt } from './render/hungover';
 import { rainGain } from './render/villaRain';
-import { rainyLook } from './render/rainFall';
+import { rainyLook, wetNightLook } from './render/rainFall';
 import { createJamUi } from './ui/story/jamUi';
-import { jamHud, jamModel, riadMap, vibeLine } from './ui/story/jamModel';
+import { connectedCount, jamHud, jamModel, riadMap, vibeLine } from './ui/story/jamModel';
 import { createTrafficView, type TrafficView } from './render/trafficView';
 import { createDayHud } from './ui/story/dayHud';
 import { attendantMoved, parkingCard, parkingTop, quarterHud, wheelsInBay, type ParkingTop, type TrackedPos } from './ui/story/driveView';
@@ -177,7 +177,7 @@ const THIRD_PERSON_FOV = 60;
 const BOB_RATE = 10;
 // The camera eye eases to a new stance's height in about this long.
 const EYE_EASE_SECONDS = 0.1;
-const LOOPS = ['engine', 'winch', 'rain', 'crowd', 'dinnerMusic', 'finaleMusic', 'casinoMusic', 'wheel', 'roofRain', 'mumble', 'massageSoft', 'massageDrums'] as const;
+const LOOPS = ['engine', 'winch', 'rain', 'crowd', 'dinnerMusic', 'finaleMusic', 'casinoMusic', 'wheel', 'roofRain', 'mumble', 'massageSoft', 'massageDrums', 'traffic'] as const;
 // The murmur at full is heard with this many people within the radius.
 const CROWD_RADIUS = 14;
 const CROWD_FULL = 10;
@@ -360,6 +360,8 @@ export function createGame(
       if (isNight) found = nightLook(course.id, found);
       if (isRiad) found = riadLook(found);
       if (isStorm) found = stormLook(found);
+      // Only Wednesday's villa has rain by night: the same light for who reloads there as for who saw it fall.
+      if (lobby.mode === 'story' && course.id === 'villa' && firstLobby.timeOfDay === 'night' && weather === 'rain') found = wetNightLook();
       looks.set(weather, found);
     }
     return found;
@@ -375,15 +377,20 @@ export function createGame(
   let sunsetSince: number | null = null;
   let sunsetSkyShown = false;
   let eveningLook: { from: Look; blend: number; look: Look } | null = null;
-  // Wednesday by day is greyer and dimmer than any rain the lobby can set.
+  // Wednesday by day is greyer and dimmer than any rain the lobby can set; at night it is the night in the rain.
   const grey = rainyLook();
-  const rainyDay = (): boolean => {
+  const wetNight = wetNightLook();
+  const wetLook = (): Look | null => {
     const state = view.story?.state();
-    return lobby.mode === 'story' && (course.id === 'jam' || course.id === 'villa') && state != null && !state.night && STORY_DAYS[state.day]?.goals.some((goal) => goal.kind === 'jam') === true;
+    const wet = lobby.mode === 'story' && (course.id === 'jam' || course.id === 'villa') && state != null && STORY_DAYS[state.day]?.goals.some((goal) => goal.kind === 'jam') === true;
+    return wet ? (state.night ? wetNight : grey) : null;
   };
+  // The night that falls on it brings its own sky.
+  let nightFallen = firstLobby.timeOfDay === 'night';
   // The look at this moment: the weather's, on its way to the sunset's once the villa's evening has begun.
   const lookNow = (weather: Weather, now: number): Look => {
-    if (rainyDay()) return grey;
+    const wet = wetLook();
+    if (wet) return wet;
     const blend = sunsetBlend(sunsetSince, now);
     const day = lookFor(weather);
     if (blend <= 0) return day;
@@ -1303,7 +1310,7 @@ export function createGame(
       const state = story?.state() ?? null;
       const jam = state?.jam;
       const me = local ? { id: localCharacter()!, pos: local.pos, seat: local.seat, downed: local.downed } : null;
-      const model = jamData && jam ? jamModel({ jam, place: jamData, me, present: lobby.players.length }) : null;
+      const model = jamData && jam ? jamModel({ jam, place: jamData, me, present: connectedCount(lobby.players) }) : null;
       let marker = null;
       if (jamData && model && local) {
         const distance = Math.hypot(jamData.marker.x - local.pos.x, jamData.marker.z - local.pos.z);
@@ -1315,7 +1322,7 @@ export function createGame(
       jamUi.update({
         head: model?.time.text ?? null,
         urgent: model?.time.urgent === true,
-        line: model ? model.line : vibeLine(state?.vibing, lobby.players.length),
+        line: model ? model.line : vibeLine(state?.vibing, connectedCount(lobby.players)),
         note: model?.atDoor ?? null,
         bar: model?.drivers ?? null,
         calm: calm ? { text: view.touchUi ? 'Hold Use: calm him down' : 'Hold F: calm him down', progress: (calm.done + (holdingUse ? 1 : 0)) / calm.of } : null,
@@ -1420,10 +1427,12 @@ export function createGame(
     scenery?.update(shownLook.rain, frameSeconds);
     const turned = !sunsetSkyShown && sunsetBlend(sunsetSince, now / 1000) >= 0.5;
     if (turned) sunsetSkyShown = true;
-    const newSky = weatherTracker.takeSky(now / 1000) ?? (turned ? weatherTracker.weather() : null);
+    const fell = !nightFallen && wetLook() === wetNight;
+    if (fell) nightFallen = true;
+    const newSky = weatherTracker.takeSky(now / 1000) ?? (turned || fell ? weatherTracker.weather() : null);
     if (newSky) {
-      const skyNow = sunsetSkyShown ? 'sunset' : skyTime;
-      const lightTime = sunsetSkyShown ? 'sunset' : firstLobby.timeOfDay;
+      const skyNow = nightFallen ? 'night' : sunsetSkyShown ? 'sunset' : skyTime;
+      const lightTime = nightFallen ? 'night' : sunsetSkyShown ? 'sunset' : firstLobby.timeOfDay;
       const lighting = imageLight && hasSky(skyNow, newSky) && hasSky(lightTime, newSky);
       if (!applySky(renderer, scene, shownLook, skyNow, lighting, newSky, lightTime)) {
         scene.background = toneMappedColour(shownLook.sky, shownLook.exposure);

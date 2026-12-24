@@ -43,6 +43,11 @@ export function rainyLook(): Look {
   };
 }
 
+// Its night, without the page's dots either, and without the lamps a night room hangs on its players.
+export function wetNightLook(): Look {
+  return { ...conditionsLook('night', 'rain'), rain: false, headlights: false, playerLights: false };
+}
+
 const DROP_VERTEX = `
 attribute vec3 seed;
 attribute vec2 corner;

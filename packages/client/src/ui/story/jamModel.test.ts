@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getCourse, jamView, newJam, vec3, type JamView } from '@lodgy/shared';
-import { jamHud, jamModel, riadMap, timeLine, vibeLine, type JamModelInput } from './jamModel';
+import { connectedCount, jamHud, jamModel, riadMap, timeLine, vibeLine, type JamModelInput } from './jamModel';
 
 const place = getCourse('jam').jam!;
 const view = (over: Partial<JamView> = {}): JamView => ({ ...jamView(newJam(4)), ...over });
@@ -104,5 +104,11 @@ describe('at the villa', () => {
     expect(vibeLine(['luiz'], 1)).toBe('1 of 1 is vibecoding');
     expect(vibeLine([], 3)).toBeNull();
     expect(vibeLine(undefined, 3)).toBeNull();
+  });
+});
+
+describe('who is counted', () => {
+  it('leaves out a friend who is disconnected, as the server does', () => {
+    expect(connectedCount([{ connected: true }, { connected: false }, { connected: true }])).toBe(2);
   });
 });

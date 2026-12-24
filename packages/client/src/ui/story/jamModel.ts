@@ -91,6 +91,9 @@ export function jamModel(input: JamModelInput): JamModel {
   };
 }
 
+// As the server counts them.
+export const connectedCount = (players: readonly { connected: boolean }[]): number => players.filter((player) => player.connected).length;
+
 export const vibeLine = (vibing: readonly CharacterId[] | undefined, present: number): string | null =>
   vibing && vibing.length > 0 ? `${vibing.length} of ${present} ${vibing.length === 1 ? 'is' : 'are'} vibecoding` : null;
 
