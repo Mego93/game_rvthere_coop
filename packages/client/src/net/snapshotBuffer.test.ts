@@ -561,3 +561,63 @@ test('sellers are blended between snapshots and a full one without them forgets 
   buffer.push(withSellers(72, undefined, true), 1.2);
   expect(buffer.sample(100)!.sellers).toEqual([]);
 });
+
+const car = (id: string, x: number, speed = 10) => ({ id, kind: 'car' as const, x, y: 0, z: 0, yaw: -Math.PI / 2, speed });
+const traffic = (tick: number, cars: ReturnType<typeof car>[]): SnapshotMessage => ({ ...snapshot(tick), traffic: cars });
+// Local time `now` shows the world of server time `now - INTERPOLATION_DELAY` when snapshots arrive with no latency.
+const at = (tick: number) => tick * TICK_DT + INTERPOLATION_DELAY;
+
+test('a near vehicle is interpolated between snapshots', () => {
+  const buffer = createSnapshotBuffer();
+  for (const tick of [3, 6, 9]) buffer.push(traffic(tick, [car('a', tick)]), tick * TICK_DT);
+  expect(buffer.sample(at(4.5))!.traffic[0]!.x).toBeCloseTo(4.5, 6);
+});
+
+test('a far vehicle, told twice a second, stays and moves smoothly between its own samples', () => {
+  const buffer = createSnapshotBuffer();
+  for (let tick = 3; tick <= 63; tick += 3) {
+    buffer.push(traffic(tick, (tick - 3) % 30 === 0 ? [car('far', tick / 6)] : []), tick * TICK_DT);
+  }
+  expect(buffer.sample(at(48))!.traffic.map((v) => v.id)).toEqual(['far']);
+  expect(buffer.sample(at(48))!.traffic[0]!.x).toBeCloseTo(8, 6);
+});
+
+test('a far vehicle whose next word has not come is carried on by its speed, for half a second at most', () => {
+  const buffer = createSnapshotBuffer();
+  buffer.push(traffic(3, [car('far', 0, 6)]), 3 * TICK_DT);
+  for (let tick = 6; tick <= 60; tick += 3) buffer.push(traffic(tick, []), tick * TICK_DT);
+  expect(buffer.sample(at(21))!.traffic[0]!.x).toBeCloseTo(1.8, 6);
+  expect(buffer.sample(at(51))!.traffic[0]!.x).toBeCloseTo(3, 6);
+});
+
+test('a vehicle with no news stands where it was last told', () => {
+  const buffer = createSnapshotBuffer();
+  buffer.push(traffic(3, [car('a', 4, 0), car('b', 1)]), 3 * TICK_DT);
+  for (let tick = 6; tick <= 600; tick += 3) buffer.push(traffic(tick, [car('b', 1, 0)]), tick * TICK_DT);
+  const stopped = buffer.sample(at(600))!.traffic.find((v) => v.id === 'a');
+  expect(stopped?.x).toBe(4);
+});
+
+test('a full snapshot without a vehicle forgets it', () => {
+  const buffer = createSnapshotBuffer();
+  buffer.push(traffic(3, [car('a', 0), car('b', 1)]), 3 * TICK_DT);
+  buffer.push({ ...traffic(6, [car('b', 1)]), full: true }, 6 * TICK_DT);
+  expect(buffer.sample(at(6))!.traffic.map((v) => v.id)).toEqual(['b']);
+  buffer.push({ ...snapshot(9), full: true }, 9 * TICK_DT);
+  expect(buffer.sample(at(9))!.traffic).toEqual([]);
+});
+
+test('a vehicle that starts again after a long stop does not creep there over the whole stop', () => {
+  const buffer = createSnapshotBuffer();
+  buffer.push(traffic(3, [car('a', 0, 0)]), 3 * TICK_DT);
+  for (let tick = 6; tick <= 597; tick += 3) buffer.push(traffic(tick, []), tick * TICK_DT);
+  buffer.push(traffic(600, [car('a', 1)]), 600 * TICK_DT);
+  expect(buffer.sample(at(300))!.traffic[0]!.x).toBeCloseTo(0, 6);
+});
+
+test('a vehicle that came back somewhere else jumps there', () => {
+  const buffer = createSnapshotBuffer();
+  buffer.push(traffic(3, [car('a', 0)]), 3 * TICK_DT);
+  buffer.push(traffic(6, [car('a', 200)]), 6 * TICK_DT);
+  expect(buffer.sample(at(4.5))!.traffic[0]!.x).toBeCloseTo(200, 6);
+});

@@ -14,18 +14,21 @@ const PROMPTS: Record<SpotKind, string> = {
   shop: 'F to shop at the kiosk',
   gate: 'F to go out',
   tailor: 'F to see the tailor',
+  gym: 'F on the beat to train',
+  pool: 'Hold F in the water to float',
 };
 
 // The goal the gate would start today, by its label; null when it starts nothing.
 export function gateGoalLabel(day: number, goals: readonly GoalState[]): string | null {
   const def = STORY_DAYS[day];
   if (!def) return null;
-  const goal = outingAtGate(def, goals) ?? minigameAtGate(def, goals);
+  const drive = def.goals.find((goal) => goal.kind === 'drive' && goals.some((state) => state.id === goal.id && state.status === 'pending'));
+  const goal = outingAtGate(def, goals) ?? minigameAtGate(def, goals) ?? drive;
   return goal?.label ?? null;
 }
 
 // The marker's short label above a spot.
-export const SPOT_LABELS: Record<SpotKind, string> = { kitchen: 'EAT', chef: 'PIZZA', laptop: 'CODE', bed: 'BED', couch: 'SOFA', board: 'GOALS', atm: 'ATM', shop: 'SHOP', gate: 'GO', tailor: 'TAILOR' };
+export const SPOT_LABELS: Record<SpotKind, string> = { kitchen: 'EAT', chef: 'PIZZA', laptop: 'CODE', bed: 'BED', couch: 'SOFA', board: 'GOALS', atm: 'ATM', shop: 'SHOP', gate: 'GO', tailor: 'TAILOR', gym: 'GYM', pool: 'POOL' };
 
 // What the use key does at a spot; a bed does nothing before night and a couch nothing at all, so they have no key.
 export function spotPrompt(kind: SpotKind, night: boolean, gateLabel: string | null = null): string | null {

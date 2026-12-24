@@ -81,6 +81,8 @@ interface Figure {
   driver: THREE.Object3D | null;
   // The head bone's height in the rest pose, in the mesh's frame.
   headRest: number;
+  // Drawn by posePlayerMesh last time.
+  posed?: boolean;
 }
 
 const figures = new WeakMap<THREE.Object3D, Figure>();
@@ -221,6 +223,11 @@ export function placePlayerMesh(mesh: THREE.Group, player: PlayerSnapshot, secon
     return;
   }
   mesh.rotation.set(0, player.yaw, 0);
+  if (figure.posed) {
+    figure.posed = false;
+    figure.fresh = true;
+    figure.animator.bend(null);
+  }
   if (seconds > 0 && mesh.visible) {
     // Horizontal speed from the drawn movement, smoothed; a restart's jump counts as standing.
     const raw = figure.fresh ? 0 : Math.hypot(player.pos.x - figure.x, player.pos.z - figure.z) / seconds;
@@ -264,6 +271,20 @@ export function seatPlayerMesh(mesh: THREE.Group, seat: 'sit' | 'drive', seconds
   endEmote(figure, now);
   if (figure.gun) figure.gun.visible = false;
   animate(mesh, figure, { base: seat }, seconds, now);
+}
+
+// Draws a friend at an exercise or floating instead of where he stands: `lie` puts him on his back with the head behind the feet.
+export function posePlayerMesh(mesh: THREE.Group, pose: { x: number; y: number; z: number; yaw: number; base: AnimatorMotion['base']; lie: boolean; arms: number; spine: number }, seconds: number, now: number): void {
+  mesh.position.set(pose.x, pose.y, pose.z);
+  mesh.rotation.order = 'YXZ';
+  mesh.rotation.set(pose.lie ? Math.PI / 2 : 0, pose.yaw, 0);
+  const figure = figures.get(mesh);
+  if (!figure || !mesh.visible) return;
+  if (figure.gun) figure.gun.visible = false;
+  endEmote(figure, now);
+  figure.posed = true;
+  figure.animator.bend({ arms: pose.arms, spine: pose.spine });
+  animate(mesh, figure, { base: pose.base }, seconds, now);
 }
 
 // Metres from the camera, for rule 12's slower far figures on phones.

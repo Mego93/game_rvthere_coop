@@ -55,6 +55,7 @@ export function blendLook(from: Look, to: Look, amount: number): Look {
   return {
     ...late,
     sky: mixColour(from.sky, to.sky, amount),
+    sunColour: mixColour(from.sunColour, to.sunColour, amount),
     sunIntensity: lerp(from.sunIntensity, to.sunIntensity, amount),
     ambient: lerp(from.ambient, to.ambient, amount),
     fog: { colour: mixColour(from.fog.colour, to.fog.colour, amount), near: lerp(from.fog.near, to.fog.near, amount), far: lerp(from.fog.far, to.fog.far, amount) },
@@ -178,7 +179,7 @@ export function applyConditions(scene: THREE.Scene, look: Look, isTouch: boolean
 
   scene.background = toneMappedColour(look.sky, look.exposure);
   scene.fog = new THREE.Fog(look.fog.colour, look.fog.near, look.fog.far);
-  add(new THREE.HemisphereLight(0xffffff, HEMISPHERE_GROUND, hdri ? look.ambient * HEMISPHERE_WITH_SKY : look.ambient));
+  const hemisphere = add(new THREE.HemisphereLight(0xffffff, HEMISPHERE_GROUND, hdri ? look.ambient * HEMISPHERE_WITH_SKY : look.ambient));
   const sun = add(new THREE.DirectionalLight(look.sunColour, look.sunIntensity));
   add(sun.target);
   sun.position.set(look.sunDirection.x * SUN_DISTANCE, look.sunDirection.y * SUN_DISTANCE, look.sunDirection.z * SUN_DISTANCE);
@@ -261,6 +262,13 @@ export function applyConditions(scene: THREE.Scene, look: Look, isTouch: boolean
       fog.near = shown.fog.near;
       fog.far = shown.fog.far;
       sun.intensity = shown.sunIntensity;
+      sun.color.setHex(shown.sunColour);
+      hemisphere.intensity = hdri ? shown.ambient * HEMISPHERE_WITH_SKY : shown.ambient;
+      // The sun only moves when the time of day does (the villa's sunset).
+      lightDir.set(shown.sunDirection.x, shown.sunDirection.y, shown.sunDirection.z).normalize();
+      lightRight.set(0, 1, 0).cross(lightDir).normalize();
+      lightUp.crossVectors(lightDir, lightRight);
+      sun.position.copy(sun.target.position).addScaledVector(lightDir, SUN_DISTANCE);
       scene.backgroundIntensity = shown.backgroundIntensity;
       scene.environmentIntensity = shown.environmentIntensity;
       if (scene.background instanceof THREE.Color) scene.background = toneMappedColour(shown.sky, shown.exposure);

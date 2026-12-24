@@ -127,6 +127,12 @@ export function quarterHeight(z: number): number {
 }
 
 export const QUARTER_PARK = deepFreeze(rect('park', -120, 52.5, -247.5, -130));
+// The park's winding paths, as points along each from 0 to 1.
+export const QUARTER_PARK_PATHS: readonly ((t: number) => [number, number])[] = Object.freeze([
+  (t: number): [number, number] => [QUARTER_PARK.x0 + t * (QUARTER_PARK.x1 - QUARTER_PARK.x0), (QUARTER_PARK.z0 + QUARTER_PARK.z1) / 2 + Math.sin(t * Math.PI * 3) * 24],
+  (t: number): [number, number] => [(QUARTER_PARK.x0 + QUARTER_PARK.x1) / 2 + Math.sin(t * Math.PI * 2.5) * 38, QUARTER_PARK.z0 + t * (QUARTER_PARK.z1 - QUARTER_PARK.z0)],
+  (t: number): [number, number] => [(QUARTER_PARK.x0 + QUARTER_PARK.x1) / 2 + Math.cos(t * Math.PI * 2) * 26, (QUARTER_PARK.z0 + QUARTER_PARK.z1) / 2 + Math.sin(t * Math.PI * 2) * 20],
+]);
 const UNEVEN = 0.05;
 const UNEVEN_FADE = 4;
 
@@ -438,12 +444,21 @@ const FENCE = { d: 0.3, h: 3.5 };
 const works = (): QuarterSolid[] =>
   [QUARTER_WORKS.z0 + FENCE.d / 2, QUARTER_WORKS.z1 - FENCE.d / 2].map((z) => solid('quarter.works.fence', (QUARTER_WORKS.x0 + QUARTER_WORKS.x1) / 2, z, QUARTER_WORKS.x1 - QUARTER_WORKS.x0, FENCE.d, FENCE.h));
 
+// Beside the paths, clear of them and of the trees.
+const park = (): QuarterSolid[] => [
+  solid('quarter.kiosk', -34, -192, 3, 3, 3.6),
+  ...([[-48, -186], [-20, -190], [-34, -176], [-70, -160], [10, -200], [-80, -205], [20, -160], [-10, -228]] as const).map(([x, z]) => solid('quarter.bench', x, z, 2.4, 0.7, 0.9)),
+  ...([[-90, -134], [-45, -134], [-25, -134], [25, -134], [45, -170], [-98.5, -172]] as const).map(([x, z]) => solid('quarter.hedge', x, z, 7, 0.8, 1)),
+  ...([[-96.5, -163], [2.5, -232.5], [-79.5, -174], [-1.5, -220], [-52.5, -196], [-24, -201], [-37, -215], [-64, -191], [-6.5, -196], [-66.5, -173], [5.5, -172], [-50.5, -163], [33.5, -164.5], [-7.5, -145.5]] as const).map(([x, z]) => solid('quarter.lamp', x, z, LAMP.w, LAMP.w, LAMP.h)),
+];
+
 export const QUARTER_SOLIDS: readonly QuarterSolid[] = deepFreeze([
   ...QUARTER_NEIGHBOURS,
   ...works(),
   ...islands(),
   ...street(),
   ...trees(),
+  ...park(),
   ...QUARTER_SIGNS.map((s) => solid('quarter.signPole', s.x, s.z, 0.2, 0.2, 3.2)),
   solid('quarter.tower', QUARTER_TOWER.x, QUARTER_TOWER.z, QUARTER_TOWER.size, QUARTER_TOWER.size, QUARTER_TOWER.height),
 ]);

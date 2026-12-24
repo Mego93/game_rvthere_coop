@@ -36,7 +36,7 @@ export function mapScene(plan: MapPlan, entities: readonly HudEntity[]): MapScen
   for (const entity of entities) {
     if (plan.windowed && entity.kind === 'checkpoint') continue;
     const outside = Math.hypot(entity.x - origin.x, entity.z - origin.z) > radius;
-    if (outside && (plan.windowed || entity.kind === 'item' || entity.kind === 'enemy')) continue;
+    if (outside && (plan.windowed || entity.kind === 'item' || entity.kind === 'enemy' || entity.kind === 'traffic')) continue;
     const p = clampToCircle(view, toMap(view, entity.x, entity.z));
     items.push({ entity, x: p.x, y: p.y });
   }

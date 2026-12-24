@@ -914,13 +914,13 @@ test('a client that loads and then answers again is dropped by the usual silence
   expect(client.closedByServer).toBe(true);
 });
 
-test('a client that says it has loaded is dropped by the usual silence', () => {
+test('a client that says it has loaded keeps the rest of its grace: its first snapshots can still stall its page', () => {
   const { connect, advance } = setup();
   const client = connect();
   client.send({ type: 'loading' });
-  advance(8);
+  advance(3);
   client.send({ type: 'loaded' });
-  advance(SILENCE_TIMEOUT - 1);
+  advance(LOAD_SILENCE_GRACE - 3 - 0.5);
   expect(client.closedByServer).toBe(false);
   advance(1);
   expect(client.closedByServer).toBe(true);

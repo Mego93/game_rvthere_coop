@@ -31,6 +31,8 @@ export interface Animator {
   playOnce(clip: ClipName, from?: number): void;
   // Ends a whole-body playOnce early; the motion's clip fades back in.
   stopOnce(clip: ClipName): void;
+  // Extra turns over the playing clip, radians about the side axis (negative raises); null ends them.
+  bend(turns: { arms: number; spine: number } | null): void;
   // null stops a running emote.
   emote(emote: Emote | null, now: number): void;
 }
@@ -127,6 +129,15 @@ export function createAnimator(human: AnimatedHuman): Animator {
   );
   const offset = new THREE.Quaternion();
 
+  const bendable = (['upperArmLeft', 'upperArmRight', 'spine'] as const).map((name) => ({
+    part: name === 'spine' ? ('spine' as const) : ('arms' as const),
+    bone: bones[name],
+    axis: side.clone().applyQuaternion(inRoot(bones[name].parent!).invert()),
+    saved: new THREE.Quaternion(),
+    applied: false,
+  }));
+  let bent: { arms: number; spine: number } | null = null;
+
   const channels = new Map<string, Channel | null>();
   const channel = (name: ClipName, once: boolean): Channel | null => {
     const key = once ? `${name}!` : name;
@@ -168,6 +179,10 @@ export function createAnimator(human: AnimatedHuman): Animator {
     for (const [bone, quaternion] of overwritten) bone.quaternion.copy(quaternion);
     overwritten.clear();
     for (const entry of posture) {
+      if (entry.applied) entry.bone.quaternion.copy(entry.saved);
+      entry.applied = false;
+    }
+    for (const entry of bendable) {
       if (entry.applied) entry.bone.quaternion.copy(entry.saved);
       entry.applied = false;
     }
@@ -221,6 +236,10 @@ export function createAnimator(human: AnimatedHuman): Animator {
 
     stopOnce(name) {
       if (wholeOnce?.name === name) wholeOnce = null;
+    },
+
+    bend(turns) {
+      bent = turns;
     },
 
     emote(emote, now) {
@@ -310,6 +329,15 @@ export function createAnimator(human: AnimatedHuman): Animator {
       }
 
       if (running && running.emote !== 'dance' && emoteBlend > 0) applyEmote(running.emote, emoteTime, emoteBlend);
+
+      if (bent) {
+        for (const entry of bendable) {
+          entry.saved.copy(entry.bone.quaternion);
+          entry.applied = true;
+          // Turned in the parent's frame, so the clip's own pose is carried with it.
+          entry.bone.quaternion.premultiply(offset.setFromAxisAngle(entry.axis, bent[entry.part]));
+        }
+      }
 
       if (wholeOnce && wholeOnce.channel.time >= wholeOnce.channel.duration) wholeOnce = null;
       if (upperOnce && upperOnce.time >= upperOnce.duration) upperOnce = null;

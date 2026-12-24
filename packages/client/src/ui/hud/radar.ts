@@ -38,7 +38,7 @@ export function createRadar(parent: HTMLElement, write: Writer, route: readonly 
       for (const { entity: e, x, y } of scene.items) {
         seen.add(e.id);
         const arrow = e.kind === 'self' || (e.kind === 'vehicle' && seated);
-        const shape = arrow ? 'path' : e.kind === 'vehicle' || e.kind === 'finish' || e.kind === 'stop' ? 'rect' : 'circle';
+        const shape = arrow ? 'path' : e.kind === 'vehicle' || e.kind === 'finish' || e.kind === 'stop' || e.kind === 'restaurant' ? 'rect' : 'circle';
         let entry = nodes.get(e.id);
         if (entry && entry.kind !== `${e.kind}:${shape}`) {
           entry.node.remove();
@@ -55,12 +55,12 @@ export function createRadar(parent: HTMLElement, write: Writer, route: readonly 
         }
         if (shape === 'circle') {
           set('class', e.kind === 'checkpoint' ? (e.reached ? 'checkpoint reached' : 'checkpoint') : e.kind === 'item' ? `item ${e.itemKind ?? ''}`.trim() : e.kind);
-          set('r', e.kind === 'checkpoint' ? 9 : e.kind === 'item' ? 5 : 7);
+          set('r', e.kind === 'checkpoint' ? 9 : e.kind === 'item' || e.kind === 'traffic' ? 5 : 7);
           set('cx', x.toFixed(1));
           set('cy', y.toFixed(1));
           continue;
         }
-        const half = e.kind === 'vehicle' ? 9 : e.kind === 'finish' ? 8 : 7;
+        const half = e.kind === 'vehicle' || e.kind === 'restaurant' ? 9 : e.kind === 'finish' ? 8 : 7;
         set('class', e.kind === 'stop' ? (e.stopKind === 'garage' ? 'stop-garage' : 'stop-fuel') : e.kind);
         set('width', half * 2);
         set('height', half * 2);

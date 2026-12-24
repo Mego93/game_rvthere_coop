@@ -29,6 +29,7 @@ import { facePortrait } from './render/facePortraits';
 import { createLobby } from './ui/lobby';
 import { createResults } from './ui/results';
 import { createStageBanner, stageBannerText } from './ui/stageBanner';
+import { worldLobby } from './ui/story/worldLobby';
 import { WARM_BUDGET_DESKTOP_MS, WARM_BUDGET_TOUCH_MS, cancelWarm, warmCourse, warmTarget } from './render/warm';
 import { installTheme } from './ui/theme';
 import { createTouchUi } from './ui/touchUi';
@@ -83,7 +84,7 @@ function toggleMute() {
   game?.setMuted(muted);
 }
 window.addEventListener('keydown', (event) => {
-  if (isMuteKey(event, event.target instanceof Element ? event.target.tagName : null)) toggleMute();
+  if (isMuteKey(event, event.target instanceof Element ? event.target.tagName : null) && !game?.mapKeyTaken()) toggleMute();
 });
 
 // The physics module loads once; creating or joining a room waits for it.
@@ -361,7 +362,7 @@ function onStage(message: StageMessage) {
   game?.stop(true);
   game = null;
   soukUi.reset();
-  startGame({ ...latestLobby, courseId: message.courseId });
+  startGame(worldLobby(latestLobby, message));
   firstSeq = 0;
 }
 
@@ -447,6 +448,9 @@ function onMessage(message: ServerMessage) {
       return;
     case 'complain':
       game?.onComplain(message);
+      return;
+    case 'splash':
+      game?.onSplash(message);
       return;
     case 'fakeRepublic':
       storyUi.onFakeRepublic(message);

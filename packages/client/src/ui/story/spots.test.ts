@@ -49,3 +49,16 @@ describe('spots', () => {
     expect(spotPrompt('gate', false)).not.toContain('Lodgy');
   });
 });
+
+it('says how the gym and the pool are worked', () => {
+  expect(spotPrompt('gym', false)).toBe('F on the beat to train');
+  expect(spotPrompt('pool', false)).toBe('Hold F in the water to float');
+  expect(SPOT_LABELS.gym).toBe('GYM');
+  expect(SPOT_LABELS.pool).toBe('POOL');
+});
+
+it("step 41e: Tuesday's gate offers the drive to dinner", () => {
+  const goals = [{ id: 'restaurant', label: 'Find the restaurant', status: 'pending' as const }];
+  expect(gateGoalLabel(3, goals)).toBe('Find the restaurant');
+  expect(gateGoalLabel(3, [{ ...goals[0]!, status: 'done' }])).toBeNull();
+});

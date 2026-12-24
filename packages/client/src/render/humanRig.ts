@@ -236,6 +236,18 @@ const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness:
 // Both sides are drawn, but shadows come from back faces only, which keeps a body from striping itself.
 material.shadowSide = THREE.BackSide;
 material.userData.shared = true;
+// The most direct light a figure takes, as a share of its own colour: the night light stands inside the friend it follows.
+export const FIGURE_LIGHT_LIMIT = 0.65;
+material.onBeforeCompile = (shader) => {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <lights_fragment_end>',
+    `#include <lights_fragment_end>
+reflectedLight.directDiffuse = min( reflectedLight.directDiffuse, material.diffuseColor * ${FIGURE_LIGHT_LIMIT} );
+reflectedLight.directSpecular = min( reflectedLight.directSpecular, material.diffuseColor * 0.03 + 0.003 );`,
+  );
+};
+material.customProgramCacheKey = () => 'figure';
+export const figureMaterial = (): THREE.MeshStandardMaterial => material;
 
 // Metres, in the file's frame: around any pose of any clip, so a figure lying down or sliding is not culled.
 const BOUNDS = new THREE.Sphere(new THREE.Vector3(0, 0.8, 0), 2);

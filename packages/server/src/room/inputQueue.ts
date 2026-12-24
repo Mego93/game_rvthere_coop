@@ -12,6 +12,8 @@ export interface TickInput {
   input: InputFields;
   // False when the input repeats an earlier one or is the neutral substitute; a repeat is never a new press.
   fresh: boolean;
+  // The neutral substitute for inputs that have not arrived: it says nothing about the buttons.
+  lost?: true;
 }
 
 export interface InputQueue {
@@ -42,8 +44,9 @@ export function createInputQueue(): InputQueue {
     next() {
       if (queue.length === 0) {
         ticksWithoutInput += 1;
-        if (ticksWithoutInput >= NEUTRAL_AFTER_TICKS) last = neutralInput(last);
-        return { input: { ...last }, fresh: false };
+        if (ticksWithoutInput < NEUTRAL_AFTER_TICKS) return { input: { ...last }, fresh: false };
+        last = neutralInput(last);
+        return { input: { ...last }, fresh: false, lost: true };
       }
       // A long queue means the client is ahead of the server; taking two brings the delay back down.
       const take = queue.length > INPUT_QUEUE_FAST_ABOVE ? 2 : 1;

@@ -254,9 +254,16 @@ export interface VillaMaterials {
 }
 
 const WARM = 0xffae5c;
+// The light the gym's surfaces give back: daylight from the open side, the low sun, the lamps.
+const GYM_LIT: Record<SkyTime, { colour: number; strength: number }> = {
+  day: { colour: 0xfff1de, strength: 0.6 },
+  sunset: { colour: 0xffb878, strength: 0.6 },
+  night: { colour: 0xffc890, strength: 0.6 },
+};
+const GYM_SURFACES: readonly MaterialName[] = ['gymBoards', 'gymFloor', 'gymMirror'];
 export const NIGHT_LIT: readonly (readonly [MaterialName, number, number])[] = [
   ['ceiling', 0xf4f0f4, 0.66], ['renderInside', 0xfff0dc, 0.95], ['floorLiving', 0xfff4e6, 0.92],
-  ['rugs', WARM, 0.32], ['rubber', 0xffa43c, 1.7], ['linen', 0xffecd6, 0.82], ['velvet', 0xfff0e0, 0.75], ['curtain', 0xffe8d0, 0.7], ['cabinet', 0xd8dce8, 0.2], ['chair', 0xc0c8e0, 0.08],
+  ['rugs', WARM, 0.32], ['linen', 0xffecd6, 0.82], ['velvet', 0xfff0e0, 0.75], ['curtain', 0xffe8d0, 0.7], ['cabinet', 0xd8dce8, 0.2], ['chair', 0xc0c8e0, 0.08],
   ['woodDark', WARM, 0.35], ['woodLight', WARM, 0.3], ['paving', 0xffc084, 0.5], ['flag', 0xffc084, 0.55], ['coping', 0xffc084, 0.45],
   ['gravel', 0xd9b48c, 0.45], ['poolStone', 0xffc084, 0.45], ['ochre', 0xd9a878, 0.36], ['cobalt', 0x9ec4ff, 0.5], ['stripes', WARM, 0.3], ['awning', WARM, 0.3], ['cloth', WARM, 0.3], ['render', 0xd9a878, 0.28], ['lawn', 0x93abd8, 0.46], ['court', 0xa8c8e8, 0.45], ['courtBlue', 0xa8c8e8, 0.45],
   ['plinth', 0xd9a878, 0.28], ['soil', 0x93abd8, 0.25], ['street', 0x93abd8, 0.3], ['leaf', 0x5f7aa0, 0.14],
@@ -309,9 +316,13 @@ export function createVillaMaterials(lite: boolean): VillaMaterials {
     soil: () => textured(0x5c3f2a, paint(grain(0x5e402b, 0.5)), 0.8),
     court: () => textured(0x3f8f6a, paint(grain(0x3f8a68, 0.14)), 2, { noShadow: true }),
     courtBlue: () => textured(0x2f6fa8, paint(grain(0x2e6ea6, 0.14)), 2, { noShadow: true }),
-    rubber: () => textured(0x432d22, paint(grain(0x452f23, 0.18)), 1.2),
     woodDark: () => textured(0x4a2f1f, paint(wood(0x4e3120, 5)), 0.8),
     woodLight: () => textured(0xb98a55, paint(wood(0xbd8d57, 5)), 0.8, { noShadow: true }),
+    // The gym's own: under a roof they would be black, so they give daylight back by themselves (GYM_LIT).
+    gymBoards: () => textured(0xa57c56, paint(wood(0xa98059, 5)), 0.9, { roughness: 0.6 }),
+    gymFloor: () => textured(0x86705f, paint(grain(0x89725f, 0.14)), 1.2),
+    gymMirror: () => ({ colour: 0x9fb2bb, roughness: 0.05, metalness: 0.6 }),
+    gymRoof: () => ({ colour: 0xf2f0ea, noShadow: true }),
     blackWood: () => textured(0x1c1a19, paint(wood(0x22201e, 5)), 0.9, { roughness: 0.35 }),
     stoneTop: () => textured(0x232326, paint(grain(0x252529, 0.55)), 0.7, { roughness: 0.12, metalness: 0.2 }),
     // Matt anthracite.
@@ -412,6 +423,14 @@ export function createVillaMaterials(lite: boolean): VillaMaterials {
     window.emissiveMap = views[time];
     window.emissive.setHex(views[time] ? 0xffffff : SKIES[time].glow);
     get('strip').emissive.setHex(SKIES[time].holes);
+    for (const name of GYM_SURFACES) {
+      const material = get(name);
+      material.emissiveMap ??= material.map;
+      material.emissive.setHex(GYM_LIT[time].colour);
+      material.emissiveIntensity = GYM_LIT[time].strength;
+      // A mirror gives back less than boards do, and cooler, or it reads as a window.
+      if (name === 'gymMirror') material.emissive.multiply(material.color);
+    }
   };
   setSky('day');
   return { get, lamps, setNight, setSky };
@@ -420,7 +439,7 @@ export function createVillaMaterials(lite: boolean): VillaMaterials {
 export type MaterialName =
   | 'poolStone' | 'ochre' | 'cobalt' | 'stripes' | 'awning' | 'cloth'
   | 'render' | 'renderInside' | 'plinth' | 'ceiling' | 'beam' | 'roofTop' | 'floorLiving' | 'floorWing' | 'paving' | 'flag' | 'coping'
-  | 'poolTile' | 'lawn' | 'gravel' | 'earth' | 'street' | 'soil' | 'court' | 'courtBlue' | 'rubber' | 'woodDark' | 'woodLight' | 'blackWood' | 'stoneTop'
+  | 'poolTile' | 'lawn' | 'gravel' | 'earth' | 'street' | 'soil' | 'court' | 'courtBlue' | 'woodDark' | 'woodLight' | 'blackWood' | 'gymBoards' | 'gymFloor' | 'gymMirror' | 'gymRoof' | 'stoneTop'
   | 'cabinet' | 'chair' | 'shag' | 'white' | 'linen' | 'velvet' | 'curtain' | 'towelBlue' | 'canvas' | 'fabricRed' | 'fabricMustard' | 'rugs'
   | 'artOne' | 'artTwo' | 'artThree' | 'plate' | 'signShop' | 'signBank' | 'black' | 'iron' | 'chrome' | 'brass' | 'terracotta' | 'roofTile'
   | 'glass' | 'window' | 'mirror' | 'crystal' | 'screen' | 'daylight' | 'solar' | 'lamp' | 'poolLamp' | 'strip' | 'leaf' | 'leafGrey' | 'flowerPink' | 'flowerPurple'
