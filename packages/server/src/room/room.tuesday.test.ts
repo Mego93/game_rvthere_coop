@@ -373,6 +373,21 @@ describe('the drive', () => {
     ctx.room.dispose();
   });
 
+  test('gives a friend whose connection drops his own seat back', async () => {
+    const ctx = await tuesday({ characters: ['luiz', 'huu'] });
+    ctx.leave();
+    ctx.seconds(1);
+    const friend = ctx.players[1]!;
+    ctx.press(ctx.admin, { interact: true });
+    const seat = ctx.snapOf(friend).seat;
+    expect(seat).not.toBeNull();
+    ctx.room.hold(friend, 0);
+    ctx.seconds(1);
+    ctx.room.rejoin(friend, { send: () => {}, close: () => {} }, 0);
+    ctx.seconds(1);
+    expect(ctx.snapOf(friend).seat).toBe(seat);
+  });
+
   test('loses the day after a downed friend waits 60 real seconds, the day clock paused', async () => {
     const ctx = await tuesday({ characters: ['luiz', 'huu'] });
     const huu = ctx.players[1]!;
