@@ -54,7 +54,8 @@ async function measure(courseId, touch) {
   const terrain = createCorridorTerrain(course, (touch ? TOUCH_DECOR : DESKTOP_DECOR).radius, { lite: touch, tint, ground });
   if (terrain) scene.add(terrain.group);
   if (courseId === 'agafay') scene.add(createAgafayScene(course).group);
-  if (theme === 'mountain') scene.add(mountain.createMountainScenery(course, { lite: touch }).group);
+  const scenery = theme === 'mountain' ? mountain.createMountainScenery(course, { lite: touch }) : null;
+  if (scenery) scene.add(scenery.group);
   const vehicle = getVehicleConfig(worldVehicleId(courseId, 'lodgy', courseId === 'agafay'));
   const look = conditionsLook('midday', 'clear');
   const conditions = applyConditions(scene, look, touch, vehicle.halfExtents, false, !touch);
@@ -94,6 +95,8 @@ async function measure(courseId, touch) {
     loadMs ||= performance.now() - started;
     points.push({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles });
   }
+  // For raceViews.mjs, which takes pictures of the world just measured.
+  window.world = { roadHeight: (x, z) => surfaceYAt(course, x, z) ?? terrainHeight(course, x, z), course, scene, renderer, camera, decor, terrain, conditions, scenery, mesh, clock };
   return { points, loadMs };
 }
 
