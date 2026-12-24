@@ -465,13 +465,12 @@ export function createRiadScene(opts: { lite: boolean }): RiadScene {
   const warm = shine('riad-lamp-glow', glowSpot, 0xff9a40, 0.3, false);
   for (const s of RIAD_SOLIDS.filter((s) => s.key === 'riad.lantern')) lay(warm, 2.6, 2.6, s.x, 0.025, s.z, -Math.PI / 2, 0, 0);
   const flame = shine('riad-flames', glowSpot, 0xff9c3a, 0.5, false);
-  for (const [x, y, z] of flames) {
-    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: flame.map, color: 0xff9c3a, transparent: true, opacity: flame.map ? 0.55 : 0, blending: THREE.AdditiveBlending, depthWrite: false }));
-    halo.position.set(x, y, z);
-    halo.scale.setScalar(0.2);
-    materials.push(halo.material);
-    group.add(halo);
-  }
+  // One draw for every candle's glow.
+  const halos = new THREE.PointsMaterial({ map: flame.map, color: 0xff9c3a, size: 0.22, transparent: true, opacity: flame.map ? 0.55 : 0, blending: THREE.AdditiveBlending, depthWrite: false });
+  const haloShape = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(flames.flat(), 3));
+  materials.push(halos);
+  geometries.push(haloShape);
+  group.add(new THREE.Points(haloShape, halos));
   const gold = shine('riad-gold', glowSpot, 0xffc24a, 0, false);
   const golden = lay(gold, wide, deep, 0, 1.6, 0, -Math.PI / 2, 0, 0);
   golden.name = 'calm-gold';

@@ -51,6 +51,16 @@ describe('the storm road', () => {
     scene.dispose();
   });
 
+  test('spray stands upright over each puddle, to show it from far off', () => {
+    const scene = createStormScene(course, { lite: true });
+    scene.group.updateMatrixWorld(true);
+    const water = scene.group.getObjectByName('puddle-0')!;
+    const sheet = water.getObjectByName('storm-mist')!;
+    const size = new THREE.Box3().setFromObject(sheet).getSize(new THREE.Vector3());
+    expect(size.y).toBeGreaterThan(0.6);
+    scene.dispose();
+  });
+
   test('the gate stands at the end of the road, and spray goes up and falls away', () => {
     const scene = createStormScene(course, { lite: true });
     const gate = scene.group.getObjectByName('storm-gate')!;
@@ -66,11 +76,45 @@ describe('the storm road', () => {
     scene.dispose();
   });
 
-  test('at night the murk closes at about 60 m and the headlights are on', () => {
+  test('the night is deep blue, not black, and clear well past 60 m', () => {
     const look = stormLook(conditionsLook('night', 'rain'));
-    expect(look.fog.far).toBeGreaterThan(55);
-    expect(look.fog.far).toBeLessThan(75);
+    const sky = new THREE.Color(look.sky);
+    expect(sky.b).toBeGreaterThan(sky.r * 2);
+    expect(sky.getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).l).toBeGreaterThan(0.15);
+    expect(look.fog.near).toBeGreaterThanOrEqual(40);
+    expect(look.fog.far).toBeGreaterThan(150);
     expect(look.headlights).toBe(true);
     expect(look.rain).toBe(false);
+  });
+
+  test('white lines and reflecting posts run along both edges of the whole road', () => {
+    const scene = createStormScene(course, { lite: true });
+    const frame = routeFrame(course);
+    const lines = scene.group.getObjectByName('storm-lines') as THREE.Mesh;
+    // Two edges of two points every 4 m.
+    expect(lines.geometry.getAttribute('position').count / 4).toBeGreaterThan(frame.total / 4);
+    const posts = scene.group.getObjectByName('storm-posts') as THREE.InstancedMesh;
+    expect(posts.count).toBeGreaterThan((2 * frame.total) / 14);
+    scene.dispose();
+  });
+
+  test('its long beam looks down the road from ahead of the eye', () => {
+    const scene = createStormScene(course, { lite: true });
+    camera.position.set(0, 3, 0);
+    camera.lookAt(0, 2, -10);
+    scene.update({ camera, now: 1, reducedMotion: false });
+    const beam = scene.group.getObjectByName('storm-beam') as THREE.SpotLight;
+    expect(beam.target.position.z).toBeLessThan(beam.position.z - 30);
+    scene.dispose();
+  });
+
+  test('the road ends at the villa’s own gate: pillars 8.6 m apart and its wall', () => {
+    const scene = createStormScene(course, { lite: true });
+    const gate = scene.group.getObjectByName('storm-gate')!;
+    const box = new THREE.Box3().setFromObject(gate);
+    const size = box.getSize(new THREE.Vector3());
+    expect(Math.max(size.x, size.z)).toBeGreaterThan(70);
+    expect(gate.getObjectByName('villa-plate')).toBeDefined();
+    scene.dispose();
   });
 });

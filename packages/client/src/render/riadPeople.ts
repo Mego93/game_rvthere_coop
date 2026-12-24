@@ -79,13 +79,13 @@ function dress(human: Human, own: Masseur, cloth: Map<number, THREE.MeshStandard
   if (!material) cloth.set(own.sash, (material = new THREE.MeshStandardMaterial({ color: own.sash, roughness: 0.9, side: THREE.DoubleSide })));
   const band = new THREE.CylinderGeometry(0.21, 0.215, 0.12, 24, 1, true).scale(1, 1, 0.72);
   const tail = new THREE.BoxGeometry(0.08, 0.28, 0.015).translate(0.11, -0.17, 0.145);
-  shapes.push(band, tail);
-  const sash = new THREE.Group().add(new THREE.Mesh(band, material), new THREE.Mesh(tail, material));
-  if (own.apron) {
-    const front = new THREE.CylinderGeometry(0.22, 0.25, 0.48, 14, 1, true, -0.85, 1.7).scale(1, 1, 0.75).translate(0, -0.27, 0);
-    shapes.push(front);
-    sash.add(new THREE.Mesh(front, material));
-  }
+  const pieces: THREE.BufferGeometry[] = [band, tail];
+  if (own.apron) pieces.push(new THREE.CylinderGeometry(0.22, 0.25, 0.48, 14, 1, true, -0.85, 1.7).scale(1, 1, 0.75).translate(0, -0.27, 0));
+  // One mesh of them all, one draw.
+  const cloths = mergeGeometries(pieces)!;
+  for (const piece of pieces) piece.dispose();
+  shapes.push(cloths);
+  const sash = new THREE.Mesh(cloths, material);
   // The torso's middle stands in front of the bones of the hips.
   const neck = human.root.worldToLocal(human.bones.neck.getWorldPosition(new THREE.Vector3()));
   attachToBone(human, human.bones.hips, sash, new THREE.Vector3(0, hips.y + 0.1, neck.z + 0.015));
@@ -262,17 +262,27 @@ export function createRiadPeople(): RiadPeople {
     mesh.position.set(table.x, table.y, table.z);
     mesh.visible = false;
     mesh.receiveShadow = true;
-    // His slippers wait on the floor, on the side his camera looks from.
-    for (const along of [0.28, 0.44]) {
-      const shoe = new THREE.Mesh(slipper, leather);
-      shoe.name = 'slipper';
-      shoe.position.set(-masseurSide(table.x) * 0.66, 0.04, along);
-      shoe.rotation.y = 0.3 * masseurSide(table.x) + (along - 0.36);
-      mesh.add(shoe);
-    }
     group.add(mesh);
     return mesh;
   });
+  // Each friend's slippers wait on the floor, on the side his camera looks from: one draw for all of them.
+  const slippers = new THREE.InstancedMesh(slipper, leather, RIAD_TABLES.length * 2);
+  slippers.name = 'slippers';
+  slippers.frustumCulled = false;
+  group.add(slippers);
+  const rest0 = new THREE.Object3D();
+  const putSlippers = (i: number, shown: boolean) => {
+    const table = RIAD_TABLES[i]!;
+    for (const [k, along] of [0.28, 0.44].entries()) {
+      rest0.position.set(table.x - masseurSide(table.x) * 0.66, table.y + 0.012, table.z + along);
+      rest0.rotation.y = 0.3 * masseurSide(table.x) + (along - 0.36);
+      rest0.scale.setScalar(shown ? 1 : 0);
+      rest0.updateMatrix();
+      slippers.setMatrixAt(i * 2 + k, rest0.matrix);
+    }
+    slippers.instanceMatrix.needsUpdate = true;
+  };
+  for (let i = 0; i < RIAD_TABLES.length; i++) putSlippers(i, false);
   // What the towel is before anybody kicks under it.
   let flat: Float32Array | null = null;
   const kick = (mesh: THREE.Mesh, amount: number) => {
@@ -459,6 +469,7 @@ export function createRiadPeople(): RiadPeople {
       }
       for (const [id, f] of friends) if (!here.some((friend) => friend.id === id)) f.human.root.visible = false;
       for (const mesh of [...towels, ...cries]) mesh.visible = false;
+      for (let i = 0; i < RIAD_TABLES.length; i++) putSlippers(i, here.some((f) => f.place === 'table' && f.table === i));
       rings.count = bursts.count = 0;
       splash.visible = false;
       const busy = new Set<number>();

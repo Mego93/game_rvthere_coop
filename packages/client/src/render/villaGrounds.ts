@@ -2,7 +2,7 @@ import { VILLA_COURT_RECT, VILLA_FLOOR, VILLA_GARDEN_WALL, VILLA_GATE, VILLA_HAL
 import * as THREE from 'three';
 import { Kit, seeded } from './villaKit';
 import type { MaterialName, VillaMaterials } from './villaMaterials';
-import { leaves } from './villaThings';
+import { THINGS, leaves } from './villaThings';
 
 const tilt = (x: number, y = 0, z = 0) => new THREE.Euler(x, y, z);
 const P = VILLA_POOL_RECT;
@@ -113,37 +113,54 @@ function courtTrim(kit: Kit, m: VillaMaterials): void {
 }
 
 // The perimeter wall in render with tiles along its top.
-function perimeter(kit: Kit, m: VillaMaterials, lite: boolean): void {
-  const random = seeded(63);
-  for (const box of VILLA_PERIMETER) {
-    const along = box.halfExtents.x > box.halfExtents.z;
-    const length = 2 * (along ? box.halfExtents.x : box.halfExtents.z);
-    const height = box.halfExtents.y * 2;
-    kit.with(box.center.x, 0, box.center.z, along ? 0 : Math.PI / 2, () => {
-      kit.box(m.get('ochre'), length, height - 0.02, VILLA_WALL_HALF * 2, 0, 0, 0);
-      kit.box(m.get('plinth'), length, 0.4, VILLA_WALL_HALF * 2 + 0.06, 0, 0, 0);
-      // The ivy that tops the garden wall, hanging a little down both faces.
-      for (let x = -length / 2 + 0.2; x < length / 2; x += lite ? 0.95 : 0.55) {
-        leaves(kit, m.get('leaf'), x, height + 0.04, 0, 0.45, lite ? 12 : 36, lite ? 0.27 : 0.17, random, 0.6);
-        leaves(kit, m.get('leaf'), x + 0.2, height - 0.25 - random() * 0.3, random() < 0.5 ? -0.2 : 0.2, 0.26, lite ? 4 : 10, lite ? 0.14 : 0.11, random);
+function wallRun(kit: Kit, m: VillaMaterials, box: Box, lite: boolean, random: () => number): void {
+  const along = box.halfExtents.x > box.halfExtents.z;
+  const length = 2 * (along ? box.halfExtents.x : box.halfExtents.z);
+  const height = box.halfExtents.y * 2;
+  kit.with(box.center.x, 0, box.center.z, along ? 0 : Math.PI / 2, () => {
+    kit.box(m.get('ochre'), length, height - 0.02, VILLA_WALL_HALF * 2, 0, 0, 0);
+    kit.box(m.get('plinth'), length, 0.4, VILLA_WALL_HALF * 2 + 0.06, 0, 0, 0);
+    // The ivy that tops the garden wall, hanging a little down both faces.
+    for (let x = -length / 2 + 0.2; x < length / 2; x += lite ? 0.95 : 0.55) {
+      leaves(kit, m.get('leaf'), x, height + 0.04, 0, 0.45, lite ? 12 : 36, lite ? 0.27 : 0.17, random, 0.6);
+      leaves(kit, m.get('leaf'), x + 0.2, height - 0.25 - random() * 0.3, random() < 0.5 ? -0.2 : 0.2, 0.26, lite ? 4 : 10, lite ? 0.14 : 0.11, random);
+    }
+    // Creepers climbing the plaster.
+    for (let x = -length / 2 + 1.5; x < length / 2 - 1; x += lite ? 5 : 2.6) {
+      const face = (random() < 0.5 ? -1 : 1) * (VILLA_WALL_HALF + 0.03);
+      let [u, y] = [x + random(), 0];
+      while (y < height - 0.5) {
+        const [nu, ny] = [u + (random() - 0.5) * 0.7, y + 0.35 + random() * 0.25];
+        kit.rod(m.get('woodDark'), 0.012, [u, y, face], [nu, ny, face], 3);
+        leaves(kit, m.get('leaf'), nu, ny, face, 0.16, lite ? 5 : 8, 0.09, random);
+        [u, y] = [nu, ny];
       }
-      // Creepers climbing the plaster.
-      for (let x = -length / 2 + 1.5; x < length / 2 - 1; x += lite ? 5 : 2.6) {
-        const face = (random() < 0.5 ? -1 : 1) * (VILLA_WALL_HALF + 0.03);
-        let [u, y] = [x + random(), 0];
-        while (y < height - 0.5) {
-          const [nu, ny] = [u + (random() - 0.5) * 0.7, y + 0.35 + random() * 0.25];
-          kit.rod(m.get('woodDark'), 0.012, [u, y, face], [nu, ny, face], 3);
-          leaves(kit, m.get('leaf'), nu, ny, face, 0.16, lite ? 5 : 8, 0.09, random);
-          [u, y] = [nu, ny];
-        }
-      }
-      for (let x = -length / 2 + 6; x < length / 2; x += 12) kit.box(m.get('ochre'), 0.5, height + 0.05, VILLA_WALL_HALF * 2 + 0.12, x, 0, 0, 0.02);
-    });
-  }
+    }
+    for (let x = -length / 2 + 6; x < length / 2; x += 12) kit.box(m.get('ochre'), 0.5, height + 0.05, VILLA_WALL_HALF * 2 + 0.12, x, 0, 0, 0.02);
+  });
+}
+
+function namePlate(kit: Kit, m: VillaMaterials): void {
   // The name plate beside the gate, facing the road.
   kit.add(m.get('brass'), new THREE.BoxGeometry(1.25, 0.75, 0.03), 5.6, 1.7, VILLA_GATE.z + 0.17);
   kit.add(m.get('plate'), new THREE.PlaneGeometry(1.15, 0.65), 5.6, 1.7, VILLA_GATE.z + 0.19);
+}
+
+function perimeter(kit: Kit, m: VillaMaterials, lite: boolean): void {
+  const random = seeded(63);
+  for (const box of VILLA_PERIMETER) wallRun(kit, m, box, lite, random);
+  namePlate(kit, m);
+}
+
+// The wall along the road, its pillars, the iron leaves open and the name plate: the front of the villa, in the villa's own coordinates.
+export function gateFront(kit: Kit, m: VillaMaterials, lite: boolean): void {
+  const random = seeded(63);
+  for (const box of VILLA_PERIMETER) if (box.center.z === VILLA_GATE.z) wallRun(kit, m, box, lite, random);
+  namePlate(kit, m);
+  for (const solid of VILLA_SOLIDS) {
+    if (solid.key !== 'proc.gateLeaf' && solid.key !== 'proc.pillar') continue;
+    kit.with(solid.x, 0, solid.z, 0, () => THINGS[solid.key]!(kit, m, solid));
+  }
 }
 
 // The gravel court inside the gate and the small street front beyond it.

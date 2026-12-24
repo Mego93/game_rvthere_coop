@@ -58,7 +58,7 @@ export function handAt(lane: Lane, u: number, side: -1 | 1): THREE.Vector3 {
     }
     // Chop: up past the masseur's shoulder, then down on its edge.
     case 1:
-      return new THREE.Vector3(keyed(u, [[-LEAD, 0], [-0.16, -0.14], [0, 0]]), keyed(u, [[-LEAD, 0.14], [-0.17, 0.46], [-0.1, 0.44], [0, 0], [0.08, 0.2], [TAIL, 0.14]]), side * keyed(u, [[-LEAD, 0.2], [-0.16, 0.24], [0, 0.14]]));
+      return new THREE.Vector3(keyed(u, [[-LEAD, 0], [-0.16, -0.14], [0, 0]]), keyed(u, [[-LEAD, 0.14], [-0.17, 0.42], [-0.1, 0.4], [0, 0], [0.08, 0.2], [TAIL, 0.14]]), side * keyed(u, [[-LEAD, 0.2], [-0.16, 0.24], [0, 0.14]]));
     // Press: both hands together, high, then the whole weight down and held.
     case 2:
       return new THREE.Vector3(side * 0.02, keyed(u, [[-LEAD, 0.26], [-0.16, 0.34], [0, 0], [0.08, -0.05], [0.18, -0.05], [TAIL, 0.02]]), side * 0.055);
