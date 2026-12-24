@@ -50,7 +50,7 @@ describe('the rain over Wednesday', () => {
   test('the light is colder and weaker than a plain shower, the sun nearly gone', () => {
     const plain = conditionsLook('midday', 'rain');
     const heavy = rainyLook();
-    expect(heavy.rain).toBe(true);
+    expect(heavy.rain).toBe(false);
     expect(heavy.sunIntensity).toBeLessThan(plain.sunIntensity / 2);
     expect(heavy.environmentIntensity).toBeLessThan(plain.environmentIntensity);
     expect(heavy.fog.far).toBeLessThan(plain.fog.far);

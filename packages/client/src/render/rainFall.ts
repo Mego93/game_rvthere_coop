@@ -31,6 +31,8 @@ export function rainyLook(): Look {
   const look = conditionsLook('midday', 'rain');
   return {
     ...look,
+    // The page's own dots of rain stay off: the streaks here replace them, and indoors a near one is a grey square.
+    rain: false,
     sunColour: 0xbccbe0,
     sunIntensity: look.sunIntensity * 0.35,
     ambient: look.ambient * 0.85,

@@ -1,6 +1,6 @@
 import { VILLA_FLOOR } from '@lodgy/shared';
 import * as THREE from 'three';
-import { mergeStatic } from './mergeStatic';
+import { atlasPictures, mergeStatic } from './mergeStatic';
 import { fitted, hasModel, instantiate } from './models';
 import { Kit, painted } from './villaKit';
 import type { WednesdayModel } from './wednesdayModels';
@@ -114,16 +114,21 @@ export function createBreakfast(lite: boolean): Breakfast {
   kit.flush(laid);
   group.add(laid);
   const merged = mergeStatic(group, [laid]);
+  const served = new THREE.Group();
+  group.add(served);
   const place = (name: WednesdayModel, x: number, y: number, z: number, yaw: number) => {
     const model = hasModel(`wed.${name}`) ? instantiate(`wed.${name}`) : null;
     if (!model) return;
     const root = fitted(model, {}, yaw);
     root.position.set(TABLE.x + x, TABLE.y + y, TABLE.z + z);
-    group.add(root);
+    served.add(root);
   };
   place('teapot', -0.82, 0.012, -0.02, 2.2);
   place('tea-tray', 0, 0, 0, Math.PI / 2);
   place('pizza', ISHAN_PLACE[0], 0, ISHAN_PLACE[1], 0.4);
+  // The teapot and the tray go on one sheet of pictures, so that they are drawn together.
+  atlasPictures([served], lite ? 256 : 512);
+  merged.push(...mergeStatic(group, [served]));
   return {
     group,
     dispose() {

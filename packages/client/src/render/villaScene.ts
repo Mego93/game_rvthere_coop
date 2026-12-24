@@ -345,7 +345,7 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
       breakfast.group.visible = wednesday && breakfastSeen(feet, lite);
       screens.group.visible = false;
       if (wednesday) screens.update(now, feet);
-      drops.update(now, rain);
+      drops.update(now, rain, night, feet);
       if (time !== sky) materials.setSky((sky = time));
       if (rain !== wet) {
         wet = rain;
@@ -365,7 +365,7 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
         materials.get('poolTile').emissiveIntensity = night ? 1.5 : 0.16;
         if (grey) materials.setWarm();
         else materials.setNight(night);
-        relight(night);
+        relight(night, grey);
         fill.value = night ? (lite ? 0.55 : 0.3) : grey ? (lite ? 0.42 : 0.24) : lite ? 0.25 : 0.12;
         for (const material of furnishings) material.emissiveIntensity = night ? 0.3 : grey ? 0.14 : 0;
         materials.lamps.forEach((lamp, i) => (lamp.emissiveIntensity = (night ? NIGHT_GLOW : grey ? RAIN_GLOW : DAY_GLOW)[i]!));

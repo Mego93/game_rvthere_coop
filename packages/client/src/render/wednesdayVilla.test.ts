@@ -1,3 +1,4 @@
+import { lightAt } from './villaBake';
 import * as THREE from 'three';
 import { expect, test } from 'vitest';
 import { SCREEN_NAMES, createLaptopScreens } from './laptopScreens';
@@ -93,4 +94,14 @@ test('the friends slump for the first minute of the day and straighten up after 
 
 test('every Wednesday model is in the manifest', () => {
   for (const name of WEDNESDAY_MODEL_NAMES) expect(MODEL_MANIFEST[`wed.${name}`].file).toBe(`wednesday/near/${name}.glb`);
+});
+
+test('under the grey sky the rooms are lit cold, but warm where a lamp is', () => {
+  const [p, up, out] = [new THREE.Vector3(), new THREE.Vector3(0, 1, 0), new THREE.Color()];
+  lightAt(p.set(-20, 0.05, -12), up, 'floorLiving', false, out, true);
+  expect(out.b).toBeGreaterThan(out.r);
+  lightAt(p.set(-8.5, 0.05, -11.4), up, 'floorLiving', false, out, true);
+  expect(out.r).toBeGreaterThan(out.b);
+  lightAt(p.set(-8.5, 0.05, -11.4), up, 'floorLiving', false, out);
+  expect(out.r).toBeLessThan(1.1);
 });

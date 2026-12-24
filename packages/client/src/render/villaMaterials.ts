@@ -265,7 +265,7 @@ const GYM_LIT: Record<SkyTime, { colour: number; strength: number }> = {
 };
 const GYM_SURFACES: readonly MaterialName[] = ['gymBoards', 'gymFloor', 'gymMirror'];
 const INDOORS: ReadonlySet<string> = new Set(['ceiling', 'renderInside', 'floorLiving', 'rugs', 'linen', 'velvet', 'curtain', 'cabinet', 'chair']);
-const WARM_SHARE = 0.34;
+const WARM_SHARE = 0.16;
 const LAMPLIGHT = 0xff8f38;
 export const NIGHT_LIT: readonly (readonly [MaterialName, number, number])[] = [
   ['ceiling', 0xf4f0f4, 0.66], ['renderInside', 0xfff0dc, 0.95], ['floorLiving', 0xfff4e6, 0.92],
