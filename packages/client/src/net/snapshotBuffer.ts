@@ -14,6 +14,7 @@ import {
   type SnapshotMessage,
   type VehicleState,
   type CharacterId,
+  type TrafficSnapshot,
   type GolfSnapshot,
   type Vec3,
   type WorldSnapshot,
@@ -23,7 +24,7 @@ export interface SnapshotBuffer {
   // Stores a snapshot received at local time `receivedAt` (seconds). Snapshots older than the newest are ignored.
   push(snapshot: SnapshotMessage, receivedAt: number): void;
   // The world as it was INTERPOLATION_DELAY before local time `now`, or null before any snapshot.
-  sample(now: number): { vehicle: VehicleState; players: PlayerSnapshot[]; props: PropSnapshot[]; animals: AnimalSnapshot[]; enemies: EnemySnapshot[]; sellers: SellerSnapshot[]; cable: CableSnapshot } | null;
+  sample(now: number): { vehicle: VehicleState; players: PlayerSnapshot[]; props: PropSnapshot[]; animals: AnimalSnapshot[]; enemies: EnemySnapshot[]; sellers: SellerSnapshot[]; cable: CableSnapshot; traffic: TrafficSnapshot[] } | null;
   // The tick of the newest snapshot, or 0 before any.
   latestTick(): number;
   // Every prop as of the newest snapshot, partial snapshots merged in.
@@ -158,6 +159,32 @@ function blendCable(a: CableSnapshot, b: CableSnapshot, t: number): CableSnapsho
   return { ...copyCable(b), hookPos: lerp(a.hookPos, b.hookPos, t), length: a.length + (b.length - a.length) * t };
 }
 
+// Far vehicles are told of twice a second: each keeps its own last words.
+const TRAFFIC_SAMPLES = 6;
+// s without a word after which a vehicle is gone, and that a vehicle is carried on past its last one.
+const TRAFFIC_FORGET = 1.2;
+const TRAFFIC_COAST = 0.5;
+// m: further than any vehicle drives between two words, so it was taken away and put elsewhere.
+const TRAFFIC_JUMP = 20;
+
+type TrafficTrack = { time: number; at: TrafficSnapshot }[];
+
+function trafficAt(track: TrafficTrack, time: number): TrafficSnapshot {
+  const last = track[track.length - 1]!;
+  if (time >= last.time) {
+    const ahead = Math.min(time - last.time, TRAFFIC_COAST) * last.at.speed;
+    return { ...last.at, x: last.at.x - Math.sin(last.at.yaw) * ahead, z: last.at.z - Math.cos(last.at.yaw) * ahead };
+  }
+  let index = track.length - 2;
+  while (index >= 0 && track[index]!.time > time) index -= 1;
+  if (index < 0) return { ...track[0]!.at };
+  const from = track[index]!;
+  const to = track[index + 1]!;
+  if (Math.hypot(to.at.x - from.at.x, to.at.z - from.at.z) > TRAFFIC_JUMP) return { ...to.at };
+  const t = (time - from.time) / (to.time - from.time);
+  return { ...to.at, x: from.at.x + (to.at.x - from.at.x) * t, y: from.at.y + (to.at.y - from.at.y) * t, z: from.at.z + (to.at.z - from.at.z) * t, yaw: blendYaw(from.at.yaw, to.at.yaw, t) };
+}
+
 const copyWorld = (w: WorldSnapshot) => ({
   vehicle: copyVehicle(w.vehicle),
   players: w.players.map(copyPlayer),
@@ -190,6 +217,8 @@ export function createSnapshotBuffer(): SnapshotBuffer {
   let propMap = new Map<string, PropSnapshot>();
   // Sellers likewise: a partial snapshot lists only those with news.
   let sellerMap = new Map<string, SellerSnapshot>();
+  const tracks = new Map<string, TrafficTrack>();
+  const trafficNow = (time: number): TrafficSnapshot[] => [...tracks.values()].map((track) => trafficAt(track, time));
 
   return {
     push(snapshot, receivedAt) {
@@ -200,6 +229,13 @@ export function createSnapshotBuffer(): SnapshotBuffer {
       for (const prop of snapshot.props) propMap.set(prop.id, copyProp(prop));
       if (snapshot.full) sellerMap = new Map();
       for (const seller of snapshot.sellers ?? []) sellerMap.set(seller.id, copySeller(seller));
+      for (const vehicle of snapshot.traffic ?? []) {
+        const track = tracks.get(vehicle.id) ?? [];
+        track.push({ time, at: { ...vehicle } });
+        if (track.length > TRAFFIC_SAMPLES) track.shift();
+        tracks.set(vehicle.id, track);
+      }
+      for (const [id, track] of tracks) if (time - track[track.length - 1]!.time > TRAFFIC_FORGET) tracks.delete(id);
       const measured = time - receivedAt;
       // A snapshot that arrives early shows the true offset at once; late ones only nudge it,
       // so one delayed packet does not move the clock but a lasting change is followed.
@@ -212,9 +248,10 @@ export function createSnapshotBuffer(): SnapshotBuffer {
       const last = entries[entries.length - 1];
       if (!first || !last || offset === null) return null;
       const time = now + offset - INTERPOLATION_DELAY;
-      if (time <= first.time) return copyWorld(first.snapshot);
+      const traffic = trafficNow(time);
+      if (time <= first.time) return { ...copyWorld(first.snapshot), traffic };
       // Past the newest snapshot there is nothing to blend toward; it is shown as it is, with no guessing ahead.
-      if (time >= last.time) return copyWorld(last.snapshot);
+      if (time >= last.time) return { ...copyWorld(last.snapshot), traffic };
       let index = entries.length - 2;
       while (entries[index]!.time > time) index -= 1;
       const from = entries[index]!;
@@ -229,6 +266,7 @@ export function createSnapshotBuffer(): SnapshotBuffer {
         enemies: blendEnemies(from.snapshot.enemies, to.snapshot.enemies, t),
         sellers: blendSellers(from.snapshot.sellers, to.snapshot.sellers, t),
         cable: blendCable(from.snapshot.cable, to.snapshot.cable, t),
+        traffic,
       };
     },
     latestTick: () => entries[entries.length - 1]?.snapshot.tick ?? 0,
