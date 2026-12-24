@@ -25,7 +25,7 @@ export interface CasinoScene extends Omit<RoomScene, 'update' | 'flash'> {
   wheel: Wheel;
 }
 
-const CHIP_COLOURS: Readonly<Record<CharacterId, number>> = { sounile: 0x2f9e5a, rafael: 0xd8382e, nandan: 0x2a6fd0, alexander: 0x8a3fc0, luiz: 0xf0b428, huu: 0xf2ece0 };
+export const CHIP_COLOURS: Readonly<Record<CharacterId, number>> = { sounile: 0x2f9e5a, rafael: 0xd8382e, nandan: 0x2a6fd0, alexander: 0x8a3fc0, luiz: 0xf0b428, huu: 0xf2ece0 };
 
 const SLICE = (Math.PI * 2) / CASINO_WHEEL_ORDER.length;
 // Across the dish: share of the radius and height, always clear of the cloth under it.

@@ -19,8 +19,8 @@ export const CLOTH_CELLS: readonly ClothSpot[] = [
   outside('odd', 'Odd'),
 ];
 
-export const cellKey = (cell: Pick<Bet, 'kind' | 'number'>): string => (cell.kind === 'number' ? `n${cell.number}` : cell.kind);
-export const betName = (bet: Pick<Bet, 'kind' | 'number'>): string => CLOTH_CELLS.find((cell) => cellKey(cell) === cellKey(bet))!.label;
+export const cellKey = (cell: { kind: BetKind; number?: number; amount?: number }): string => (cell.kind === 'number' ? `n${cell.number}` : cell.kind);
+export const betName = (bet: { kind: BetKind; number?: number; amount?: number }): string => CLOTH_CELLS.find((cell) => cellKey(cell) === cellKey(bet))!.label;
 
 // The most the cell takes from one with this much in chips, cash and bank; 0 when not even the least.
 export function maxBet(kind: BetKind, funds: number): number {

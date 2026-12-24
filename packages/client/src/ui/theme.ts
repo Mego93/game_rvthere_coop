@@ -18,6 +18,11 @@ export const TOKENS: Readonly<Record<string, string>> = {
   '--glass-line': 'rgba(255, 255, 255, 0.22)',
   '--on-glass': '#ffffff',
   '--glass-accent': '#f2a541',
+  // The roulette cloth
+  '--felt': '#14583a',
+  '--felt-red': '#b3202a',
+  '--felt-black': '#17151a',
+  '--felt-green': '#1f8a52',
   '--glass-good': '#7ee28a',
   '--glass-bad': '#ff8a75',
   '--glass-info': '#8fc4ff',

@@ -123,6 +123,8 @@ import { gateGoalLabel, spotPrompt, usableSpot } from './ui/story/spots';
 import { touchWording } from './ui/hud/touchWording';
 import { createEventToast, toastFor } from './ui/hud/eventToast';
 import { createSeatAnnouncer } from './ui/hud/seatToast';
+import { createNightRoom, isNightRoom, nightLook } from './ui/story/night/nightRoom';
+import { ROOM_NAMES } from './ui/stageBanner';
 import { interactAction, overlayText, type OverlayData } from './ui/overlay';
 import { createHud } from './ui/hud/hud';
 import { facePortrait } from './render/facePortraits';
@@ -161,7 +163,7 @@ const THIRD_PERSON_FOV = 60;
 const BOB_RATE = 10;
 // The camera eye eases to a new stance's height in about this long.
 const EYE_EASE_SECONDS = 0.1;
-const LOOPS = ['engine', 'winch', 'rain', 'crowd'] as const;
+const LOOPS = ['engine', 'winch', 'rain', 'crowd', 'dinnerMusic', 'finaleMusic', 'casinoMusic'] as const;
 // The murmur at full is heard with this many people within the radius.
 const CROWD_RADIUS = 14;
 const CROWD_FULL = 10;
@@ -285,7 +287,9 @@ export function createGame(
   // The souk and the villa draw their own ground, patches and walls.
   const isSouk = course.id === 'souk';
   const isQuarter = course.id === 'quarter';
-  const sceneCourse = isQuarter ? { ...course, ground: [], walls: [], terrain: [], checkpoints: [] } : course.id === 'villa' && lobby.mode === 'story' && view.story !== undefined ? { ...course, ground: [], walls: [], terrain: [] } : isGolf ? { ...course, ground: [], walls: [], terrain: [] } : isSouk ? { ...course, ground: [], walls: [], terrain: [], checkpoints: [] } : isCamp ? { ...course, walls: [] } : isArrival ? { ...course, walls: [], ...(arrivalStory ? { ground: course.ground.filter((box) => !TERMINAL_GROUND.includes(box)) } : {}) } : course;
+  // The palais and the casino draw their whole room.
+  const isNight = lobby.mode === 'story' && view.story !== undefined && isNightRoom(course.id);
+  const sceneCourse = isQuarter ? { ...course, ground: [], walls: [], terrain: [], checkpoints: [] } : course.id === 'villa' && lobby.mode === 'story' && view.story !== undefined ? { ...course, ground: [], walls: [], terrain: [] } : isGolf ? { ...course, ground: [], walls: [], terrain: [] } : isSouk || isNight ? { ...course, ground: [], walls: [], terrain: [], checkpoints: [] } : isCamp ? { ...course, walls: [] } : isArrival ? { ...course, walls: [], ...(arrivalStory ? { ground: course.ground.filter((box) => !TERMINAL_GROUND.includes(box)) } : {}) } : course;
   const theme = getCourseDef(course.id)?.theme;
   const ground = theme && !isArrival ? createGroundLook(course.route, theme, { lite: view.touchUi !== null, flat: view.softwareGl === true, palette: isRace ? STONY_PALETTE : undefined }) : undefined;
   const scene = createScene(sceneCourse, { lite: view.touchUi !== null, flat: view.softwareGl === true, tint, ground, looseRoad: isRace, ...(isArrival ? { kerb: PODIUM_COLOUR, wholeTerrain: true } : {}) });
@@ -335,6 +339,7 @@ export function createGame(
       found = conditionsLook(firstLobby.timeOfDay, weather);
       if (arrivalStory) found = arrivalLook(found, firstLobby.timeOfDay);
       if (isSouk) found = soukLook(found, firstLobby.timeOfDay);
+      if (isNight) found = nightLook(course.id, found);
       looks.set(weather, found);
     }
     return found;
@@ -509,7 +514,7 @@ export function createGame(
   let lastPlace: string | null = null;
   const placeHere = () => {
     const at = lastPlayers.find((player) => player.playerId === playerId)?.pos ?? null;
-    return (lastPlace = placeName(course.id, courseLabel(course.id).replace(/^\d+\s+/, ''), course.spots ?? [], at, lastPlace));
+    return (lastPlace = placeName(course.id, ROOM_NAMES[course.id] ?? courseLabel(course.id).replace(/^\d+\s+/, ''), course.spots ?? [], at, lastPlace));
   };
   const boardData = createBoardCache(() => {
     const storyState = story?.state() ?? null;
@@ -649,6 +654,12 @@ export function createGame(
       scene.add(souk.group);
     });
   }
+  if (isNight) stripPlainGround(scene);
+  const night = story && isNight
+    ? createNightRoom({ doc: document, course, scene, lite: view.touchUi !== null, touch: view.touchUi !== null, playerId, send, audio: view.audio, friend: () => story.friend(), releasePointer: releaseLock })
+    : null;
+  let nightReady = night === null;
+  void night?.ready.then(() => (nightReady = true));
   let quarter: QuarterScene | null = null;
   let trafficView: TrafficView | null = null;
   if (isQuarter) {
@@ -767,6 +778,7 @@ export function createGame(
       if (!event.repeat) beatRing.press();
       return;
     }
+    if (night && !anyOpen() && night.key(event)) return;
     if (quarterUi && !anyOpen()) {
       if (quarterUi.key(event)) return;
       if (event.code === 'KeyF' && !event.repeat && ownDriver && story?.state()?.drive?.offer) {
@@ -898,7 +910,7 @@ export function createGame(
         entry.mesh.visible = player.seat === null && !(firstPerson && player.playerId === playerId);
         const posed = villaPose(player, characterId, clock);
         if (posed) posePlayerMesh(entry.mesh, posed, seconds, clock);
-        else placePlayerMesh(entry.mesh, player, seconds, clock);
+        else if (!night?.figure(entry.mesh, player, characterId as CharacterId, seconds, clock)) placePlayerMesh(entry.mesh, player, seconds, clock);
       }
       if (golfScene) setGolfClub(entry.mesh, golfNow !== null && golfNow.turn !== null && info.appearance.characterId === golfNow.turn);
       // Seated riders carry no tag, as in the other vehicles: the buggy's roof would cut it.
@@ -973,7 +985,7 @@ export function createGame(
     lastDrawn = drawnPosition;
     coinMeshes.update(new Set(buffer.latestCoinsLeft()), now / 1000);
     if (vehicle) {
-      vehicleMesh.visible = true;
+      vehicleMesh.visible = night === null;
       placeVehicleMesh(vehicleMesh, vehicle);
       // The body bobs on its own frame: wheel spin above used the plain pose.
       bobVelocity.set(vehicle.linvel.x, vehicle.linvel.y, vehicle.linvel.z).applyQuaternion(bobInverse.copy(vehicleMesh.quaternion).invert());
@@ -1089,7 +1101,7 @@ export function createGame(
     // In the souk the compass points back to the parked car.
     const goalCourse = isSouk && overlayData.vehicle ? { checkpoints: [], finish: { ...course.finish, center: overlayData.vehicle.pos } } : course;
     let hudModel = buildHudModel(overlayData, { checkpoints: goalCourse.checkpoints, finish: goalCourse.finish }, sampled?.enemies ?? []);
-    if (raceHud) hudModel = { ...hudModel, timerHidden: true };
+    if (raceHud || night) hudModel = { ...hudModel, timerHidden: true };
     let spotAt: ReturnType<typeof usableSpot> = null;
     let gateLabel: string | null = null;
     souk?.update({ feet: local ? local.pos : null, night: firstLobby.timeOfDay === 'night' || story?.state()?.night === true, now: now / 1000, eye: camera.position });
@@ -1180,7 +1192,7 @@ export function createGame(
     const cash = story ? (story.friend()?.cash ?? 0) : null;
     const speed = lastFeet && local && frameSeconds > 0 ? Math.hypot(local.pos.x - lastFeet.x, local.pos.z - lastFeet.z) / frameSeconds : 0;
     lastFeet = local?.pos ?? null;
-    const outing = story !== undefined && course.id !== 'villa' && course.id !== 'camp' && !isSouk;
+    const outing = story !== undefined && course.id !== 'villa' && course.id !== 'camp' && !isSouk && !night;
     const sharedCoins = outing && (course.coins.length > 0 || course.stops.some((stop) => stop.shopCounter));
     const centre = centreText({ timer: hudModel.timer, goal: hudModel.goal, story: storyModel, race: raceHud !== null, outing });
     const place = placeHere();
@@ -1242,6 +1254,8 @@ export function createGame(
     decor?.update(camera.position, now / 1000);
     desert?.update(camera.position, now / 1000, frameSeconds, vehicle ? vehicleMesh : null, vehicle);
     quarterCamera(vehicle?.pos ?? null);
+    night?.frame({ now: now / 1000, seconds: frameSeconds, state: story?.state() ?? null, lobby, players, local, yaw: aim.yaw, camera, playing: lobby.phase === 'playing' && !anyOpen(), figures: playerMeshes });
+    if (night?.cameraTaken() && viewHands) viewHands.group.visible = false;
     arrivalScene?.update(camera.position, local?.pos);
     const shownLook = conditions.setLook(lookNow(weatherTracker.weather(), now / 1000), sunsetSince === null ? weatherTracker.blend(now / 1000) : 1);
     renderer.toneMappingExposure = shownLook.exposure;
@@ -1264,7 +1278,7 @@ export function createGame(
     conditions.update(camera.position, frameSeconds, local && onFoot ? local.pos : vehicle ? vehicle.pos : camera.position);
     conditions.setLights(vehicle, players);
     renderer.render(scene, camera);
-    if (framesToLoaded > 0 && --framesToLoaded === 0) send({ type: 'loaded' });
+    if (nightReady && framesToLoaded > 0 && --framesToLoaded === 0) send({ type: 'loaded' });
     frameRequest = requestAnimationFrame(frame);
   });
 
@@ -1316,6 +1330,7 @@ export function createGame(
     },
     onEvent(message) {
       const at = performance.now() / 1000;
+      night?.event(message, at);
       if (message.kind === 'shot' && message.playerId === playerId) lastShot = at;
       feed.add(message, (id) => lobby.players.find((entry) => entry.playerId === id)?.name, at);
       if (message.kind === 'golfLand' && golfScene) {
@@ -1376,7 +1391,9 @@ export function createGame(
     setFirstPerson,
     isFirstPerson: () => firstPerson,
     setMuted: (muted) => runMenu.setMuted(muted),
-    showShopError: () => shopMenu.showError(),
+    showShopError: () => {
+      if (!night?.showError()) shopMenu.showError();
+    },
     releasePointer: releaseLock,
     playSound: (sound) => audio.play(sound),
     courseId: course.id,
@@ -1409,6 +1426,7 @@ export function createGame(
       villa?.dispose();
       beatRing?.dispose();
       dayHud?.dispose();
+      night?.dispose();
       villaSplash?.dispose();
       quarterUi?.dispose();
       disposeSeatRing(seatRing);

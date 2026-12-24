@@ -5,6 +5,9 @@ export const STAGE_BANNER_MS = 3000;
 // A stage label without its leading number: "2 Bridge and forest" becomes "Bridge and forest".
 export const labelWithoutNumber = (label: string): string => label.replace(/^\d+\s+/, '');
 
+// Places whose course has no label of its own.
+export const ROOM_NAMES: Readonly<Record<string, string>> = Object.freeze({ palais: 'Palais Jade Mahalle', casino: 'Casino Thé à la Menthe' });
+
 const STORY_TITLES: Readonly<Record<string, string>> = Object.freeze({
   arrival: 'Arrival in Marrakech',
   'airport-home': 'Drive home to the villa',
@@ -14,6 +17,8 @@ const STORY_TITLES: Readonly<Record<string, string>> = Object.freeze({
   agafay: 'Buggy race in Agafay',
   camp: 'Lunch at the desert camp',
   souk: 'The souk',
+  quarter: 'Find the restaurant',
+  ...ROOM_NAMES,
 });
 
 // "Stage 2 of 5: Bridge and forest"; a course with no label shows its id. In story mode a title, never a stage count.
