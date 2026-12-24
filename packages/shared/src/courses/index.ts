@@ -9,6 +9,7 @@ import { buildCourse, type CourseDef } from './build';
 import { segmentDemo } from './demo';
 import { marrakech } from './marrakech';
 import { airportHomeDef } from './reverse';
+import { stormHomeDef, withPuddles } from './storm';
 import { stageDefs } from './stages';
 import { testGround } from './testGround';
 import { primegolf } from './primegolf';
@@ -16,6 +17,7 @@ import { casino } from './casino';
 import { palais } from './palais';
 import { quarter } from './quarter';
 import { jam } from './jam';
+import { riad } from './riad';
 import { camp } from './camp';
 import { souk } from './souk';
 import { villa } from './villa';
@@ -29,6 +31,7 @@ const COURSES: Record<string, BuiltCourse> = {
   [souk.id]: souk,
   [quarter.id]: quarter,
   [jam.id]: jam,
+  [riad.id]: riad,
   [palais.id]: palais,
   [casino.id]: casino,
   [primegolf.id]: primegolf,
@@ -36,10 +39,12 @@ const COURSES: Record<string, BuiltCourse> = {
 };
 
 // Courses that exist for the story and are not offered as a race.
-const STORY_ONLY = new Set([villa.id, camp.id, souk.id, quarter.id, jam.id, palais.id, casino.id, 'agafay', primegolf.id, arrival.id, 'airport-home']);
+const STORY_ONLY = new Set([villa.id, camp.id, souk.id, quarter.id, jam.id, riad.id, palais.id, casino.id, 'agafay', primegolf.id, arrival.id, 'airport-home', 'storm-home']);
 
 // Built on first use, so importing the package does not pay for the 22 km course.
-const LAZY: Record<string, () => CourseDef> = { ...stageDefs, agafay: agafayDef, [marrakech.id]: () => marrakech, 'airport-home': airportHomeDef };
+const LAZY: Record<string, () => CourseDef> = { ...stageDefs, agafay: agafayDef, [marrakech.id]: () => marrakech, 'airport-home': airportHomeDef, 'storm-home': stormHomeDef };
+// What a course gets once it is built from its def.
+const DRESSED: Record<string, (course: BuiltCourse) => BuiltCourse> = { 'storm-home': withPuddles };
 
 // The stages in play order, then marrakech, then the rest; the story's own courses are left out.
 export function courseIds(): string[] {
@@ -48,7 +53,10 @@ export function courseIds(): string[] {
 }
 
 export function getCourse(courseId: string): BuiltCourse {
-  if (Object.hasOwn(LAZY, courseId) && !Object.hasOwn(COURSES, courseId)) COURSES[courseId] = buildCourse(LAZY[courseId]!());
+  if (Object.hasOwn(LAZY, courseId) && !Object.hasOwn(COURSES, courseId)) {
+    const built = buildCourse(LAZY[courseId]!());
+    COURSES[courseId] = DRESSED[courseId]?.(built) ?? built;
+  }
   const course = Object.hasOwn(COURSES, courseId) ? COURSES[courseId] : undefined;
   if (!course) throw new Error(`Unknown course: ${courseId}`);
   return course;

@@ -68,6 +68,7 @@ export * from './story/roulette';
 export * from './courses/quarterLayout';
 export * from './courses/quarterLanes';
 export * from './courses/jamLayout';
+export * from './courses/riadLayout';
 export * from './traffic';
 export * from './jamQueue';
 export * from './courses/palaisLayout';

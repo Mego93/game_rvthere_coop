@@ -57,6 +57,11 @@ Files: new `packages/shared/src/courses/riadLayout.ts`, `courses/riad.ts`, `cour
 3. Eight puddles across the road, 6 m long, at least 150 m apart, none in a bend tighter than 60 m nor within 80 m of the start or the end. Grip in them is 0.6 of the rain's.
 4. Tests: no overlaps; every table reachable; a scripted Lodgy drives the whole road at 70 km/h in the rain without leaving it, puddles included; it takes 160 to 200 s; the driver's lane stays free of anything solid.
 
+Changed while building:
+- The riad's tables all point north, on a curve round the north of the pool, because a room's solids are not turned.
+- Puddles at 299, 832, 1060, 1500, 1900, 2300, 2700 and 3100 m: the first two moved out of bends tighter than 60 m.
+- Road bumps stay with the mud and the bends.
+
 ## Task 3: the look
 
 Files: new `packages/client/src/render/riadScene.ts`, `riadActing.ts`, `stormScene.ts`, `windscreen.ts`; the manifest, both credits files.
