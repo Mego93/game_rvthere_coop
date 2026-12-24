@@ -74,7 +74,7 @@ async function tuesday(options: Options = {}) {
       if (world && !patched.has(world)) {
         patched.add(world);
         const step = world.step.bind(world);
-        world.step = (inputs) => [...step(inputs), ...pending.splice(0)];
+        world.step = (...args) => [...step(...args), ...pending.splice(0)];
       }
       for (const player of players) {
         const fields = holding.get(player.playerId);
@@ -131,7 +131,7 @@ async function tuesday(options: Options = {}) {
     world().teleportPlayer(player.playerId, quarter().door);
     run(2);
   };
-  return { room, store, players, admin, join, run, seconds, ofType, lastOf, world, snapOf, week: week_, friend, status, state, toasts, useSpot, at, leave, putCar, park, press, toDoor, holding, pending };
+  return { room, store, players, admin, join, run, seconds, ofType, lastOf, world, snapOf, week: week_, week_, friend, status, state, toasts, useSpot, at, leave, putCar, park, press, toDoor, holding, pending };
 }
 
 type Ctx = Awaited<ReturnType<typeof tuesday>>;
@@ -272,6 +272,29 @@ describe('the gate', () => {
     ctx.seconds(1.1);
     expect(ctx.state()).toMatchObject({ sunset: true, gateOpen: true });
     ctx.room.dispose();
+  });
+
+  test('takes a use button held across a hole in the inputs as one press', async () => {
+    const ctx = await tuesday();
+    ctx.week_().clock = SUNSET_CLOCK;
+    ctx.at(ctx.admin, 'gate');
+    ctx.holding.set(ctx.admin.playerId, {});
+    ctx.run(30);
+    ctx.holding.set(ctx.admin.playerId, { use: true });
+    ctx.run(10);
+    // A slow page: nothing arrives for half a second, then the same held button.
+    ctx.holding.delete(ctx.admin.playerId);
+    ctx.run(30);
+    ctx.holding.set(ctx.admin.playerId, { use: true });
+    ctx.run(10);
+    expect(ctx.toasts().filter((text) => text.startsWith('Leaving for dinner'))).toHaveLength(1);
+    expect(ctx.toasts()).not.toContain('Staying at the villa for now');
+    // Let go and pressed again, it is a second press.
+    ctx.holding.set(ctx.admin.playerId, {});
+    ctx.run(5);
+    ctx.holding.set(ctx.admin.playerId, { use: true });
+    ctx.run(5);
+    expect(ctx.toasts()).toContain('Staying at the villa for now');
   });
 
   test('warns for 5 s, is cancelled by a second use, and leaving marks nothing', async () => {
