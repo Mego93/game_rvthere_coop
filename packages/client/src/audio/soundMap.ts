@@ -43,6 +43,9 @@ export const SOUND_FILES: Record<SoundName | Exclude<LoopName, 'crowd'>, string 
 
 const SOUND_OF_EVENT: Record<EventMessage['kind'], SoundName | null> = {
   spot: null,
+  // The storm's, until the way home has its sounds.
+  lightning: null,
+  thunder: null,
   impact: 'impact',
   checkpoint: 'checkpoint',
   vehicleLost: 'vehicleLost',
