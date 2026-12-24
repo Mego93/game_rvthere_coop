@@ -70,7 +70,7 @@ import { createCorridorTerrain, OPENING_RADIUS } from './render/corridorMesh';
 import { createGroundLook, STONY_PALETTE } from './render/groundBlend';
 import { createStonyDesert } from './render/stonyDesert';
 import { createRoadDecals } from './render/roadDecals';
-import { DESKTOP_DECOR, SOFTWARE_DECOR, TOUCH_DECOR } from './render/decorChunks';
+import { DESKTOP_DECOR, SOFTWARE_DECOR, TOUCH_DECOR, courseReach } from './render/decorChunks';
 import { courseModelKeys, forDevice } from './render/courseModels';
 import { createAirportSights } from './render/airportSights';
 import { createStageBackdrop } from './render/backdrop';
@@ -336,11 +336,11 @@ export function createGame(
   if (desert) scene.add(desert.group);
   let decor: DecorRenderer | null = null;
   withScenery(() => {
-    decor = createDecorRenderer(placements, course.route, { touch: view.touchUi !== null, softwareGl: view.softwareGl === true, theme: getCourseDef(course.id)?.theme });
+    decor = createDecorRenderer(placements, course.route, { touch: view.touchUi !== null, softwareGl: view.softwareGl === true, theme: getCourseDef(course.id)?.theme, reach: courseReach(course.id) });
     scene.add(decor.group);
   });
   const decorLimits = view.softwareGl === true ? SOFTWARE_DECOR : view.touchUi !== null ? TOUCH_DECOR : DESKTOP_DECOR;
-  const corridorTerrain = isGolf ? null : createCorridorTerrain(course, decorLimits.radius, { lite: view.touchUi !== null, flat: view.softwareGl === true, tint, ground });
+  const corridorTerrain = isGolf ? null : createCorridorTerrain(course, Math.min(decorLimits.radius, courseReach(course.id)), { lite: view.touchUi !== null, flat: view.softwareGl === true, tint, ground });
   if (corridorTerrain) {
     scene.add(corridorTerrain.group);
     const start = course.route[0]!;

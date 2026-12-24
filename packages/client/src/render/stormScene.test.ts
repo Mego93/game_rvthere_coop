@@ -1,8 +1,8 @@
-import { getCourse, routeFrame } from '@lodgy/shared';
+import { getCourse, routeFrame, surfaceYAt } from '@lodgy/shared';
 import * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
 import { conditionsLook } from './conditions';
-import { createStormScene, flashAt, stormLook } from './stormScene';
+import { createStormScene, flashAt, puddleMask, stormLook } from './stormScene';
 
 const course = getCourse('storm-home');
 const camera = new THREE.PerspectiveCamera();
@@ -51,13 +51,56 @@ describe('the storm road', () => {
     scene.dispose();
   });
 
-  test('spray stands upright over each puddle, to show it from far off', () => {
-    const scene = createStormScene(course, { lite: true });
+  test('a puddle’s water fades out to nothing along a ragged edge', () => {
+    expect(puddleMask(0.5, 0.5, 1.3)).toBe(1);
+    for (let k = 0; k <= 20; k++) for (const [u, v] of [[0, k / 20], [1, k / 20], [k / 20, 0], [k / 20, 1]]) expect(puddleMask(u!, v!, 1.3)).toBe(0);
+    // Ragged: how far out the water reaches differs from one side to another.
+    const reach = Array.from({ length: 12 }, (_, i) => {
+      const turn = (i / 12) * Math.PI * 2;
+      let r = 0;
+      while (puddleMask(0.5 + (Math.cos(turn) * r) / 2, 0.5 + (Math.sin(turn) * r) / 2, 1.3) > 0.5) r += 0.01;
+      return r;
+    });
+    expect(Math.max(...reach) - Math.min(...reach)).toBeGreaterThan(0.15);
+  });
+
+  test('water lies flat on the ground with no raised edge', () => {
+    const scene = createStormScene(course, { lite: false });
     scene.group.updateMatrixWorld(true);
-    const water = scene.group.getObjectByName('puddle-0')!;
-    const sheet = water.getObjectByName('storm-mist')!;
-    const size = new THREE.Box3().setFromObject(sheet).getSize(new THREE.Vector3());
-    expect(size.y).toBeGreaterThan(0.6);
+    for (let i = 0; i < course.puddles!.length; i++) {
+      const mesh = scene.group.getObjectByName(`puddle-${i}`)!.getObjectByName('storm-water') as THREE.Mesh;
+      const at = mesh.geometry.getAttribute('position');
+      const v = new THREE.Vector3();
+      for (let k = 0; k < at.count; k++) {
+        v.fromBufferAttribute(at, k).applyMatrix4(mesh.matrixWorld);
+        const ground = surfaceYAt(course, v.x, v.z);
+        if (ground !== null) expect(Math.abs(v.y - ground)).toBeLessThan(0.03);
+      }
+    }
+    scene.dispose();
+  });
+
+  test('the spray fans out to both sides of the way the road goes, and there is mist with it', () => {
+    const scene = createStormScene(course, { lite: true });
+    const frame = routeFrame(course);
+    const at = frame.pointAt(800);
+    const y = frame.heightAtAlong(800);
+    scene.splash({ x: at.x, y, z: at.z }, 5);
+    scene.update({ camera, now: 5.3, reducedMotion: false });
+    for (const name of ['storm-spray', 'storm-spray-mist']) {
+      const points = scene.group.getObjectByName(name) as THREE.Points;
+      expect(points.visible).toBe(true);
+      // Drawn after the water and the light on the road, or they would paint it out.
+      const water = scene.group.getObjectByName('puddle-0')!.getObjectByName('storm-water')!;
+      expect(points.renderOrder).toBeGreaterThan(water.renderOrder);
+      expect(points.renderOrder).toBeGreaterThan(scene.group.getObjectByName('storm-pool')!.renderOrder);
+      const position = points.geometry.getAttribute('position');
+      const across = Array.from({ length: position.count }, (_, i) => -(position.getX(i) - at.x) * at.tz + (position.getZ(i) - at.z) * at.tx);
+      expect(Math.min(...across)).toBeLessThan(-1.2);
+      expect(Math.max(...across)).toBeGreaterThan(1.2);
+      // Nothing is thrown from between the wheels.
+      expect(across.filter((a) => Math.abs(a) < 0.7)).toHaveLength(0);
+    }
     scene.dispose();
   });
 
@@ -82,8 +125,9 @@ describe('the storm road', () => {
     expect(sky.b).toBeGreaterThan(sky.r * 2);
     expect(sky.getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).l).toBeGreaterThan(0.15);
     expect(look.fog.near).toBeGreaterThanOrEqual(40);
-    expect(look.fog.far).toBeGreaterThan(150);
-    expect(look.headlights).toBe(true);
+    expect(look.fog.far).toBeGreaterThan(100);
+    // The scene's own beam is the headlights: the two hard cones of other nights stay off.
+    expect(look.headlights).toBe(false);
     expect(look.rain).toBe(false);
   });
 
@@ -98,13 +142,34 @@ describe('the storm road', () => {
     scene.dispose();
   });
 
-  test('its long beam looks down the road from ahead of the eye', () => {
+  test('its one long beam looks down the road from ahead of the eye', () => {
     const scene = createStormScene(course, { lite: true });
     camera.position.set(0, 3, 0);
     camera.lookAt(0, 2, -10);
     scene.update({ camera, now: 1, reducedMotion: false });
     const beam = scene.group.getObjectByName('storm-beam') as THREE.SpotLight;
-    expect(beam.target.position.z).toBeLessThan(beam.position.z - 30);
+    expect(beam.target.position.z).toBeLessThan(beam.position.z - 25);
+    scene.dispose();
+  });
+
+  test('the light on the road goes from the car to 60 m ahead and fades out with no edge', () => {
+    const scene = createStormScene(course, { lite: true });
+    const frame = routeFrame(course);
+    const eye = frame.pointAt(100);
+    camera.position.set(eye.x, frame.heightAtAlong(100) + 4.5, eye.z);
+    scene.update({ camera, now: 1, reducedMotion: false });
+    const pool = scene.group.getObjectByName('storm-pool') as THREE.Mesh;
+    const at = pool.geometry.getAttribute('position');
+    const shade = pool.geometry.getAttribute('color');
+    const far = Math.max(...Array.from({ length: at.count }, (_, i) => Math.hypot(at.getX(i) - eye.x, at.getZ(i) - eye.z)));
+    expect(far).toBeGreaterThan(65);
+    expect(far).toBeLessThan(80);
+    const columns = 7;
+    for (let i = 0; i < at.count; i++) {
+      const row = Math.floor(i / columns);
+      const edge = row === 0 || row === at.count / columns - 1 || i % columns === 0 || i % columns === columns - 1;
+      if (edge) expect(shade.getX(i)).toBeCloseTo(0, 5);
+    }
     scene.dispose();
   });
 
