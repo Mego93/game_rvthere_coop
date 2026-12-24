@@ -170,6 +170,8 @@ export function createStoryDirector(host: StoryHost) {
   const downedAt = new Map<string, number>();
   // Players whose world health is already mirrored in the week.
   const mirrored = new Set<string>();
+  // The world each friend who dropped out was in, and when (`downClock`).
+  const leftWorlds = new Map<string, { world: World; at: number }>();
   const pendingHurt = new Map<string, number>();
   const laptops = new Map<string, { spotId: string; held: number }>();
   let ticks = 0;
@@ -793,7 +795,7 @@ export function createStoryDirector(host: StoryHost) {
         if (spot && snap && Math.hypot(snap.pos.x - spot.pos.x, snap.pos.z - spot.pos.z) > spot.radius + 1.5) laptops.delete(playerId);
       }
     }
-    // A friend who reloads while down is still down, and is timed again.
+    // A friend who is down with no fall on record is timed from now.
     if (away?.kind === 'drive') {
       // Who got up with the whole group at the checkpoint has no event of it.
       for (const snap of world.snapshot().players) {
@@ -917,11 +919,25 @@ export function createStoryDirector(host: StoryHost) {
       if (away?.kind === 'golf') host.world().golfSkip(playerId);
       mirrored.delete(playerId);
       tuesday.left(playerId);
-      downedAt.delete(playerId);
+      // `downedAt` stays: who reloads while down keeps the time he had left, and only who is connected loses the day.
+      leftWorlds.set(playerId, { world: host.world(), at: downClock() });
       laptops.delete(playerId);
       pendingHurt.delete(playerId);
       for (const [sellerId, offer] of offers) if (offer.playerId === playerId) closeOffer(host.world(), sellerId);
       dirty = true;
+    },
+
+    // A friend is back in the world he left: it kept his health, or stood him up at a restart.
+    returned(playerId: string) {
+      const id = host.characterOf(playerId);
+      if (!running || !week || !id || leftWorlds.get(playerId)?.world !== host.world()) return;
+      const { world, at } = leftWorlds.get(playerId)!;
+      week.friends[id].health = world.debugPlayerHealth(playerId);
+      mirrored.add(playerId);
+      if (world.snapshot().players.find((entry) => entry.playerId === playerId)?.downed === null) downedAt.delete(playerId);
+      // Nobody could revive him while he was away.
+      const since = downedAt.get(playerId);
+      if (since !== undefined) downedAt.set(playerId, since + downClock() - at);
     },
 
     // The clothes a friend bought, for everyone's screen.
