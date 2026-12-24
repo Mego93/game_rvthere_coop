@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
 import { conditionsLook } from './conditions';
 import { createJamCrowd } from './jamCrowd';
-import { DROPS, createRainFall, rainyLook } from './rainFall';
+import { DROPS, createRainFall, rainyLook, wetNightLook } from './rainFall';
 
 const eye = (x: number, y: number, z: number) => {
   const camera = new THREE.PerspectiveCamera();
@@ -71,5 +71,17 @@ describe('the rain over Wednesday', () => {
       }
       crowd.dispose();
     }
+  });
+});
+
+describe('the night of the rainy day', () => {
+  test('is the night\'s light in the rain, without the page\'s dots of rain', () => {
+    const look = wetNightLook();
+    const night = conditionsLook('night', 'rain');
+    expect(look.sunIntensity).toBe(night.sunIntensity);
+    expect(look.fog).toEqual(night.fog);
+    expect(look.rain).toBe(false);
+    // The same for who was there at nightfall and who reloads after it.
+    expect([look.headlights, look.playerLights]).toEqual([false, false]);
   });
 });
