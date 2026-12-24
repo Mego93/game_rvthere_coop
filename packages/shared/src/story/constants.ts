@@ -226,3 +226,43 @@ export const RIAD_ENDING_SECONDS = 6;
 // m from the Lodgy's front at which a blockage is reached, and from a man that Luiz's complaint is heard.
 export const BLOCKAGE_REACH = 12;
 export const COMPLAINT_REACH = 5;
+
+// Step 41f-2: the massage. The song's beat is 96 a minute.
+export const MASSAGE_PRICE = 300;
+export const MASSAGE_ARRIVAL_SECONDS = 20;
+export const MASSAGE_ARRIVAL_HEALTH = 50;
+export const SONG_SECONDS = 240;
+export const SONG_BEAT_SECONDS = 0.625;
+export const TEA_SECONDS = 30;
+export const MASSAGE_MISS_HEALTH = 1;
+export const YELL_MISSES = 4;
+export const YELL_GAP_SECONDS = 5;
+export const CALM_RUN = 8;
+export const CALM_HEALTH = 3;
+export const CALMS_MAX = 5;
+export const RESCUE_SECONDS = 15;
+export const RESCUE_SHARE = 0.75;
+export const RESCUE_HEALTH = 25;
+export const COLD_HEALTH = 15;
+export const COLD_HAPPINESS = -10;
+export const WAKE_REST_SECONDS = 3;
+export const ALONE_COLD_SECONDS = 5;
+export const MASSAGE_TIREDNESS = -30;
+
+// The windscreen on the way home, 0 clear to 100.
+export const STEAM_PER_SECOND = 1.5;
+export const STEAM_PER_PASSENGER = 1;
+export const STEAM_ALONE_PER_SECOND = 0.5;
+export const STEAM_ALONE_MAX = 40;
+export const WIPE_PER_SECOND = 12;
+export const ARM_SECONDS = 4;
+export const ARM_REST_SECONDS = 8;
+export const PUDDLE_STEAM = 50;
+// m/s above which entering a puddle throws water over the glass.
+export const PUDDLE_SPEED = 50 / 3.6;
+// The car's grip in a puddle, over the rain's.
+export const PUDDLE_GRIP = 0.6;
+export const STORM_CLEAN_HAPPINESS = 5;
+// s between strikes, and from a strike to its thunder.
+export const LIGHTNING_SECONDS = Object.freeze({ min: 25, max: 35 });
+export const THUNDER_SECONDS = Object.freeze({ min: 1, max: 3 });
