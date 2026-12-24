@@ -163,7 +163,15 @@ describe('the camp drawn by night', () => {
   it('burns: the flames stand in the pit and the fire\'s light on the ground flickers', () => {
     const camp = made(true, true);
     const pit = CAMP_SOLIDS.find((s) => s.kind === 'fire-pit')!;
+    const ground = (camp.group.getObjectByName('camp-ground') as THREE.Mesh).material as THREE.MeshStandardMaterial;
+    const shader = { uniforms: {} as Record<string, { value: THREE.Color }>, vertexShader: '', fragmentShader: '' };
+    ground.onBeforeCompile(shader as never, null as never);
+    const steady = shader.uniforms.lampColour!.value.r;
+    camp.update({ feet: vec3(0, 0, 0), now: 1.2 });
+    const before = shader.uniforms.fireColour!.value.r;
     camp.update({ feet: vec3(0, 0, 0), now: 1 });
+    expect(shader.uniforms.fireColour!.value.r).not.toBeCloseTo(before, 3);
+    expect(shader.uniforms.lampColour!.value.r).toBe(steady);
     const tongues: THREE.Mesh[] = [];
     camp.group.traverse((o) => o.name === 'fire-tongue' && tongues.push(o as THREE.Mesh));
     expect(tongues.length).toBe(2);

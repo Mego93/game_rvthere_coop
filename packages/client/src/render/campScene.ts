@@ -233,7 +233,7 @@ export function createCampScene(course: BuiltCourse, options: SceneOptions & { n
     }
   }
 
-  // The lanterns' and the fire's light on people and things that move; a phone does without, the lamplight in the vertices and the cloth's own glow standing for it.
+  // The lanterns' and the fire's own light, which reaches people and the buggy too; a phone does without, the lamplight in the vertices and the cloth's own glow standing for it.
   const lights: THREE.PointLight[] = [];
   if (!lite) {
     for (const [x, y, z, strength, reach] of [[-3, 2.6, -8, 10, 12], [3.5, 2.6, -8, 10, 12], [0, 2.4, -2.4, 9, 11], [0, 1.6, 2.5, 5, 8], [0, 3.2, 9, 14, 16], [SHELTER.x - 0.4, 1.9, SHELTER.z, 6, 7], [hearth.x, 1.1, hearth.z, 12, 13]] as const) {
@@ -267,12 +267,12 @@ export function createCampScene(course: BuiltCourse, options: SceneOptions & { n
         if (sprite.visible) sprite.position.y = spot.pos.y + 1.4 + Math.sin(now * 3 + spot.pos.x) * 0.05;
       }
       const fire = lights[lights.length - 1];
-      if (fire) fire.intensity = 12 * fireAt(now);
+      if (fire) fire.intensity = night ? 12 * fireAt(now) : 12 + Math.sin(now * 11) * 1.4 + Math.sin(now * 23) * 0.8;
       uniforms.fireColour.value.copy(fireColour).multiplyScalar(fireAt(now));
       tongues.forEach((tongue, i) => {
         // Each leans and stretches by itself.
         const sway = Math.sin(now * (1.9 + i) + i * 2.4);
-        tongue.set({ x: hearth.x + (i - (tongues.length - 1) / 2) * 0.2, y: hearth.y, z: hearth.z + (i % 2) * 0.1 }, { x: 0.07 * sway, y: 1.05 + 0.12 * Math.sin(now * 5.3 + i) - 0.18 * (i % 2), z: 0.05 * sway }, 1.1, now - last);
+        tongue.set({ x: hearth.x + (i - (tongues.length - 1) / 2) * 0.2, y: hearth.y, z: hearth.z + (i % 2) * 0.1 }, { x: 0.07 * sway, y: 1.05 + 0.12 * Math.sin(now * 5.3 + i) - 0.18 * (i % 2), z: 0.05 * sway }, 0.85, now - last);
       });
       last = now;
     },

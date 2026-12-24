@@ -43,19 +43,23 @@ export interface Cockpit<A> {
   update(vehicle: VehicleState | null, seat: PlayerSnapshot['seat'] | undefined, firstPerson: boolean, appearance: A | undefined, seconds: number): void;
 }
 
-const across = new THREE.Matrix4();
+const from = new THREE.Matrix4();
+const onto = new THREE.Matrix4();
+const sideways = new THREE.Vector3();
+const ahead = new THREE.Vector3();
+const frame = (up: THREE.Vector3, to: THREE.Vector3, out: THREE.Matrix4) => {
+  sideways.crossVectors(up, to).normalize();
+  return out.makeBasis(sideways, up, ahead.crossVectors(sideways, up));
+};
 // The turn that lays `through` along `along` exactly and `towards` as near to `want` as that leaves.
 function aligned(through: THREE.Vector3, towards: THREE.Vector3, along: THREE.Vector3, want: THREE.Vector3, out: THREE.Quaternion): THREE.Quaternion {
-  const frame = (up: THREE.Vector3, to: THREE.Vector3) => {
-    const side = new THREE.Vector3().crossVectors(up, to).normalize();
-    return new THREE.Matrix4().makeBasis(side, up, new THREE.Vector3().crossVectors(side, up));
-  };
-  return out.setFromRotationMatrix(across.multiplyMatrices(frame(along, want), frame(through, towards).transpose()));
+  return out.setFromRotationMatrix(frame(along, want, onto).multiply(frame(through, towards, from).transpose()));
 }
 
-// Null for any vehicle but the buggy; `lookOf` dresses the driver's arms as the figure. `vehicleMesh` is the buggy's mesh, whose own wheel gives way while the cockpit shows.
+// Null for any vehicle but the buggy, and for its plain box when the model is missing; `lookOf` dresses the driver's arms as the figure. `vehicleMesh` is the buggy's mesh, whose own wheel gives way while the cockpit shows.
 export function createCockpit<A>(vehicleMesh: THREE.Group, config: VehicleConfig, lookOf: (appearance: A) => ArmLook, options: { lite?: boolean } = {}): Cockpit<A> | null {
-  if (config.id !== 'buggy') return null;
+  const plain = vehicleMesh.getObjectByName('steering-wheel');
+  if (config.id !== 'buggy' || !plain) return null;
   const lite = options.lite === true;
   const group = new THREE.Group();
   group.name = 'cockpit';
@@ -106,7 +110,6 @@ export function createCockpit<A>(vehicleMesh: THREE.Group, config: VehicleConfig
     }
   }
   vehicleMesh.add(group);
-  const plain = vehicleMesh.getObjectByName('steering-wheel');
 
   const along = new THREE.Vector3();
   const want = new THREE.Vector3();
@@ -143,6 +146,8 @@ export function createCockpit<A>(vehicleMesh: THREE.Group, config: VehicleConfig
   let revs = 0;
   let shown = false;
   let dressed: A | undefined;
+  // The viewer's own seat is hidden: the headrest is at the eye, nearer than the camera draws, and would be cut open.
+  let ownSeat: THREE.Object3D | undefined;
   place(0);
 
   return {
@@ -150,7 +155,13 @@ export function createCockpit<A>(vehicleMesh: THREE.Group, config: VehicleConfig
     update(vehicle, seat, firstPerson, appearance, seconds) {
       const visible = firstPerson && vehicle !== null && seat !== null && seat !== undefined;
       group.visible = visible;
-      if (plain) plain.visible = !visible;
+      plain.visible = !visible;
+      const mine = visible ? vehicleMesh.getObjectByName(`seat-${seat}`) : undefined;
+      if (mine !== ownSeat) {
+        if (ownSeat) ownSeat.visible = true;
+        if (mine) mine.visible = false;
+        ownSeat = mine;
+      }
       if (!visible) {
         shown = false;
         return;

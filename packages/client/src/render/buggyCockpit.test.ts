@@ -53,8 +53,9 @@ const triangles = (root: THREE.Object3D) => {
   return { sum, draws };
 };
 
-test('only the buggy has a cockpit', () => {
-  for (const vehicle of Object.values(VEHICLES)) expect(createCockpit(new THREE.Group(), vehicle, () => look) !== null, vehicle.id).toBe(vehicle.id === 'buggy');
+test('only the buggy has a cockpit, and only as its model', () => {
+  for (const vehicle of Object.values(VEHICLES)) expect(createCockpit(createVehicleMesh(vehicle), vehicle, () => look) !== null, vehicle.id).toBe(vehicle.id === 'buggy');
+  expect(createCockpit(new THREE.Group(), config, () => look)).toBeNull();
 });
 
 test('it is drawn from a seat in first person only, in place of the model\'s plain wheel', () => {
@@ -69,6 +70,27 @@ test('it is drawn from a seat in first person only, in place of the model\'s pla
     hide();
     expect([cockpit.group.visible, plain.visible]).toEqual([false, true]);
   }
+});
+
+test('nothing of the car is at the camera\'s near plane whichever way a rider looks: the own seat is hidden, and back once they leave it', () => {
+  const { mesh, cockpit } = rig();
+  const seats = config.seats.map((seat) => mesh.getObjectByName(`seat-${seat.id}`)!);
+  const v = new THREE.Vector3();
+  for (const [i, seat] of config.seats.entries()) {
+    cockpit.update(driven(), seat.id, true, {}, 0.016);
+    mesh.updateMatrixWorld(true);
+    expect(seats.map((node) => node.visible)).toEqual(seats.map((_, k) => k !== i));
+    const { position } = seatedPose(vec3(0, 0, 0), IDENTITY, config, seat.id, 0, 0)!;
+    let nearest = Infinity;
+    mesh.traverseVisible((node) => {
+      const at = (node as THREE.Mesh).isMesh ? (node as THREE.Mesh).geometry.getAttribute('position') : null;
+      for (let k = 0; at && k < at.count; k++) nearest = Math.min(nearest, v.fromBufferAttribute(at as THREE.BufferAttribute, k).applyMatrix4(node.matrixWorld).distanceTo(position as THREE.Vector3));
+    });
+    // The near plane's corners are 19 cm from the eye.
+    expect(nearest, seat.id).toBeGreaterThan(0.19);
+  }
+  cockpit.update(driven(), null, true, {}, 0.016);
+  expect(seats.every((node) => node.visible)).toBe(true);
 });
 
 test('the hands are the driver\'s, dressed once as the figure', () => {
@@ -186,6 +208,12 @@ test('only the buggy\'s eye is moved: up and back from the seat, in the car\'s o
     expect(position.x).toBeCloseTo(seat.pos.x + BUGGY_EYE.x, 9);
     expect(position.y).toBeCloseTo(seat.pos.y + BUGGY_EYE.y, 9);
     expect(position.z).toBeCloseTo(seat.pos.z + BUGGY_EYE.z, 9);
+  }
+  for (const vehicle of Object.values(VEHICLES).filter(({ id }) => id !== 'buggy')) {
+    for (const seat of vehicle.seats) {
+      const { position } = seatedPose(vec3(0, 0, 0), IDENTITY, vehicle, seat.id, 0, 0)!;
+      expect([position.x, position.z]).toEqual([seat.pos.x, seat.pos.z]);
+    }
   }
 });
 
