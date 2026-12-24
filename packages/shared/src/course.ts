@@ -1,7 +1,7 @@
 import type { Surface } from './constants';
 import type { Pose, Quat, Vec3 } from './math';
 import type { EnemyEvent } from './enemies';
-import type { TrafficLane } from './traffic';
+import type { TrafficKind, TrafficLane } from './traffic';
 import type { SpotKind } from './story/days';
 import type { SoukKind } from './story/souk';
 
@@ -84,6 +84,39 @@ export interface Market {
   quiet: Box[];
 }
 
+export type BlockageKind = 'scooter' | 'cart' | 'argument';
+
+export interface Blockage {
+  kind: BlockageKind;
+  // The middle of the way through, on the ground, and the heading of the route there.
+  pos: Vec3;
+  yaw: number;
+  // Ids in `props` of what stands in the way; none for the argument.
+  props: string[];
+  // Where the two men stand, for the argument.
+  men?: [Vec3, Vec3];
+}
+
+export interface JamQueue {
+  // Index in `blockages` of the one whose opening moves this queue up.
+  blockage: number;
+  // The centre line of the route through it in driving order, as ground points.
+  points: [x: number, z: number][];
+  // `along` m of `points`; `side` of the way through, -1 left and 1 right of the driving direction.
+  vehicles: { along: number; side: -1 | 1; kind: TrafficKind }[];
+}
+
+// Wednesday's way to the riad. `blockages` are in the order of the drive: scooter, cart, argument.
+export interface CourseJam {
+  // The riad's door on the pavement, and the marked place where the car is left.
+  door: Vec3;
+  stop: Box;
+  blockages: Blockage[];
+  queues: JamQueue[];
+  // The riad on the map.
+  marker: Vec3;
+}
+
 export interface BuiltCourse {
   id: string;
   // The name the lobby shows, for a course with no def.
@@ -129,6 +162,7 @@ export interface BuiltCourse {
   market?: Market;
   // Tuesday's drive: the parking space, the yaw of its kerb line, the restaurant's door, the parked neighbours (indices in `walls`) and the traffic's lanes.
   quarter?: { bay: Box; bayYaw: number; door: Vec3; neighbours: number[]; lanes: TrafficLane[] };
+  jam?: CourseJam;
   // The vehicle stands where it is: nobody boards or pushes it.
   parked?: true;
   // Golf worlds: the tee, where the player on turn stands (the origin of field coordinates).
