@@ -383,6 +383,23 @@ describe('the drive', () => {
     ctx.room.dispose();
   });
 
+  for (const used of [false, true]) {
+    test(`after everyone was down, a friend who joined ${used ? 'and used his kit gets no other' : 'keeps his kit'}`, async () => {
+      const ctx = await tuesday();
+      ctx.leave();
+      const huu = ctx.join('huu');
+      ctx.seconds(1);
+      for (const player of [ctx.admin, huu]) ctx.press(player, { interact: true });
+      if (used) ctx.world().debugSetInventory(huu.playerId, [null, null, null]);
+      for (const player of [ctx.admin, huu]) ctx.world().debugHurt(player.playerId, 100);
+      ctx.seconds(6);
+      expect(ctx.snapOf(huu).downed).toBeNull();
+      expect(kits(ctx, huu)).toBe(used ? 0 : 1);
+      expect(kits(ctx, ctx.admin)).toBe(1);
+      ctx.room.dispose();
+    });
+  }
+
   test('helps a lone friend at once, and a group after 120 s without progress', async () => {
     const alone = await tuesday();
     alone.leave();
@@ -583,6 +600,23 @@ describe('joining and leaving', () => {
     expect([ctx.status('workout'), ctx.status('pool')]).toEqual(['pending', 'pending']);
     expect(ctx.state().gym).toBeUndefined();
     expect(ctx.state().pool).toBeUndefined();
+    ctx.room.dispose();
+  });
+
+  test("the traffic's part of a snapshot holds only who has news, and a friend who joins is told every vehicle", async () => {
+    const ctx = await tuesday();
+    ctx.leave();
+    const all = ctx.world().snapshot().traffic!.length;
+    ctx.seconds(1);
+    const before = ctx.ofType('snapshot').length;
+    ctx.seconds(20);
+    const sent = ctx.ofType('snapshot').slice(before).filter((message) => !message.full);
+    const told = sent.reduce((sum, message) => sum + (message.traffic?.length ?? 0), 0) / sent.length;
+    expect(told).toBeLessThan(all * 0.8);
+    expect(sent.some((message) => (message.traffic?.length ?? 0) > 0)).toBe(true);
+    ctx.join('huu');
+    ctx.seconds(0.2);
+    expect(ctx.ofType('snapshot').some((message) => message.full && message.traffic?.length === all)).toBe(true);
     ctx.room.dispose();
   });
 });
