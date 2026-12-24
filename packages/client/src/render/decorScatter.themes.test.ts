@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { getCourse, getCourseDef, ROAD_WIDTH, segmentRanges } from '@lodgy/shared';
 import { describe, expect, test } from 'vitest';
 import { AIRPORT_CITY_SHARE, KASBAH_HALF_FOOTPRINT, PARKED_LATERAL, footprintTop, scatterDecor, seedFromId } from './decorScatter';
+import { mountainTown } from './mountainTown';
 import { landHeight, routeDistance, terrainHeight } from './terrain';
 import { corridorOf } from '@lodgy/shared';
 
@@ -61,7 +62,10 @@ describe('V3 themes', () => {
     const course = getCourse('mountain');
     const def = getCourseDef('mountain')!;
     const list = place('mountain');
-    expect(cityCount(list)).toBe(0);
+    // The town at the foot is the one built-up stretch.
+    const town = new Set(mountainTown(course).map((p) => `${p.model} ${p.x} ${p.z}`));
+    expect(town.size).toBeGreaterThan(100);
+    expect(cityCount(list.filter((p) => !town.has(`${p.model} ${p.x} ${p.z}`)))).toBe(0);
     expect(count(list, 'decor.rock') + count(list, 'decor.stone')).toBeGreaterThan(count(list, 'decor.palm') * 5);
     expect(count(list, 'decor.crop')).toBe(0);
     const houses = list.filter((p) => p.model.startsWith('decor.house.mountain'));
@@ -134,6 +138,15 @@ describe('the kasbah landmark stands upright on the highest ground of its footpr
     const slope = (x: number) => 0.5 * x;
     expect(footprintTop(slope, 10, 0, 0, 20, 10)).toBeCloseTo(0.5 * 30, 6);
     expect(footprintTop(slope, 10, 0, Math.PI / 2, 20, 10)).toBeCloseTo(0.5 * 20, 6);
+  });
+
+  test('no mountain decor stands on or at the lip of a sheer face', () => {
+    const course = getCourse('mountain');
+    for (const p of place('mountain')) {
+      const at = landHeight(course, p.x, p.z);
+      const worst = Math.max(...[[5, 0], [-5, 0], [0, 5], [0, -5]].map(([dx, dz]) => Math.abs(landHeight(course, p.x + dx!, p.z + dz!) - at)));
+      expect(worst, `${p.model} at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`).toBeLessThanOrEqual(5);
+    }
   });
 
   test('the mountain kasbah sits at the top of the ground under its footprint', () => {

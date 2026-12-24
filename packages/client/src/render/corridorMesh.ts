@@ -1,6 +1,10 @@
-import { CORRIDOR_BLEND_START, corridorHeightAt, corridorOf, routeFrame, type BuiltCourse, type Corridor, type CorridorTile } from '@lodgy/shared';
+import { CORRIDOR_BLEND_START, corridorHeightAt, corridorOf, getCourseDef, routeFrame, type BuiltCourse, type Corridor, type CorridorTile } from '@lodgy/shared';
 import * as THREE from 'three';
 import { TEXTURE_METRES_PER_REPEAT } from './groundMerge';
+import { createSculptor, type Shaped } from './cliffMesh';
+import { mountainLand } from './mountainLand';
+import { mountainRelief } from './mountainRelief';
+import { ribbed } from './rockRibs';
 import { groundTexture, tinted, type SceneOptions } from './groundTextures';
 import { STONY_COURSE, stonyRise, stonyShade } from './stonyHills';
 import { terrainShade } from './terrain';
@@ -9,9 +13,12 @@ import { terrainShade } from './terrain';
 export const SKIRT = 2;
 const SAND = 0xd9b77a;
 const ROCK: readonly [number, number, number] = [0.55, 0.46, 0.4];
+const RED_ROCK: readonly [number, number, number] = [0.86, 0.74, 0.68];
 // The stony desert's slopes stay a light beige-brown.
 const STONE_FACE: readonly [number, number, number] = [0.93, 0.86, 0.77];
 const UPDATE_SECONDS = 0.25;
+// m from the start within which the mountain's tiles, the dear ones to shape, are built as it opens; the frames after build the rest.
+export const OPENING_RADIUS = 64;
 // A loaded tile is kept until it is this much farther than the radius.
 const KEEP_MARGIN = 64;
 export const MAX_BUILDS = 3;
@@ -21,7 +28,7 @@ export interface TileGeometry {
   normals: Float32Array;
   uvs: Float32Array;
   colours: Float32Array;
-  indices: Uint16Array;
+  indices: Uint16Array | Uint32Array;
   vertices: number;
 }
 
@@ -30,8 +37,18 @@ const smoothstep = (t: number) => {
   return c * c * (3 - 2 * c);
 };
 
+// How a theme draws the land other than the physics has it.
+export interface LandLook {
+  height?(x: number, z: number, y: number): number;
+  // Multiplies the colour of the land `d` m from the road.
+  tint?(x: number, z: number, d: number): readonly [number, number, number] | null;
+  // Reshapes a tile's surface, adding points where it needs them.
+  shape?(positions: ArrayLike<number>, colours: ArrayLike<number>, indices: ArrayLike<number>): Shaped;
+  rock: readonly [number, number, number];
+}
+
 // The tile's surface vertices in Rapier's layout (index zi + xi * (rows + 1)), then a skirt ring below its edge. Each cell splits along (x1, z0)-(x0, z1), as Rapier and corridorHeightAt do.
-export function buildTileGeometry(course: BuiltCourse, corridor: Corridor, tile: CorridorTile): TileGeometry {
+export function buildTileGeometry(course: BuiltCourse, corridor: Corridor, tile: CorridorTile, look: LandLook = { rock: ROCK }): TileGeometry {
   const frame = routeFrame(course);
   const stride = tile.rows + 1;
   const surface = stride * (tile.cols + 1);
@@ -71,18 +88,30 @@ export function buildTileGeometry(course: BuiltCourse, corridor: Corridor, tile:
     }
     return rise;
   };
+  const shape = (x: number, z: number, y: number): number => look.height?.(x, z, y) ?? y;
   const heightOf = (x: number, z: number, own: number): number => {
     const h = corridorHeightAt(corridor, x, z);
-    return h === null ? own : h + riseAt(x, z);
+    return h === null ? own : shape(x, z, h + riseAt(x, z));
   };
+  const drawn = new Float64Array(surface);
+  for (let xi = 0; xi <= tile.cols; xi++) {
+    for (let zi = 0; zi <= tile.rows; zi++) {
+      const x = tile.x0 + xi * tile.cell;
+      const z = tile.z0 + zi * tile.cell;
+      drawn[zi + xi * stride] = shape(x, z, tile.heights[zi + xi * stride]! + riseAt(x, z));
+    }
+  }
+  // The drawn height of a neighbour: this tile's own where it has it, else asked of the land.
+  const beside = (xi: number, zi: number, own: number): number =>
+    xi >= 0 && zi >= 0 && xi <= tile.cols && zi <= tile.rows ? drawn[zi + xi * stride]! : heightOf(tile.x0 + xi * tile.cell, tile.z0 + zi * tile.cell, own);
   for (let xi = 0; xi <= tile.cols; xi++) {
     for (let zi = 0; zi <= tile.rows; zi++) {
       const v = zi + xi * stride;
       const x = tile.x0 + xi * tile.cell;
       const z = tile.z0 + zi * tile.cell;
-      const y = tile.heights[v]! + riseAt(x, z);
-      const slopeX = (heightOf(x + tile.cell, z, y) - heightOf(x - tile.cell, z, y)) / (2 * tile.cell);
-      const slopeZ = (heightOf(x, z + tile.cell, y) - heightOf(x, z - tile.cell, y)) / (2 * tile.cell);
+      const y = drawn[v]!;
+      const slopeX = (beside(xi + 1, zi, y) - beside(xi - 1, zi, y)) / (2 * tile.cell);
+      const slopeZ = (beside(xi, zi + 1, y) - beside(xi, zi - 1, y)) / (2 * tile.cell);
       const length = Math.sqrt(slopeX * slopeX + 1 + slopeZ * slopeZ);
       positions.set([x, y, z], v * 3);
       normals.set([-slopeX / length, 1 / length, -slopeZ / length], v * 3);
@@ -91,8 +120,8 @@ export function buildTileGeometry(course: BuiltCourse, corridor: Corridor, tile:
       const d = near.length > 0 ? frame.nearestIn(x, z, near).d : Infinity;
       const shade = 1 + (terrainShade(x, z) - 1) * smoothstep((d - CORRIDOR_BLEND_START) / 30);
       const rock = smoothstep((0.9 - length ** -1) / 0.35);
-      const face = stony ? STONE_FACE : ROCK;
-      const tone = stony ? stonyShade(x, y, z, frame.nearest(x, z).d) : null;
+      const face = stony ? STONE_FACE : look.rock;
+      const tone = stony ? stonyShade(x, y, z, frame.nearest(x, z).d) : look.tint?.(x, z, d);
       for (let c = 0; c < 3; c++) colours[v * 3 + c] = shade * (1 + (face[c]! - 1) * rock) * (tone ? tone[c]! : 1);
     }
   }
@@ -132,15 +161,77 @@ export function buildTileGeometry(course: BuiltCourse, corridor: Corridor, tile:
     indices.set([p, q, lp, q, lq, lp], n);
     n += 6;
   }
-  return { positions, normals, uvs, colours, indices, vertices };
+  const data: TileGeometry = { positions, normals, uvs, colours, indices, vertices };
+  return look.shape ? reshaped(data, surface, tile.cols * tile.rows * 6, look.shape) : data;
+}
+
+// The surface as `shape` leaves it, with its normals taken from the new faces and a skirt below its new edge.
+function reshaped(data: TileGeometry, surface: number, faces: number, shape: NonNullable<LandLook['shape']>): TileGeometry {
+  const shaped = shape(data.positions.subarray(0, surface * 3), data.colours.subarray(0, surface * 3), data.indices.subarray(0, faces));
+  const positions = shaped.positions;
+  const colours = shaped.colours;
+  const indices = shaped.indices;
+  const count = positions.length / 3;
+  const sums = new Float64Array(count * 3);
+  const edges = new Map<number, [number, number] | null>();
+  const meet = (p: number, q: number) => {
+    const key = p < q ? p * 1e6 + q : q * 1e6 + p;
+    edges.set(key, edges.has(key) ? null : [p, q]);
+  };
+  for (let f = 0; f < indices.length; f += 3) {
+    const a = indices[f]!;
+    const b = indices[f + 1]!;
+    const c = indices[f + 2]!;
+    const ax = positions[a * 3]!;
+    const ay = positions[a * 3 + 1]!;
+    const az = positions[a * 3 + 2]!;
+    const ux = positions[b * 3]! - ax;
+    const uy = positions[b * 3 + 1]! - ay;
+    const uz = positions[b * 3 + 2]! - az;
+    const vx = positions[c * 3]! - ax;
+    const vy = positions[c * 3 + 1]! - ay;
+    const vz = positions[c * 3 + 2]! - az;
+    const nx = uy * vz - uz * vy;
+    const ny = uz * vx - ux * vz;
+    const nz = ux * vy - uy * vx;
+    for (let k = 0; k < 3; k++) {
+      const p = indices[f + k]! * 3;
+      sums[p] = sums[p]! + nx;
+      sums[p + 1] = sums[p + 1]! + ny;
+      sums[p + 2] = sums[p + 2]! + nz;
+    }
+    meet(a, b);
+    meet(b, c);
+    meet(c, a);
+  }
+  const normals = Array.from(sums);
+  for (let v = 0; v < count; v++) {
+    const length = Math.hypot(sums[v * 3]!, sums[v * 3 + 1]!, sums[v * 3 + 2]!) || 1;
+    for (let k = 0; k < 3; k++) normals[v * 3 + k] = sums[v * 3 + k]! / length;
+  }
+  for (const edge of edges.values()) {
+    if (!edge) continue;
+    const [p, q] = edge;
+    const low = positions.length / 3;
+    for (const top of [p, q]) {
+      positions.push(positions[top * 3]!, positions[top * 3 + 1]! - SKIRT, positions[top * 3 + 2]!);
+      normals.push(normals[top * 3]!, normals[top * 3 + 1]!, normals[top * 3 + 2]!);
+      colours.push(colours[top * 3]!, colours[top * 3 + 1]!, colours[top * 3 + 2]!);
+    }
+    indices.push(q, p, low, q, low, low + 1);
+  }
+  const vertices = positions.length / 3;
+  const uvs = new Float32Array(vertices * 2);
+  for (let v = 0; v < vertices; v++) uvs.set([positions[v * 3]! / TEXTURE_METRES_PER_REPEAT, positions[v * 3 + 2]! / TEXTURE_METRES_PER_REPEAT], v * 2);
+  return { positions: new Float32Array(positions), normals: new Float32Array(normals), uvs, colours: new Float32Array(colours), indices: new Uint32Array(indices), vertices };
 }
 
 export interface CorridorTerrain {
   readonly group: THREE.Group;
   readonly loaded: number;
   loadedTiles(): CorridorTile[];
-  // Drops the tiles far from the camera and builds up to MAX_BUILDS of those within the radius, nearest first (all of them when `force`); acts at most every UPDATE_SECONDS unless `force`.
-  update(camera: { x: number; z: number }, nowSeconds: number, force?: boolean): void;
+  // Drops the tiles far from the camera and builds up to MAX_BUILDS of those within the radius, nearest first (all of them within `within` when `force`); acts at most every UPDATE_SECONDS unless `force`.
+  update(camera: { x: number; z: number }, nowSeconds: number, force?: boolean, within?: number): void;
   dispose(): void;
 }
 
@@ -155,7 +246,19 @@ function sandMaterial({ lite = false, flat = false, tint, ground }: SceneOptions
 export function createCorridorTerrain(course: BuiltCourse, radius: number, options: SceneOptions = {}): CorridorTerrain | null {
   const corridor = corridorOf(course);
   if (!corridor) return null;
-  const material = sandMaterial(options);
+  // The mountain's banks are red eroded earth, and its valley side opens.
+  const mountain = getCourseDef(course.id)?.theme === 'mountain';
+  const material = mountain ? ribbed(sandMaterial(options)) : sandMaterial(options);
+  const land = mountain ? mountainLand(course) : null;
+  // Grass and undergrowth lie on the land of the valley side.
+  const green = (x: number, z: number, d: number): [number, number, number] | null => {
+    if (!land || d < 14) return null;
+    // Thick on the valley side; in patches on the other.
+    const patch = 0.9 + 0.6 * Math.sin(x * 0.051 + Math.sin(z * 0.037) * 2);
+    const k = Math.min(1, (d - 14) / 30) * Math.max(0, Math.min(1, Math.max(Math.min(1, land.side(x, z) * 4) * patch, patch - 0.85)));
+    return [1 - 0.56 * k, 1 - 0.08 * k, 1 - 0.38 * k];
+  };
+  const look: LandLook = land ? { height: land.drawn, rock: RED_ROCK, tint: green, shape: createSculptor(course, options.lite ? 5 : undefined) } : { rock: ROCK };
   const group = new THREE.Group();
   const loaded = new Map<CorridorTile, THREE.Mesh>();
   let last = -Infinity;
@@ -175,17 +278,17 @@ export function createCorridorTerrain(course: BuiltCourse, radius: number, optio
       return loaded.size;
     },
     loadedTiles: () => [...loaded.keys()],
-    update(camera, nowSeconds, force = false) {
+    update(camera, nowSeconds, force = false, within = radius) {
       if (!force && nowSeconds - last < UPDATE_SECONDS) return;
       last = nowSeconds;
       for (const tile of [...loaded.keys()]) if (distance(tile, camera.x, camera.z) > radius + KEEP_MARGIN - 1e-6) drop(tile);
       const wanted = corridor.tiles
         .filter((tile) => !loaded.has(tile))
         .map((tile) => ({ tile, d: distance(tile, camera.x, camera.z) }))
-        .filter((entry) => entry.d <= radius)
+        .filter((entry) => entry.d <= (force ? Math.min(radius, within) : radius))
         .sort((p, q) => p.d - q.d);
       for (const { tile } of wanted.slice(0, force ? wanted.length : MAX_BUILDS)) {
-        const data = buildTileGeometry(course, corridor, tile);
+        const data = buildTileGeometry(course, corridor, tile, look);
         const geometry = new THREE.BufferGeometry();
         geometry.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
         geometry.setAttribute('normal', new THREE.BufferAttribute(data.normals, 3));

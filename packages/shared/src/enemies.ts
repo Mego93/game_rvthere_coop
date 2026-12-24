@@ -171,6 +171,8 @@ export function createEnemies(
   nav: EnemyNav | null = null,
   // Events fire by where the friends are and not by the route; only with a walk grid.
   paced = false,
+  // The road's height at a route distance, to cast the spawn ray from above a climb.
+  roadHeight?: (along: number) => number,
 ): Enemies {
   const index: RouteIndex = createRouteIndex(route);
   const rand = mulberry32(seed);
@@ -215,7 +217,8 @@ export function createEnemies(
     const x = event.at?.x ?? at.x - at.tz * lateral;
     const z = event.at?.z ?? at.z + at.tx * lateral;
     const floor = event.at?.y;
-    const y = (floor === undefined ? groundAt(x, z, vehicleY, vehicleY - 1) : groundAt(x, z, floor, floor, NAV_PROBE_UP)).y + ENEMY_HALF.y;
+    const above = Math.max(vehicleY, roadHeight?.(event.along) ?? vehicleY);
+    const y = (floor === undefined ? groundAt(x, z, above, vehicleY - 1) : groundAt(x, z, floor, floor, NAV_PROBE_UP)).y + ENEMY_HALF.y;
     place(event.id, x, y, z, 0, ENEMY_HEALTH);
   };
 

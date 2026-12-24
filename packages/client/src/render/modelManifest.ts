@@ -164,6 +164,14 @@ export const MODEL_MANIFEST = {
   'decor.car.minicab': model('sketchfab', 'car-minicab', 3.6),
   'decor.stall': model('sketchfab', 'stall', 3.2),
   'decor.tyres': model('sketchfab', 'tyres', 1),
+  // The mountain town (step 40b): the longest side in metres; vehicles face +Z but the minibus, which faces -Z.
+  'decor.town.van': model('sketchfab', 'old-van', 4.8),
+  'decor.town.minibus': model('sketchfab', 'minibus', 5.2),
+  'decor.town.trike': model('sketchfab', 'cargo-trike', 3),
+  'decor.town.pickup': model('sketchfab', 'pickup', 4.7),
+  'decor.town.brick': model('sketchfab', 'brick-building', 24),
+  'decor.town.man': model('sketchfab', 'townsman', 1.75),
+  'decor.town.woman': model('sketchfab', 'person-suit', 1.66),
   'decor.cliffs': model('sketchfab', 'cliffs', 10),
   'decor.mountains': model('sketchfab', 'mountains', 30),
   // Step 41 villa models (the longest side in metres; the villa fits each to its place).

@@ -1,8 +1,10 @@
-import { AMBIENT_ENDS, AMBIENT_MARGIN, CORRIDOR_BERM_FADE, CORRIDOR_BERM_MARGIN, CORRIDOR_RELIEF, CORRIDOR_RIDGE_END, CORRIDOR_RIDGE_HEIGHT, OBSTACLE_WALL_HEIGHT, OBSTACLE_WALL_LATERAL, OBSTACLE_WALL_PIECE, OBSTACLE_WALL_THICKNESS, CHECKPOINT_TRIGGER, SOULEYMAN_SPACING, FINISH_PAD, FINISH_TRIGGER, KILL_PLANE_BELOW, ROAD_WIDTH, SEGMENT_SPAWN_INSET } from '../constants';
+import { AMBIENT_ENDS, AMBIENT_MARGIN, AMBIENT_STEEP_SLOPE, CORRIDOR_BERM_FADE, CORRIDOR_BERM_MARGIN, CORRIDOR_RELIEF, CORRIDOR_RIDGE_END, CORRIDOR_RIDGE_HEIGHT, OBSTACLE_WALL_HEIGHT, OBSTACLE_WALL_LATERAL, OBSTACLE_WALL_PIECE, OBSTACLE_WALL_THICKNESS, CHECKPOINT_TRIGGER, SOULEYMAN_SPACING, FINISH_PAD, FINISH_TRIGGER, KILL_PLANE_BELOW, ROAD_WIDTH, SEGMENT_SPAWN_INSET } from '../constants';
 import type { Box, BuiltCourse, Checkpoint, GroundBox, Placed } from '../course';
 import { add, deepFreeze, quatMul, rotate, vec3, type Pose, type Vec3 } from '../math';
 import { routeFrame } from '../corridor';
 import { createRouteIndex } from '../routeAlong';
+import { createStretches } from './trimStretches';
+import { mountainTownBoxes } from './mountainTownLayout';
 import { buildSegment, hazardSpan, obstacleSpans, yawPitchQuat, yawQuat, type LocalSegment, type SegmentDef } from '../segments';
 
 export interface CourseDef {
@@ -14,6 +16,8 @@ export interface CourseDef {
   // Gives the course the solid, uneven land beside the road (see corridor.ts).
   corridor?: boolean;
   theme?: 'desert' | 'valley' | 'mountain' | 'city' | 'airport';
+  // A built-up first stretch with solid fronts (see mountainTownLayout.ts).
+  town?: true;
   label?: string;
   // Multiplies how many enemy events the course has (default 1).
   enemyDensity?: number;
@@ -170,8 +174,9 @@ export function buildCourse(def: CourseDef): BuiltCourse {
   def.segments.forEach((a, i) => {
     const b = def.segments[i + 1];
     if (a.type !== 'road' || b?.type !== 'road') return;
-    // A curve's end overlap would leave a lip against a sloped neighbour.
-    if ((a.curve && b.slope) || (a.slope && b.curve)) throw new Error(`Segments ${i} and ${i + 1}: a curved road next to a sloped one`);
+    // A coarse curve's end overlap would leave a lip against a sloped neighbour.
+    const coarse = (s: typeof a) => Boolean(s.curve) && s.slope === undefined;
+    if ((coarse(a) && b.slope) || (coarse(b) && a.slope)) throw new Error(`Segments ${i} and ${i + 1}: a curved road next to a sloped one`);
   });
   const ground: GroundBox[] = [];
   const course: BuiltCourse = {
@@ -194,6 +199,10 @@ export function buildCourse(def: CourseDef): BuiltCourse {
     ...(def.enemyCityShare !== undefined ? { enemyCityShare: def.enemyCityShare } : {}),
   };
 
+  // The boxes that reach out beside a road, by segment, so that a course with sloped bends can draw them back from each other.
+  const sloped = def.segments.some((s) => s.type === 'road' && s.curve && s.slope);
+  const spans: { from: number; to: number; ground: [number, number]; walls: [number, number] }[] = [];
+
   const raw: { from: number; to: number }[] = [];
   const obstacles: { from: number; to: number }[] = [];
   let routeAt = 0;
@@ -211,6 +220,8 @@ export function buildCourse(def: CourseDef): BuiltCourse {
     const local = buildSegment(segmentDef);
     const at = placer(frame);
     const prefix = `s${index}-`;
+    const groundFrom = ground.length;
+    const wallsFrom = course.walls.length;
     ground.push(...local.ground.map(at.box));
     course.walls.push(...local.walls.map(at.box));
     if (local.lowGear) (course.lowGear ??= []).push(...local.lowGear.map(at.box));
@@ -246,6 +257,7 @@ export function buildCourse(def: CourseDef): BuiltCourse {
     addRoute(local, at, index === 0);
     const alongFrom = alongAt;
     for (let i = 1; i < local.route.length; i++) alongAt += Math.hypot(local.route[i]![0] - local.route[i - 1]![0], local.route[i]![1] - local.route[i - 1]![1]);
+    spans.push({ from: alongFrom, to: alongAt, ground: [groundFrom, ground.length], walls: [wallsFrom, course.walls.length] });
     if (segmentDef.type === 'bridge') course.ravines.push({ from: alongFrom, to: alongAt });
     const from = routeAt;
     if (def.ambient || def.corridor) {
@@ -253,7 +265,8 @@ export function buildCourse(def: CourseDef): BuiltCourse {
     }
     if (def.corridor) for (const [a, b] of obstacleSpans(segmentDef, routeAt - from)) obstacles.push({ from: from + a, to: from + b });
     if (def.ambient) {
-      const terrain = segmentDef.type !== 'road' || Boolean(segmentDef.slope);
+      // Where the bends climb, nearly all the road slopes: only the steep of it is closed to animals and drops.
+      const terrain = segmentDef.type !== 'road' || (sloped ? Math.abs(segmentDef.slope ?? 0) >= AMBIENT_STEEP_SLOPE : Boolean(segmentDef.slope));
       if (terrain) raw.push({ from: from - AMBIENT_MARGIN, to: routeAt + AMBIENT_MARGIN });
       const marks: [number, number][] = [];
       if (segmentDef.stop) marks.push([segmentDef.stop.along, segmentDef.stop.along]);
@@ -274,6 +287,17 @@ export function buildCourse(def: CourseDef): BuiltCourse {
     rot: at.q,
   };
 
+  if (sloped) {
+    const stretches = createStretches(course.route);
+    // The finish pad runs on after the last segment.
+    spans.push({ from: alongAt, to: alongAt + FINISH_PAD, ground: [spans[spans.length - 1]!.ground[1], ground.length], walls: [course.walls.length, course.walls.length] });
+    const trimmed = <T extends Box>(boxes: T[], key: 'ground' | 'walls'): T[] => spans.flatMap((span) => stretches(boxes.slice(...span[key]), span.from, span.to));
+    const groundKept = trimmed(ground, 'ground');
+    const wallsKept = trimmed(course.walls, 'walls');
+    ground.splice(0, ground.length, ...groundKept);
+    course.walls.splice(0, course.walls.length, ...wallsKept);
+  }
+
   if (def.ambient) {
     const total = createRouteIndex(course.route).length;
     raw.push({ from: -1, to: AMBIENT_ENDS }, { from: total - AMBIENT_ENDS, to: total + 1 });
@@ -289,6 +313,7 @@ export function buildCourse(def: CourseDef): BuiltCourse {
     course.corridor = { obstacles: mergeSpans(obstacles), wallsFrom: course.walls.length };
     const { runs, caps } = obstacleWalls(course);
     course.walls.push(...runs.flat(), ...caps);
+    if (def.town) course.walls.push(...mountainTownBoxes(course));
   }
 
   let lowest = Infinity;

@@ -269,8 +269,10 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
   // Out-of-bounds checks: the last nearest segment of each player and of the vehicle, as hints.
   const boundsHints = new Map<string, number>();
   let vehicleHint: number | undefined;
+  // Only corridor courses climb far; elsewhere a higher ray could land on a roof.
+  const roadHeight = bounded ? (along: number) => routeFrame(course).heightAtAlong(along) : undefined;
   const ambientPlan = options.ambient === true ? (options.ambientPlan ?? (course.ambient ? planAmbient(hashSeed(course.id), routeIndex!.length, course.ambient.blocked) : undefined)) : undefined;
-  const animals: Animals | null = ambientPlan ? createAnimals(rapier, physics, course.route, ambientPlan) : null;
+  const animals: Animals | null = ambientPlan ? createAnimals(rapier, physics, course.route, ambientPlan, roadHeight) : null;
   const animalField = (): { animals?: AnimalSnapshot[] } => {
     const list = animals?.snapshot();
     return list ? { animals: list } : {};
@@ -281,7 +283,7 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
   // A market's sellers fight as enemies, so it has the enemies even with no plan.
   const market = story && course.market ? course.market : null;
   const enemies: Enemies | null = enemyPlan
-    ? createEnemies(rapier, physics, course.route, enemyPlan, enemySeed, statics.surfaceOf, course.enemyNav ? enemyNavOf(course) : null, course.enemyNav === true && options.enemyPacing !== false)
+    ? createEnemies(rapier, physics, course.route, enemyPlan, enemySeed, statics.surfaceOf, course.enemyNav ? enemyNavOf(course) : null, course.enemyNav === true && options.enemyPacing !== false, roadHeight)
     : market ? createEnemies(rapier, physics, course.route, [], enemySeed, statics.surfaceOf, enemyNavOf(course)) : null;
   const sellers: Sellers | null = market ? createSellers(rapier, physics, market, enemyNavOf(course), enemies!, enemySeed) : null;
   const enemyField = (): { enemies?: EnemySnapshot[] } => {
