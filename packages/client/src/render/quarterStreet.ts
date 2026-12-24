@@ -1,5 +1,5 @@
 import {
-  QUARTER_ASPHALT, QUARTER_BAY, QUARTER_KERB, QUARTER_LAYBY, QUARTER_PARK, QUARTER_PAVEMENTS, QUARTER_ROADS, QUARTER_ROUNDABOUTS, QUARTER_SIGNS, QUARTER_SOLIDS, QUARTER_TOWER, QUARTER_WORKS,
+  QUARTER_ASPHALT, QUARTER_BAY, QUARTER_KERB, QUARTER_LAYBY, QUARTER_PARK, QUARTER_PARK_PATHS, QUARTER_PAVEMENTS, QUARTER_ROADS, QUARTER_ROUNDABOUTS, QUARTER_SIGNS, QUARTER_SOLIDS, QUARTER_TOWER, QUARTER_WORKS,
   quarterFloor, quarterHeight, quarterInside, type QuarterRect, type QuarterSign, type QuarterSolid,
 } from '@lodgy/shared';
 import * as THREE from 'three';
@@ -499,11 +499,7 @@ function park(build: QuarterBuild): void {
     }
   });
   const inside = (x: number, z: number) => x > p.x0 + 1 && x < p.x1 - 1 && z > p.z0 + 1 && z < p.z1 - 1 && !inRoundabout(x, z, 5);
-  const paths: ((t: number) => [number, number])[] = [
-    (t) => [p.x0 + t * (p.x1 - p.x0), (p.z0 + p.z1) / 2 + Math.sin(t * Math.PI * 3) * 24],
-    (t) => [(p.x0 + p.x1) / 2 + Math.sin(t * Math.PI * 2.5) * 38, p.z0 + t * (p.z1 - p.z0)],
-    (t) => [(p.x0 + p.x1) / 2 + Math.cos(t * Math.PI * 2) * 26, (p.z0 + p.z1) / 2 + Math.sin(t * Math.PI * 2) * 20],
-  ];
+  const paths = QUARTER_PARK_PATHS;
   kit.tagged('flat', 'park-paths', () => {
     for (const path of paths) {
       for (let i = 0; i < 90; i++) {
@@ -566,7 +562,24 @@ function park(build: QuarterBuild): void {
         if (!inside(x, z)) continue;
         tuft(x, z, 0.16 + random() * 0.14, 0.2 + random() * 0.14, [0x7a9a50, 0x5a7a3a, 0x9aa860][i % 3]!);
       }
-      for (let bed = 0; bed < 70; bed++) {
+      // Low bushes along both sides of the paths, and clumps of them on the lawn.
+      const bush = (x: number, z: number, r: number) => {
+        for (let i = 0; i < 9; i++) {
+          const [fx, fz] = [x + (random() - 0.5) * r * 1.6, z + (random() - 0.5) * r * 1.6];
+          if (inside(fx, fz)) tuft(fx, fz, 0.28 + random() * 0.1, r * 0.6, [0x2f6a2c, 0x3f7a34, 0x5a8a3a][i % 3]!);
+        }
+      };
+      for (const path of paths) {
+        for (let i = 1; i < 45; i++) {
+          const [x, z] = path(i / 45);
+          const [bx, bz] = path((i + 0.2) / 45);
+          const l = Math.hypot(bx - x, bz - z) || 1;
+          const side = i % 2 ? 1 : -1;
+          bush(x - ((bz - z) / l) * 3 * side, z + ((bx - x) / l) * 3 * side, 0.55);
+        }
+      }
+      for (let i = 0; i < 90; i++) bush(p.x0 + 4 + random() * (p.x1 - p.x0 - 8), p.z0 + 4 + random() * (p.z1 - p.z0 - 8), 0.5 + random() * 0.5);
+      for (let bed = 0; bed < 120; bed++) {
         const x = p.x0 + 6 + random() * (p.x1 - p.x0 - 12);
         const z = p.z0 + 6 + random() * (p.z1 - p.z0 - 12);
         const tint = [0xd9207f, 0xf0b020, 0xe04028, 0xeae4ff, 0x9a4ad0][bed % 5]!;

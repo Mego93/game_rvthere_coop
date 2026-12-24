@@ -20,8 +20,9 @@ const nth = (key: string, i: number) => QUARTER_SOLIDS.filter((s) => s.key === k
 function boxOf(id: string): THREE.Box3 {
   const block = QUARTER_BLOCKS.find((b) => b.id === id);
   if (block) return asBox3(quarterBlockBox(block));
-  const [, kind, rest] = /^(lamp|palm|tree|sign|works|island|tower)-(.+)$/.exec(id)!;
+  const [, kind, rest] = /^(lamp|palm|tree|sign|works|island|tower|furniture)-(.+)$/.exec(id)!;
   if (kind === 'lamp' || kind === 'palm' || kind === 'tree') return asBox3(quarterSolidBox(nth(`quarter.${kind}`, Number(rest))));
+  if (kind === 'furniture') return asBox3(quarterSolidBox(QUARTER_SOLIDS.filter((s) => ['quarter.bench', 'quarter.hedge', 'quarter.kiosk'].includes(s.key))[Number(rest)]!));
   if (kind === 'works') return asBox3(quarterSolidBox(nth('quarter.works.fence', Number(rest))));
   if (kind === 'tower') return asBox3(quarterSolidBox(nth('quarter.tower', 0)));
   if (kind === 'sign') {
