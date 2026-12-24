@@ -31,8 +31,6 @@ import {
   type SnapshotMessage,
   type Vec3,
   type VehicleState, type TallyMessage,
-  type AttendantSignal,
-  type BuiltCourse,
   type TrafficSnapshot,
   VILLA_WALLS,
   VILLA_GYM_RECT,
@@ -96,6 +94,8 @@ import { createVillaScene, type VillaScene } from './render/villaScene';
 import { VILLA_CAMERA_BOXES, VILLA_WATER_Y } from './render/villaLayout';
 import { createVillaSplash } from './render/villaSplash';
 import { createBeatRing } from './ui/story/beatRing';
+import { createQuarterScene, type QuarterScene } from './render/quarterScene';
+import { createTrafficView, type TrafficView } from './render/trafficView';
 import { createDayHud } from './ui/story/dayHud';
 import { attendantMoved, parkingCard, parkingTop, quarterHud, wheelsInBay, type ParkingTop, type TrackedPos } from './ui/story/driveView';
 import { createQuarterUi } from './ui/story/quarterUi';
@@ -144,63 +144,6 @@ import { MAX_TILT, MAX_TILT_RV, bodyBob, cameraShake } from './render/bodyBob';
 import { emoteWheelAllowed, isEmoteKey } from './ui/emoteWheel';
 import type { TouchUi } from './ui/touchUi';
 import { touchView } from './ui/touchView';
-
-// The quarter's look (step 41e-1, rule 10) is hooked in here and nowhere else.
-// With render/quarter*.ts and render/traffic*.ts in: import the two functions from them, delete the stubs and set `drawn` to true.
-interface QuarterScene {
-  group: THREE.Group;
-  update(args: { camera: THREE.Camera; now: number; parked: boolean; signal: AttendantSignal | null }): void;
-  dispose(): void;
-}
-interface TrafficView {
-  update(traffic: TrafficSnapshot[], now: number): void;
-  dispose(): void;
-}
-const quarterLook: {
-  // Whether the quarter scene draws the ground and the walls itself; with the stub the course is drawn plain.
-  drawn: boolean;
-  createQuarterScene(course: BuiltCourse, options: { lite: boolean; flat: boolean }): QuarterScene;
-  createTrafficView(scene: THREE.Scene, options: { lite: boolean }): TrafficView;
-} = {
-  drawn: false,
-  createQuarterScene: () => ({ group: new THREE.Group(), update() {}, dispose() {} }),
-  createTrafficView(scene) {
-    const sizes = { car: [1.8, 1.4, 4.2], scooter: [0.6, 1.3, 1.8], carriage: [1.8, 2, 4] } as const;
-    const boxes = new Map<string, THREE.Mesh>();
-    const material = new THREE.MeshStandardMaterial({ color: 0x8fc4ff });
-    return {
-      update(traffic) {
-        const seen = new Set<string>();
-        for (const vehicle of traffic) {
-          seen.add(vehicle.id);
-          let box = boxes.get(vehicle.id);
-          if (!box) {
-            const [w, h, d] = sizes[vehicle.kind];
-            box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0), material);
-            boxes.set(vehicle.id, box);
-            scene.add(box);
-          }
-          box.position.set(vehicle.x, vehicle.y, vehicle.z);
-          box.rotation.y = vehicle.yaw;
-        }
-        for (const [id, box] of boxes) {
-          if (seen.has(id)) continue;
-          scene.remove(box);
-          box.geometry.dispose();
-          boxes.delete(id);
-        }
-      },
-      dispose() {
-        for (const box of boxes.values()) {
-          scene.remove(box);
-          box.geometry.dispose();
-        }
-        material.dispose();
-        boxes.clear();
-      },
-    };
-  },
-};
 
 // Survives a restart of the run, so an F3 toggle sticks; the stored flag only sets the first value.
 let debugShown = (() => {
@@ -342,7 +285,7 @@ export function createGame(
   // The souk and the villa draw their own ground, patches and walls.
   const isSouk = course.id === 'souk';
   const isQuarter = course.id === 'quarter';
-  const sceneCourse = isQuarter && quarterLook.drawn ? { ...course, ground: [], walls: [], terrain: [], checkpoints: [] } : course.id === 'villa' && lobby.mode === 'story' && view.story !== undefined ? { ...course, ground: [], walls: [], terrain: [] } : isGolf ? { ...course, ground: [], walls: [], terrain: [] } : isSouk ? { ...course, ground: [], walls: [], terrain: [], checkpoints: [] } : isCamp ? { ...course, walls: [] } : isArrival ? { ...course, walls: [], ...(arrivalStory ? { ground: course.ground.filter((box) => !TERMINAL_GROUND.includes(box)) } : {}) } : course;
+  const sceneCourse = isQuarter ? { ...course, ground: [], walls: [], terrain: [], checkpoints: [] } : course.id === 'villa' && lobby.mode === 'story' && view.story !== undefined ? { ...course, ground: [], walls: [], terrain: [] } : isGolf ? { ...course, ground: [], walls: [], terrain: [] } : isSouk ? { ...course, ground: [], walls: [], terrain: [], checkpoints: [] } : isCamp ? { ...course, walls: [] } : isArrival ? { ...course, walls: [], ...(arrivalStory ? { ground: course.ground.filter((box) => !TERMINAL_GROUND.includes(box)) } : {}) } : course;
   const theme = getCourseDef(course.id)?.theme;
   const ground = theme && !isArrival ? createGroundLook(course.route, theme, { lite: view.touchUi !== null, flat: view.softwareGl === true, palette: isRace ? STONY_PALETTE : undefined }) : undefined;
   const scene = createScene(sceneCourse, { lite: view.touchUi !== null, flat: view.softwareGl === true, tint, ground, looseRoad: isRace, ...(isArrival ? { kerb: PODIUM_COLOUR, wholeTerrain: true } : {}) });
@@ -722,9 +665,9 @@ export function createGame(
   if (isQuarter) {
     withScenery(() => {
       const lite = view.touchUi !== null;
-      quarter = quarterLook.createQuarterScene(course, { lite, flat: view.softwareGl === true });
+      quarter = createQuarterScene(course, { lite, flat: view.softwareGl === true });
       scene.add(quarter.group);
-      trafficView = quarterLook.createTrafficView(scene, { lite });
+      trafficView = createTrafficView(scene, { lite });
     });
   }
   // PrimeGolf: the range, the golf HUD, and the shot being made.
