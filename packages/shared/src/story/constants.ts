@@ -149,8 +149,6 @@ export const ATTENDANT_PARKS_PRICE = 50;
 export const ATTENDANT_WRONG = 0.25;
 export const CLEAN_PARK_HAPPINESS = 5;
 export const DOOR_RADIUS = 15;
-// s of the "coming soon" view before the villa.
-export const EVENING_END_SECONDS = 8;
 
 // The birthday dinner (41e-2). Lengths are in s.
 export const DINNER_PARTS = Object.freeze(['arrival', 'meal', 'dances1', 'fire', 'photo', 'dances2', 'candles', 'waiter', 'finale', 'board'] as const);

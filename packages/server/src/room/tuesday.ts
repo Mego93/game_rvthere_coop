@@ -2,7 +2,7 @@ import {
   ATTENDANT_PARKS_PRICE,
   ATTENDANT_PRICE,
   CLEAN_PARK_HAPPINESS,
-  EVENING_END_SECONDS,
+  DINNER_ENTER_SECONDS,
   GATE_NOTICE_SECONDS,
   GYM_HEALTH,
   GYM_TIREDNESS,
@@ -76,7 +76,7 @@ interface Drive {
   paid: boolean;
   allDownFor: number;
   atDoor: CharacterId[];
-  // s of the courtyard view left, null before the goal is done.
+  // s before the group goes on, null before the goal is done.
   ending: number | null;
   // Players whose health is in this world, friends who have had their place, and players still to be seated.
   synced: Set<string>;
@@ -374,7 +374,7 @@ export function createTuesday(ctx: TuesdayContext) {
       const def = pending('drive');
       if (def && d.parking.parked && present().length > 0 && present().every((id) => d.atDoor.includes(id))) {
         ctx.setWeek(goalDone(ctx.week(), def.id, present()));
-        d.ending = EVENING_END_SECONDS;
+        d.ending = DINNER_ENTER_SECONDS;
         d.signal = null;
       }
       const shown = JSON.stringify({ ...driveView(), clock: null });
