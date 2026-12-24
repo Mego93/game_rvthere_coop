@@ -19,6 +19,7 @@ import {
   TICK_DT,
   TICK_RATE,
   corridorOf,
+  createTrafficFeed,
   createWorld,
   defaultAppearance,
   firstFreeCharacter,
@@ -283,6 +284,8 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
   let restarted = false;
   // Sellers are told the same way: who moved, mostly near a friend.
   const sellerFeed = createSellerFeed();
+  // And the quarter's traffic.
+  const trafficFeed = createTrafficFeed();
 
   const broadcastSnapshot = (current: World) => {
     const taken = current.snapshot();
@@ -297,8 +300,9 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       return !sent || movedSince(sent, prop);
     });
     for (const prop of moved) lastSent.set(prop.id, prop);
-    const { sellers, ...rest } = snapshot;
+    const { sellers, traffic, ...rest } = snapshot;
     const news = sellers ? sellerFeed.next(sellers, snapshot.players.map((entry) => entry.pos), full) : [];
+    const trafficNews = traffic ? trafficFeed.next(traffic, snapshot.players.map((entry) => entry.pos), full) : [];
     for (const player of players) {
       if (!player.connected) continue;
       if (lastNow < player.loadingUntil) {
@@ -310,6 +314,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
         ...rest,
         // A newcomer is told everyone, a friend already here only the news.
         ...(sellers && (!player.sentFull || full) ? { sellers } : news.length > 0 ? { sellers: news } : {}),
+        ...(traffic && (!player.sentFull || full) ? { traffic } : trafficNews.length > 0 ? { traffic: trafficNews } : {}),
         props: player.sentFull && !full ? moved : snapshot.props,
         ackSeq: player.queue.ackSeq(),
         full: !player.sentFull || full,
