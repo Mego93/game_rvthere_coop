@@ -31,6 +31,9 @@ import {
   type SnapshotMessage,
   type Vec3,
   type VehicleState, type TallyMessage,
+  type AttendantSignal,
+  type BuiltCourse,
+  type TrafficSnapshot,
   VILLA_WALLS,
 } from '@lodgy/shared';
 import * as THREE from 'three';
@@ -127,6 +130,63 @@ import { MAX_TILT, MAX_TILT_RV, bodyBob, cameraShake } from './render/bodyBob';
 import { emoteWheelAllowed, isEmoteKey } from './ui/emoteWheel';
 import type { TouchUi } from './ui/touchUi';
 import { touchView } from './ui/touchView';
+
+// The quarter's look (step 41e-1, rule 10) is hooked in here and nowhere else.
+// With render/quarter*.ts and render/traffic*.ts in: import the two functions from them, delete the stubs and set `drawn` to true.
+interface QuarterScene {
+  group: THREE.Group;
+  update(args: { camera: THREE.Camera; now: number; parked: boolean; signal: AttendantSignal | null }): void;
+  dispose(): void;
+}
+interface TrafficView {
+  update(traffic: TrafficSnapshot[], now: number): void;
+  dispose(): void;
+}
+const quarterLook: {
+  // Whether the quarter scene draws the ground and the walls itself; with the stub the course is drawn plain.
+  drawn: boolean;
+  createQuarterScene(course: BuiltCourse, options: { lite: boolean; flat: boolean }): QuarterScene;
+  createTrafficView(scene: THREE.Scene, options: { lite: boolean }): TrafficView;
+} = {
+  drawn: false,
+  createQuarterScene: () => ({ group: new THREE.Group(), update() {}, dispose() {} }),
+  createTrafficView(scene) {
+    const sizes = { car: [1.8, 1.4, 4.2], scooter: [0.6, 1.3, 1.8], carriage: [1.8, 2, 4] } as const;
+    const boxes = new Map<string, THREE.Mesh>();
+    const material = new THREE.MeshStandardMaterial({ color: 0x8fc4ff });
+    return {
+      update(traffic) {
+        const seen = new Set<string>();
+        for (const vehicle of traffic) {
+          seen.add(vehicle.id);
+          let box = boxes.get(vehicle.id);
+          if (!box) {
+            const [w, h, d] = sizes[vehicle.kind];
+            box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0), material);
+            boxes.set(vehicle.id, box);
+            scene.add(box);
+          }
+          box.position.set(vehicle.x, vehicle.y, vehicle.z);
+          box.rotation.y = vehicle.yaw;
+        }
+        for (const [id, box] of boxes) {
+          if (seen.has(id)) continue;
+          scene.remove(box);
+          box.geometry.dispose();
+          boxes.delete(id);
+        }
+      },
+      dispose() {
+        for (const box of boxes.values()) {
+          scene.remove(box);
+          box.geometry.dispose();
+        }
+        material.dispose();
+        boxes.clear();
+      },
+    };
+  },
+};
 
 // Survives a restart of the run, so an F3 toggle sticks; the stored flag only sets the first value.
 let debugShown = (() => {
@@ -263,7 +323,8 @@ export function createGame(
   const isRace = course.id === 'agafay';
   // The souk and the villa draw their own ground, patches and walls.
   const isSouk = course.id === 'souk';
-  const sceneCourse = course.id === 'villa' && lobby.mode === 'story' && view.story !== undefined ? { ...course, ground: [], walls: [], terrain: [] } : isGolf ? { ...course, ground: [], walls: [], terrain: [] } : isSouk ? { ...course, ground: [], walls: [], terrain: [], checkpoints: [] } : isCamp ? { ...course, walls: [] } : isArrival ? { ...course, walls: [], ...(arrivalStory ? { ground: course.ground.filter((box) => !TERMINAL_GROUND.includes(box)) } : {}) } : course;
+  const isQuarter = course.id === 'quarter';
+  const sceneCourse = isQuarter && quarterLook.drawn ? { ...course, ground: [], walls: [], terrain: [], checkpoints: [] } : course.id === 'villa' && lobby.mode === 'story' && view.story !== undefined ? { ...course, ground: [], walls: [], terrain: [] } : isGolf ? { ...course, ground: [], walls: [], terrain: [] } : isSouk ? { ...course, ground: [], walls: [], terrain: [], checkpoints: [] } : isCamp ? { ...course, walls: [] } : isArrival ? { ...course, walls: [], ...(arrivalStory ? { ground: course.ground.filter((box) => !TERMINAL_GROUND.includes(box)) } : {}) } : course;
   const theme = getCourseDef(course.id)?.theme;
   const ground = theme && !isArrival ? createGroundLook(course.route, theme, { lite: view.touchUi !== null, flat: view.softwareGl === true, palette: isRace ? STONY_PALETTE : undefined }) : undefined;
   const scene = createScene(sceneCourse, { lite: view.touchUi !== null, flat: view.softwareGl === true, tint, ground, looseRoad: isRace, ...(isArrival ? { kerb: PODIUM_COLOUR, wholeTerrain: true } : {}) });
@@ -526,6 +587,16 @@ export function createGame(
     withScenery(() => {
       souk = createSoukScene(course, { lite: view.touchUi !== null, flat: view.softwareGl === true });
       scene.add(souk.group);
+    });
+  }
+  let quarter: QuarterScene | null = null;
+  let trafficView: TrafficView | null = null;
+  if (isQuarter) {
+    withScenery(() => {
+      const lite = view.touchUi !== null;
+      quarter = quarterLook.createQuarterScene(course, { lite, flat: view.softwareGl === true });
+      scene.add(quarter.group);
+      trafficView = quarterLook.createTrafficView(scene, { lite });
     });
   }
   // PrimeGolf: the range, the golf HUD, and the shot being made.
@@ -949,6 +1020,8 @@ export function createGame(
       story.setPlace(feet, course.spots ?? []);
       villa?.update({ feet, absent: buffer.latestAbsent(), now: now / 1000, night: state?.night === true, sunset: firstLobby.timeOfDay === 'sunset', rain: rainOn(weatherTracker.weather()) });
       camp?.update({ feet, now: now / 1000 });
+      quarter?.update({ camera, now: now / 1000, parked: state?.drive?.parked === true, signal: state?.drive?.signal ?? null });
+      trafficView?.update(sampled?.traffic ?? [], now / 1000);
       for (const text of story.takeToasts()) eventToast.showText(text, now / 1000);
       const friend = story.friend();
       storyHud.update(state ? storyHudModel(state, story.character()) : null, story.canComplain());
@@ -1182,6 +1255,8 @@ export function createGame(
       golfScene?.dispose();
       raceHud?.dispose();
       camp?.dispose();
+      quarter?.dispose();
+      trafficView?.dispose();
       souk?.dispose();
       desert?.dispose();
       view.touchUi?.setFireLabel('Fire');

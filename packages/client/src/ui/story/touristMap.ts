@@ -1,5 +1,3 @@
-import type { SeatId } from '@lodgy/shared';
-
 export interface MapRoads {
   nodes: Record<string, [number, number]>;
   edges: readonly { id: string; from: string; to: string; width: number; name: string; closed?: true }[];
@@ -49,7 +47,7 @@ export function mapModel(roads: MapRoads, bay: { x: number; z: number }, landmar
   };
 }
 
-export const mapAllowed = (inQuarter: boolean, seat: SeatId | null): boolean => inQuarter && seat !== 'driver';
+export const mapAllowed = (inQuarter: boolean, seat: string | null): boolean => inQuarter && seat !== 'driver';
 
 export const isMapKey = (event: { code: string; repeat: boolean; ctrlKey: boolean; metaKey: boolean; altKey: boolean }, targetTag: string | null): boolean =>
   event.code === 'KeyM' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey && !['INPUT', 'SELECT', 'TEXTAREA'].includes(targetTag?.toUpperCase() ?? '');

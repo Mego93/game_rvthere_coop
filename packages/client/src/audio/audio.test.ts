@@ -86,8 +86,8 @@ test('E6: unlock makes the context once, resumes it, and decodes each file once'
   audio.unlock();
   await flush();
   expect(createContext).toHaveBeenCalledTimes(1);
-  expect(load).toHaveBeenCalledTimes(16);
-  expect(ctx.decodeAudioData).toHaveBeenCalledTimes(16);
+  expect(load).toHaveBeenCalledTimes(17);
+  expect(ctx.decodeAudioData).toHaveBeenCalledTimes(17);
   // Running now, so a later unlock does not resume again.
   expect(ctx.resume).toHaveBeenCalledTimes(1);
 });

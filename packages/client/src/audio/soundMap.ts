@@ -1,8 +1,8 @@
 import type { EventMessage } from '@lodgy/shared';
 
-export type SoundName = 'impact' | 'hookAttach' | 'pickup' | 'use' | 'coin' | 'purchase' | 'hurt' | 'downed' | 'revive' | 'checkpoint' | 'vehicleLost' | 'click' | 'win';
+export type SoundName = 'impact' | 'hookAttach' | 'pickup' | 'use' | 'coin' | 'purchase' | 'hurt' | 'downed' | 'revive' | 'checkpoint' | 'vehicleLost' | 'click' | 'win' | 'beat' | 'honk' | 'splash' | 'alarm';
 // 'crowd' has no file: it is synthesised.
-export type LoopName = 'engine' | 'winch' | 'rain' | 'crowd';
+export type LoopName = 'engine' | 'winch' | 'rain' | 'crowd' | 'traffic';
 
 // Absolute paths under public/; null means no file, and the sound is skipped.
 export const SOUND_FILES: Record<SoundName | Exclude<LoopName, 'crowd'>, string | null> = {
@@ -19,9 +19,16 @@ export const SOUND_FILES: Record<SoundName | Exclude<LoopName, 'crowd'>, string 
   vehicleLost: '/sounds/vehicleLost.mp3',
   click: '/sounds/click.mp3',
   win: '/sounds/win.mp3',
+  // Made in synth.ts.
+  beat: null,
+  honk: null,
+  splash: null,
+  alarm: null,
   engine: '/sounds/engine.wav',
   winch: '/sounds/winch.wav',
   rain: '/sounds/rain.wav',
+  // The nearest of the quarter's vehicles.
+  traffic: '/sounds/engine.wav',
 };
 
 const SOUND_OF_EVENT: Record<EventMessage['kind'], SoundName | null> = {
@@ -50,10 +57,12 @@ const SOUND_OF_EVENT: Record<EventMessage['kind'], SoundName | null> = {
   sellerOffer: null,
   sellerGone: null,
   sellerHostile: 'hurt',
+  knock: 'alarm',
+  honk: 'honk',
 };
 
 // Events whose sound plays quieter than full.
-const VOLUME_OF_EVENT: Partial<Record<EventMessage['kind'], number>> = { goatHit: 0.5, scooterHit: 0.5, shot: 0.4 };
+const VOLUME_OF_EVENT: Partial<Record<EventMessage['kind'], number>> = { goatHit: 0.5, scooterHit: 0.5, shot: 0.4, honk: 0.5 };
 
 const ALWAYS_FLAT: ReadonlySet<SoundName> = new Set(['coin', 'purchase', 'click', 'win']);
 

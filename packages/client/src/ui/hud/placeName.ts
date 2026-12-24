@@ -4,7 +4,7 @@ import { arrivalPlace } from './arrivalPlaces';
 // How far beyond a spot's own radius its name already shows.
 const SPOT_REACH = 2;
 
-const SPOT_NAMES: Record<SpotKind, string> = { kitchen: 'Kitchen', chef: 'Chef', laptop: 'Laptops', bed: 'Bedroom', couch: 'Couch', board: 'Notice board', atm: 'Cash machine', shop: 'Kiosk', gate: 'Gate', tailor: 'Tailor' };
+const SPOT_NAMES: Record<SpotKind, string> = { kitchen: 'Kitchen', chef: 'Chef', laptop: 'Laptops', bed: 'Bedroom', couch: 'Couch', board: 'Notice board', atm: 'Cash machine', shop: 'Kiosk', gate: 'Gate', tailor: 'Tailor', gym: 'Gym', pool: 'Pool' };
 
 const AREA_NAMES: Readonly<Record<string, string>> = { villa: 'The villa', arrival: 'Airport', agafay: 'Agafay desert', camp: 'Desert camp', primegolf: 'PrimeGolf' };
 
