@@ -80,9 +80,9 @@ describe('calming a man', () => {
 });
 
 describe('the way on the radar and the map', () => {
-  const model = { goal: null, mapEntities: [{ id: 'c1', kind: 'checkpoint' as const, x: 0, z: 0 }, { id: 'p2', kind: 'player' as const, x: 1, z: 1 }] };
+  const model = { goal: null as { bearing: number; distance: number } | null, mapEntities: [{ id: 'c1', kind: 'checkpoint' as const, x: 0, z: 0 }, { id: 'p2', kind: 'player' as const, x: 1, z: 1 }] };
   it('points everyone to the riad from the start, shows the traffic and no checkpoint', () => {
-    const out = jamHud(model, { marker: place.marker, from: far, traffic: [{ id: 'q', kind: 'car', x: 3, z: 4, yaw: 0, speed: 0 }] });
+    const out = jamHud(model, { marker: place.marker, from: far, traffic: [{ id: 'q', kind: 'car', x: 3, y: 0, z: 4, yaw: 0, speed: 0 }] });
     expect(out.goal!.distance).toBeCloseTo(Math.hypot(place.marker.x - far.x, place.marker.z - far.z));
     expect(out.mapEntities.map((entity) => entity.kind)).toEqual(['player', 'traffic', 'restaurant']);
     expect(jamHud(model, { marker: place.marker, from: null, traffic: [] }).goal).toBeNull();
