@@ -139,20 +139,25 @@ export function createJamQueue(rapier: Rapier, physics: RapierWorld, queues: rea
         }
         let held: Vehicle | undefined;
         for (const [x, z, r] of points) held ??= near(line, x, z, r);
-        line.blocked = held ? line.blocked + TICK_DT : 0;
-        if (held && line.blocked >= HONK_AFTER && line.sinceHonk >= HONK_EVERY - 1e-9) {
-          line.sinceHonk = 0;
-          held.honk = HONK_SHOWN;
-          honks.push(vec3(held.x, held.y, held.z));
-        }
         line.speed = 0;
-        if (held || line.hit > 0) continue;
+        if (line.hit > 0) continue;
         if (line.advance >= line.target) {
+          line.blocked = 0;
           if (line.open || line.advance >= JAM_CREEP_ROOM) continue;
           line.stand -= TICK_DT;
           if (line.stand > 0) continue;
           line.target = Math.min(JAM_CREEP_ROOM, line.advance + CREEP_LEAST + line.random() * (JAM_CREEP_STEP - CREEP_LEAST));
           line.stand = standFor(line);
+        }
+        // It only honks at what keeps it from moving.
+        line.blocked = held ? line.blocked + TICK_DT : 0;
+        if (held) {
+          if (line.blocked >= HONK_AFTER && line.sinceHonk >= HONK_EVERY - 1e-9) {
+            line.sinceHonk = 0;
+            held.honk = HONK_SHOWN;
+            honks.push(vec3(held.x, held.y, held.z));
+          }
+          continue;
         }
         const move = Math.min(JAM_CREEP_SPEED * TICK_DT, line.target - line.advance);
         line.advance += move;

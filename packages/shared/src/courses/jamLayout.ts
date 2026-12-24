@@ -164,7 +164,7 @@ const corner: [number, number][] = Array.from({ length: 7 }, (_, k) => {
 
 export const JAM_QUEUES: readonly JamQueue[] = deepFreeze([
   // From z 268; the front bumper at z 197.
-  queue(0, [[LANE, 268], [LANE, 150]], 268 - 197, 11, ['car', 'scooter', 'car', 'car', 'carriage', 'car', 'scooter', 'car', 'car']),
+  queue(0, [[LANE, 268], [LANE, 150]], 268 - 197, 14, ['car', 'scooter', 'car', 'car', 'carriage', 'car', 'scooter', 'car', 'car']),
   // From z 160, round the old gate; the front bumper at z 30.
   queue(1, [[LANE, 160], [LANE, 60], [40, 44], [40, -2]], 100 + Math.hypot(LANE - 40, 16) + 14, 30, ['car', 'car', 'scooter', 'carriage', 'car', 'car', 'car', 'scooter', 'car']),
   // Round the corner; the front bumper at x 7.
