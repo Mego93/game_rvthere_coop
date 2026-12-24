@@ -601,7 +601,7 @@ export function createGame(
     quarterUi?.fade();
   };
   const quarterUi = quarterData
-    ? createQuarterUi(document, { touch: view.touchUi !== null, bay: { x: quarterData.bay.center.x, z: quarterData.bay.center.z }, onView: () => (viewToggle = true), onAccept: acceptOffer })
+    ? createQuarterUi(document, { touch: view.touchUi !== null, onView: () => (viewToggle = true), onAccept: acceptOffer })
     : null;
   // The views from above and from the restaurant's door take the camera over.
   const quarterCamera = (vehiclePos: Vec3 | null) => {
@@ -1112,7 +1112,7 @@ export function createGame(
       story.setPlace(feet, course.spots ?? []);
       villa?.update({ feet, absent: buffer.latestAbsent(), now: now / 1000, night: state?.night === true, sunset: firstLobby.timeOfDay === 'sunset' || sunsetSkyShown, rain: rainOn(weatherTracker.weather()) });
       camp?.update({ feet, now: now / 1000 });
-      quarter?.update({ camera, now: now / 1000, parked: state?.drive?.parked === true, signal: state?.drive?.signal ?? null });
+      quarter?.update({ camera, now: now / 1000, parked: state?.drive?.parked === true, signal: state?.drive?.signal ?? null }, vehicle ? { x: vehicle.pos.x, z: vehicle.pos.z, speed: Math.hypot(vehicle.linvel.x, vehicle.linvel.z) } : null);
       trafficView?.update(sampled?.traffic ?? [], now / 1000);
       for (const text of story.takeToasts()) eventToast.showText(text, now / 1000);
       const friend = story.friend();

@@ -116,7 +116,7 @@ async function setup(options: Options = {}) {
       if (world && !patched.has(world)) {
         patched.add(world);
         const step = world.step.bind(world);
-        world.step = (inputs) => [...step(inputs), ...pending.splice(0)];
+        world.step = (...args) => [...step(...args), ...pending.splice(0)];
       }
       for (const player of players) {
         if (!holding.has(player.playerId)) continue;

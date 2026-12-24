@@ -2,7 +2,8 @@ import { CHARACTER_IDS, GLASSES_CHOICES, HAT_CHOICES, PLAYER_HEIGHT, SKIN_CHOICE
 import * as THREE from 'three';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { CHARACTER_LOOKS, SKIN_TONES } from './characterLooks';
-import { FAR_DISTANCE, HUMAN_BONES, createFigureClock, createHuman, disposeHuman, lookFor, setLiteHumans, type Human, type HumanLook, type HumanPart } from './humanRig';
+import { conditionsLook } from './conditions';
+import { FAR_DISTANCE, FIGURE_LIGHT_LIMIT, HUMAN_BONES, figureMaterial, createFigureClock, createHuman, disposeHuman, lookFor, setLiteHumans, type Human, type HumanLook, type HumanPart } from './humanRig';
 import { loadHumanSources } from './modelTestHelper';
 import type { HumanSources } from './models';
 
@@ -27,6 +28,19 @@ const OWN: Record<(typeof CHARACTER_IDS)[number], string[]> = {
   luiz: ['body', 'hair-swept', 'outfit-hoodie', 'shoes', 'trousers'],
   huu: ['body', 'glasses-round', 'hair-long', 'outfit-tee', 'shoes', 'trousers'],
 };
+
+describe('the light on a figure', () => {
+  // A night light stands inside the friend it follows: without a limit it burns their skin and shirt white.
+  test('direct light is held to a share of the figure\'s own colour, so skin keeps its tone', () => {
+    const shader = { fragmentShader: '#include <lights_fragment_end>' };
+    const material = figureMaterial();
+    material.onBeforeCompile(shader as never, undefined as never);
+    expect(shader.fragmentShader).toContain(`reflectedLight.directDiffuse = min( reflectedLight.directDiffuse, material.diffuseColor * ${FIGURE_LIGHT_LIMIT} )`);
+    // Above what the strongest sun gives a face turned to it, so the day looks as it did.
+    const sun = Math.max(...(['dawn', 'midday', 'sunset', 'night'] as const).map((time) => conditionsLook(time, 'clear').sunIntensity));
+    expect(FIGURE_LIGHT_LIMIT).toBeGreaterThan(sun / Math.PI);
+  });
+});
 
 describe('lookFor', () => {
   test.each([...CHARACTER_IDS])('%s wears their own look by default', (id) => {

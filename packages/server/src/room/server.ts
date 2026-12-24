@@ -177,7 +177,7 @@ export function createRoomServer(deps: RoomDeps, options: RoomServerOptions = {}
         if (session.room && session.player) session.room.setLoading(session.player, session.loadingUntil);
         return;
       case 'loaded':
-        session.loadingUntil = now;
+        // The silence grace runs on: the first snapshots bring new things to draw, which can stall a slow page again.
         if (session.room && session.player) session.room.setLoading(session.player, now);
         return;
       case 'input': {

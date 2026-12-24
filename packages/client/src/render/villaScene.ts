@@ -190,7 +190,7 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
   // The plain-coloured things are drawn together, but for those whose glow the night turns up.
   const stillBuilt = new THREE.Group();
   // What changes at night keeps its own material, which the merge of plain colours would swap for another.
-  const ownMaterial = new Set(['lamp', 'poolLamp', 'window', 'daylight', 'strip', ...BAKED, ...NIGHT_LIT.map(([name]) => name)].map((name) => `villa-${name}`));
+  const ownMaterial = new Set(['lamp', 'poolLamp', 'window', 'daylight', 'strip', 'gymBoards', 'gymFloor', 'gymMirror', 'gymRoof', ...BAKED, ...NIGHT_LIT.map(([name]) => name)].map((name) => `villa-${name}`));
   for (const mesh of [...built.children]) if (!ownMaterial.has(mesh.name)) stillBuilt.add(mesh);
   group.add(stillBuilt);
   mergeStatic(group, [stillBuilt]);

@@ -18,7 +18,7 @@ export function floorOf(box: Box): MaterialName {
   const { x, z } = box.center;
   if (Math.abs(top - VILLA_FLOOR.court) < 0.005) return 'court';
   if (Math.abs(top - VILLA_FLOOR.terrace) < 0.005) return 'paving';
-  if (Math.abs(top - VILLA_FLOOR.house) < 0.005) return z > -2 ? 'rubber' : x < -4 ? 'floorLiving' : 'floorWing';
+  if (Math.abs(top - VILLA_FLOOR.house) < 0.005) return z > -2 ? 'gymFloor' : x < -4 ? 'floorLiving' : 'floorWing';
   return 'lawn';
 }
 

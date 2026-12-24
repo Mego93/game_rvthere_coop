@@ -203,6 +203,12 @@ float quarterAbove = vQuarterPos.y - (quarterAt.a * ${HEIGHT_SPAN.toFixed(1)} + 
 outgoingLight += diffuseColor.rgb * (quarterAt.rgb * 2.9 * (1.0 - 0.8 * smoothstep(3.0, 10.0, quarterAbove)) + vec3(0.075, 0.08, 0.15));
 `;
 
+// A sign's plate is drawn thinner as the eye comes to it, and not at all right before it.
+export const SIGN_FADE = [2, 3.2] as const;
+const NEAR_SIGN = `
+if (smoothstep(${SIGN_FADE[0].toFixed(1)}, ${SIGN_FADE[1].toFixed(1)}, distance(vQuarterPos, cameraPosition)) <= fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
+`;
+
 export function createQuarterMaterials(lite: boolean, flat: boolean, light: QuarterLight, signs: THREE.Texture | null): QuarterMaterials {
   const size = lite ? 256 : 512;
   const lightTexture = new THREE.DataTexture(light.data, light.width, light.height, THREE.RGBAFormat);
@@ -225,6 +231,7 @@ export function createQuarterMaterials(lite: boolean, flat: boolean, light: Quar
         .replace('#include <common>', '#include <common>\nvarying vec3 vQuarterPos;\nvarying vec3 vQuarterNormal;\nuniform sampler2D quarterLight;\nuniform vec4 quarterArea;')
         .replace('#include <opaque_fragment>', `${LAMPLIGHT}${kind === 'road' ? SHEEN : ''}#include <opaque_fragment>`);
       if (kind === 'road') fragment = fragment.replace('uniform sampler2D quarterLight;', `uniform sampler2D quarterLight;${NOISE}`);
+      if (kind === 'sign') fragment = fragment.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>${NEAR_SIGN}`);
       // What shines does so in its own colour.
       const shine = kind === 'glow' ? '1.5' : kind === 'window' ? '1.25' : kind === 'sign' ? '0.75' : kind === 'water' ? '0.5' : null;
       if (shine) fragment = fragment.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb * ${shine};`);

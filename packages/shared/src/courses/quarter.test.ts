@@ -11,7 +11,7 @@ import { getVehicleConfig } from '../vehicles';
 import { createWorld, type World } from '../world';
 import { courseIds, getCourse } from './index';
 import { quarter } from './quarter';
-import {
+import { QUARTER_PARK_PATHS,
   QUARTER_ASPHALT, QUARTER_BAY, QUARTER_BLOCKS, QUARTER_BOUNDS, QUARTER_JUNCTIONS, QUARTER_KERB, QUARTER_LANDMARKS, QUARTER_OPEN, QUARTER_PARK, QUARTER_PAVEMENTS, QUARTER_ROADS, QUARTER_ROUNDABOUTS, QUARTER_SIGNS, QUARTER_SOLIDS, QUARTER_TOWER, QUARTER_WORKS,
   quarterFloor, quarterInside, roadDistance, type QuarterSolid,
 } from './quarterLayout';
@@ -273,6 +273,19 @@ describe('closed all round (rule 3)', () => {
         if (built(0.02)) continue;
         for (let d = 0.1; d <= gap; d += 0.05) expect(built(d), `${s.key} ${s.x},${s.z}`).toBe(false);
       }
+    }
+  });
+});
+
+describe('the park is furnished', () => {
+  test('a kiosk, benches, hedges and lamps stand in it, none on a path', () => {
+    const inPark = QUARTER_SOLIDS.filter((s) => quarterInside(QUARTER_PARK, s.x, s.z));
+    for (const [key, least] of [['quarter.kiosk', 1], ['quarter.bench', 8], ['quarter.hedge', 6], ['quarter.lamp', 12]] as const) expect(inPark.filter((s) => s.key === key).length, key).toBeGreaterThanOrEqual(least);
+    const points = QUARTER_PARK_PATHS.flatMap((path) => Array.from({ length: 800 }, (_, i) => path(i / 800)));
+    for (const s of inPark.filter((o) => ['quarter.kiosk', 'quarter.bench', 'quarter.hedge', 'quarter.lamp'].includes(o.key))) {
+      const clear = Math.min(...points.map(([x, z]) => Math.hypot(Math.max(0, Math.abs(x - s.x) - s.w / 2), Math.max(0, Math.abs(z - s.z) - s.d / 2))));
+      // A path is 1.95 m to each side, its edging included.
+      expect(clear, `${s.key} ${s.x},${s.z}`).toBeGreaterThan(1.95);
     }
   });
 });
