@@ -38,6 +38,8 @@ const SPOTS_BEFORE = [
   ...Array.from({ length: 6 }, (_, i) => `laptop-${i} laptop ${(-2.5 + 1.8 * i).toFixed(1)} -21.5 0.8`),
   ...Array.from({ length: 6 }, (_, i) => `bed-${i} bed ${(-2.5 + 1.8 * i).toFixed(1)} -12 0.8`),
   'gate gate 0 27 7', 'atm atm -8 34 2', 'shop shop 8 34 2.5',
+  // Step 41e-1.
+  'gym-0 gym 22.5 13.35 0.8', 'gym-1 gym 25.1 13.35 0.8', 'gym-2 gym 25.9 15.4 0.8', 'gym-3 gym 31.6 17.05 0.8', 'gym-4 gym 20.5 18.2 0.8', 'gym-5 gym 30.2 14 0.8', 'pool pool 17 3 3',
 ];
 
 describe('V1: the course', () => {
