@@ -84,7 +84,7 @@ export function lobbyView(message: LobbyMessage, localId: string): LobbyView {
     showMode: true,
     modeEditable: isAdmin,
     showCourse: !inStory,
-    story: inStory && message.story ? { dayText: lobbyDayText(message.story.day), finishedText: finished.length > 0 ? `Finished days: ${finished.join(', ')}` : 'No days finished yet' } : null,
+    story: inStory && message.story ? { dayText: lobbyDayText(message.story.day, message.story.clock), finishedText: finished.length > 0 ? `Finished days: ${finished.join(', ')}` : 'No days finished yet' } : null,
     showReset: isAdmin && inStory,
     showChain: !inStory && chainShown(message.courseId),
     chainEditable: isAdmin,

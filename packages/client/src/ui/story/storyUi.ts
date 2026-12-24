@@ -24,6 +24,8 @@ export interface StoryUi {
   showError(): boolean;
   isOpen(): boolean;
   closeAll(): void;
+  // A pause: the phone and the kiosk do nothing, so they go; the goals and the summary only show.
+  closeActions(): void;
   togglePhone(): void;
   openGoals(): void;
   canComplain(): boolean;
@@ -355,6 +357,10 @@ export function createStoryUi(doc: Document, deps: StoryUiDeps): StoryUi {
       return true;
     },
     isOpen: open,
+    closeActions() {
+      closePhone();
+      closeKiosk();
+    },
     closeAll() {
       closeSummary();
       closePhone();

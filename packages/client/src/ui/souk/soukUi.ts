@@ -43,6 +43,8 @@ export interface SoukUi {
   showError(): boolean;
   update(frame: SoukFrame): void;
   isOpen(): boolean;
+  // Paused: the card stays in view with nothing to press, and the tailor is left.
+  setPaused(paused: boolean): void;
   reset(): void;
 }
 
@@ -137,6 +139,7 @@ export function createSoukUi(doc: Document, deps: SoukUiDeps): SoukUi {
   let preview: OutfitPreview | null = null;
   let pickerError = '';
   let buying = false;
+  let paused = false;
 
   for (const node of [card, chip, banner, list]) node.hidden = true;
   doc.body.append(root);
@@ -159,9 +162,9 @@ export function createSoukUi(doc: Document, deps: SoukUiDeps): SoukUi {
     amountLine.textContent = cashText(offer.amount);
     slider.max = String(offer.price);
     slider.value = String(offer.amount);
-    close.disabled = noButton.disabled = offer.waiting;
-    counterButton.disabled = offer.waiting || offer.rounds <= 0;
-    acceptButton.disabled = offer.waiting || cash < offer.price;
+    close.disabled = noButton.disabled = paused || offer.waiting;
+    counterButton.disabled = paused || offer.waiting || offer.rounds <= 0;
+    acceptButton.disabled = paused || offer.waiting || cash < offer.price;
   };
   const change = (act: () => void) => {
     act();
@@ -257,6 +260,7 @@ export function createSoukUi(doc: Document, deps: SoukUiDeps): SoukUi {
         closePicker();
         return;
       }
+      if (paused) return;
       if (!card.hidden) {
         const act = event.code === 'KeyY' ? () => send(book.accept())
           : event.code === 'KeyN' || event.code === 'Escape' ? refuse
@@ -343,6 +347,15 @@ export function createSoukUi(doc: Document, deps: SoukUiDeps): SoukUi {
       if (!visible) banner.hidden = true;
     },
     isOpen: () => !picker.hidden,
+    setPaused(on) {
+      if (on === paused) return;
+      paused = on;
+      if (on && !picker.hidden) closePicker();
+      chip.disabled = on;
+      for (const node of card.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input')) node.disabled = on;
+      drawn = '';
+      render();
+    },
     reset() {
       book.reset();
       entries.reset();

@@ -621,3 +621,22 @@ test('a vehicle that came back somewhere else jumps there', () => {
   buffer.push(traffic(6, [car('a', 200)]), 6 * TICK_DT);
   expect(buffer.sample(at(4.5))!.traffic[0]!.x).toBeCloseTo(200, 6);
 });
+
+test('step 47: held, the world stands at its newest snapshot, however long the pause', () => {
+  const buffer = createSnapshotBuffer();
+  for (const tick of [3, 6, 9]) buffer.push(traffic(tick, [car('a', tick)]), tick * TICK_DT);
+  buffer.hold(true);
+  expect(buffer.sample(100)!.traffic[0]!.x).toBe(9);
+});
+
+test('step 47: after a pause the clock is set afresh, so the world moves on without lagging or jumping', () => {
+  const buffer = createSnapshotBuffer();
+  for (const tick of [3, 6, 9]) buffer.push(traffic(tick, [car('a', tick)]), tick * TICK_DT);
+  buffer.hold(true);
+  buffer.hold(false);
+  // Until the first snapshot after the pause it still stands.
+  expect(buffer.sample(60)!.traffic[0]!.x).toBe(9);
+  // The server's clock stood still for a minute of the page's.
+  for (const tick of [12, 15, 18]) buffer.push(traffic(tick, [car('a', tick)]), 60 + tick * TICK_DT);
+  expect(buffer.sample(60 + at(13.5))!.traffic[0]!.x).toBeCloseTo(13.5, 6);
+});

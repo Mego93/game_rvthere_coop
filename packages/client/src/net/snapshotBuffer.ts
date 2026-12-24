@@ -23,6 +23,8 @@ import {
 export interface SnapshotBuffer {
   // Stores a snapshot received at local time `receivedAt` (seconds). Snapshots older than the newest are ignored.
   push(snapshot: SnapshotMessage, receivedAt: number): void;
+  // A pause: the server's clock stands still, so the newest snapshot is shown and the clock offset is measured afresh after it.
+  hold(on: boolean): void;
   // The world as it was INTERPOLATION_DELAY before local time `now`, or null before any snapshot.
   sample(now: number): { vehicle: VehicleState; players: PlayerSnapshot[]; props: PropSnapshot[]; animals: AnimalSnapshot[]; enemies: EnemySnapshot[]; sellers: SellerSnapshot[]; cable: CableSnapshot; traffic: TrafficSnapshot[] } | null;
   // The tick of the newest snapshot, or 0 before any.
@@ -220,7 +222,14 @@ export function createSnapshotBuffer(): SnapshotBuffer {
   const tracks = new Map<string, TrafficTrack>();
   const trafficNow = (time: number): TrafficSnapshot[] => [...tracks.values()].map((track) => trafficAt(track, time));
 
+  let held = false;
+  let stale = false;
+
   return {
+    hold(on) {
+      if (held && !on) stale = true;
+      held = on;
+    },
     push(snapshot, receivedAt) {
       const time = snapshot.tick * TICK_DT;
       const newest = entries[entries.length - 1];
@@ -242,6 +251,14 @@ export function createSnapshotBuffer(): SnapshotBuffer {
         while (track.length > TRAFFIC_SAMPLES) track.shift();
         tracks.set(vehicle.id, track);
       }
+      if (stale && !held) {
+        offset = null;
+        stale = false;
+      }
+      if (stale && !held) {
+        offset = null;
+        stale = false;
+      }
       const measured = time - receivedAt;
       // A snapshot that arrives early shows the true offset at once; late ones only nudge it,
       // so one delayed packet does not move the clock but a lasting change is followed.
@@ -253,6 +270,8 @@ export function createSnapshotBuffer(): SnapshotBuffer {
       const first = entries[0];
       const last = entries[entries.length - 1];
       if (!first || !last || offset === null) return null;
+      // Paused, and until the first snapshot after it, the world stands as last told.
+      if (held || stale) return { ...copyWorld(last.snapshot), traffic: trafficNow(last.time) };
       const time = now + offset - INTERPOLATION_DELAY;
       const traffic = trafficNow(time);
       if (time <= first.time) return { ...copyWorld(first.snapshot), traffic };

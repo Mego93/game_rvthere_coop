@@ -378,3 +378,18 @@ test('T4: the treedent timer of the server state reaches the predictor on correc
   r.correct({ ...at(0), treedent: 4.5 }, 0);
   expect(seen).toEqual([5, 4, 4.5, 3.5]);
 });
+
+test('step 47: after a pause nothing sent before it is replayed, and there is nothing to snap from', () => {
+  const r = createReconciler(fake());
+  r.correct(at(0), 0);
+  recordMany(r, 1, 5);
+  r.reset();
+  expect(r.active).toBe(false);
+  expect(r.view(0.016, 1)).toBeNull();
+  // The server dropped the five inputs, so its ack did not move; the player stands where he stood.
+  r.correct(at(2), 0);
+  expect(r.view(0.016, 1)).toMatchObject({ pos: { x: 2 }, snapped: false });
+  r.record(6, step());
+  r.correct(at(3), 6);
+  expect(r.view(0.016, 1)).toMatchObject({ pos: { x: 3 }, snapped: false });
+});

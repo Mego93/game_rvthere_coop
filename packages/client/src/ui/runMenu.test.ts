@@ -31,7 +31,7 @@ test('L19: the button opens the run menu even with the shop menu open (the calle
 
 test('L19: a non-admin sees only Resume; the admin sees the actions too', () => {
   expect(runMenuItems(false)).toEqual(['Resume']);
-  expect(runMenuItems(true)).toEqual(['Resume', 'Restart from checkpoint', 'Restart course', 'Return to lobby', 'Skip checkpoint', 'Refill', 'Toggle fly', 'Toggle infinite items']);
+  expect(runMenuItems(true)).toEqual(['Resume', 'Pause', 'Restart from checkpoint', 'Restart course', 'Return to lobby', 'Skip checkpoint', 'Refill', 'Toggle fly', 'Toggle infinite items']);
 });
 
 test('L19: input is neutral while either menu is open, with the slot kept from the last send', () => {
@@ -56,4 +56,9 @@ test('L19: input is frozen while a menu is open and in every phase but playing',
   expect(inputFrozen(true, 'playing')).toBe(true);
   expect(inputFrozen(false, 'results')).toBe(true);
   expect(inputFrozen(false, 'lobby')).toBe(true);
+});
+
+test('step 47: the admin of a paused run resumes it from the menu too', () => {
+  expect(runMenuItems(true, true)[1]).toBe('Resume the game');
+  expect(runMenuItems(false, true)).toEqual(['Resume']);
 });
