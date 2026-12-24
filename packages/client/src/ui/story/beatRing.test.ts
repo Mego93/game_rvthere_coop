@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { beatOffset, createBeatJudge, createBeatTicker, ringShape } from './beatRing';
+import { beatOffset, createBeatJudge, createBeatRing, createBeatTicker, ringShape } from './beatRing';
 
 const T = { period: 1.3, window: 0.2 };
 
@@ -59,5 +59,31 @@ describe('createBeatTicker', () => {
     expect(tick(1.33)).toBe(false);
     expect(tick(6)).toBe(true);
     expect(tick(6.01)).toBe(false);
+  });
+});
+
+describe('a ring anchored to the game’s own beats', () => {
+  it('judges and ticks from the given first beat, and keeps its clock while the anchor holds', () => {
+    let now = 50;
+    let hits = 0;
+    let ticks = 0;
+    const node = () => ({ classList: { toggle: () => {}, add: () => {}, remove: () => {} }, style: {} as Record<string, string>, hidden: false, setAttribute: () => {}, addEventListener: () => {}, append: () => {}, remove: () => {} });
+    const doc = { createElement: node, head: node(), body: node() } as unknown as Document;
+    const ring = createBeatRing(doc, { timing: { period: 1, window: 0.2 }, now: () => now, label: 'F', touch: false, onHit: () => (hits += 1), onBeat: () => (ticks += 1) });
+    ring.setVisible(true);
+    ring.anchor(52);
+    now = 52.1;
+    ring.frame();
+    expect(ticks).toBe(1);
+    expect(ring.press()).toBe(true);
+    ring.anchor(52);
+    expect(ring.press()).toBe(false);
+    now = 53.5;
+    expect(ring.press()).toBe(false);
+    now = 54;
+    ring.frame();
+    expect(ticks).toBe(2);
+    expect(ring.press()).toBe(true);
+    expect(hits).toBe(2);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SYNTHESISED, synthSamples } from './synth';
+import { LOOP_SECONDS, SYNTHESISED, synthSamples, type SynthName } from './synth';
 
 const rand = () => {
   let seed = 1;
@@ -8,18 +8,44 @@ const rand = () => {
 const peak = (samples: Float32Array) => samples.reduce((most, v) => Math.max(most, Math.abs(v)), 0);
 
 describe('synthSamples', () => {
+  const music: SynthName[] = ['dinnerMusic', 'finaleMusic', 'casinoMusic'];
+
   it('makes each sound short, audible, within bounds and ending in silence', () => {
     for (const name of SYNTHESISED) {
       const samples = synthSamples(name, 8000, rand());
       expect(samples.length, name).toBeGreaterThan(400);
-      expect(samples.length, name).toBeLessThanOrEqual(8000 * 2);
+      expect(samples.length, name).toBeLessThanOrEqual(8000 * (music.includes(name) ? LOOP_SECONDS : name === 'wheel' ? 6 : 2));
       expect(peak(samples), name).toBeGreaterThan(0.1);
       expect(peak(samples), name).toBeLessThanOrEqual(0.8);
       expect(Math.abs(samples[samples.length - 1]!), name).toBeLessThan(0.02);
     }
   });
 
-  it('covers the beat, the horn, the splash and the car alarm', () => {
-    expect([...SYNTHESISED].sort()).toEqual(['alarm', 'beat', 'honk', 'splash']);
+  it('covers Tuesday: the drive, the table and the casino', () => {
+    expect([...SYNTHESISED].sort()).toEqual(['alarm', 'ballDrop', 'beat', 'casinoMusic', 'chime', 'dinnerMusic', 'fanfare', 'finaleMusic', 'honk', 'laugh', 'shutter', 'splash', 'wheel', 'whoosh']);
+  });
+
+  const RATE = 8000;
+  const loudness = (samples: Float32Array, from: number, seconds: number) => Math.sqrt(samples.slice(Math.round(from * RATE), Math.round((from + seconds) * RATE)).reduce((sum, v) => sum + v * v, 0) / (seconds * RATE));
+  // Places where the sound jumps up.
+  const strokes = (samples: Float32Array) => {
+    let count = 0;
+    for (let at = 0.05; at < LOOP_SECONDS - 0.05; at += 0.05) if (loudness(samples, at, 0.02) > 1.5 * loudness(samples, at - 0.03, 0.03) + 0.01) count += 1;
+    return count;
+  };
+
+  it('strikes on every beat of the game, one a second, in every loop', () => {
+    for (const name of music) {
+      const samples = synthSamples(name, RATE, rand());
+      expect(samples.length, name).toBe(RATE * LOOP_SECONDS);
+      for (let beat = 1; beat < LOOP_SECONDS; beat++) expect(loudness(samples, beat, 0.05), `${name} beat ${beat}`).toBeGreaterThan(1.3 * loudness(samples, beat - 0.05, 0.05));
+    }
+  });
+
+  it('is busier in the finale and quieter in the casino', () => {
+    const [dinner, finale, casino] = music.map((name) => synthSamples(name, RATE, rand()));
+    expect(strokes(finale!)).toBeGreaterThan(strokes(dinner!) * 1.2);
+    expect(peak(casino!)).toBeLessThan(peak(dinner!));
+    expect(peak(casino!)).toBeLessThan(peak(finale!));
   });
 });

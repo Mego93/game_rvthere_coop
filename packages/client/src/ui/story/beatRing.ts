@@ -46,6 +46,8 @@ export interface BeatRing {
   // Showing it starts its clock afresh.
   setVisible(visible: boolean): void;
   visible(): boolean;
+  // Sets the page time of the first beat, for beats that the game keeps.
+  anchor(first: number): void;
   frame(): void;
   // A press from the keyboard or the thumb; true when it was on the beat.
   press(): boolean;
@@ -125,6 +127,14 @@ export function createBeatRing(doc: Document, opts: BeatRingOptions): BeatRing {
       tick = createBeatTicker(opts.timing.period);
     },
     visible: () => !button.hidden,
+    anchor(first) {
+      // The ring's first beat is one period after its start.
+      const next = first - opts.timing.period;
+      if (next === start) return;
+      start = next;
+      judge = createBeatJudge(opts.timing);
+      tick = createBeatTicker(opts.timing.period);
+    },
     frame() {
       if (button.hidden) return;
       const t = elapsed();

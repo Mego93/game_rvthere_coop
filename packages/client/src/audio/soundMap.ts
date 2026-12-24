@@ -1,8 +1,8 @@
 import type { EventMessage } from '@lodgy/shared';
 
-export type SoundName = 'impact' | 'hookAttach' | 'pickup' | 'use' | 'coin' | 'purchase' | 'hurt' | 'downed' | 'revive' | 'checkpoint' | 'vehicleLost' | 'click' | 'win' | 'beat' | 'honk' | 'splash' | 'alarm';
+export type SoundName = 'impact' | 'hookAttach' | 'pickup' | 'use' | 'coin' | 'purchase' | 'hurt' | 'downed' | 'revive' | 'checkpoint' | 'vehicleLost' | 'click' | 'win' | 'beat' | 'honk' | 'splash' | 'alarm' | 'chime' | 'whoosh' | 'laugh' | 'shutter' | 'fanfare' | 'ballDrop' | 'wheel';
 // 'crowd' has no file: it is synthesised.
-export type LoopName = 'engine' | 'winch' | 'rain' | 'crowd' | 'traffic';
+export type LoopName = 'engine' | 'winch' | 'rain' | 'crowd' | 'traffic' | 'dinnerMusic' | 'finaleMusic' | 'casinoMusic';
 
 // Absolute paths under public/; null means no file, and the sound is skipped.
 export const SOUND_FILES: Record<SoundName | Exclude<LoopName, 'crowd'>, string | null> = {
@@ -24,6 +24,16 @@ export const SOUND_FILES: Record<SoundName | Exclude<LoopName, 'crowd'>, string 
   honk: null,
   splash: null,
   alarm: null,
+  chime: null,
+  whoosh: null,
+  laugh: null,
+  shutter: null,
+  fanfare: null,
+  ballDrop: null,
+  wheel: null,
+  dinnerMusic: null,
+  finaleMusic: null,
+  casinoMusic: null,
   engine: '/sounds/engine.wav',
   winch: '/sounds/winch.wav',
   rain: '/sounds/rain.wav',
@@ -59,6 +69,14 @@ const SOUND_OF_EVENT: Record<EventMessage['kind'], SoundName | null> = {
   sellerHostile: 'hurt',
   knock: 'alarm',
   honk: 'honk',
+  invited: 'chime',
+  tipPaid: 'purchase',
+  tipDodged: 'whoosh',
+  laugh: 'laugh',
+  flash: 'shutter',
+  cake: 'fanfare',
+  ballDrop: 'ballDrop',
+  win: 'coin',
 };
 
 // Events whose sound plays quieter than full.

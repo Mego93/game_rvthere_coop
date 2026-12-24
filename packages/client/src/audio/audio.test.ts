@@ -242,3 +242,11 @@ test('a context factory that throws warns once, however many gestures follow', (
   expect(createContext).toHaveBeenCalledTimes(1);
   expect(warn).toHaveBeenCalledTimes(1);
 });
+
+test('a loop can start part of the way in, to meet the game’s beats', async () => {
+  const { audio, sources } = setup();
+  audio.unlock();
+  await flush();
+  audio.setLoop('engine', true, { offset: 3.25 });
+  expect(sources[sources.length - 1]!.start).toHaveBeenCalledWith(0, 3.25);
+});
