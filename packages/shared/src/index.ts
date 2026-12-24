@@ -54,3 +54,7 @@ export { GOLF_WALKWAY } from './courses/primegolf';
 export * from './story/buggyRace';
 export * from './story/outfit';
 export * from './story/souk';
+export * from './story/gym';
+export * from './story/pool';
+export * from './story/parking';
+export * from './story/drive';

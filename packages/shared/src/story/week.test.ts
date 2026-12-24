@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CHARACTER_IDS, type CharacterId } from '../characters';
 import { TAJINE_HEAL } from '../constants';
 import { COFFEE_FAST, FAKE_REPUBLIC_OUTCOMES, STORY_BANK_START, STORY_PRICES } from './constants';
-import { buy, complain, eat, endDay, fakeRepublic, freeMeal, goalDone, loseDay, newWeek, parseWeek, phoneBuy, sayPhrase, serialiseWeek, speedFactor, stepNeeds, vibecodeTick, withdraw, type Week } from './week';
+import { buy, complain, eat, endDay, fakeRepublic, freeMeal, goalDone, loseDay, newWeek, payCashThenBank, parseWeek, phoneBuy, sayPhrase, serialiseWeek, speedFactor, stepNeeds, vibecodeTick, withdraw, type Week } from './week';
 
 const ALL = CHARACTER_IDS;
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
@@ -397,5 +397,27 @@ describe('week version 2', () => {
     expect(two((f) => { f.outfit = { jacket: 'cape' }; })).toBeNull();
     expect(two((f) => { delete f.souvenirs; })).toBeNull();
     expect(two((f) => { f.souvenirs = ['no-such-thing']; })).toBeNull();
+  });
+});
+
+describe('payCashThenBank', () => {
+  const rich = (cash: number, bank: number) => {
+    const week = newWeek();
+    Object.assign(week.friends.luiz, { cash, bank });
+    week.clock = 200;
+    return week;
+  };
+
+  it('takes cash first, then the bank, never under zero, and counts as spending', () => {
+    expect(payCashThenBank(rich(80, 100), 'luiz', 50).friends.luiz).toMatchObject({ cash: 30, bank: 100, lastSpend: 200 });
+    expect(payCashThenBank(rich(30, 100), 'luiz', 50).friends.luiz).toMatchObject({ cash: 0, bank: 80 });
+    expect(payCashThenBank(rich(10, 20), 'luiz', 50).friends.luiz).toMatchObject({ cash: 0, bank: 0 });
+  });
+
+  it('leaves the week given untouched and does nothing for nothing', () => {
+    const week = rich(80, 100);
+    payCashThenBank(week, 'luiz', 50);
+    expect(week.friends.luiz.cash).toBe(80);
+    expect(payCashThenBank(week, 'luiz', 0).friends.luiz.lastSpend).toBeNull();
   });
 });
