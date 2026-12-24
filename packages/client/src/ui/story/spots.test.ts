@@ -56,3 +56,9 @@ it('says how the gym and the pool are worked', () => {
   expect(SPOT_LABELS.gym).toBe('GYM');
   expect(SPOT_LABELS.pool).toBe('POOL');
 });
+
+it("step 41e: Tuesday's gate offers the drive to dinner", () => {
+  const goals = [{ id: 'restaurant', label: 'Find the restaurant', status: 'pending' as const }];
+  expect(gateGoalLabel(3, goals)).toBe('Find the restaurant');
+  expect(gateGoalLabel(3, [{ ...goals[0]!, status: 'done' }])).toBeNull();
+});

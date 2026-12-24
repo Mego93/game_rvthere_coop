@@ -22,7 +22,8 @@ const PROMPTS: Record<SpotKind, string> = {
 export function gateGoalLabel(day: number, goals: readonly GoalState[]): string | null {
   const def = STORY_DAYS[day];
   if (!def) return null;
-  const goal = outingAtGate(def, goals) ?? minigameAtGate(def, goals);
+  const drive = def.goals.find((goal) => goal.kind === 'drive' && goals.some((state) => state.id === goal.id && state.status === 'pending'));
+  const goal = outingAtGate(def, goals) ?? minigameAtGate(def, goals) ?? drive;
   return goal?.label ?? null;
 }
 

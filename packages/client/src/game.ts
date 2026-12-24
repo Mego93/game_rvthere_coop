@@ -561,26 +561,15 @@ export function createGame(
   if (villaSplash) scene.add(villaSplash.group);
   const reps = createRepTracker();
   let floating = false;
-  // Since when each friend has stood still in the water: the server does not say who floats, so a still friend in the pool is drawn floating.
-  const stillInPool = new Map<string, { x: number; z: number; since: number }>();
-  const FLOATS_AFTER = 0.8;
-  const floats = (player: PlayerSnapshot, clock: number): boolean => {
-    if (player.seat !== null || player.downed !== null || !inPool(player.pos)) {
-      stillInPool.delete(player.playerId);
-      return false;
-    }
-    if (player.playerId === playerId) return floating;
-    const was = stillInPool.get(player.playerId);
-    if (!was || Math.hypot(was.x - player.pos.x, was.z - player.pos.z) > 0.05) {
-      stillInPool.set(player.playerId, { x: player.pos.x, z: player.pos.z, since: clock });
-      return false;
-    }
-    return clock - was.since >= FLOATS_AFTER;
+  const floats = (player: PlayerSnapshot, characterId: string): boolean => {
+    if (player.seat !== null || player.downed !== null || !inPool(player.pos)) return false;
+    // His own back is shown at once; the others' as the server tells it.
+    return player.playerId === playerId ? floating : story?.state()?.pool?.floating?.includes(characterId as CharacterId) === true;
   };
   // A friend at an exercise or on his back in the water is drawn there instead of standing.
   const villaPose = (player: PlayerSnapshot, characterId: string, clock: number): Parameters<typeof posePlayerMesh>[1] | null => {
     if (!atVilla) return null;
-    if (floats(player, clock)) {
+    if (floats(player, characterId)) {
       const back = PLAYER_HEIGHT / 2;
       return { x: player.pos.x - Math.sin(player.yaw) * back, y: VILLA_WATER_Y - 0.06 + Math.sin(clock * 1.7 + player.pos.x) * 0.02, z: player.pos.z - Math.cos(player.yaw) * back, yaw: player.yaw, base: 'idle', lie: true, arms: -0.25, spine: 0 };
     }
