@@ -3,18 +3,18 @@ import type { Vec3 } from '../math';
 import { TOGETHER_RADIUS, type StoryItemKind } from './constants';
 import { OUTFIT_BUYERS } from './outfit';
 
-export const SPOT_KINDS = Object.freeze(['kitchen', 'chef', 'laptop', 'bed', 'couch', 'board', 'atm', 'shop', 'gate', 'tailor'] as const);
+export const SPOT_KINDS = Object.freeze(['kitchen', 'chef', 'laptop', 'bed', 'couch', 'board', 'atm', 'shop', 'gate', 'tailor', 'gym', 'pool'] as const);
 export type SpotKind = (typeof SPOT_KINDS)[number];
 
 export interface GoalDef {
   id: string;
   label: string;
   // 'opening' goals are done by finishing their world in the day's opening, never at a spot.
-  // 'tailor' and 'souk' are done by what happens in their venue.
-  kind: 'spot' | 'outing' | 'minigame' | 'opening' | 'tailor' | 'souk';
+  // 'tailor' and 'souk' are done by what happens in their venue; 'gym', 'pool' and 'drive' by what the friends do there.
+  kind: 'spot' | 'outing' | 'minigame' | 'opening' | 'tailor' | 'souk' | 'gym' | 'pool' | 'drive';
   spot?: SpotKind;
   courseId?: string;
-  minigame?: 'primegolf' | 'buggyRace';
+  minigame?: 'primegolf' | 'buggyRace' | 'quarter';
   // The course id of the world where a spot goal is done; the villa when absent.
   venue?: string;
   // Completing a together goal gives every present friend this meal for free.
@@ -65,6 +65,14 @@ export const STORY_DAYS: Record<number, DayDef> = {
       { id: 'lunch', label: 'Lunch at the desert camp', kind: 'spot', spot: 'kitchen', venue: 'camp', together: true, meal: 'tajine', after: 'buggy' },
       { id: 'tailor', label: 'See the tailor', kind: 'tailor', venue: 'souk', after: 'lunch', needsAny: OUTFIT_BUYERS },
       { id: 'souk', label: 'Explore the souk and get back to the car', kind: 'souk', venue: 'souk', after: 'lunch' },
+    ],
+  },
+  // Tuesday. The restaurant has no `after`: the gate opens by the clock.
+  3: {
+    goals: [
+      { id: 'workout', label: 'Work out together', kind: 'gym', spot: 'gym' },
+      { id: 'pool', label: 'Pool until sunset', kind: 'pool', spot: 'pool' },
+      { id: 'restaurant', label: 'Find the restaurant', kind: 'drive', spot: 'gate', venue: 'quarter', minigame: 'quarter' },
     ],
   },
 };
