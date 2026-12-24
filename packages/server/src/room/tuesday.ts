@@ -27,6 +27,7 @@ import {
   newPool,
   payCashThenBank,
   poolDone,
+  quarterHeight,
   roadDistance,
   stayedIn,
   stepLost,
@@ -100,6 +101,8 @@ export function createTuesday(ctx: TuesdayContext) {
   const toldFloated = new Set<CharacterId>();
   let leaveIn: number | null = null;
   let drive: Drive | null = null;
+  // The group has left the villa today: the gym and the pool are over.
+  let gone = false;
 
   const present = () => host.connected().map((player) => player.characterId);
   const characterOf = (playerId: string) => host.connected().find((player) => player.playerId === playerId)?.characterId;
@@ -252,6 +255,7 @@ export function createTuesday(ctx: TuesdayContext) {
       gym = newGym();
       pool = newPool();
       toldFloated.clear();
+      gone = false;
     },
 
     // Whatever belonged to the world left behind.
@@ -287,8 +291,10 @@ export function createTuesday(ctx: TuesdayContext) {
     // At the villa, every tick. True when the group leaves for the evening.
     villaStep(world: World, inputs: ReadonlyMap<string, InputFields>, night: boolean): boolean {
       ticks += 1;
-      stepPool(world, inputs);
-      checkGym(world);
+      if (!gone) {
+        stepPool(world, inputs);
+        checkGym(world);
+      }
       if (night) leaveIn = null;
       if (leaveIn === null) return false;
       leaveIn -= TICK_DT;
@@ -297,7 +303,7 @@ export function createTuesday(ctx: TuesdayContext) {
 
     beat(world: World, playerId: string, placeId: string): boolean {
       const id = characterOf(playerId);
-      if (!id || !goal('gym')) return false;
+      if (!id || gone || !goal('gym')) return false;
       const snaps = world.snapshot().players;
       const at = (who: CharacterId, place: string): boolean => {
         const spot = world.course.spots?.find((entry) => entry.id === place && entry.kind === 'gym');
@@ -318,6 +324,7 @@ export function createTuesday(ctx: TuesdayContext) {
 
     // The quarter is built and every friend is in it: kits, and the record that a restart goes back to.
     arrive(world: World) {
+      gone = true;
       drive = {
         parking: newParking(), lost: newLost(), lastDriver: null, signal: null, waveIn: 0, waves: 0, paid: false, allDownFor: 0, atDoor: [], ending: null,
         synced: new Set(), placed: new Set(), kitted: new Set(), toSeat: new Set(), shown: '',
@@ -333,11 +340,11 @@ export function createTuesday(ctx: TuesdayContext) {
     // In the quarter, every tick. True when the evening is over.
     driveStep(world: World, events: readonly WorldEvent[]): boolean {
       const d = drive!;
+      welcome(world);
       if (d.ending !== null) {
         d.ending -= TICK_DT;
         return d.ending <= 1e-9;
       }
-      welcome(world);
       const snaps = world.snapshot().players;
       d.lastDriver = driverOf(world) ?? d.lastDriver;
       for (const event of events) if (event.kind === 'knock') charge(knockParking(d.parking));
@@ -373,7 +380,7 @@ export function createTuesday(ctx: TuesdayContext) {
     // Tuesday's part of the story state; `home` is at the villa.
     view(home: boolean, night: boolean): Pick<StoryStateMessage, 'gym' | 'pool' | 'sunset' | 'gateOpen' | 'leavingIn' | 'drive'> {
       if (drive) return { drive: driveView() };
-      if (!home) return {};
+      if (!home || gone) return {};
       const friends = present();
       const sunset = !night && goal('drive') !== undefined && ctx.week().clock >= SUNSET_CLOCK;
       return {
@@ -392,7 +399,7 @@ export function createTuesday(ctx: TuesdayContext) {
       const { bay, bayYaw } = world.course.quarter!;
       // He leaves it pointing the way it came, whichever way along the kerb is nearer.
       const turned = Math.cos(yawOf(car(world).rot) - bayYaw) < 0;
-      world.parkVehicle({ pos: vec3(bay.center.x, bay.center.y - bay.halfExtents.y, bay.center.z), rot: quatFromAxisAngle(AXIS_Y, turned ? bayYaw + Math.PI : bayYaw) });
+      world.parkVehicle({ pos: vec3(bay.center.x, quarterHeight(bay.center.z), bay.center.z), rot: quatFromAxisAngle(AXIS_Y, turned ? bayYaw + Math.PI : bayYaw) });
       drive.parking.byAttendant = true;
       drive.lastDriver = characterOf(playerId) ?? drive.lastDriver;
       ctx.changed();
