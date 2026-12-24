@@ -133,17 +133,16 @@ function table(kit: RoomKit, s: RoomSolid): void {
     for (let i = 0; i < n; i++) kit.cylinder(0.021, 0.021, 0.0075, { layer: 'plain', gloss: 0.6 }, i % 2 ? tone : new THREE.Color(tone).lerp(new THREE.Color(0xffffff), 0.35).getHex(), x + Math.sin(i * 5) * 0.0015, top + i * 0.0082, z, 12);
   };
   const tones = [0xc8283a, 0x2a5fc8, 0x1f9a5a, 0xe0a83c, 0x7a3fa8, 0xe8e0d0];
-  // A few stakes already lie on the cloth, and the bank's stacks stand by the wheel.
-  [17, 8, 23, 32, 0, 5].forEach((n, i) => {
-    const c = CASINO_CLOTH.find((entry) => entry.cell === n)!;
-    chip(c.x + (i % 2 ? 0.03 : -0.02), c.z + (i % 3 ? 0.03 : -0.04), 2 + (i % 4), tones[i]!);
+  // A few stakes already lie on the cloth, and the last number is marked; a game clears them away.
+  const at = (n: number) => CASINO_CLOTH.find((entry) => entry.cell === n)!;
+  kit.zone('stakes', null, () => {
+    [17, 8, 23, 32, 0, 5].forEach((n, i) => chip(at(n).x + (i % 2 ? 0.03 : -0.02), at(n).z + (i % 3 ? 0.03 : -0.04), 2 + (i % 4), tones[i]!));
+    kit.lathe([[0.02, 0], [0.012, 0.03], [0.02, 0.055], [0.008, 0.08], [0, 0.085]], GOLD, 0xf0dcae, at(17).x + 0.03, top, at(17).z - 0.05, 10);
   });
+  // The bank's stacks stand by the wheel.
   for (let i = 0; i < 12; i++) chip(s.x - 0.52 + (i % 3) * 0.055, s.z - 0.6 + Math.floor(i / 3) * 0.055, 9 + ((i * 5) % 7), tones[i % 6]!);
   kit.rod([s.x + 0.1, top + 0.02, s.z - 0.6], [s.x + 0.9, top + 0.02, s.z - 0.5], 0.008, WOOD, TONE.walnut);
   kit.box(0.02, 0.03, 0.16, WOOD, TONE.walnut, s.x + 0.9, top, s.z - 0.5);
-  // The mark on the last number.
-  const last = CASINO_CLOTH.find((entry) => entry.cell === 17)!;
-  kit.lathe([[0.02, 0], [0.012, 0.03], [0.02, 0.055], [0.008, 0.08], [0, 0.085]], GOLD, 0xf0dcae, last.x + 0.03, top, last.z - 0.05, 10);
 }
 
 export function buildCasino(kit: RoomKit): void {

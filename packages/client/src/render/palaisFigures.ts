@@ -291,6 +291,18 @@ export interface Figure {
   dispose(): void;
 }
 
+// Turns a bone so that its tip lies `way` from it, both in the world, by `weight` of the whole turn.
+export function aimBone(bone: THREE.Bone, tip: THREE.Object3D, way: THREE.Vector3, weight: number): void {
+  bone.updateWorldMatrix(true, false);
+  tip.updateWorldMatrix(false, false);
+  has.setFromMatrixPosition(tip.matrixWorld).sub(from.setFromMatrixPosition(bone.matrixWorld)).normalize();
+  turnBy.setFromUnitVectors(has, aimed.copy(way).normalize());
+  const world = bone.getWorldQuaternion(new THREE.Quaternion()).premultiply(turnBy);
+  bone.quaternion.slerp(world.premultiply(bone.parent!.getWorldQuaternion(inverse).invert()), weight);
+  bone.updateMatrixWorld(true);
+}
+const aimed = new THREE.Vector3();
+
 const inverse = new THREE.Quaternion();
 const turnBy = new THREE.Quaternion();
 const own = new THREE.Quaternion();
@@ -379,14 +391,7 @@ export class Wardrobe {
 
     const aim = (bone: THREE.Bone, tip: THREE.Object3D, way: THREE.Vector3, weight: number) => {
       saved.set(bone, bone.quaternion.clone());
-      bone.updateWorldMatrix(true, false);
-      tip.updateWorldMatrix(false, false);
-      has.setFromMatrixPosition(tip.matrixWorld).sub(from.setFromMatrixPosition(bone.matrixWorld)).normalize();
-      want.copy(way).normalize().applyQuaternion(human.root.getWorldQuaternion(own));
-      turnBy.setFromUnitVectors(has, want);
-      const world = bone.getWorldQuaternion(new THREE.Quaternion()).premultiply(turnBy);
-      bone.quaternion.slerp(world.premultiply(bone.parent!.getWorldQuaternion(inverse).invert()), weight);
-      bone.updateMatrixWorld(true);
+      aimBone(bone, tip, want.copy(way).applyQuaternion(human.root.getWorldQuaternion(own)), weight);
     };
 
     const figure: Figure = {

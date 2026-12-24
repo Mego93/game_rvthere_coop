@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { PALAIS_DANCES, PALAIS_PEOPLE, PALAIS_SEATS, PALAIS_SOLIDS, palais, palaisFloorAt } from '@lodgy/shared';
+import { PALAIS_DANCES, PALAIS_LUIZ, PALAIS_PEOPLE, PALAIS_SEATS, PALAIS_SOLIDS, palais, palaisFloorAt } from '@lodgy/shared';
 import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { conditionsLook } from './conditions';
@@ -9,6 +9,7 @@ import { loadHumanSources } from './modelTestHelper';
 import { PALAIS_MODELS } from './palaisModels';
 import { createPalaisScene, palaisLook, type RoomScene } from './palaisScene';
 import { bare, credits, draws, modelBytes, readRoomModels, strays } from './palaisTestHelper';
+const viewer = { x: 0, y: 1.4, z: 5 };
 
 const human = vi.hoisted(() => ({ sources: null as unknown }));
 vi.mock('./models', async (original) => ({ ...(await original<typeof import('./models')>()), humanSources: () => human.sources as HumanSources | null }));
@@ -103,5 +104,31 @@ describe('the restaurant models', () => {
     for (const { seat } of PALAIS_SEATS) expect(at.some((m) => Math.hypot(m.elements[12]! - seat.x, m.elements[14]! - seat.z) < 0.02)).toBe(true);
     expect(PALAIS_DANCES).toHaveLength(2);
     expect(PALAIS_PEOPLE.length).toBeGreaterThan(20);
+  });
+
+  test('the evening drives it: dinner served, the lights down and the cake for the finale', () => {
+    const scene = createPalaisScene(palais, { lite: false });
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => ({ width: 1 }), set: () => true }), width: 0, height: 0 }) });
+    const friends = [{ id: 'rafael' as const, x: 0, z: 0 }, { id: 'nandan' as const, x: 0, z: 0 }];
+    const view = (part: 'arrival' | 'meal' | 'finale') => ({ part, left: 9, friends: {}, luizGuest: true });
+    const shown = () => scene.group.children.filter((o) => o.name.startsWith('dish-') && o.visible).length;
+    const play = (part: 'arrival' | 'meal' | 'finale', seconds: number) => {
+      for (let t = 0; t < seconds; t += 0.1) scene.update({ seconds: 0.1, viewer, dinner: view(part), friends });
+    };
+    const cake = scene.group.getObjectByName('cake')!;
+    const waiter = scene.group.getObjectByName('person-waiter-0')!;
+    play('arrival', 1);
+    expect(shown()).toBe(0);
+    play('meal', 1);
+    expect(shown()).toBe(3);
+    expect(cake.visible).toBe(false);
+    play('finale', 14);
+    expect(cake.visible).toBe(true);
+    expect(Math.hypot(waiter.position.x - PALAIS_LUIZ.cake.x, waiter.position.z - PALAIS_LUIZ.cake.z)).toBeLessThan(0.3);
+    expect(cake.position.y).toBeGreaterThan(0.7);
+    const luiz = scene.group.getObjectByName('luiz-guest')!;
+    expect(Math.hypot(luiz.position.x - PALAIS_LUIZ.finale.x, luiz.position.z - PALAIS_LUIZ.finale.z)).toBeLessThan(0.4);
+    vi.unstubAllGlobals();
+    scene.dispose();
   });
 });

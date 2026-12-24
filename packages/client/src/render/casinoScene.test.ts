@@ -109,4 +109,35 @@ describe('the casino', () => {
     for (const text of credits()) for (const { file } of Object.values(CASINO_OWN)) expect(text).toContain(file);
     expect(existsSync(resolve(import.meta.dirname, '../../public/models/casino/License.txt'))).toBe(true);
   });
+
+  test('a game drives it: chips on the cloth, the ball to the drawn number, Luiz complaining beside the table', () => {
+    const scene = createCasinoScene(casino, { lite: true });
+    // Name tags draw on a canvas; the room's sheet was painted before.
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => ({ width: 1 }), set: () => true }), width: 0, height: 0 }) });
+    const view = (phase: 'bets' | 'result', drawn?: number) => ({
+      spin: 1, phase, left: 0.5, bets: { rafael: { kind: 'red' as const, amount: 40 }, huu: { kind: 'black' as const, amount: 40 } },
+      ready: [], chips: {}, results: {}, table: 0, ...(drawn === undefined ? {} : { drawn }),
+    });
+    const chips = () => (scene.group.getObjectByName('chips') as THREE.InstancedMesh).count;
+    scene.update({ seconds: 0.1, viewer, casino: view('bets'), luizGuest: true });
+    const all = chips();
+    expect(all).toBeGreaterThan(1);
+    // The room's own stakes make way for the friends'.
+    expect(scene.group.getObjectByName('stakes-solid')!.visible).toBe(false);
+    expect(scene.group.getObjectByName('luiz-guest')!.visible).toBe(true);
+    scene.update({ seconds: 0.1, viewer, casino: view('result', 3) });
+    // Red 3 won: the black stake is raked in and the ring lies on the cell.
+    expect(chips()).toBe(all / 2);
+    expect(scene.group.getObjectByName('winner')!.visible).toBe(true);
+    const wheelAt = scene.group.getObjectByName('roulette-wheel')!.rotation.y;
+    const ball = scene.group.getObjectByName('roulette-ball')!.position;
+    const at = Math.atan2(-(ball.x - CASINO_WHEEL.x), -(ball.z - CASINO_WHEEL.z));
+    const slice = (Math.PI * 2) / 37;
+    expect(CASINO_WHEEL_ORDER[((Math.round((wheelAt - at) / slice) % 37) + 37) % 37]).toBe(3);
+    scene.update({ seconds: 0.1, viewer });
+    expect(chips()).toBe(0);
+    expect(scene.group.getObjectByName('luiz-guest')!.visible).toBe(false);
+    scene.dispose();
+  });
 });
+
