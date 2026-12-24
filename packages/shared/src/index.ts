@@ -54,3 +54,7 @@ export { GOLF_WALKWAY } from './courses/primegolf';
 export * from './story/buggyRace';
 export * from './story/outfit';
 export * from './story/souk';
+export * from './courses/palaisLayout';
+export * from './courses/casinoLayout';
+export { palais } from './courses/palais';
+export { casino } from './courses/casino';
