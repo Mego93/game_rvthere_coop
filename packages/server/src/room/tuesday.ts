@@ -85,8 +85,9 @@ interface Drive {
   toSeat: Set<string>;
   // The seats of friends whose connection dropped in the car, kept for their return.
   seats: Map<CharacterId, string>;
-  // Players who held a kit when the whole group was restarted.
-  restore: Set<string>;
+  // Players who held a kit a tick ago, and the world's restarts then.
+  holders: Set<string>;
+  restarts: number;
   shown: string;
 }
 
@@ -341,7 +342,7 @@ export function createTuesday(ctx: TuesdayContext) {
       gone = true;
       drive = {
         parking: newParking(), lost: newLost(), lastDriver: null, signal: null, waveIn: 0, waves: 0, paid: false, allDownFor: 0, atDoor: [], ending: null,
-        synced: new Set(), placed: new Set(), kitted: new Set(), toSeat: new Set(), seats: new Map(), restore: new Set(), shown: '',
+        synced: new Set(), placed: new Set(), kitted: new Set(), toSeat: new Set(), seats: new Map(), holders: new Set(), restarts: world.snapshot().restarts, shown: '',
       };
       for (const player of host.connected()) {
         drive.synced.add(player.playerId);
@@ -359,16 +360,17 @@ export function createTuesday(ctx: TuesdayContext) {
         d.ending -= TICK_DT;
         return d.ending <= 1e-9;
       }
-      const snaps = world.snapshot().players;
-      // The restart puts back what the last checkpoint recorded, and a friend who joined since is not in it.
-      for (const snap of snaps) if (d.restore.has(snap.playerId) && !snap.inventory.includes('healthKit')) world.giveItem(snap.playerId, 'healthKit');
-      d.restore.clear();
+      const { players: snaps, restarts } = world.snapshot();
+      // A restart puts back what the last checkpoint recorded, and a friend who joined since is not in it.
+      const holding = snaps.filter((snap) => snap.inventory.includes('healthKit')).map((snap) => snap.playerId);
+      if (restarts !== d.restarts) for (const snap of snaps) if (d.holders.has(snap.playerId) && !holding.includes(snap.playerId) && world.giveItem(snap.playerId, 'healthKit')) holding.push(snap.playerId);
+      d.restarts = restarts;
+      d.holders = new Set(holding);
       d.lastDriver = driverOf(world) ?? d.lastDriver;
       for (const event of events) if (event.kind === 'knock') charge(knockParking(d.parking));
       d.allDownFor = snaps.length > 0 && snaps.every((snap) => snap.downed !== null) ? d.allDownFor + TICK_DT : 0;
       if (d.allDownFor >= ALL_DOWN_SECONDS - 1e-6) {
-        d.allDownFor = 0;
-        for (const snap of snaps) if (snap.inventory.includes('healthKit')) d.restore.add(snap.playerId);
+        // Counted on until the restart shows in the next step, so that nobody's 60 s run out in between.
         world.restartCheckpoint();
       }
       park(world);

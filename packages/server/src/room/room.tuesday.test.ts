@@ -421,6 +421,34 @@ describe('the drive', () => {
     ctx.room.dispose();
   });
 
+  test('does not lose the day when the second friend falls just before the first one has waited 60 s', async () => {
+    const ctx = await tuesday({ characters: ['luiz', 'huu'] });
+    ctx.leave();
+    for (const player of ctx.players) ctx.press(player, { interact: true });
+    ctx.world().debugHurt(ctx.players[1]!.playerId, 100);
+    ctx.seconds(57);
+    ctx.world().debugHurt(ctx.admin.playerId, 100);
+    ctx.seconds(6);
+    expect(ctx.world().course.id).toBe('quarter');
+    expect(ctx.players.map((player) => ctx.snapOf(player).downed)).toEqual([null, null]);
+    ctx.seconds(65);
+    expect(ctx.toasts()).not.toContain('Day lost');
+    ctx.room.dispose();
+  });
+
+  test('a friend who joined keeps his kit when the car goes back to the checkpoint', async () => {
+    const ctx = await tuesday();
+    ctx.leave();
+    const huu = ctx.join('huu');
+    ctx.seconds(1);
+    expect(kits(ctx, huu)).toBe(1);
+    ctx.world().restartCheckpoint();
+    ctx.seconds(1);
+    expect(kits(ctx, huu)).toBe(1);
+    expect(kits(ctx, ctx.admin)).toBe(1);
+    ctx.room.dispose();
+  });
+
   for (const used of [false, true]) {
     test(`after everyone was down, a friend who joined ${used ? 'and used his kit gets no other' : 'keeps his kit'}`, async () => {
       const ctx = await tuesday();
