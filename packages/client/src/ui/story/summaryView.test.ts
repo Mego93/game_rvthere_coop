@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { summaryView } from './summaryView';
+import { lobbyDayText, summaryView } from './summaryView';
 
 describe('summaryView', () => {
   it('names the goals by their labels, in done, missed and skipped sections', () => {

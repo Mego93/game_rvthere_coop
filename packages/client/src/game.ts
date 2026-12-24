@@ -93,6 +93,8 @@ import { createSoukScene, stripPlainGround, type SoukScene } from './render/souk
 import { createVillaScene, type VillaScene } from './render/villaScene';
 import { VILLA_CAMERA_BOXES, VILLA_WATER_Y } from './render/villaLayout';
 import { createVillaSplash } from './render/villaSplash';
+import { createPauseOverlay } from './ui/pause/pauseOverlay';
+import { createPauseClock, pauseView } from './ui/pause/pauseView';
 import { createBeatRing } from './ui/story/beatRing';
 import { createQuarterScene, type QuarterScene } from './render/quarterScene';
 import { createTrafficView, type TrafficView } from './render/trafficView';
@@ -451,6 +453,10 @@ export function createGame(
   let controlsOpen = view.controlsOpen;
   let chatOpen = view.chatOpen;
   let emoteOpen = view.emoteOpen;
+  const pauseClock = createPauseClock();
+  const halted = () => pauseClock.state(performance.now() / 1000).halted;
+  // A loop is silent while the world stands still.
+  const setLoop: typeof audio.setLoop = (name, on, options) => audio.setLoop(name, on && !halted(), options);
   const anyOpen = () => menuState.open || runState.open || controlsOpen || chatOpen || emoteOpen;
   const frozen = () => inputFrozen(anyOpen(), lobby.phase);
   // The lock change this causes is not the player's Esc.
@@ -480,6 +486,7 @@ export function createGame(
   };
   const runMenu = createRunMenu(document, {
     onResume: () => closeRun(null),
+    onPause: (on) => closeRun({ type: 'pause', on }),
     onRestartCheckpoint: () => closeRun({ type: 'restartCheckpoint' }),
     onRestartCourse: () => closeRun({ type: 'restartCourse' }),
     onToLobby: () => closeRun({ type: 'toLobby' }),
@@ -622,7 +629,7 @@ export function createGame(
       camera.lookAt(x, bay.center.y - 1, z);
     }
   };
-  const menusBlock = () => menuState.open || runState.open || chatOpen || emoteOpen || (controlsOpen && !story?.isOpen());
+  const menusBlock = () => halted() || menuState.open || runState.open || chatOpen || emoteOpen || (controlsOpen && !story?.isOpen());
   const storyHud = story
     ? createStoryHud(document, { touch: view.touchUi !== null }, {
         onPhone: () => !menusBlock() && story.togglePhone(),
@@ -703,10 +710,11 @@ export function createGame(
   const updateRunMenu = () => {
     const isAdmin = lobby.adminId === playerId;
     const kickable = lobby.players.filter((entry) => entry.playerId !== playerId).map((entry) => ({ playerId: entry.playerId, name: entry.name }));
-    const key = isAdmin ? JSON.stringify(kickable) : '';
+    const paused = lobby.paused === true && lobby.resumeIn === undefined;
+    const key = isAdmin ? JSON.stringify([kickable, paused]) : '';
     if (runMenuKey === `${isAdmin}${key}`) return;
     runMenuKey = `${isAdmin}${key}`;
-    runMenu.update(isAdmin, kickable);
+    runMenu.update(isAdmin, kickable, paused);
   };
   // The corner button is only for the run.
   const showMenuButton = () => {
@@ -748,7 +756,7 @@ export function createGame(
   };
   const requestEmote = () => {
     const entry = latestLocal;
-    if (emoteWheelAllowed({ phase: lobby.phase, seated: entry === null || entry.seat !== null, downed: entry === null || entry.downed !== null, carrying: entry !== null && entry.hands !== null, open: anyOpen() })) view.onEmoteWheel();
+    if (!halted() && emoteWheelAllowed({ phase: lobby.phase, seated: entry === null || entry.seat !== null, downed: entry === null || entry.downed !== null, carrying: entry !== null && entry.hands !== null, open: anyOpen() })) view.onEmoteWheel();
   };
   const setFirstPerson = (on: boolean) => {
     if (on === firstPerson) return;
@@ -774,12 +782,12 @@ export function createGame(
       setFirstPerson(!firstPerson);
       return;
     }
-    if (beatRing?.visible() && event.code === 'KeyF' && !event.ctrlKey && !event.metaKey && !event.altKey && !anyOpen()) {
+    if (beatRing?.visible() && event.code === 'KeyF' && !event.ctrlKey && !event.metaKey && !event.altKey && !anyOpen() && !halted()) {
       if (!event.repeat) beatRing.press();
       return;
     }
-    if (night && !anyOpen() && night.key(event)) return;
-    if (quarterUi && !anyOpen()) {
+    if (night && !anyOpen() && !halted() && night.key(event)) return;
+    if (quarterUi && !anyOpen() && !halted()) {
       if (quarterUi.key(event)) return;
       if (event.code === 'KeyF' && !event.repeat && ownDriver && story?.state()?.drive?.offer) {
         acceptOffer();
@@ -837,6 +845,11 @@ export function createGame(
   document.addEventListener('pointerlockchange', onLockChange);
 
   const stepper = createFixedStepper(() => {
+    // Nothing is sent or predicted; sampling still takes the presses, so none is left over for the resume.
+    if (halted()) {
+      wasInteract = input.sample().interact;
+      return;
+    }
     seq += 1;
     const sampled = input.sample();
     const pressed = sampled.interact && !wasInteract;
@@ -997,7 +1010,7 @@ export function createGame(
       bobPrev.copy(bobVelocity);
       bobFresh = false;
       // Kept running while off, so switching on does not jump.
-      if (sway) {
+      if (sway && !halted()) {
         vehicleMesh.quaternion.multiply(bobTilt.setFromEuler(bobEuler.set(bobState.pitch, 0, bobState.roll)));
         vehicleMesh.position.y += bobState.lift;
       }
@@ -1036,7 +1049,7 @@ export function createGame(
       } else {
         updateFollowCamera(camera, vehicle, frameSeconds, vehicleConfig.id === 'buggy' ? BUGGY_OFFSET : undefined);
       }
-      if (sway && local?.seat) {
+      if (sway && !halted() && local?.seat) {
         const shake = cameraShake(now / 1000, forwardSpeedOf(vehicle));
         camera.translateX(shake.x);
         camera.translateY(shake.y);
@@ -1117,7 +1130,7 @@ export function createGame(
       const friend = story.friend();
       storyHud.update(state ? storyHudModel(state, story.character()) : null, story.canComplain());
       spotAt = local && onFoot && local.downed === null ? usableSpot(course.spots ?? [], feet) : null;
-      gateLabel = state ? gateGoalLabel(state.day, state.goals) : null;
+      gateLabel = state ? gateGoalLabel(state.day, state.goals, state.night) : null;
       const line = spotAt ? spotPrompt(spotAt.kind, state?.night === true, gateLabel) : null;
       if (line) {
         const shown = view.touchUi ? touchWording(line) : line;
@@ -1157,8 +1170,8 @@ export function createGame(
           const away = Math.hypot(other.x - camera.position.x, other.z - camera.position.z);
           return other.speed > 0.5 && (!found || away < found.distance) ? { at: vec3(other.x, camera.position.y, other.z), distance: away, speed: other.speed } : found;
         }, null);
-        if (nearest && nearest.distance < 40 && lobby.phase === 'playing') audio.setLoop('traffic', true, { at: nearest.at, rate: 0.8 + nearest.speed / 25, volume: 0.18 });
-        else audio.setLoop('traffic', false);
+        if (nearest && nearest.distance < 40 && lobby.phase === 'playing') setLoop('traffic', true, { at: nearest.at, rate: 0.8 + nearest.speed / 25, volume: 0.18 });
+        else setLoop('traffic', false);
       }
       for (const entry of playerMeshes.values()) tickBubble(entry.mesh, now / 1000);
       if (atVilla && state) {
@@ -1221,7 +1234,7 @@ export function createGame(
       const people = sampled?.sellers ?? [];
       view.souk?.update({ feet, people, visible: lobby.phase === 'playing' && !anyOpen(), areas: story?.state()?.areas });
       const around = feet ? people.filter((s) => Math.hypot(s.x - feet.x, s.z - feet.z) <= CROWD_RADIUS).length : 0;
-      audio.setLoop('crowd', around > 0 && lobby.phase === 'playing', { volume: Math.min(1, around / CROWD_FULL) * 0.3 });
+      setLoop('crowd', around > 0 && lobby.phase === 'playing', { volume: Math.min(1, around / CROWD_FULL) * 0.3 });
     }
     storyHud?.setVisible(lobby.phase === 'playing' && !anyOpen() && golfScene === null && !driveEnded);
     if (raceHud) {
@@ -1246,15 +1259,15 @@ export function createGame(
     if (vehicle && playing) {
       const speed = dot(vehicle.linvel, rotate(vehicle.rot, vec3(0, 0, -1)));
       const seated = latestLocal !== null && latestLocal.seat !== null;
-      audio.setLoop('engine', true, { rate: engineRate(speed, vehicleConfig.maxSpeed, vehicle.throttle), volume: seated ? 0.35 : 0.2, at: vehicle.pos });
-    } else audio.setLoop('engine', false);
-    if (vehicle && winchOn(latestCable, lobby.phase)) audio.setLoop('winch', true, { at: add(vehicle.pos, rotate(vehicle.rot, vehicleConfig.winchMount)) });
-    else audio.setLoop('winch', false);
-    audio.setLoop('rain', rainOn(weatherTracker.weather()), { volume: 0.3 });
+      setLoop('engine', true, { rate: engineRate(speed, vehicleConfig.maxSpeed, vehicle.throttle), volume: seated ? 0.35 : 0.2, at: vehicle.pos });
+    } else setLoop('engine', false);
+    if (vehicle && winchOn(latestCable, lobby.phase)) setLoop('winch', true, { at: add(vehicle.pos, rotate(vehicle.rot, vehicleConfig.winchMount)) });
+    else setLoop('winch', false);
+    setLoop('rain', rainOn(weatherTracker.weather()), { volume: 0.3 });
     decor?.update(camera.position, now / 1000);
     desert?.update(camera.position, now / 1000, frameSeconds, vehicle ? vehicleMesh : null, vehicle);
     quarterCamera(vehicle?.pos ?? null);
-    night?.frame({ now: now / 1000, seconds: frameSeconds, state: story?.state() ?? null, lobby, players, local, yaw: aim.yaw, camera, playing: lobby.phase === 'playing' && !anyOpen(), figures: playerMeshes });
+    night?.frame({ now: now / 1000, seconds: frameSeconds, state: story?.state() ?? null, lobby, players, local, yaw: aim.yaw, camera, playing: lobby.phase === 'playing' && !anyOpen(), halted: halted(), figures: playerMeshes });
     if (night?.cameraTaken() && viewHands) viewHands.group.visible = false;
     arrivalScene?.update(camera.position, local?.pos);
     const shownLook = conditions.setLook(lookNow(weatherTracker.weather(), now / 1000), sunsetSince === null ? weatherTracker.blend(now / 1000) : 1);
@@ -1277,15 +1290,36 @@ export function createGame(
     corridorTerrain?.update(camera.position, now / 1000);
     conditions.update(camera.position, frameSeconds, local && onFoot ? local.pos : vehicle ? vehicle.pos : camera.position);
     conditions.setLights(vehicle, players);
+    pauseOverlay.update(anyOpen() ? null : pauseView(lobby, playerId, pauseClock.state(now / 1000)));
     renderer.render(scene, camera);
     if (nightReady && framesToLoaded > 0 && --framesToLoaded === 0) send({ type: 'loaded' });
     frameRequest = requestAnimationFrame(frame);
   });
 
+  const pauseOverlay = createPauseOverlay(document, { onResume: () => send({ type: 'pause', on: false }), onPause: () => send({ type: 'pause', on: true }) });
+  const applyPause = () => {
+    const was = halted();
+    pauseClock.set(lobby, performance.now() / 1000);
+    const on = halted();
+    buffer.hold(on);
+    view.souk?.setPaused(on);
+    // The admin needs the pointer for Resume; a click on the view takes it back to look round.
+    if (on && lobby.adminId === playerId && lobby.resumeIn === undefined) releaseLock();
+    if (!on || was) return;
+    reconciler.reset();
+    lastSent = NEUTRAL_INPUT;
+    story?.closeActions();
+    if (emoteOpen) view.onEmoteWheelClose();
+    if (menuState.open) refreshMenu(menuFeet(lastDrawn, latestLocal?.pos ?? null), null, true);
+  };
+  // A page that joins a paused run builds its game paused.
+  applyPause();
+
   return {
     setLobby(next) {
       lobby = next;
       ownColour = colourIn(next);
+      applyPause();
       updateRunMenu();
       showMenuButton();
       if (next.phase === 'playing') {
@@ -1425,6 +1459,8 @@ export function createGame(
       view.touchUi?.setFireLabel('Fire');
       villa?.dispose();
       beatRing?.dispose();
+      pauseOverlay.dispose();
+      view.souk?.setPaused(false);
       dayHud?.dispose();
       night?.dispose();
       villaSplash?.dispose();

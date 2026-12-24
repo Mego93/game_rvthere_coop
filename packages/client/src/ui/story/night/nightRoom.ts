@@ -26,7 +26,7 @@ import { createPalaisScene, palaisLook, type RoomScene } from '../../../render/p
 import { createBeatRing } from '../beatRing';
 import { complaintText } from '../complaints';
 import { atTable, spinLine, tapCell, type ClothSpot } from './casinoModel';
-import { beatPress, createBeatAnchor, createGestureClock, dinnerModel, tipResult, type BeatPlan } from './dinnerModel';
+import { beatPress, createBeatAnchor, createGestureClock, createViewAge, dinnerModel, tipResult, type BeatPlan } from './dinnerModel';
 import { musicPlan, roomTagScale } from './music';
 import { nightShot, turned, type ShotKind } from './nightCamera';
 import { createNightUi, GESTURES } from './nightUi';
@@ -44,6 +44,8 @@ export interface NightRoomFrame {
   camera: THREE.PerspectiveCamera;
   // A run is on and no menu is over it.
   playing: boolean;
+  // The admin paused the game.
+  halted: boolean;
   figures: ReadonlyMap<string, { mesh: THREE.Group }>;
 }
 
@@ -112,6 +114,9 @@ export function createNightRoom(deps: NightRoomDeps): NightRoom {
 
   let state: StoryStateMessage | null = null;
   let receivedAt = 0;
+  const viewAge = createViewAge();
+  let halted = false;
+  let lastTime = 0;
   let me: CharacterId | null = null;
   const anchor = createBeatAnchor();
   const gestures = createGestureClock();
@@ -151,12 +156,12 @@ export function createNightRoom(deps: NightRoomDeps): NightRoom {
   doc.getElementById('beat-ring')?.classList.add('night');
 
   const answer = (accept: boolean) => {
-    if (!inviteKey || answered === inviteKey) return;
+    if (halted || !inviteKey || answered === inviteKey) return;
     answered = inviteKey;
     send({ type: 'dinnerAnswer', accept });
   };
   const gesture = (choice: TipGesture) => {
-    const made = gestures.choose(choice, now());
+    const made = halted ? null : gestures.choose(choice, now());
     if (made) send({ type: 'gesture', ...made });
   };
   const view = () => state?.casino ?? null;
@@ -294,7 +299,7 @@ export function createNightRoom(deps: NightRoomDeps): NightRoom {
     const game = view();
     const time = now();
     const luizGuest = !frame.lobby.players.some((entry) => entry.appearance.characterId === 'luiz');
-    casino?.update({ seconds: frame.seconds, viewer: frame.camera.position, casino: game, luizGuest });
+    casino?.update({ seconds: frame.seconds, viewer: frame.camera.position, casino: game && { ...game, left: Math.max(0, game.left - (time - receivedAt)) }, luizGuest });
     const feet = frame.local?.pos ?? null;
     const near = atTable(feet, frame.local?.seat ?? null);
     const spinning = game !== null && (game.phase === 'wheel' || game.phase === 'result');
@@ -340,17 +345,20 @@ export function createNightRoom(deps: NightRoomDeps): NightRoom {
         lit.add(mesh);
         lights.light(mesh);
       }
-      if (!palais || !acting.act(mesh, player, id, state?.dinner ?? null, seconds, clock)) return false;
+      if (!palais || !acting.act(mesh, player, id, state?.dinner ?? null, halted ? 0 : seconds, clock)) return false;
       // At the table one's own figure is in the picture, whatever the view.
       mesh.visible = true;
       return true;
     },
     frame(frame) {
       last = frame;
-      if (frame.state !== state) {
-        state = frame.state;
-        receivedAt = now();
-      }
+      state = frame.state;
+      const time = now();
+      receivedAt = viewAge(state, time, frame.halted);
+      if (halted) gestures.hold(time - lastTime);
+      halted = frame.halted;
+      lastTime = time;
+      if (halted) frame = { ...frame, seconds: 0, playing: false };
       me = characterOf(frame, deps.playerId) ?? null;
       tagSmall(frame.figures);
       if (dining) {

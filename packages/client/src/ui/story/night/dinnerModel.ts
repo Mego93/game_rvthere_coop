@@ -92,6 +92,19 @@ export function createBeatAnchor(): (key: string, beatStartIn: number, receivedA
   };
 }
 
+// Page time the view counts from: it does not age while the game is paused.
+export function createViewAge(): (view: object | null, now: number, halted: boolean) => number {
+  let seen: object | null = null;
+  let at = 0;
+  let last = 0;
+  return (view, now, halted) => {
+    if (view !== seen) [seen, at] = [view, now];
+    else if (halted) at += now - last;
+    last = now;
+    return at;
+  };
+}
+
 // The time of a gesture is measured on this device, from when the hand is first shown.
 export function createGestureClock() {
   let shown: { key: string; at: number; until: number; done: boolean } | null = null;
@@ -106,6 +119,10 @@ export function createGestureClock() {
       return { choice, took: now - shown.at };
     },
     chosen: (): boolean => shown?.done === true,
+    // The game stood still for this long.
+    hold(seconds: number): void {
+      if (shown) shown = { ...shown, at: shown.at + seconds, until: shown.until + seconds };
+    },
   };
 }
 

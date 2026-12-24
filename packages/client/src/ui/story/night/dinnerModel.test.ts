@@ -1,6 +1,6 @@
 import { CHARACTER_IDS, DANCE_LEAD, type DinnerView } from '@lodgy/shared';
 import { describe, expect, test } from 'vitest';
-import { beatPress, createBeatAnchor, createGestureClock, dinnerBoard, dinnerModel, tipResult, type DinnerModelInput } from './dinnerModel';
+import { beatPress, createBeatAnchor, createGestureClock, createViewAge, dinnerBoard, dinnerModel, tipResult, type DinnerModelInput } from './dinnerModel';
 
 const view = (over: Partial<DinnerView> = {}): DinnerView => ({ part: 'dances1', left: 40, friends: {}, luizGuest: false, ...over });
 const wave = (over: Partial<NonNullable<DinnerView['wave']>> = {}) => ({ invited: ['huu', 'rafael'] as const, accepted: [] as const, beatStartIn: 4.5, period: 1, beats: 12, ...over }) as NonNullable<DinnerView['wave']>;
@@ -102,5 +102,25 @@ describe('the cards', () => {
     ]);
     expect(dinnerBoard(view())).toBeNull();
     expect(dinnerBoard(view({ score: { party: 0, purse: 0, bonus: 0 } }))!.bonus).toBe('No bonus this time');
+  });
+});
+
+describe('a paused game', () => {
+  test('the view does not age while the world stands still', () => {
+    const received = createViewAge();
+    const [a, b] = [{}, {}];
+    expect(received(a, 10, false)).toBe(10);
+    expect(received(a, 11, false)).toBe(10);
+    expect(received(a, 15, true)).toBe(14);
+    expect(received(a, 20, true)).toBe(19);
+    expect(received(a, 21, false)).toBe(19);
+    expect(received(b, 22, true)).toBe(22);
+    expect(received(b, 30, true)).toBe(30);
+  });
+  test('the pause is no part of the time a gesture took', () => {
+    const clock = createGestureClock();
+    clock.show('fire:menu', 2, 50);
+    clock.hold(10);
+    expect(clock.choose('menu', 61)).toEqual({ choice: 'menu', took: 1 });
   });
 });

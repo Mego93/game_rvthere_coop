@@ -21,13 +21,16 @@ const PROMPTS: Record<SpotKind, string> = {
 const EVENING_GATE: Readonly<Record<string, string>> = { palais: 'Go to the Palais Jade Mahalle', casino: 'Go to the casino' };
 
 // The goal the gate would start today, by its label; null when it starts nothing.
-export function gateGoalLabel(day: number, goals: readonly GoalState[]): string | null {
+export function gateGoalLabel(day: number, goals: readonly GoalState[], night = false): string | null {
   const def = STORY_DAYS[day];
   if (!def) return null;
   const drive = def.goals.find((goal) => goal.kind === 'drive' && goals.some((state) => state.id === goal.id && state.status === 'pending'));
   const goal = outingAtGate(def, goals) ?? minigameAtGate(def, goals) ?? drive;
-  // A reopened evening: the gate leads straight to the place.
-  return goal?.label ?? EVENING_GATE[resumeAtGate(def, goals)?.venue ?? ''] ?? null;
+  if (goal) return goal.label;
+  // A reopened day: the gate leads straight to the place. At night only the evening's places are still open.
+  const venue = resumeAtGate(def, goals)?.venue;
+  if (!venue) return null;
+  return EVENING_GATE[venue] ?? (night ? null : `Go to the ${venue}`);
 }
 
 // The marker's short label above a spot.

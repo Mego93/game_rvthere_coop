@@ -21,12 +21,14 @@ export function runMenuState(prev: RunMenuState, event: RunMenuEvent, shopOpen: 
 // The local game stands still while a menu is open and outside the playing phase (the frozen world behind the results).
 export const inputFrozen = (menuOpen: boolean, phase: string): boolean => menuOpen || phase !== 'playing';
 
-export function runMenuItems(isAdmin: boolean): string[] {
-  return isAdmin ? ['Resume', 'Restart from checkpoint', 'Restart course', 'Return to lobby', 'Skip checkpoint', 'Refill', 'Toggle fly', 'Toggle infinite items'] : ['Resume'];
+export function runMenuItems(isAdmin: boolean, paused = false): string[] {
+  return isAdmin ? ['Resume', paused ? 'Resume the game' : 'Pause', 'Restart from checkpoint', 'Restart course', 'Return to lobby', 'Skip checkpoint', 'Refill', 'Toggle fly', 'Toggle infinite items'] : ['Resume'];
 }
 
 export interface RunMenuHandlers {
   onResume(): void;
+  // The room's pause, not the menu's Resume.
+  onPause(on: boolean): void;
   onRestartCheckpoint(): void;
   onRestartCourse(): void;
   onToLobby(): void;
@@ -46,7 +48,7 @@ export interface RunMenu {
   setMuted(muted: boolean): void;
   setSway(on: boolean): void;
   // The admin's extra items and the kick list; rebuilt whenever the room changes.
-  update(isAdmin: boolean, kickable: { playerId: string; name: string }[]): void;
+  update(isAdmin: boolean, kickable: { playerId: string; name: string }[], paused?: boolean): void;
   dispose(): void;
 }
 
@@ -56,7 +58,7 @@ const STYLE = `
 #run-menu h2 { margin: 0 0 2px; font-size: 22px; color: var(--teal); text-align: center; }
 #run-menu .ui-btn { width: 100%; }
 #run-menu .run-kick { color: var(--danger); background: var(--paper); border-color: var(--danger); box-shadow: 0 3px 0 var(--danger); }
-@media (max-height: 500px) {
+@media (max-height: 760px) {
   #run-menu { width: min(520px, calc(100vw - 32px)); grid-template-columns: 1fr 1fr; padding: 10px; }
   #run-menu h2 { grid-column: 1 / -1; }
 }
@@ -86,6 +88,8 @@ export function createRunMenu(doc: Document, handlers: RunMenuHandlers): RunMenu
   const tutorialButton = button('run-tutorial', 'Tutorial', handlers.onTutorial);
   const actions: Record<string, [string, () => void]> = {
     Resume: ['run-resume', handlers.onResume],
+    Pause: ['run-pause', () => handlers.onPause(true)],
+    'Resume the game': ['run-unpause', () => handlers.onPause(false)],
     'Restart from checkpoint': ['run-restart-checkpoint', handlers.onRestartCheckpoint],
     'Restart course': ['run-restart-course', handlers.onRestartCourse],
     'Return to lobby': ['run-to-lobby', handlers.onToLobby],
@@ -106,10 +110,10 @@ export function createRunMenu(doc: Document, handlers: RunMenuHandlers): RunMenu
       swayButton.textContent = swayLabel(on);
       swayButton.setAttribute('aria-pressed', String(on));
     },
-    update(isAdmin, kickable) {
+    update(isAdmin, kickable, paused = false) {
       const title = doc.createElement('h2');
       title.textContent = 'Menu';
-      const items = runMenuItems(isAdmin).map((label) => button(actions[label]![0], label, actions[label]![1], label === 'Resume' ? 'ui-btn-primary' : ''));
+      const items = runMenuItems(isAdmin, paused).map((label) => button(actions[label]![0], label, actions[label]![1], label === 'Resume' ? 'ui-btn-primary' : ''));
       const kicks = isAdmin ? kickable.map((entry) => button(`run-kick-${entry.playerId}`, `Kick ${entry.name}`, () => handlers.onKick(entry.playerId), 'run-kick')) : [];
       root.replaceChildren(style, title, ...items, muteButton, swayButton, helpButton, tutorialButton, ...kicks);
     },

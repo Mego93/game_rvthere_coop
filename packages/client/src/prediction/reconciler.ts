@@ -19,6 +19,8 @@ export interface Reconciler {
   view(dt: number, alpha: number): { pos: Vec3; snapped: boolean; crouched: boolean; sliding: boolean } | null;
   // Prediction off (seated, on the vehicle, missing from the snapshot): stop predicting and clear the offset. The recorded inputs are kept.
   suspend(): void;
+  // A pause: the server drops what it has not applied, so nothing sent before is replayed.
+  reset(): void;
   readonly active: boolean;
 }
 
@@ -124,6 +126,14 @@ export function createReconciler(predictor: Predictor): Reconciler {
     },
     suspend() {
       active = false;
+      clearOffset();
+      snapped = false;
+    },
+    reset() {
+      pending = [];
+      lastJump = lastCrouch = ackedJump = ackedCrouch = false;
+      active = false;
+      current = null;
       clearOffset();
       snapped = false;
     },
