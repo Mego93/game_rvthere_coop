@@ -59,4 +59,5 @@ export * from './story/pool';
 export * from './story/parking';
 export * from './story/drive';
 export * from './courses/quarterLayout';
+export * from './courses/quarterLanes';
 export * from './traffic';
