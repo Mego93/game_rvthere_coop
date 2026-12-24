@@ -1,6 +1,7 @@
 import type { Surface } from './constants';
 import type { Pose, Quat, Vec3 } from './math';
 import type { EnemyEvent } from './enemies';
+import type { TrafficLane } from './traffic';
 import type { SpotKind } from './story/days';
 import type { SoukKind } from './story/souk';
 
@@ -126,6 +127,8 @@ export interface BuiltCourse {
   areas?: { id: string; box: Box }[];
   // Sellers and a crowd walk this course (sellers.ts); story worlds only.
   market?: Market;
+  // Tuesday's drive: the parking space, the yaw of its kerb line, the restaurant's door, the parked neighbours (indices in `walls`) and the traffic's lanes.
+  quarter?: { bay: Box; bayYaw: number; door: Vec3; neighbours: number[]; lanes: TrafficLane[] };
   // The vehicle stands where it is: nobody boards or pushes it.
   parked?: true;
   // Golf worlds: the tee, where the player on turn stands (the origin of field coordinates).
