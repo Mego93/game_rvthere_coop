@@ -128,3 +128,26 @@ test('shows daylight in the windows by day, a warm sky at sunset and a dark blue
   expect(night.holes.b).toBeGreaterThan(night.holes.r);
   expect(night.holes.b).toBeLessThan(day.holes.b * 0.4);
 }, 600_000);
+
+test('the gym pavilion is lit by day and warmly at sunset, and the sun gets in', () => {
+  const villa = scene();
+  const mesh = (name: string) => villa.group.getObjectByName(`villa-${name}`) as THREE.Mesh;
+  // The linear brightness a surface has with no light on it at all.
+  const own = (name: string) => {
+    const material = mesh(name).material as THREE.MeshStandardMaterial;
+    const light = material.emissive.clone().multiplyScalar(material.emissiveIntensity);
+    return { light, level: 0.2126 * light.r + 0.7152 * light.g + 0.0722 * light.b, albedo: material.color.clone() };
+  };
+  for (const sunset of [false, true]) {
+    villa.update({ feet: null, absent: [], now: sunset ? 20 : 10, night: false, sunset });
+    for (const name of ['gymBoards', 'gymFloor', 'gymMirror']) expect(own(name).level, `${name} ${sunset}`).toBeGreaterThan(0.12);
+    if (sunset) expect(own('gymBoards').light.r / own('gymBoards').light.b).toBeGreaterThan(2);
+  }
+  expect(mesh('gymRoof').castShadow).toBe(false);
+  // Lamps hang inside, under the roof.
+  const lamps = mesh('lamp').geometry.getAttribute('position');
+  let inside = 0;
+  for (let i = 0; i < lamps.count; i++) if (lamps.getX(i) > 20 && lamps.getX(i) < 32 && lamps.getZ(i) > 11 && lamps.getZ(i) < 20 && lamps.getY(i) > 2) inside += 1;
+  expect(inside).toBeGreaterThan(0);
+  villa.update({ feet: null, absent: [], now: 30, night: false });
+});
