@@ -1,4 +1,4 @@
-import { CHARACTER_NAMES, type CharacterId, type SeatId, type WindscreenView } from '@lodgy/shared';
+import { CHARACTER_NAMES, type CharacterId, type WindscreenView } from '@lodgy/shared';
 
 export interface StormModel {
   steam: string | null;
@@ -11,7 +11,7 @@ export interface StormModel {
 export interface StormModelInput {
   view: WindscreenView;
   me: CharacterId;
-  seat: SeatId | null;
+  seat: string | null;
   // Friends in the car beside the driver.
   passengers: number;
   touch: boolean;

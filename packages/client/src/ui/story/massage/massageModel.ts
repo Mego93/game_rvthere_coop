@@ -99,7 +99,7 @@ const MUSIC = [
 
 export function massageMusicPlan(time: number | null): { name: 'massageSoft' | 'massageDrums'; volume: number; offset: number } | null {
   if (time === null) return null;
-  const section = MUSIC.findLast((entry) => time >= entry.from) ?? MUSIC[0];
+  const section = [...MUSIC].reverse().find((entry) => time >= entry.from) ?? MUSIC[0];
   const offset = ((time % MASSAGE_LOOP_SECONDS) + MASSAGE_LOOP_SECONDS) % MASSAGE_LOOP_SECONDS;
   return section.name === null ? null : { name: section.name, volume: section.volume, offset };
 }

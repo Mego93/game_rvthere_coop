@@ -212,6 +212,20 @@ test('a failing resume or context factory does not throw', async () => {
   expect(warn).toHaveBeenCalled();
 });
 
+test('muffled, everything goes through a low pass; a context without one stays as it is', () => {
+  const fake = makeContext('modern');
+  const filter = { frequency: new FakeParam(), connect: () => {}, disconnect: () => {}, type: '' };
+  const audio = createAudio({ createContext: () => Object.assign(fake.ctx, { createBiquadFilter: () => filter }) as unknown as AudioContext, load: () => Promise.resolve(new ArrayBuffer(1)) });
+  audio.setMuffled(true);
+  audio.unlock();
+  expect([filter.type, filter.frequency.value]).toEqual(['lowpass', 500]);
+  audio.setMuffled(false);
+  expect(filter.frequency.value).toBe(20000);
+  const bare = setup();
+  bare.audio.unlock();
+  expect(() => bare.audio.setMuffled(true)).not.toThrow();
+});
+
 test('dispose stops the loops and closes the context', async () => {
   const { audio, ctx, sources } = setup();
   audio.unlock();
