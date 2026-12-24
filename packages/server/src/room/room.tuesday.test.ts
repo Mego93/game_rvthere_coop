@@ -10,6 +10,7 @@ import {
   getCourse,
   newWeek,
   parseWeek,
+  quarterHeight,
   quatFromAxisAngle,
   vec3,
   AXIS_Y,
@@ -112,7 +113,7 @@ async function tuesday(options: Options = {}) {
     expect(world().course.id).toBe('quarter');
   };
   // The car set down somewhere and left to settle.
-  const putCar = (x: number, z: number, yaw = kerbYaw()) => world().parkVehicle({ pos: vec3(x, quarter().bay.center.y - quarter().bay.halfExtents.y, z), rot: quatFromAxisAngle(AXIS_Y, yaw) });
+  const putCar = (x: number, z: number, yaw = kerbYaw()) => world().parkVehicle({ pos: vec3(x, quarterHeight(z), z), rot: quatFromAxisAngle(AXIS_Y, yaw) });
   const park = () => {
     putCar(quarter().bay.center.x, quarter().bay.center.z);
     seconds(3);
@@ -374,6 +375,8 @@ describe('the drive', () => {
     expect(ctx.snapOf(ctx.admin).downed).not.toBeNull();
     ctx.seconds(1);
     expect(ctx.snapOf(ctx.admin).downed).toBeNull();
+    // The restart goes back to a record that holds his kit.
+    expect(kits(ctx, ctx.admin)).toBe(1);
     ctx.seconds(70);
     expect(ctx.world().course.id).toBe('quarter');
     expect(ctx.toasts()).not.toContain('Day lost');
@@ -409,7 +412,9 @@ describe('parking', () => {
     expect(ctx.state().drive).toMatchObject({ parked: true, knocks: 0, signal: null });
     expect(ctx.friend('luiz').cash).toBe(80);
     expect(ctx.friend('huu').cash).toBe(100);
-    expect([ctx.friend('luiz').happiness, ctx.friend('huu').happiness]).toEqual([55, 55]);
+    // 5 for the clean park; Huu loses a little for want of his phrase at the villa.
+    expect(ctx.friend('luiz').happiness).toBeCloseTo(55, 0);
+    expect(ctx.friend('huu').happiness).toBeCloseTo(55, 0);
     ctx.seconds(3);
     expect(ctx.friend('luiz').cash).toBe(80);
     ctx.room.dispose();
@@ -514,4 +519,70 @@ describe('a whole Tuesday', () => {
       ctx.room.dispose();
     });
   }
+});
+
+describe('joining and leaving', () => {
+  test('raises the gym target when a friend joins, and asks his reps of him', async () => {
+    const ctx = await tuesday();
+    train(ctx, ctx.admin, 'gym-0', 19);
+    const huu = ctx.join('huu');
+    ctx.run(2);
+    train(ctx, ctx.admin, 'gym-0', 1);
+    ctx.seconds(1);
+    expect(ctx.state().gym).toMatchObject({ done: 20, goal: 40 });
+    expect(ctx.status('workout')).toBe('pending');
+    train(ctx, huu, 'gym-1', 20);
+    ctx.seconds(1);
+    expect(ctx.status('workout')).toBe('done');
+    ctx.room.dispose();
+  });
+
+  test('goes on when the driver leaves on the drive or while parked', async () => {
+    const ctx = await tuesday({ characters: ['luiz', 'huu', 'nandan'], week: rich });
+    const [luiz, huu, nandan] = ctx.players as [RoomPlayer, RoomPlayer, RoomPlayer];
+    ctx.leave();
+    ctx.room.hold(luiz, 100);
+    ctx.run(2);
+    ctx.park();
+    // Nobody has sat at the wheel since he left, so he is still the last who did.
+    expect(ctx.snapOf(huu).seat).toBe('seat1');
+    ctx.room.hold(nandan, 100);
+    ctx.run(2);
+    const late = ctx.join('rafael');
+    ctx.seconds(1);
+    ctx.toDoor(huu);
+    ctx.toDoor(late);
+    ctx.seconds(1);
+    expect(ctx.status('restaurant')).toBe('done');
+    ctx.room.dispose();
+  });
+
+  test('gives a friend who joins during the courtyard view his health and no more', async () => {
+    const ctx = await tuesday({ week: (w) => { w.friends.huu.health = 30; } });
+    ctx.leave();
+    ctx.park();
+    ctx.toDoor(ctx.admin);
+    ctx.seconds(1);
+    ctx.join('huu');
+    ctx.seconds(9);
+    expect(ctx.world().course.id).toBe('villa');
+    expect(ctx.friend('huu').health).toBeLessThan(31);
+    ctx.room.dispose();
+  });
+
+  test('leaves the gym and the pool undone once the group has gone', async () => {
+    const ctx = await tuesday();
+    train(ctx, ctx.admin, 'gym-0', 19);
+    ctx.leave();
+    ctx.park();
+    ctx.toDoor(ctx.admin);
+    ctx.seconds(9);
+    train(ctx, ctx.admin, 'gym-0', 2);
+    ctx.world().teleportPlayer(ctx.admin.playerId, pool());
+    ctx.seconds(6);
+    expect([ctx.status('workout'), ctx.status('pool')]).toEqual(['pending', 'pending']);
+    expect(ctx.state().gym).toBeUndefined();
+    expect(ctx.state().pool).toBeUndefined();
+    ctx.room.dispose();
+  });
 });

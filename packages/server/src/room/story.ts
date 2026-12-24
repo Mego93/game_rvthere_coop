@@ -960,7 +960,11 @@ export function createStoryDirector(host: StoryHost) {
       }
       // A friend who reloads while down is still down, and is timed again.
       if (away?.kind === 'drive') {
-        for (const snap of world.snapshot().players) if (snap.downed !== null && !downedAt.has(snap.playerId)) downedAt.set(snap.playerId, downClock());
+        // Who got up with the whole group at the checkpoint has no event of it.
+        for (const snap of world.snapshot().players) {
+          if (snap.downed === null) downedAt.delete(snap.playerId);
+          else if (!downedAt.has(snap.playerId)) downedAt.set(snap.playerId, downClock());
+        }
         if (tuesday.driveStep(world, events)) return endEvening(world);
       }
       for (const [playerId, since] of downedAt) {
