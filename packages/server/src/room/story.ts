@@ -726,6 +726,9 @@ export function createStoryDirector(host: StoryHost) {
       host.changed();
     },
 
+    // The story state as it stands, for a friend who joins while the world is stopped.
+    state: (): ServerMessage => stateMessage(),
+
     // The room built the villa world and is in play.
     begin() {
       running = true;

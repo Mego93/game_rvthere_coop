@@ -245,6 +245,8 @@ export function createRoomServer(deps: RoomDeps, options: RoomServerOptions = {}
           room.attendantParks(player);
           return null;
         });
+      case 'pause':
+        return command(session, (room, player) => room.pause(player, message.on));
       case 'golfShot':
         return command(session, (room, player) => {
           room.golfShot(player, { yaw: message.yaw, power: message.power, curve: message.curve });
