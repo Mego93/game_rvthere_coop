@@ -42,7 +42,7 @@ test('E4: every row of the table maps to its sound', () => {
     cake: 'fanfare',
     ballDrop: 'ballDrop',
     lightning: null,
-    thunder: null,
+    thunder: 'thunder',
     win: 'coin',
   };
   for (const kind of EVENT_KINDS) expect(soundFor(event(kind, { pos: POS, playerId: 'other' }), 'me')?.kind ?? null, kind).toBe(expected[kind]);
