@@ -134,8 +134,8 @@ import { touchWording } from './ui/hud/touchWording';
 import { createEventToast, toastFor } from './ui/hud/eventToast';
 import { createSeatAnnouncer } from './ui/hud/seatToast';
 import { createNightRoom, isNightRoom, nightLook } from './ui/story/night/nightRoom';
-import { createMassageRoom } from './ui/story/massage/massageRoom';
-import { createStormRide } from './ui/story/stormRide';
+import { createMassageRoom, type MassageRoom } from './ui/story/massage/massageRoom';
+import { createStormRide, type StormRide } from './ui/story/stormRide';
 import { riadLook } from './render/riadScene';
 import { stormLook } from './render/stormScene';
 import { ROOM_NAMES } from './ui/stageBanner';
@@ -701,8 +701,11 @@ export function createGame(
     });
   }
   if (isNight || isRiad) stripPlainGround(scene);
-  const massage = isRiad ? createMassageRoom({ doc: document, course, scene, lite: view.touchUi !== null, touch: view.touchUi !== null, playerId, send, audio: view.audio }) : null;
-  const storm = isStorm ? createStormRide({ doc: document, course, scene, lite: view.touchUi !== null, touch: view.touchUi !== null, playerId, audio: view.audio }) : null;
+  // Both place their furniture once, so they wait for the course's models.
+  let massage: MassageRoom | null = null;
+  let storm: StormRide | null = null;
+  if (isRiad) withScenery(() => (massage = createMassageRoom({ doc: document, course, scene, lite: view.touchUi !== null, touch: view.touchUi !== null, playerId, send, audio: view.audio })));
+  if (isStorm) withScenery(() => (storm = createStormRide({ doc: document, course, scene, lite: view.touchUi !== null, touch: view.touchUi !== null, playerId, audio: view.audio })));
   const night = story && isNight
     ? createNightRoom({ doc: document, course, scene, lite: view.touchUi !== null, touch: view.touchUi !== null, playerId, send, audio: view.audio, friend: () => story.friend(), releasePointer: releaseLock })
     : null;
@@ -989,7 +992,7 @@ export function createGame(
       }
       if (atVilla) applySlump(entry.mesh, slump);
       // The riad draws the friends itself, in their robes.
-      if (massage) entry.mesh.visible = false;
+      if (isRiad) entry.mesh.visible = false;
       if (golfScene) setGolfClub(entry.mesh, golfNow !== null && golfNow.turn !== null && info.appearance.characterId === golfNow.turn);
       // Seated riders carry no tag, as in the other vehicles: the buggy's roof would cut it.
       setNameVisible(entry.mesh, !jamArrived && sitting === null && player.playerId !== playerId && distance <= LABEL_RANGE);
@@ -1073,7 +1076,7 @@ export function createGame(
     lastDrawn = drawnPosition;
     coinMeshes.update(new Set(buffer.latestCoinsLeft()), now / 1000);
     if (vehicle) {
-      vehicleMesh.visible = night === null && massage === null;
+      vehicleMesh.visible = night === null && !isRiad;
       placeVehicleMesh(vehicleMesh, vehicle);
       // The body bobs on its own frame: wheel spin above used the plain pose.
       bobVelocity.set(vehicle.linvel.x, vehicle.linvel.y, vehicle.linvel.z).applyQuaternion(bobInverse.copy(vehicleMesh.quaternion).invert());
@@ -1189,7 +1192,7 @@ export function createGame(
     // In the souk the compass points back to the parked car.
     const goalCourse = isSouk && overlayData.vehicle ? { checkpoints: [], finish: { ...course.finish, center: overlayData.vehicle.pos } } : course;
     let hudModel = buildHudModel(overlayData, { checkpoints: goalCourse.checkpoints, finish: goalCourse.finish }, sampled?.enemies ?? []);
-    if (raceHud || night || massage) hudModel = { ...hudModel, timerHidden: true };
+    if (raceHud || night || isRiad) hudModel = { ...hudModel, timerHidden: true };
     let spotAt: ReturnType<typeof usableSpot> = null;
     let gateLabel: string | null = null;
     souk?.update({ feet: local ? local.pos : null, night: firstLobby.timeOfDay === 'night' || story?.state()?.night === true, now: now / 1000, eye: camera.position });
@@ -1325,7 +1328,7 @@ export function createGame(
     const cash = story ? (story.friend()?.cash ?? 0) : null;
     const speed = lastFeet && local && frameSeconds > 0 ? Math.hypot(local.pos.x - lastFeet.x, local.pos.z - lastFeet.z) / frameSeconds : 0;
     lastFeet = local?.pos ?? null;
-    const outing = story !== undefined && course.id !== 'villa' && course.id !== 'camp' && !isSouk && !night && !massage;
+    const outing = story !== undefined && course.id !== 'villa' && course.id !== 'camp' && !isSouk && !night && !isRiad;
     const sharedCoins = outing && (course.coins.length > 0 || course.stops.some((stop) => stop.shopCounter));
     const centre = centreText({ timer: hudModel.timer, goal: hudModel.goal, story: storyModel, race: raceHud !== null, outing });
     const place = placeHere();
@@ -1392,7 +1395,7 @@ export function createGame(
     night?.frame({ now: now / 1000, seconds: frameSeconds, state: story?.state() ?? null, lobby, players, local, yaw: aim.yaw, camera, playing: lobby.phase === 'playing' && !anyOpen(), halted: halted(), figures: playerMeshes });
     if (night?.cameraTaken() && viewHands) viewHands.group.visible = false;
     massage?.frame({ now: now / 1000, seconds: frameSeconds, state: story?.state() ?? null, lobby, players, camera, playing: lobby.phase === 'playing' && !anyOpen(), halted: halted() });
-    if (massage && viewHands) viewHands.group.visible = false;
+    if (isRiad && viewHands) viewHands.group.visible = false;
     storm?.frame({ now: now / 1000, state: story?.state() ?? null, lobby, players, vehicle: vehicle ?? null, camera, playing: lobby.phase === 'playing' && !anyOpen(), halted: halted() });
     arrivalScene?.update(camera.position, local?.pos);
     const shownLook = conditions.setLook(lookNow(weatherTracker.weather(), now / 1000), sunsetSince === null ? weatherTracker.blend(now / 1000) : 1);
