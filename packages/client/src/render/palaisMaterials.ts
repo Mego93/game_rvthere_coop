@@ -221,7 +221,7 @@ export function createRoomMaterials(layers: readonly Layer[], stage: { z0: numbe
     layers,
     lite,
     solid: make('solid', { vertexColors: true, side: THREE.DoubleSide }, none),
-    clear: make('clear', { vertexColors: true, side: THREE.DoubleSide, transparent: true }, none),
+    clear: make('clear', { vertexColors: true, side: THREE.DoubleSide, transparent: true, forceSinglePass: true }, none),
     figure: make('figure', { vertexColors: true, side: THREE.DoubleSide }, new THREE.Vector4(0, 0.3, 0, 0.03)),
     model: (map, cutout, tint, gloss, metal, glow) => make('model', { map, color: tint, side: THREE.DoubleSide, ...(cutout ? { alphaTest: 0.4 } : {}) }, new THREE.Vector4(0, gloss, metal, glow)),
     light(input) {

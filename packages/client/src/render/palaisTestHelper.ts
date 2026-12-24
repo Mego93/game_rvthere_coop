@@ -9,8 +9,8 @@ import { loadRoomModels, type RoomModelEntry } from './palaisModels';
 const PUBLIC = resolve(import.meta.dirname, '../../public');
 const ROOT = resolve(import.meta.dirname, '../../../..');
 
-export async function readRoomModels(models: Readonly<Record<string, RoomModelEntry>>): Promise<void> {
-  await loadRoomModels(models, false, async (file) => {
+export async function readRoomModels(models: Readonly<Record<string, RoomModelEntry>>, lite = false): Promise<void> {
+  await loadRoomModels(models, lite, async (file) => {
     const bytes = readFileSync(resolve(PUBLIC, 'models', file));
     const loader = new GLTFLoader();
     loader.register(() => ({ name: 'TEST_NO_TEXTURES', loadTexture: () => Promise.resolve(new THREE.Texture()) }));

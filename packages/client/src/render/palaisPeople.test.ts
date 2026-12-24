@@ -67,6 +67,23 @@ describe('the people of the restaurant and the casino', () => {
     expect([...wrong].slice(0, 10)).toEqual([]);
   }, 60_000);
 
+  test('P3b: whenever an act ends, the candle dancers leave round the table, not through it', () => {
+    const wrong = new Set<string>();
+    for (const length of [7, 14, 25, 30, 35, 60]) for (const next of ['evening', 'finale'] as const) {
+      const { group, people } = palais(true);
+      for (const [act, lasts] of [['candles', length], [next, 32], ['candles', 12], ['dances', 10]] as const) for (let i = 0; i < lasts * 10; i++) {
+        people.update({ seconds: 0.1, viewer, act });
+        for (const id of ['candle-0', 'candle-1', 'candle-2']) {
+          const { x, z } = group.getObjectByName(`person-${id}`)!.position;
+          const hit = PALAIS_SOLIDS.find((s) => Math.abs(x - s.x) < s.w / 2 + 0.12 && Math.abs(z - s.z) < s.d / 2 + 0.12);
+          if (hit) wrong.add(`${length} s, then ${next}, in ${act}: ${id} in ${hit.key}`);
+        }
+      }
+      people.dispose();
+    }
+    expect([...wrong].slice(0, 8)).toEqual([]);
+  }, 60_000);
+
   test('P4: for the dances two dancers come to their places, turned to the friend', () => {
     const { group, people } = palais();
     for (let i = 0; i < 400; i++) people.update({ seconds: 0.05, viewer, act: 'dances' });

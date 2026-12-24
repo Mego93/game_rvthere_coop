@@ -120,7 +120,7 @@ function table(kit: RoomKit, s: RoomSolid): void {
     kit.box(w - 0.9, 0.05, 0.1, WOOD, TONE.walnut, 0, 0.1, 0, undefined, 0.02);
     // The bowl: a turned rim with a sloping track inside it.
     const R = CASINO_WHEEL.radius;
-    kit.lathe([[R + 0.09, -0.12], [R + 0.13, 0.01], [R + 0.09, 0.07], [R + 0.03, 0.075], [R * 0.86, 0.012]], { ...WOOD, metres: 0.6, gloss: 0.9 }, 0x8a4a28, bowl, h, 0, 36);
+    kit.lathe([[R + 0.09, -0.12], [R + 0.13, 0.01], [R + 0.09, 0.07], [R + 0.03, 0.075], [R * 0.985, 0.014]], { ...WOOD, metres: 0.6, gloss: 0.9 }, 0x8a4a28, bowl, h, 0, 36);
     kit.lathe([[R + 0.1, 0.066], [R + 0.075, 0.08], [R + 0.05, 0.074]], GOLD, TONE.gold, bowl, h, 0, 36);
     for (let i = 0; i < 8; i++) {
       const a = (i * Math.PI) / 4 + 0.2;

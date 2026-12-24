@@ -123,6 +123,19 @@ const BREATH = { every: 4.6, lasts: 1.5 } as const;
 const WAIT = 3.5;
 const angleTo = (from: { x: number; z: number }, to: { x: number; z: number }) => Math.atan2(from.x - to.x, from.z - to.z);
 // Between the great room and the table everyone goes through the middle of the arch.
+const isRound = (at: { z: number }): boolean => at.z > 0.9;
+// The corner of the round that comes next for one who walks on it.
+const nextRound = (at: { x: number; z: number }): number => {
+  const here = new THREE.Vector2(at.x, at.z);
+  const far = PALAIS_ROUND.map(([x, z], i) => {
+    const from = new THREE.Vector2(x, z);
+    const [nx, nz] = PALAIS_ROUND[(i + 1) % PALAIS_ROUND.length]!;
+    const way = new THREE.Vector2(nx, nz).sub(from);
+    const share = Math.min(1, Math.max(0, here.clone().sub(from).dot(way) / way.lengthSq()));
+    return from.addScaledVector(way, share).distanceTo(here);
+  });
+  return (far.indexOf(Math.min(...far)) + 1) % PALAIS_ROUND.length;
+};
 const through = (from: { z: number }, to: { z: number }): (readonly [number, number])[] => {
   const way = [[0, -6.4], [0, -4.4]] as const;
   return from.z < -5.3 && to.z > -5.3 ? [...way] : from.z > -5.3 && to.z < -5.3 ? [...way].reverse() : [];
@@ -207,9 +220,14 @@ export function createPalaisPeople(group: THREE.Group, material: THREE.Material,
       else home();
     } else if (person.role === 'candle') {
       if (act === 'candles' || act === 'finale') {
-        // One after another onto the way round the table.
-        m.leg = 0;
-        walker.go([[person.at.x, person.at.z], [0, -6.4], [0, -4.4], ...PALAIS_ROUND.slice(1, 2)]);
+        // One after another onto the way round the table; one who is on it already goes on.
+        m.leg = isRound(walker) ? nextRound(walker) - 1 : 0;
+        walker.go([...through(walker, { z: 0 }), PALAIS_ROUND[(m.leg + 1) % PALAIS_ROUND.length]!]);
+      } else if (isRound(walker)) {
+        // On round to the side of the arch, behind the others.
+        const next = nextRound(walker);
+        const rest = [...PALAIS_ROUND, ...PALAIS_ROUND].slice(next, (next <= 1 ? 1 : 1 + PALAIS_ROUND.length) + 1);
+        walker.go([...rest, ...through({ z: 0 }, person.at), [person.at.x, person.at.z]]);
       } else home();
     } else if (person.role === 'fire') {
       if (act === 'fire') send(m, PALAIS_ASK.fire.x, PALAIS_ASK.fire.z);
@@ -224,7 +242,7 @@ export function createPalaisPeople(group: THREE.Group, material: THREE.Material,
       m.leg += 1;
       walker.go([PALAIS_ROUND[(m.leg + 1) % PALAIS_ROUND.length]!]);
     }
-    if (person.role === 'candle' && m.time < nth * 2.6 + 0.1) walker.moving = false;
+    if (person.role === 'candle' && walker.z < -5.3 && m.time < nth * 2.6 + 0.1) walker.moving = false;
     else if (person.role === 'waiter' && walker.arrived) {
       m.wait += seconds;
       if (m.wait > WAIT) {

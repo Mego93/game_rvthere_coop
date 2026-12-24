@@ -3,7 +3,6 @@ import * as THREE from 'three';
 import { seeded } from './soukDressing';
 import type { Paint } from './soukPaint';
 
-// The painted surfaces of the rooms: one picture a layer, so that everything built from shapes is one draw.
 // Pale layers take the colour of what they are laid on; the bright parts of a layer stand out in relief.
 
 type Context = CanvasRenderingContext2D;
@@ -643,9 +642,9 @@ export function paintSheet(layers: readonly Layer[], lite: boolean): THREE.DataA
   const data = new Uint8Array(size * size * 4 * layers.length).fill(255);
   const context = canvas?.getContext('2d', { willReadFrequently: true });
   if (canvas && context) {
-    canvas.width = canvas.height = size;
     layers.forEach((layer, index) => {
-      context.reset();
+      // Setting the size also resets the brush; `reset()` is missing in older Safari.
+      canvas.width = canvas.height = size;
       PAINTS[layer](context, size, seeded(index + 7));
       const rows = context.getImageData(0, 0, size, size).data;
       for (let y = 0; y < size; y++) data.set(rows.subarray((size - 1 - y) * size * 4, (size - y) * size * 4), (index * size + y) * size * 4);

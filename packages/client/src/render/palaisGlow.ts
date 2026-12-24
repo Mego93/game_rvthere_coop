@@ -38,6 +38,8 @@ void main() {
     at += toEye * s * 0.25 + (side * position.x + cross(toEye, side) * position.y) * s * 0.5;
   }
   gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
+  // One that the camera is about to pass through fades, so its edge never shows.
+  if (iTone.w > 0.5) vTone.rgb *= smoothstep(0.45, 0.95, distance(cameraPosition, iAt.xyz) / abs(iAt.w));
 }
 `;
 const fragmentShader = /* glsl */ `

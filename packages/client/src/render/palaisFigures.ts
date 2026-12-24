@@ -7,7 +7,6 @@ import { createHuman, disposeHuman, type Human, type HumanLook, type HumanPart }
 import { createGlows, type Glow, type GlowDraw } from './palaisGlow';
 import { roomModel, type RoomModelEntry } from './palaisModels';
 
-// The people of the two rooms: the game's own figures in costumes cut here, posed by hand where no clip fits.
 // Costumes are cut in the file's frame: +Z is the front, +X the figure's left, 1.8 m tall.
 
 export interface Gown {

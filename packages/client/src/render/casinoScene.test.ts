@@ -63,6 +63,38 @@ describe('the casino', () => {
     expect(seen.size).toBe(37);
   });
 
+  test('S5b: the pockets follow each other clockwise as painted, from the first one at the north, however the wheel has turned', () => {
+    const ball = full.group.getObjectByName('roulette-ball')!;
+    for (const turned of [0, 1.1, -4]) CASINO_WHEEL_ORDER.forEach((pocket, place) => {
+      full.wheel.turn(turned, 0);
+      full.wheel.rest(pocket);
+      const clockwise = Math.atan2(ball.position.x - CASINO_WHEEL.x, -(ball.position.z - CASINO_WHEEL.z)) + turned;
+      const off = clockwise - (place / 37) * Math.PI * 2;
+      expect(Math.abs(Math.atan2(Math.sin(off), Math.cos(off)))).toBeLessThan(0.01);
+    });
+  });
+
+  test('S5c: seen from above, the wheel lies over the cloth, and the ball rests on it at every distance', () => {
+    full.wheel.turn(0.3, 0);
+    full.group.updateMatrixWorld(true);
+    const ball = full.group.getObjectByName('roulette-ball')!;
+    const wheel = full.group.getObjectByName('roulette-wheel')!;
+    const table = full.group.children.filter((o) => o !== wheel && o !== ball && !o.name.startsWith('person-'));
+    const top = (from: THREE.Object3D[], x: number, z: number) => {
+      const ray = new THREE.Raycaster(new THREE.Vector3(x, 1, z), new THREE.Vector3(0, -1, 0), 0, 0.6);
+      return ray.intersectObjects(from.filter((o) => o.visible)).map((hit) => hit.point.y)[0] ?? 0;
+    };
+    for (const share of [0.2, 0.4, 0.55, 0.6, 0.66, 0.72, 0.8]) for (const a of [0.4, 2, 4.4]) {
+      const [x, z] = [CASINO_WHEEL.x + Math.sin(a) * share * CASINO_WHEEL.radius, CASINO_WHEEL.z + Math.cos(a) * share * CASINO_WHEEL.radius];
+      expect(top([wheel], x, z)).toBeGreaterThan(top(table, x, z) + 0.006);
+    }
+    for (const share of [0.66, 0.82, 0.95]) {
+      full.wheel.turn(0.3, 0.9, CASINO_WHEEL.radius * share);
+      const under = top([wheel, ...table], ball.position.x, ball.position.z);
+      expect(Math.abs(ball.position.y - 0.013 - under)).toBeLessThan(0.006);
+    }
+  });
+
   test('S6: the cloth lies inside the table', () => {
     const table = CASINO_SOLIDS.find((s) => s.key === 'casino.roulette')!;
     for (const c of CASINO_CLOTH) {

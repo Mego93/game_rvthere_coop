@@ -21,6 +21,16 @@ export interface CasinoScene extends RoomScene {
 }
 
 const SLICE = (Math.PI * 2) / CASINO_WHEEL_ORDER.length;
+// Across the dish: share of the radius and height, always clear of the cloth under it.
+const DISH = [[0, 0.02], [0.24, 0.014], [0.52, 0.004], [0.56, -0.007], [0.76, -0.007], [0.78, 0.002], [1, 0.012]] as const;
+// The bowl's slope goes on from the edge of the dish.
+const BOWL = [...DISH, [1.1, 0.075]] as const;
+const BALL = 0.013;
+const surface = (share: number): number => {
+  const i = Math.max(1, BOWL.findIndex(([at]) => at >= Math.min(1.1, share)));
+  const [[a, low], [b, high]] = [BOWL[i - 1]!, BOWL[i]!];
+  return low + ((high - low) * Math.min(1, (share - a) / (b - a)));
+};
 const POCKET_RADIUS = CASINO_WHEEL.radius * 0.66;
 // Radians a second when nobody plays.
 const IDLE_TURN = 0.25;
@@ -56,7 +66,7 @@ export function createCasinoScene(_course: BuiltCourse, { lite }: { lite: boolea
   const ballKit = new RoomKit(materials);
   const ball = new THREE.Group();
   ball.name = 'roulette-ball';
-  ballKit.zone('ball', null, () => ballKit.ball(0.013, { layer: 'plain', gloss: 0.9, glow: 0.2 }, 0xffffff));
+  ballKit.zone('ball', null, () => ballKit.ball(BALL, { layer: 'plain', gloss: 0.9, glow: 0.2 }, 0xffffff));
   const ballDrawn = ballKit.flush(ball);
   // Both move, so their meshes follow them.
   for (const moving of [spinning, ball]) moving.traverse((node) => void (node.matrixAutoUpdate = true));
@@ -67,8 +77,7 @@ export function createCasinoScene(_course: BuiltCourse, { lite }: { lite: boolea
     turn(angle, at, radius = POCKET_RADIUS) {
       idle = false;
       spinning.rotation.y = angle;
-      // Towards the pockets the dish falls.
-      const height = 0.004 + Math.max(0, radius - POCKET_RADIUS) * 0.35;
+      const height = surface(radius / (CASINO_WHEEL.radius * 0.98)) + BALL;
       ball.position.set(CASINO_WHEEL.x - Math.sin(at) * radius, CASINO_WHEEL.y + height, CASINO_WHEEL.z - Math.cos(at) * radius);
     },
     rest(pocket) {
@@ -109,11 +118,10 @@ export function createCasinoScene(_course: BuiltCourse, { lite }: { lite: boolea
 
 // A disc with rings, so that it can dip where the pockets are.
 function dish(r: number, sides: number): THREE.BufferGeometry {
-  const profile = [[0, 0.02], [0.24, 0.012], [0.52, -0.004], [0.56, -0.02], [0.76, -0.02], [0.78, -0.002], [1, 0.012]] as const;
   const at: number[] = [];
   const uv: number[] = [];
   const index: number[] = [];
-  profile.forEach(([share, y], ring) => {
+  DISH.forEach(([share, y], ring) => {
     for (let i = 0; i <= sides; i++) {
       const a = (i / sides) * Math.PI * 2;
       const [x, z] = [Math.sin(a) * share, -Math.cos(a) * share];

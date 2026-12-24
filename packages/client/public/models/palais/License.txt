@@ -86,7 +86,7 @@ Birthday Cake ! by yenvydinh2295
 https://sketchfab.com/3d-models/87f446798bb544c6b0dca2504b1f9d50
 Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
 File: cake.glb (near/ and phone/)
-Modified: merged into one mesh and one texture, simplified; textures resized.
+Modified: the pattern on its biscuits replaced by our own; merged into one mesh and one texture, simplified; textures resized.
 
 Champagne by S.Stecca1
 https://sketchfab.com/3d-models/48bd5e22ef8b44f9a8caad88fc4bea99

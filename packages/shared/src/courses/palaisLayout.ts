@@ -2,7 +2,6 @@ import type { Box, GroundBox } from '../course';
 import type { Surface } from '../constants';
 import { IDENTITY, deepFreeze, vec3, type Vec3 } from '../math';
 
-// The restaurant Palais Jade Mahalle as data: x east, z south, the street door in the south, the great room in the north.
 // A yaw is 0 when the front faces north (-z), turning about +y.
 
 export interface RoomRect {
@@ -208,7 +207,7 @@ export const PALAIS_LUIZ = deepFreeze({ seat: 'seat-1', finale: place(0, -2.6, S
 // Those who come to the table stand here to ask; the photographer needs the whole table in view.
 export const PALAIS_ASK = deepFreeze({ waiter: place(1.1, 1.95, SOUTH), fire: place(0, -1.1, SOUTH), photographer: place(0, 0.2, SOUTH) });
 // The candle dancers' way round the table and its chairs, closed.
-export const PALAIS_ROUND: readonly (readonly [number, number])[] = deepFreeze([[-3.1, 1.7], [0, 1.4], [3.1, 1.7], [3.7, 3.1], [3.2, 4.7], [0, 5.2], [-3.2, 4.7], [-3.7, 3.1]]);
+export const PALAIS_ROUND: readonly (readonly [number, number])[] = deepFreeze([[-3.1, 1.5], [0, 0.95], [3.1, 1.5], [3.7, 3.1], [3.2, 4.7], [0, 5.2], [-3.2, 4.7], [-3.7, 3.1]]);
 // The waiter's way from the sideboard to the table and back.
 export const PALAIS_SERVICE: readonly (readonly [number, number])[] = deepFreeze([[5.7, 1.4], [3.6, 1.2], [1.1, 1.95], [3.6, 1.2]]);
 
