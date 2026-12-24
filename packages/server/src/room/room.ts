@@ -69,6 +69,8 @@ export interface RoomPlayer {
   queue: InputQueue;
   // Whether this connection has been sent a full snapshot yet.
   sentFull: boolean;
+  // Room-clock time until which this client is building a stage and is sent no snapshots: it could not read them, and would start behind by as many.
+  loadingUntil: number;
   ready: boolean;
   // False while the slot is held for a dropped connection.
   connected: boolean;
@@ -135,6 +137,8 @@ export interface Room {
   // Relays a valid chat line to every connected player and keeps it in the history; a player with no token left is ignored silently.
   chat(player: RoomPlayer, text: string, now: number): void;
   pushInput(player: RoomPlayer, input: PlayerInput): void;
+  // Holds the player's snapshots back until `until`; a time already past lets them go on, with a full one first.
+  setLoading(player: RoomPlayer, until: number): void;
   // Relays an emote to every connected player when the player is on foot in a run and the cooldown has passed; otherwise ignored silently.
   emote(player: RoomPlayer, emote: Emote, now: number): void;
   // Spends the crew's coins on an item at a fuel station's counter; applies at once.
@@ -290,6 +294,10 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
     const news = sellers ? sellerFeed.next(sellers, snapshot.players.map((entry) => entry.pos), full) : [];
     for (const player of players) {
       if (!player.connected) continue;
+      if (lastNow < player.loadingUntil) {
+        player.sentFull = false;
+        continue;
+      }
       const message: SnapshotMessage = {
         type: 'snapshot',
         ...rest,
@@ -491,6 +499,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
         connection,
         queue: createInputQueue(),
         sentFull: false,
+        loadingUntil: Number.NEGATIVE_INFINITY,
         ready: false,
         connected: true,
         connectedSince: now,
@@ -521,6 +530,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       // The new connection numbers its inputs from 1 again and has seen no snapshot.
       player.queue = createInputQueue();
       player.sentFull = false;
+      player.loadingUntil = Number.NEGATIVE_INFINITY;
       if (wasHeld && phase === 'playing') world?.addPlayer(player.playerId);
       adminId ??= player.playerId;
       emptySince = null;
@@ -739,6 +749,9 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       if (now - player.emoteAt < EMOTE_COOLDOWN - 1e-6) return;
       player.emoteAt = now;
       broadcast({ type: 'emote', playerId: player.playerId, emote });
+    },
+    setLoading(player, until) {
+      player.loadingUntil = until;
     },
     pushInput(player, input) {
       if (phase === 'playing') player.queue.push(input);
