@@ -1,5 +1,6 @@
-import { JAM_BARRIERS, JAM_DIVIDER, JAM_PAVEMENTS, JAM_SITES, PROP_KINDS, QUARTER_KERB, QUARTER_SOLIDS, jamFloor, quarterInside, type AttendantSignal, type BuiltCourse, type TrafficSnapshot } from '@lodgy/shared';
+import { JAM_BARRIERS, JAM_DIVIDER, JAM_PAVEMENTS, JAM_SITES, JAM_STREET_SOLIDS, PROP_KINDS, QUARTER_KERB, QUARTER_SOLIDS, jamFloor, quarterInside, type AttendantSignal, type BuiltCourse, type TrafficSnapshot } from '@lodgy/shared';
 import * as THREE from 'three';
+import { createBollards } from './jamBollards';
 import { createJamCrowd } from './jamCrowd';
 import { createJamPeople } from './jamPeople';
 import { mergeStatic } from './mergeStatic';
@@ -23,6 +24,7 @@ const BRAKE = 1;
 export const JAM_LAMP = { x: 46.9, z: 30 };
 const SHOWN = 1.3;
 const MERGE_CELL = 30;
+const STRIP_REACH = { full: 110, lite: 70 };
 
 // The fixed vehicles beside each blockage's way, as the traffic view draws them; add them to the snapshot's list.
 export function withFlankers(traffic: readonly TrafficSnapshot[]): TrafficSnapshot[] {
@@ -126,12 +128,12 @@ export function createJamScene(course: BuiltCourse, opts: { lite: boolean; flat:
   const goods = [material('jam-citrus', 0xf08a1c), material('jam-green', 0x5c8a2c), material('jam-tomato', 0xc22c1c), material('jam-lemon', 0xe8cc30)];
   // One kit for each closed side, so that those out of view are not drawn.
   let kit = new Kit(lite);
-  const built = new THREE.Group();
+  let built = new THREE.Group();
   const flush = () => {
     kit.flush(built);
     kit = new Kit(lite);
   };
-  const standing = new THREE.Group();
+  let standing = new THREE.Group();
   group.add(standing);
   const stand = (key: string, x: number, z: number, fit: FitSize, yaw: number, tint?: number) => {
     const model = hasModel(key) ? instantiate(key) : null;
@@ -173,6 +175,51 @@ export function createJamScene(course: BuiltCourse, opts: { lite: boolean; flat:
 
   flush();
 
+  // A market stall, its front turned by `facing`, with what it sells under a cloth to the ground along `yaw`.
+  const stall = (x: number, z: number, facing: number, yaw: number, i: number) => {
+    stand('decor.stall', x, z, {}, facing);
+    kit.with(x, jamFloor(x, z), z, yaw, () => {
+      kit.box(i % 2 ? m.blue : m.red, 0.8, 0.8, 2.7, 0, 0, 0, 0.05);
+      for (let k = 0; k < 4; k++) {
+        const at = -0.98 + k * 0.65;
+        kit.box(m.crate, 0.62, 0.3, 0.56, 0, 0.8, at, 0.02);
+        for (let j = 0; j < 9; j++) kit.ball(goods[(i + k) % goods.length]!, 0.1, -0.18 + (j % 3) * 0.18, 1.14, at - 0.17 + Math.floor(j / 3) * 0.17);
+        for (let j = 0; j < 4; j++) kit.ball(goods[(i + k) % goods.length]!, 0.1, -0.09 + (j % 2) * 0.18, 1.27, at - 0.08 + Math.floor(j / 2) * 0.17);
+      }
+    });
+  };
+
+  // What narrows the two streets: stalls looking into the way, and cars left askew.
+  const strip = JAM_STREET_SOLIDS.filter((s) => s.key !== 'jam.bollard');
+  group.userData.strip = strip.map(({ key, x, z }) => ({ key, x, z }));
+  // Merged apart from the rest, so that it can be left out from far off: all its fruit is heavy.
+  const narrowed = new THREE.Group();
+  narrowed.name = 'jam-strip';
+  group.add(narrowed);
+  const [sides, fixtures] = [standing, built];
+  [standing, built] = [new THREE.Group(), new THREE.Group()];
+  narrowed.add(standing);
+  strip.forEach((s, i) => {
+    if (s.key === 'jam.parked') {
+      stand(i % 4 === 1 ? 'quarter.car-sedan' : 'quarter.car-hatch', s.x, s.z, { z: s.d }, s.yaw ?? 0, i % 3 === 0 ? 0x8fa6bc : 0xd9d2c4);
+      return;
+    }
+    // Deeper than long stands along the north-south street, looking east; else along the other, looking north.
+    const northSouth = s.w > s.d;
+    stall(s.x, s.z, northSouth ? -Math.PI / 2 : Math.PI, northSouth ? 0 : Math.PI / 2, i);
+    flush();
+  });
+  narrowed.add(built);
+  owned.push(...mergeStatic(narrowed, [standing, built], MERGE_CELL).map((mesh) => mesh.geometry));
+  [standing, built] = [sides, fixtures];
+  narrowed.updateMatrixWorld(true);
+  const parts: { mesh: THREE.Object3D; at: THREE.Sphere }[] = [];
+  narrowed.traverse((mesh) => {
+    if ((mesh as THREE.Mesh).isMesh) parts.push({ mesh, at: new THREE.Box3().setFromObject(mesh).getBoundingSphere(new THREE.Sphere()) });
+  });
+  const bollards = createBollards(JAM_STREET_SOLIDS.filter((s) => s.key === 'jam.bollard'), lite);
+  group.add(bollards.group);
+
   // The closed sides, each by its kind.
   for (const barrier of JAM_BARRIERS) {
     const alongX = barrier.x1 - barrier.x0 > barrier.z1 - barrier.z0;
@@ -203,17 +250,7 @@ export function createJamScene(course: BuiltCourse, opts: { lite: boolean; flat:
       const n = Math.floor(length / 3.3);
       for (let i = 0; i < n; i++) {
         const [x, z] = at(((i + 0.5) * length) / n);
-        stand('decor.stall', x, z, {}, alongX ? Math.PI : Math.PI / 2);
-        // What it sells, under a cloth to the ground.
-        kit.with(x, jamFloor(x, z), z, yaw, () => {
-          kit.box(i % 2 ? m.blue : m.red, 0.8, 0.8, 2.7, 0, 0, 0, 0.05);
-          for (let k = 0; k < 4; k++) {
-            const at = -0.98 + k * 0.65;
-            kit.box(m.crate, 0.62, 0.3, 0.56, 0, 0.8, at, 0.02);
-            for (let j = 0; j < 9; j++) kit.ball(goods[(i + k) % goods.length]!, 0.1, -0.18 + (j % 3) * 0.18, 1.14, at - 0.17 + Math.floor(j / 3) * 0.17);
-            for (let j = 0; j < 4; j++) kit.ball(goods[(i + k) % goods.length]!, 0.1, -0.09 + (j % 2) * 0.18, 1.27, at - 0.08 + Math.floor(j / 2) * 0.17);
-          }
-        });
+        stall(x, z, alongX ? Math.PI : Math.PI / 2, yaw, i);
       }
     }
     flush();
@@ -340,12 +377,15 @@ export function createJamScene(course: BuiltCourse, opts: { lite: boolean; flat:
       oranges.visible = Math.hypot(camera.position.x - site.pos.x, camera.position.z - site.pos.z) < 70;
       if (oranges.visible) roll(seconds, open[1] === true, car);
       mirror(camera.position, traffic);
+      bollards.update(camera.position);
+      for (const { mesh, at } of parts) mesh.visible = Math.hypot(at.center.x - camera.position.x, at.center.z - camera.position.z) - at.radius < STRIP_REACH[lite ? 'lite' : 'full'];
       crowd.update(camera, now);
       rain.update(camera, now);
       quarterRainTime.value = now;
     },
     dispose() {
       people.dispose();
+      bollards.dispose();
       crowd.dispose();
       rain.dispose();
       riad.dispose();

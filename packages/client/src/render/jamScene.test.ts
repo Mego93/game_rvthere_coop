@@ -1,4 +1,4 @@
-import { JAM_RIAD, JAM_STREET, getCourse, jamFloor, quarterInside } from '@lodgy/shared';
+import { JAM_RIAD, JAM_STREET, JAM_STREET_SOLIDS, getCourse, jamFloor, quarterInside } from '@lodgy/shared';
 import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { courseModelKeys } from './courseModels';
@@ -70,6 +70,42 @@ describe('the street by day', () => {
   test('only the scooter and the cart have their own look', () => {
     expect(jamPropMesh('jam-crate-0')).toBeNull();
     expect(jamPropMesh('unknown')).toBeNull();
+  });
+});
+
+describe('what narrows the streets', () => {
+  test('every bollard of the layout is drawn on its spot, and only those near are', () => {
+    const scene = createJamScene(getCourse('jam'), { lite: true, flat: true });
+    const rows = scene.group.getObjectByName('jam-bollards')!.children as THREE.InstancedMesh[];
+    const m = new THREE.Matrix4();
+    const drawn = rows.flatMap((row) => Array.from({ length: row.count }, (_, i) => (row.getMatrixAt(i, m), new THREE.Vector3().setFromMatrixPosition(m))));
+    const solids = JAM_STREET_SOLIDS.filter((s) => s.key === 'jam.bollard');
+    expect(drawn).toHaveLength(solids.length);
+    for (const s of solids) expect(drawn.some((p) => Math.hypot(p.x - s.x, p.z - s.z) < 0.01)).toBe(true);
+    scene.update({ camera: eye(43, 20), now: 1, parked: false, signal: null, open: [false, false, false] });
+    const shown = rows.filter((row) => row.visible);
+    expect(shown.length).toBeGreaterThan(0);
+    expect(shown.length).toBeLessThan(rows.length / 2);
+    scene.dispose();
+  });
+
+  test('a stall or a car stands on each spot of the strip', () => {
+    const scene = createJamScene(getCourse('jam'), { lite: false, flat: true });
+    const strip = JAM_STREET_SOLIDS.filter((s) => s.key !== 'jam.bollard');
+    const spots = scene.group.userData.strip as { x: number; z: number; key: string }[];
+    expect(spots).toHaveLength(strip.length);
+    const parts = () => {
+      const found: THREE.Object3D[] = [];
+      scene.group.getObjectByName('jam-strip')!.traverse((o) => void ((o as THREE.Mesh).isMesh && found.push(o)));
+      return found;
+    };
+    const look = (z: number) => scene.update({ camera: eye(43, z), now: 1, parked: false, signal: null, open: [false, false, false] });
+    look(300);
+    expect(parts().filter((o) => o.visible)).toHaveLength(0);
+    look(12);
+    expect(parts().filter((o) => o.visible).length).toBeGreaterThan(0);
+    for (const s of strip) expect(spots.some((p) => p.key === s.key && p.x === s.x && p.z === s.z)).toBe(true);
+    scene.dispose();
   });
 });
 
