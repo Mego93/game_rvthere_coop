@@ -62,21 +62,6 @@ const jamCourse = (): BuiltCourse => {
   };
 };
 
-// A bare room for the riad, with six places in a row for the tables and six for the tea.
-const riadCourse = (): BuiltCourse => {
-  const palais = getCourse('palais');
-  const at = palais.checkpoints[0]!.spawn.pos;
-  const row = (z: number) => Array.from({ length: 6 }, (_, i) => ({ x: at.x - 5 + i * 2, y: at.y, z: at.z + z, yaw: 0 }));
-  return { ...palais, id: 'riad', riad: { tables: row(-3), tea: row(-5) } };
-};
-// The test ground as the road home, with one puddle.
-const PUDDLE_Z = -40;
-const stormCourse = (): BuiltCourse => {
-  const ground_ = getCourse('test');
-  const at = ground_.checkpoints[0]!.spawn.pos;
-  return { ...ground_, id: 'storm-home', puddles: [{ center: vec3(at.x, at.y, at.z + PUDDLE_Z), halfExtents: vec3(6, 3, 3), rot: still }] };
-};
-
 const villa = () => getCourse('villa');
 const spots = (kind: string) => villa().spots!.filter((spot) => spot.kind === kind);
 const flush = async () => {
@@ -96,7 +81,7 @@ async function wednesday(options: Options = {}) {
   options.week?.(week);
   week.morning = JSON.parse(JSON.stringify({ ...week, clock: 0, goals: [], morning: null })) as Week;
   await store.save('riad', options.saved ?? JSON.stringify(week));
-  const room = createRoom(RAPIER, { noun: 'riad', weekStore: store, random: () => 0, log: () => {}, courses: { jam: jamCourse(), riad: riadCourse(), 'storm-home': stormCourse() } }, 0);
+  const room = createRoom(RAPIER, { noun: 'riad', weekStore: store, random: () => 0, log: () => {}, courses: { jam: jamCourse() } }, 0);
   let time = 0;
   const messages: ServerMessage[] = [];
   const players: RoomPlayer[] = [];
@@ -930,9 +915,11 @@ describe('the storm', () => {
     ctx.holding.set(huu.playerId, {});
     ctx.seconds(1);
     const dry = ctx.state().storm!.steam;
-    ctx.putCar(home().x, home().z + PUDDLE_Z + 9);
+    const puddle = ctx.world().course.puddles![0]!;
+    const f = { x: 2 * -(puddle.rot.y * puddle.rot.w), z: -(1 - 2 * puddle.rot.y * puddle.rot.y) };
+    ctx.world().parkVehicle({ pos: vec3(puddle.center.x - f.x * 9, puddle.center.y - 1, puddle.center.z - f.z * 9), rot: puddle.rot });
     ctx.run(2);
-    ctx.world().debugBody('vehicle')!.setLinvel({ x: 0, y: 0, z: -20 }, true);
+    ctx.world().debugBody('vehicle')!.setLinvel({ x: f.x * 20, y: 0, z: f.z * 20 }, true);
     ctx.seconds(1);
     expect(ctx.state().storm!.steam).toBeGreaterThan(dry + 45);
     ctx.room.dispose();
