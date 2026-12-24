@@ -602,7 +602,10 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       player.queue = createInputQueue();
       player.sentFull = false;
       player.loadingUntil = Number.NEGATIVE_INFINITY;
-      if (wasHeld && phase === 'playing') world?.addPlayer(player.playerId);
+      if (wasHeld && phase === 'playing') {
+        world?.addPlayer(player.playerId);
+        if (storyCourse !== null) director.returned(player.playerId);
+      }
       adminId ??= player.playerId;
       emptySince = null;
       return old;

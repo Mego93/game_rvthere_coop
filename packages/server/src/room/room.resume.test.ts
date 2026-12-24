@@ -386,6 +386,23 @@ describe('opening a saved day', () => {
     expect(souk.course()).toBe('souk');
   });
 
+  test('goes home from the souk when only the tailor was left', async () => {
+    const ctx = await begun(midday(2, 100, ['buggy', 'lunch', 'souk']));
+    expect(ctx.status('tailor')).toBe('pending');
+    ctx.use(ctx.admin, 'gate');
+    expect(ctx.course()).toBe('souk');
+    ctx.seconds(10);
+    expect(ctx.course()).toBe('souk');
+    PLAY.tailor!(ctx);
+    expect(ctx.status('tailor')).toBe('done');
+    ctx.seconds(10);
+    expect(ctx.course()).toBe('souk');
+    const car = ctx.world().snapshot().vehicle.pos;
+    ctx.players.forEach((player, i) => ctx.put(player, car.x + 2.5 * (i ? 1 : -1), car.z));
+    ctx.seconds(10);
+    expect(ctx.course()).toBe('villa');
+  });
+
   test('opens an old save as a morning, and a corrupt one as a new week, logged', async () => {
     const old = JSON.parse(serialiseWeek(morningOf((w) => { w.day = 2; w.finishedDays = [1]; }))) as Record<string, unknown>;
     const strip = (week: Record<string, unknown>) => {

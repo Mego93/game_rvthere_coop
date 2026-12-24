@@ -274,6 +274,19 @@ Made for this game, no third-party source: `cushion-teal.glb`, `cushion-red.glb`
 - "Bar Stool High Table" by MelaSoliToll (https://sketchfab.com/MelaSoliToll). Source: https://sketchfab.com/3d-models/0baa106db71c488795d86f70b2febf5f . Licence: CC BY 4.0. Used as `high-table.glb` (desktop and phone versions). Modified: simplified; textures resized.
 - "floor lamp" by li82545683 (https://sketchfab.com/li82545683). Source: https://sketchfab.com/3d-models/3e2a60cb3d2c42e5bdfab33d396f85e2 . Licence: CC BY 4.0. Used as `floor-lamp-modern.glb` (desktop and phone versions). Modified: simplified; textures resized.
 
+## Quarter models (`models/quarter`)
+
+The rich quarter at night; phones load the `phone/` copies. It also reuses the palms, trees, shrubs, scooter and roadworks pieces credited above.
+
+- "Porsche 911 (930) Turbo 1975" by Lexyc16 (https://sketchfab.com/Lexyc16). Source: https://sketchfab.com/3d-models/porsche-911-930-turbo-1975-de1ffd344c41481892511f7fd332c136 . Licence: CC BY 4.0. Used as `quarter/near/coupe.glb` and `quarter/phone/coupe.glb`. Modified: badges and plates removed, repainted deep red, textures replaced by flat colours, simplified, turned to face forward. Drawn under a made-up name.
+- "Rolls Royce Ghost" by kurojishi (https://sketchfab.com/kurojishi). Source: https://sketchfab.com/3d-models/rolls-royce-ghost-1f614e803fc24946b83bdc2dd9926d62 . Licence: CC BY 4.0. Used as `quarter/near/limousine.glb` and `quarter/phone/limousine.glb`. Modified: badges, ornament and plates removed, repainted black and silver, textures replaced by flat colours, simplified, turned to face forward. Drawn under a made-up name.
+- "Carriage_horse" by katmeister (https://sketchfab.com/katmeister). Source: https://sketchfab.com/3d-models/carriage-horse-3b7c0aec4a664c8d8ae10085296f2c73 . Licence: CC BY 4.0. Used as `quarter/near/carriage.glb` and `quarter/phone/carriage.glb`. Modified: the driver removed, repainted, textures replaced by flat colours, simplified.
+- "Marrakech minaret tower" by 333DDD-oficial (https://sketchfab.com/333DDD-oficial). Source: https://sketchfab.com/3d-models/marrakech-minaret-tower-b70c5c9ad1ab4ebfab108e02b5e165be . Licence: CC BY 4.0. Used as `quarter/near/tower.glb` and `quarter/phone/tower.glb`. Modified: simplified, textures resized.
+- "Generic passenger car pack" by comrade1280 (https://sketchfab.com/comrade1280). Source: https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5 . Licence: CC BY 4.0. Used as `car-compact.glb`, `car-sedan.glb`, `car-hatch.glb`, `car-suv.glb`, `car-wagon.glb`, `car-minivan.glb` in `quarter/near/` and `quarter/phone/`. Modified: split into one file a car, badges and plates removed, textures replaced by flat colours with near-white paint tinted in the game, simplified.
+
+## Fonts (`fonts`)
+
+- "Noto Sans Arabic" (weight 700, Arabic subset) by the Noto Project Authors (https://github.com/notofonts/arabic), as packaged by Fontsource (@fontsource/noto-sans-arabic 5.3.1). Licence: SIL Open Font License 1.1, in `fonts/LICENSE-noto-sans-arabic.txt`. Used as `fonts/quarter-arabic.woff2` for the quarter's signs.
 ## models/palais
 
 The models of the restaurant Palais Jade Mahalle (the casino borrows some). `near/` is for desktops, `phone/` for phones. All are licensed CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) and each was modified: merged into one mesh with one small texture, simplified.
@@ -312,17 +325,3 @@ The models of the Casino Thé à la Menthe. `near/` is for desktops, `phone/` fo
 - "Vintage Slot Machine" by doomsentinel (https://sketchfab.com/doomsentinel). Source: https://sketchfab.com/3d-models/d8b3751f503d4b70ac7dc4a3e4b55bb2 . Licence: CC BY 4.0. Used as `casino/near/slot-old.glb` and `casino/phone/slot-old.glb`. Modified: a plate with words removed; merged into one mesh and one texture, simplified; textures resized.
 - "Velvet Rope Low Poly Barrier" by jeffkolada (https://sketchfab.com/jeffkolada). Source: https://sketchfab.com/3d-models/cd909e07eca342d3a730db751372ef1a . Licence: CC BY 4.0. Used as `casino/near/rope.glb` and `casino/phone/rope.glb`. Modified: merged into one mesh and one texture, simplified; textures resized.
 - "Retro bar stool" by jafar200620 (https://sketchfab.com/jafar200620). Source: https://sketchfab.com/3d-models/bdf0efe2af1a42dcb08b81634831578c . Licence: CC BY 4.0. Used as `casino/near/bar-stool.glb` and `casino/phone/bar-stool.glb`. Modified: merged into one mesh and one texture, simplified; textures resized.
-
-## Quarter models (`models/quarter`)
-
-The rich quarter at night; phones load the `phone/` copies. It also reuses the palms, trees, shrubs, scooter and roadworks pieces credited above.
-
-- "Porsche 911 (930) Turbo 1975" by Lexyc16 (https://sketchfab.com/Lexyc16). Source: https://sketchfab.com/3d-models/porsche-911-930-turbo-1975-de1ffd344c41481892511f7fd332c136 . Licence: CC BY 4.0. Used as `quarter/near/coupe.glb` and `quarter/phone/coupe.glb`. Modified: badges and plates removed, repainted deep red, textures replaced by flat colours, simplified, turned to face forward. Drawn under a made-up name.
-- "Rolls Royce Ghost" by kurojishi (https://sketchfab.com/kurojishi). Source: https://sketchfab.com/3d-models/rolls-royce-ghost-1f614e803fc24946b83bdc2dd9926d62 . Licence: CC BY 4.0. Used as `quarter/near/limousine.glb` and `quarter/phone/limousine.glb`. Modified: badges, ornament and plates removed, repainted black and silver, textures replaced by flat colours, simplified, turned to face forward. Drawn under a made-up name.
-- "Carriage_horse" by katmeister (https://sketchfab.com/katmeister). Source: https://sketchfab.com/3d-models/carriage-horse-3b7c0aec4a664c8d8ae10085296f2c73 . Licence: CC BY 4.0. Used as `quarter/near/carriage.glb` and `quarter/phone/carriage.glb`. Modified: the driver removed, repainted, textures replaced by flat colours, simplified.
-- "Marrakech minaret tower" by 333DDD-oficial (https://sketchfab.com/333DDD-oficial). Source: https://sketchfab.com/3d-models/marrakech-minaret-tower-b70c5c9ad1ab4ebfab108e02b5e165be . Licence: CC BY 4.0. Used as `quarter/near/tower.glb` and `quarter/phone/tower.glb`. Modified: simplified, textures resized.
-- "Generic passenger car pack" by comrade1280 (https://sketchfab.com/comrade1280). Source: https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5 . Licence: CC BY 4.0. Used as `car-compact.glb`, `car-sedan.glb`, `car-hatch.glb`, `car-suv.glb`, `car-wagon.glb`, `car-minivan.glb` in `quarter/near/` and `quarter/phone/`. Modified: split into one file a car, badges and plates removed, textures replaced by flat colours with near-white paint tinted in the game, simplified.
-
-## Fonts (`fonts`)
-
-- "Noto Sans Arabic" (weight 700, Arabic subset) by the Noto Project Authors (https://github.com/notofonts/arabic), as packaged by Fontsource (@fontsource/noto-sans-arabic 5.3.1). Licence: SIL Open Font License 1.1, in `fonts/LICENSE-noto-sans-arabic.txt`. Used as `fonts/quarter-arabic.woff2` for the quarter's signs.
