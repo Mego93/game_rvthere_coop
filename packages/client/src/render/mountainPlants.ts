@@ -24,6 +24,9 @@ export function mountainPlants(course: BuiltCourse): DecorPlacement[] {
   const random = seeded(0x0a71a5);
   const out: DecorPlacement[] = [];
   const drawn = (x: number, z: number) => land.drawn(x, z, landHeight(course, x, z));
+  // On or beside a face.
+  const sheer = (x: number, z: number, ground: number): boolean =>
+    Math.abs(landHeight(course, x + 5, z) - ground) > 4 || Math.abs(landHeight(course, x - 5, z) - ground) > 4 || Math.abs(landHeight(course, x, z + 5) - ground) > 4 || Math.abs(landHeight(course, x, z - 5) - ground) > 4;
   const put = (model: ModelKey, x: number, y: number, z: number, scale: number, tint?: number) => {
     out.push({ model, x, y, z, yaw: random() * Math.PI * 2, scale, ...(tint === undefined ? {} : { tint }) });
   };
@@ -44,7 +47,7 @@ export function mountainPlants(course: BuiltCourse): DecorPlacement[] {
         const y = drawn(cx, cz);
         // Not on a face, which is shaped sideways and would leave it in the air.
         const ground = landHeight(course, cx, cz);
-        if (Math.abs(y - ground) > 0.6 || [[5, 0], [-5, 0], [0, 5], [0, -5]].some(([dx, dz]) => Math.abs(landHeight(course, cx + dx!, cz + dz!) - ground) > 4)) continue;
+        if (Math.abs(y - ground) > 0.6 || sheer(cx, cz, ground)) continue;
         if (valley) put('decor.tree.olive', cx, y - 0.2, cz, 0.9 + random() * 0.5);
         else if (random() < 0.6) put('decor.pine', cx, y - 0.3, cz, 0.35 + random() * 0.4);
         else put('decor.tree.olive', cx, y - 0.2, cz, 0.7 + random() * 0.4, 0xc4ccc0);
@@ -62,7 +65,7 @@ export function mountainPlants(course: BuiltCourse): DecorPlacement[] {
         const cx = x + (random() - 0.5) * 8;
         const cz = z + (random() - 0.5) * 8;
         const ground = landHeight(course, cx, cz);
-        if (frame.nearest(cx, cz).d < 13 || Math.abs(drawn(cx, cz) - ground) > 0.3 || [[5, 0], [-5, 0], [0, 5], [0, -5]].some(([dx, dz]) => Math.abs(landHeight(course, cx + dx!, cz + dz!) - ground) > 4)) continue;
+        if (frame.nearest(cx, cz).d < 13 || Math.abs(drawn(cx, cz) - ground) > 0.3 || sheer(cx, cz, ground)) continue;
         put(random() < 0.55 ? 'decor.bush.sage' : 'decor.grass.dry', cx, ground - 0.05, cz, 0.8 + random() * 0.6);
       }
     }
@@ -81,8 +84,7 @@ export function mountainPlants(course: BuiltCourse): DecorPlacement[] {
         const cz = p.z + p.tx * back * s + (random() - 0.5) * 3;
         const ground = landHeight(course, cx, cz);
         const top = drawn(cx, cz);
-        const sheer = [[5, 0], [-5, 0], [0, 5], [0, -5]].some(([dx, dz]) => Math.abs(landHeight(course, cx + dx!, cz + dz!) - ground) > 4);
-        if (frame.nearest(cx, cz).d < 22 || Math.abs(top - ground) > 0.6 || sheer || noise2(cx / 17, cz / 17) < 0.3) break;
+        if (frame.nearest(cx, cz).d < 22 || Math.abs(top - ground) > 0.6 || sheer(cx, cz, ground) || noise2(cx / 17, cz / 17) < 0.3) break;
         // Trees keep the same distance from the road as everywhere else.
         const roll = frame.nearest(cx, cz).d < SOLID_FROM ? 1 : random();
         if (roll < 0.2) put('decor.pine', cx, top - 0.3, cz, 0.25 + random() * 0.4);

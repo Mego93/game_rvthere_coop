@@ -15,6 +15,8 @@ export interface Shaped {
   positions: number[];
   colours: number[];
   indices: number[];
+  // Which of the four sides of the ground given each point lies on, a bit each: two points of a triangle on one side are an edge of the whole.
+  sides: Uint8Array;
 }
 
 const smooth = (t: number): number => {
@@ -63,20 +65,27 @@ export function createSculptor(course: BuiltCourse, edge = EDGE): (positions: Ar
   };
 
   return (from, shade, faces) => {
-    const positions = Array.from(from);
-    const colours = Array.from(shade);
-    let indices = Array.from(faces);
-    for (let pass = 0; pass < 6; pass++) {
+    const positions: number[] = [];
+    const colours: number[] = [];
+    for (let k = 0; k < from.length; k++) {
+      positions.push(from[k]!);
+      colours.push(shade[k]!);
+    }
+    // The triangles that need no more splitting, and those still to look at.
+    const indices: number[] = [];
+    let open: ArrayLike<number> = faces;
+    for (let pass = 0; pass < 6 && open.length > 0; pass++) {
       const middles = new Map<number, number>();
       const middle = (a: number, b: number): number => {
+        const dy = positions[a * 3 + 1]! - positions[b * 3 + 1]!;
+        // Only the faces need it: flat ground keeps its triangles.
+        if (Math.abs(dy) < 1.5) return -1;
+        const dx = positions[a * 3]! - positions[b * 3]!;
+        const dz = positions[a * 3 + 2]! - positions[b * 3 + 2]!;
+        if (dx * dx + dy * dy + dz * dz <= edge * edge) return -1;
         const key = a < b ? a * 1e6 + b : b * 1e6 + a;
         let found = middles.get(key);
         if (found !== undefined) return found;
-        const dy = positions[a * 3 + 1]! - positions[b * 3 + 1]!;
-        const dx = positions[a * 3]! - positions[b * 3]!;
-        const dz = positions[a * 3 + 2]! - positions[b * 3 + 2]!;
-        // Only the faces need it: flat ground keeps its triangles.
-        if (Math.abs(dy) < 1.5 || dx * dx + dy * dy + dz * dz <= edge * edge) return -1;
         found = positions.length / 3;
         for (let c = 0; c < 3; c++) {
           positions.push((positions[a * 3 + c]! + positions[b * 3 + c]!) / 2);
@@ -86,18 +95,18 @@ export function createSculptor(course: BuiltCourse, edge = EDGE): (positions: Ar
         return found;
       };
       const next: number[] = [];
-      let split = false;
-      for (let f = 0; f < indices.length; f += 3) {
-        const [a, b, c] = [indices[f]!, indices[f + 1]!, indices[f + 2]!];
+      for (let f = 0; f < open.length; f += 3) {
+        const a = open[f]!;
+        const b = open[f + 1]!;
+        const c = open[f + 2]!;
         const ab = middle(a, b);
         const bc = middle(b, c);
         const ca = middle(c, a);
         const count = (ab >= 0 ? 1 : 0) + (bc >= 0 ? 1 : 0) + (ca >= 0 ? 1 : 0);
         if (count === 0) {
-          next.push(a, b, c);
+          indices.push(a, b, c);
           continue;
         }
-        split = true;
         if (count === 3) {
           next.push(a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca);
           continue;
@@ -114,15 +123,24 @@ export function createSculptor(course: BuiltCourse, edge = EDGE): (positions: Ar
           next.push(m, q, n, p, m, n, p, n, r);
         }
       }
-      indices = next;
-      if (!split) break;
+      open = next;
     }
+    for (let k = 0; k < open.length; k++) indices.push(open[k]!);
+    let [x0, x1, z0, z1] = [Infinity, -Infinity, Infinity, -Infinity];
+    for (let v = 0; v < from.length; v += 3) {
+      x0 = Math.min(x0, from[v]!);
+      x1 = Math.max(x1, from[v]!);
+      z0 = Math.min(z0, from[v + 2]!);
+      z1 = Math.max(z1, from[v + 2]!);
+    }
+    const sides = new Uint8Array(positions.length / 3);
     for (let v = 0; v < positions.length; v += 3) {
+      sides[v / 3] = (positions[v] === x0 ? 1 : 0) | (positions[v] === x1 ? 2 : 0) | (positions[v + 2] === z0 ? 4 : 0) | (positions[v + 2] === z1 ? 8 : 0);
       const [x, y, z] = move(positions[v]!, positions[v + 1]!, positions[v + 2]!);
       positions[v] = x;
       positions[v + 1] = y;
       positions[v + 2] = z;
     }
-    return { positions, colours, indices };
+    return { positions, colours, indices, sides };
   };
 }
