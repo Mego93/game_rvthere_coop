@@ -1,6 +1,7 @@
 import type { Box, BuiltCourse, GroundBox } from '../course';
 import { IDENTITY, deepFreeze, quatFromAxisAngle, vec3 } from '../math';
 import { makePatch, withTerrain } from '../terrain';
+import { QUARTER_LANES } from './quarterLanes';
 import {
   QUARTER_BAY, QUARTER_BLOCKS, QUARTER_BOUNDS, QUARTER_DOOR, QUARTER_KERB, QUARTER_NEIGHBOURS, QUARTER_PAVEMENTS, QUARTER_ROUNDABOUTS, QUARTER_SOLIDS, quarterBlockBox, quarterFloor, quarterHeight, quarterSolidBox,
   type QuarterRect,
@@ -79,7 +80,7 @@ const flat: BuiltCourse = {
     bayYaw: QUARTER_BAY.yaw,
     door: QUARTER_DOOR,
     neighbours: QUARTER_NEIGHBOURS.map((n) => blocks.length + QUARTER_SOLIDS.indexOf(n)),
-    lanes: [],
+    lanes: [...QUARTER_LANES],
   },
 };
 

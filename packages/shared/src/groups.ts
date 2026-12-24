@@ -11,3 +11,5 @@ export function groups(membership: number, filter: number): number {
 }
 // Enemies touch nothing in the simulation; shots and the vehicle hit check find them with queries.
 export const GROUP_ENEMY = 0x0040;
+// The quarter's traffic, beside GROUP_ANIMAL: only the car of a world that has traffic collides with it.
+export const GROUP_TRAFFIC = 0x0080;
