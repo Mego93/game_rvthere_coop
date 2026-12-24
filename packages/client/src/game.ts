@@ -40,6 +40,7 @@ import {
   PLAYER_HEIGHT,
   type SplashMessage,
   STORY_DAYS,
+  jamFloor,
 } from '@lodgy/shared';
 import * as THREE from 'three';
 import { engineRate, rainOn, winchOn } from './audio/engine';
@@ -101,6 +102,7 @@ import { createQuarterScene, type QuarterScene } from './render/quarterScene';
 import { createJamScene, jamPropMesh, withFlankers, type JamScene } from './render/jamScene';
 import { applySlump, slumpAt } from './render/hungover';
 import { rainGain } from './render/villaRain';
+import { rainyLook } from './render/rainFall';
 import { createJamUi } from './ui/story/jamUi';
 import { jamHud, jamModel, riadMap, vibeLine } from './ui/story/jamModel';
 import { createTrafficView, type TrafficView } from './render/trafficView';
@@ -365,8 +367,15 @@ export function createGame(
   let sunsetSince: number | null = null;
   let sunsetSkyShown = false;
   let eveningLook: { from: Look; blend: number; look: Look } | null = null;
+  // Wednesday by day is greyer and dimmer than any rain the lobby can set.
+  const grey = rainyLook();
+  const rainyDay = (): boolean => {
+    const state = view.story?.state();
+    return lobby.mode === 'story' && (course.id === 'jam' || course.id === 'villa') && state != null && !state.night && STORY_DAYS[state.day]?.goals.some((goal) => goal.kind === 'jam') === true;
+  };
   // The look at this moment: the weather's, on its way to the sunset's once the villa's evening has begun.
   const lookNow = (weather: Weather, now: number): Look => {
+    if (rainyDay()) return grey;
     const blend = sunsetBlend(sunsetSince, now);
     const day = lookFor(weather);
     if (blend <= 0) return day;
@@ -629,9 +638,9 @@ export function createGame(
     camera.up.set(0, 1, 0);
     // In from the street, through the riad's open door.
     if (jamData && jamArrived) {
-      const { door } = jamData;
-      camera.position.set(door.x - 3, door.y + 1.7, door.z);
-      camera.lookAt(door.x + 6, door.y + 1.2, door.z);
+      const floor = jamFloor(-52.75, -94);
+      camera.position.set(-52.75, floor + 1.85, -94.15);
+      camera.lookAt(-47, floor + 1.55, -93.8);
     }
     if (!quarterData) return;
     const { bay, door } = quarterData;
