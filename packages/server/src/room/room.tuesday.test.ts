@@ -375,6 +375,8 @@ describe('the drive', () => {
     expect(ctx.snapOf(ctx.admin).downed).not.toBeNull();
     ctx.seconds(1);
     expect(ctx.snapOf(ctx.admin).downed).toBeNull();
+    // The restart goes back to a record that holds his kit.
+    expect(kits(ctx, ctx.admin)).toBe(1);
     ctx.seconds(70);
     expect(ctx.world().course.id).toBe('quarter');
     expect(ctx.toasts()).not.toContain('Day lost');
