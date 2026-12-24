@@ -63,6 +63,7 @@ export * from './story/dinner';
 export * from './story/roulette';
 export * from './courses/quarterLayout';
 export * from './courses/quarterLanes';
+export * from './courses/jamLayout';
 export * from './traffic';
 export * from './courses/palaisLayout';
 export * from './courses/casinoLayout';
