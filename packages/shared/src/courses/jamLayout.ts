@@ -1,10 +1,10 @@
 import type { Blockage, JamQueue, Placed } from '../course';
 import { IDENTITY, deepFreeze, quatFromAxisAngle, vec3, type Vec3 } from '../math';
-import type { TrafficKind } from '../traffic';
+import { TRAFFIC_HALF, type TrafficKind } from '../traffic';
 import {
-  QUARTER_ASPHALT, QUARTER_BLOCKS, QUARTER_KERB, QUARTER_OPEN, QUARTER_PARK, QUARTER_SOLIDS, QUARTER_STREET, QUARTER_WALL_HEIGHT, QUARTER_WORKS,
+  QUARTER_ASPHALT, QUARTER_BLOCKS, QUARTER_KERB, QUARTER_NEIGHBOURS, QUARTER_OPEN, QUARTER_PARK, QUARTER_SOLIDS, QUARTER_STREET, QUARTER_WALL_HEIGHT, QUARTER_WORKS,
   complement, quarterFloor, quarterHeight, quarterInside,
-  type QuarterBlock, type QuarterRect,
+  type QuarterBlock, type QuarterRect, type QuarterSolid,
 } from './quarterLayout';
 
 // Wednesday's way through the quarter as data: metres, x east, z south.
@@ -43,8 +43,6 @@ function around(b: QuarterBlock): QuarterBlock[] {
 // The quarter's blocks with the riad's place cut out of them; the riad itself is JAM_RIAD.
 export const JAM_BLOCKS: readonly QuarterBlock[] = deepFreeze(QUARTER_BLOCKS.flatMap(around));
 
-export const JAM_SOLIDS = deepFreeze(QUARTER_SOLIDS.filter((s) => s.key !== 'quarter.works.fence'));
-
 export type JamBarrierKind = 'police' | 'van' | 'stalls';
 
 // The closed sides: 3.5 m high for collisions, drawn by the client by kind.
@@ -66,6 +64,10 @@ export const JAM_START = deepFreeze({ x: 43, z: 290 });
 // The middle of the lane on the boulevard, between the divider and the kerb.
 const LANE = (40.15 + 46) / 2;
 const WEST = Math.PI / 2;
+
+// The two 9 m streets are narrowed to about the boulevard's lane by what stands along the driver's left kerb: these are their middles.
+const STREET_X = 41.575;
+const SAFRAN_Z = -31.575;
 
 // The way through each blockage is this wide, between the two fixed vehicles.
 export const JAM_WAY = 2.9;
@@ -93,16 +95,16 @@ export const JAM_SITES: readonly JamSite[] = deepFreeze([
     kerb: [[48, 175], [48, 173], [48, 177], [48, 171], [48, 179], [48, 169]],
   },
   {
-    pos: onFloor(40, 5),
+    pos: onFloor(STREET_X, 5),
     yaw: 0,
-    flankers: [{ kind: 'car', x: 40 - FLANK, z: 5, yaw: 0 }, { kind: 'car', x: 40 + FLANK, z: 5, yaw: 0 }],
+    flankers: [{ kind: 'car', x: STREET_X - FLANK, z: 5, yaw: 0 }, { kind: 'car', x: STREET_X + FLANK, z: 5, yaw: 0 }],
     closer: rect('closer-cart', 32.5, 47.5, 7.2, 7.6),
     kerb: [[45.8, 5], [34.2, 5], [45.8, 2], [34.2, 2], [45.8, 8], [34.2, 8], [45.8, -1], [34.2, -1], [45.8, 11], [34.2, 11]],
   },
   {
-    pos: onFloor(-15, -30),
+    pos: onFloor(-15, SAFRAN_Z),
     yaw: WEST,
-    flankers: [{ kind: 'car', x: -15, z: -30 + FLANK, yaw: WEST }, { kind: 'carriage', x: -15, z: -30 - FLANK, yaw: WEST }],
+    flankers: [{ kind: 'car', x: -15, z: SAFRAN_Z + FLANK, yaw: WEST }, { kind: 'carriage', x: -15, z: SAFRAN_Z - FLANK, yaw: WEST }],
     closer: rect('closer-argument', -12.8, -12.4, -37.5, -22.5),
     kerb: [],
   },
@@ -117,10 +119,10 @@ const prop = (id: string, kind: 'scooter' | 'cart' | 'crate', x: number, z: numb
 export const JAM_PROPS: readonly Placed[] = deepFreeze([
   // Fallen across the way.
   prop('jam-scooter', 'scooter', 43.4, 175, WEST),
-  prop('jam-cart', 'cart', 39.7, 5, 1.2),
-  prop('jam-crate-0', 'crate', 40.9, 6),
-  prop('jam-crate-1', 'crate', 40.8, 3.9),
-  prop('jam-crate-2', 'crate', 39, 3.6),
+  prop('jam-cart', 'cart', STREET_X - 0.3, 5, 1.2),
+  prop('jam-crate-0', 'crate', STREET_X + 0.9, 6),
+  prop('jam-crate-1', 'crate', STREET_X + 0.8, 3.9),
+  prop('jam-crate-2', 'crate', STREET_X - 1, 3.6),
 ]);
 
 export const JAM_BLOCKAGES: readonly Blockage[] = deepFreeze(
@@ -159,22 +161,86 @@ function queue(blockage: number, points: [number, number][], front: number, gap:
 const CORNER = 6;
 const corner: [number, number][] = Array.from({ length: 7 }, (_, k) => {
   const a = (k * Math.PI) / 12;
-  return [40 - CORNER + CORNER * Math.cos(a), -30 + CORNER - CORNER * Math.sin(a)];
+  return [STREET_X - CORNER + CORNER * Math.cos(a), SAFRAN_Z + CORNER - CORNER * Math.sin(a)];
 });
+// m along the third queue's points to x 7.
+const THIRD_FRONT = -10 - (SAFRAN_Z + CORNER) + (CORNER * Math.PI) / 2 + (STREET_X - CORNER - 7);
 
 export const JAM_QUEUES: readonly JamQueue[] = deepFreeze([
   // From z 268; the front bumper at z 197.
   queue(0, [[LANE, 268], [LANE, 150]], 268 - 197, 14, ['car', 'scooter', 'car', 'car', 'carriage', 'car', 'scooter', 'car', 'car']),
   // From z 160, round the old gate; the front bumper at z 30.
-  queue(1, [[LANE, 160], [LANE, 60], [40, 44], [40, -2]], 100 + Math.hypot(LANE - 40, 16) + 14, 30, ['car', 'car', 'scooter', 'carriage', 'car', 'car', 'car', 'scooter', 'car']),
+  queue(1, [[LANE, 160], [LANE, 60], [STREET_X, 44], [STREET_X, -2]], 100 + Math.hypot(LANE - STREET_X, 16) + 14, 30, ['car', 'car', 'scooter', 'carriage', 'car', 'car', 'car', 'scooter', 'car']),
   // Round the corner; the front bumper at x 7.
-  queue(2, [[40, -10], ...corner, [-20, -30]], 14 + (CORNER * Math.PI) / 2 + (34 - 7), 15, ['car', 'scooter', 'car', 'car', 'carriage', 'car']),
+  queue(2, [[STREET_X, -10], ...corner, [-20, SAFRAN_Z]], THIRD_FRONT, 15, ['car', 'scooter', 'car', 'car', 'carriage', 'car']),
 ]);
+
+// The kerbs of the way past the queues: bollards along them stop the car and let walkers through.
+export const JAM_KERB_LINES: readonly (readonly [number, number][])[] = deepFreeze([
+  [[46.15, 301], [46.15, 60], [44.65, 42], [44.65, -34.65], [-22, -34.65]],
+  [[40, 55], [35.35, 42], [35.35, -25.35], [-22, -25.35]],
+  // The end of the divider, short of the barrier.
+  [[40, 301], [40, 301.5]],
+]);
+// m between bollards' middles: less than the Lodgy is wide.
+const BOLLARD_GAP = 1.5;
+const BOLLARD = 0.2;
+
+type Foot = { x: number; z: number; hx: number; hz: number };
+// The ground a solid or a fixed vehicle covers, as an axis box.
+const cover = (x: number, z: number, w: number, d: number, yaw = 0): Foot => ({ x, z, hx: (Math.abs(Math.cos(yaw)) * w + Math.abs(Math.sin(yaw)) * d) / 2, hz: (Math.abs(Math.sin(yaw)) * w + Math.abs(Math.cos(yaw)) * d) / 2 });
+const meet = (a: Foot, b: Foot): boolean => Math.abs(a.x - b.x) < a.hx + b.hx && Math.abs(a.z - b.z) < a.hz + b.hz;
+const fixed: Foot[] = [
+  ...JAM_SITES.flatMap((site) => site.flankers.map((f) => cover(f.x, f.z, TRAFFIC_HALF[f.kind].x * 2, TRAFFIC_HALF[f.kind].z * 2, f.yaw))),
+  ...QUARTER_NEIGHBOURS.map((n) => cover(n.x, n.z, n.w, n.d)),
+];
+
+const solid = (key: string, x: number, z: number, w: number, d: number, h: number, yaw = 0): QuarterSolid => ({ key, x, z, w, d, h, floor: jamFloor(x, z), ...(yaw ? { yaw } : {}) });
+
+function bollards(): QuarterSolid[] {
+  return JAM_KERB_LINES.flatMap((line) =>
+    line.slice(1).flatMap(([bx, bz], i) => {
+      const [ax, az] = line[i]!;
+      const n = Math.ceil(Math.hypot(bx - ax, bz - az) / BOLLARD_GAP);
+      return Array.from({ length: n + (i === line.length - 2 ? 1 : 0) }, (_, k) => [ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n] as const);
+    }),
+  )
+    .filter(([x, z]) => !fixed.some((f) => meet(f, cover(x, z, BOLLARD, BOLLARD))))
+    .map(([x, z]) => solid('jam.bollard', x, z, BOLLARD, BOLLARD, 0.9));
+}
+
+// What narrows the 9 m streets: stalls and badly parked cars in turn, 3.15 m out from the left kerb.
+const STRIP = 3.15;
+const PARKED = { w: 1.8, d: 4.4, h: 1.5, yaw: 0.34 };
+const STALL = { deep: 3.1, long: 2.6, h: 2.4 };
+// m from one to the next.
+const STRIP_STEP = 6;
+
+function strip(): QuarterSolid[] {
+  const out: QuarterSolid[] = [];
+  const add = (made: QuarterSolid) => {
+    const own = cover(made.x, made.z, made.w, made.d, made.yaw);
+    if (!fixed.some((f) => meet(f, own))) out.push(made);
+  };
+  const kerbX = 40 - QUARTER_STREET / 2;
+  for (let z = 37, i = 0; z >= -21; z -= STRIP_STEP, i++) {
+    add(i % 2 === 0 ? solid('jam.stall', kerbX + STRIP / 2, z, STALL.deep, STALL.long, STALL.h) : solid('jam.parked', kerbX + STRIP / 2, z, PARKED.w, PARKED.d, PARKED.h, PARKED.yaw));
+  }
+  const kerbZ = -30 + QUARTER_STREET / 2;
+  for (let x = 32, i = 0; x >= -12; x -= STRIP_STEP, i++) {
+    add(i % 2 === 0 ? solid('jam.stall', x, kerbZ - STRIP / 2, STALL.long, STALL.deep, STALL.h) : solid('jam.parked', x, kerbZ - STRIP / 2, PARKED.w, PARKED.d, PARKED.h, Math.PI / 2 - PARKED.yaw));
+  }
+  return out;
+}
+
+// What Wednesday adds to the street: `jam.bollard`, `jam.stall` and `jam.parked`.
+export const JAM_STREET_SOLIDS: readonly QuarterSolid[] = deepFreeze([...bollards(), ...strip()]);
+export const JAM_SOLIDS: readonly QuarterSolid[] = deepFreeze([...QUARTER_SOLIDS.filter((s) => s.key !== 'quarter.works.fence'), ...JAM_STREET_SOLIDS]);
 
 export const JAM_CHECKPOINTS: readonly { x: number; z: number; yaw: number }[] = deepFreeze([
   { x: JAM_START.x, z: JAM_START.z, yaw: 0 },
   // 8 m beyond each blockage, in the free lane.
   { x: 43.4, z: 167, yaw: 0 },
-  { x: 40, z: -3, yaw: 0 },
-  { x: -23, z: -30, yaw: WEST },
+  { x: STREET_X, z: -3, yaw: 0 },
+  { x: -23, z: SAFRAN_Z, yaw: WEST },
 ]);

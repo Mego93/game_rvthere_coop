@@ -92,7 +92,7 @@ function line(moved: readonly number[]): [number, number][] {
     }
     blockage(q);
   });
-  out.push([-35, -30], [-52, -30], [-56.5, -33], [-57.6, -40], [-57.6, -55], [-57.6, -94]);
+  out.push([-26, -31.5], [-40, -30.5], [-52, -30], [-56.5, -33], [-57.6, -40], [-57.6, -55], [-57.6, -94]);
   return out;
 }
 
@@ -198,16 +198,38 @@ describe('shut ways (T4)', () => {
 
   for (const [name, from, dir, limit] of [
     ['the scooter', pose(43.4, 186, 0), [0, -1], -177.2],
-    ['the cart', pose(40, 17, 0), [0, -1], -7.2],
-    ['the argument', pose(-4, -30, WEST), [-1, 0], 12.4],
+    ['the cart', pose(41.575, 17, 0), [0, -1], -7.2],
+    ['the argument', pose(-4, -31.575, WEST), [-1, 0], 12.4],
     ['the barrier across the boulevard', pose(43, 294, Math.PI), [0, 1], 302.4],
     ['the barrier on the Lanternes', pose(-57.6, -96, 0), [0, -1], 106.2],
     ['the west barrier of the Remparts', pose(35, 50, WEST), [-1, 0], -29.6],
     ['the east barrier of the Remparts', pose(46.5, 50, -WEST), [1, 0], 50.4],
-    ['the barrier on the Safran', pose(41, -30, -WEST), [1, 0], 47.9],
   ] as [string, Pose, [number, number], number][]) {
     test(`a Lodgy at full power does not pass ${name}`, () => {
       for (const steer of [0, -0.3, 0.3]) expect(charge(from, dir, steer), `steer ${steer}`).toBeLessThanOrEqual(limit + 0.1);
+    });
+  }
+
+  for (const [name, from, line, side] of [
+    ['on the boulevard', pose(43.5, 275, -0.6), [46.15, 'x'], 1],
+    ['on the boulevard by its queue', pose(43.5, 100, -1.2), [46.15, 'x'], 1],
+    ['into the old works, east', pose(41.6, 25, -1), [44.65, 'x'], 1],
+    ['into the old works, west', pose(41.6, -15, 1), [35.35, 'x'], -1],
+    ['on the Safran, north', pose(10, -31.575, WEST - 0.9), [-34.65, 'z'], -1],
+    ['on the Safran, south', pose(2, -31.575, WEST + 0.9), [-25.35, 'z'], 1],
+    ['round the old gate, west', pose(42, 52, 1.2), [35.35, 'x'], -1],
+  ] as [string, Pose, [number, 'x' | 'z'], 1 | -1][]) {
+    test(`a Lodgy cannot pass a queue on the pavement ${name}`, () => {
+      for (const steer of [0, -0.5, 0.5]) {
+        // Without the queues, so that only the kerb holds it.
+        const world = make(1, { ...jam, jam: { ...jam.jam!, queues: [] } });
+        world.parkVehicle(from);
+        world.debugSeat('p1', 'driver');
+        for (let i = 0; i < 6 * SECOND; i++) {
+          world.step(inputs({ p1: { moveY: 1, moveX: steer } }));
+          expect(car(world).pos[line[1]] * side, `steer ${steer}`).toBeLessThan(line[0] * side);
+        }
+      }
     });
   }
 
@@ -278,7 +300,7 @@ function where(world: World, i: number, id: string): [on: number, right: number]
   return [dx * -Math.sin(yaw) + dz * -Math.cos(yaw), dx * Math.cos(yaw) - dz * Math.sin(yaw)];
 }
 
-// Out of the way: on through it past the two fixed vehicles, then to the side of the car's line. Blockages 0 and 1 head north.
+// Walks in behind the prop and pushes it on, out of the strip. Blockages 0 and 1 head north.
 function* push(world: World, i: number, friend: string, id: string): Script {
   const at = () => prop(world, id).pos;
   const me = () => player(world, friend).pos;
@@ -286,15 +308,12 @@ function* push(world: World, i: number, friend: string, id: string): Script {
   // Round it on the side of the way's middle, so as not to push it back on the way there.
   const aside = at().x + Math.sign(way - at().x || 1) * 1.4;
   const behind = [at().x, at().z + 1.3] as const;
-  yield* walk(world, friend, aside, me().z);
-  yield* walk(world, friend, aside, behind[1] + 0.2);
+  if (me().z < behind[1] - 0.3) {
+    yield* walk(world, friend, aside, me().z);
+    yield* walk(world, friend, aside, behind[1] + 0.2);
+  }
   yield* walk(world, friend, ...behind);
-  for (let ticks = 0; ticks < 20 * SECOND && where(world, i, id)[0] < 3.4; ticks++) yield { moveY: 1, sprint: true, yaw: towards(me(), at().x, at().z - 0.3) };
-  const side = Math.sign(where(world, i, id)[1] || 1);
-  yield* walk(world, friend, at().x, at().z + 1.3);
-  yield* walk(world, friend, at().x - side * 1.3, at().z + 1.3);
-  yield* walk(world, friend, at().x - side * 1.3, at().z);
-  for (let ticks = 0; ticks < 8 * SECOND && Math.abs(where(world, i, id)[1]) < 2.2; ticks++) yield { moveY: 1, sprint: true, yaw: towards(me(), at().x + side * 0.3, at().z) };
+  for (let ticks = 0; ticks < 20 * SECOND && where(world, i, id)[0] < 2.7; ticks++) yield { moveY: 1, sprint: true, yaw: towards(me(), at().x, at().z - 0.3) };
 }
 
 // Runs one friend's script, the others standing; returns the seconds it took.
@@ -314,10 +333,13 @@ describe('one friend clears a way (T5)', () => {
       const { pos } = JAM_SITES[i]!;
       world.teleportPlayer('p1', vec3(pos.x, jamFloor(pos.x, pos.z + 4), pos.z + 4));
       for (const id of jam.jam!.blockages[i]!.props) {
+        const at = prop(world, id).pos;
+        world.teleportPlayer('p1', vec3(at.x, jamFloor(at.x, at.z + 1.3), at.z + 1.3));
         const seconds = play(world, 'p1', push(world, i, 'p1', id));
         const [on, right] = where(world, i, id);
         console.info(`${id} pushed in ${seconds.toFixed(1)} s, ${on.toFixed(2)} m on, ${right.toFixed(2)} m aside`);
         expect(seconds).toBeLessThan(30);
+        expect(on).toBeGreaterThanOrEqual(2);
       }
       expect(world.jamClear()[i]).toBe(true);
     }, 120_000);
@@ -344,12 +366,19 @@ describe("the drivers' clearing (T7)", () => {
     expect(world.jamClear()).toEqual([false, true, false]);
   });
 
-  test("leaves the props where they are when the friends open the way, and drops the car's line", () => {
+  test("when the friends open the way, what lies in the car's path within 10 m is set at the kerb, what is out of it stays", () => {
     const world = make(1);
-    const before = jam.jam!.blockages[0]!.props.map((id) => prop(world, id).pos);
-    world.openBlockage(0, 'friends');
+    const { pos } = JAM_SITES[1]!;
+    const place = (id: string, x: number, z: number) => world.debugBody(id)!.setTranslation(vec3(x, jamFloor(x, z) + 0.35, z), true);
+    place('jam-crate-0', pos.x, pos.z - 9);
+    place('jam-crate-1', pos.x, pos.z - 11.5);
+    place('jam-crate-2', pos.x - 2.2, pos.z - 6);
     run(world, 0.2);
-    jam.jam!.blockages[0]!.props.forEach((id, k) => expect(prop(world, id).pos.x).toBeCloseTo(before[k]!.x, 1));
+    const before = ['jam-crate-1', 'jam-crate-2'].map((id) => prop(world, id).pos);
+    world.openBlockage(1, 'friends');
+    run(world, 0.2);
+    expect(Math.abs(prop(world, 'jam-crate-0').pos.x - pos.x)).toBeGreaterThan(JAM_WAY / 2);
+    ['jam-crate-1', 'jam-crate-2'].forEach((id, k) => expect(Math.hypot(prop(world, id).pos.x - before[k]!.x, prop(world, id).pos.z - before[k]!.z)).toBeLessThan(0.1));
   });
 
   test("the queue behind it moves up, and the others do not", () => {
@@ -408,7 +437,7 @@ describe('to the riad in time (T6)', () => {
     return Math.abs(pos.x - stop.center.x) <= stop.halfExtents.x && Math.abs(pos.z - stop.center.z) <= stop.halfExtents.z && stopped(world);
   };
   // The way on foot from the start to each blockage.
-  const FOOT: [number, number][][] = [[[43.4, 179]], [[43, 60], [40, 40], [40, 9]], [[40, -24], [34, -30], [-11, -30]]];
+  const FOOT: [number, number][][] = [[[43.4, 179]], [[43, 60], [41.6, 40], [41.6, 9]], [[41.6, -26], [35, -31.6], [-11, -31.6]]];
 
   function* clear(world: World, i: number, id: string): Script {
     for (const [x, z] of FOOT[i]!) yield* walk(world, id, x, z, 0.8, 40);

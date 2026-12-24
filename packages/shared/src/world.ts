@@ -217,7 +217,7 @@ export interface World {
   debug(): WorldDebug;
   // The riad's jam, per blockage: the 2.36 x 4 m strip through its way holds no prop. Empty elsewhere.
   jamClear(): boolean[];
-  // Lets the car through and moves the queue up; 'drivers' also sets the props left in the way at the kerb. For good.
+  // Lets the car through, sets the props left in its path at the kerb and moves the queue up. For good.
   openBlockage(index: number, by: 'friends' | 'drivers'): void;
   // The attendant has the car: it cannot move any more.
   holdVehicle(): void;
@@ -258,6 +258,8 @@ const TRAFFIC_LIFT = 3;
 // m: the strip that must hold no prop, and how near a friend keeps a kerb place free.
 const JAM_STRIP = 2.36;
 const KERB_CLEAR = 1;
+// m past a blockage's middle that are cleared when it opens.
+const JAM_PATH_BEYOND = 10;
 // m round the chassis that counts as touching a parked neighbour.
 const TOUCH_MARGIN = 0.03;
 
@@ -986,18 +988,20 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
     return Math.hypot(centre.x - at.x, centre.z - at.z) > OUT_OF_BOUNDS;
   };
 
-  // The strip `width` wide and 4 m long through a blockage's way, `aside` m right of its middle.
-  const inStrip = (index: number, prop: Prop, width: number, aside: number): boolean => {
+  // The strip `width` wide through a blockage's way, `aside` m right of its middle, from 2 m short of it to `beyond` m past it.
+  const inStrip = (index: number, prop: Prop, width: number, aside: number, beyond = 2): boolean => {
     const { pos, yaw } = JAM_SITES[index]!;
-    const centre = vec3(pos.x + Math.cos(yaw) * aside, pos.y + 1.5, pos.z - Math.sin(yaw) * aside);
+    const on = (beyond - 2) / 2;
+    const centre = vec3(pos.x + Math.cos(yaw) * aside - Math.sin(yaw) * on, pos.y + 1.5, pos.z - Math.sin(yaw) * aside - Math.cos(yaw) * on);
     const own = prop.config.halfExtents;
-    return new rapier.Cuboid(width / 2, 1.5, 2).intersectsShape(centre, quatFromAxisAngle(AXIS_Y, yaw), new rapier.Cuboid(own.x, own.y, own.z), prop.body.translation(), prop.body.rotation());
+    return new rapier.Cuboid(width / 2, 1.5, (beyond + 2) / 2).intersectsShape(centre, quatFromAxisAngle(AXIS_Y, yaw), new rapier.Cuboid(own.x, own.y, own.z), prop.body.translation(), prop.body.rotation());
   };
 
-  const clearForTheDrivers = (index: number) => {
+  // Puts what is left in the car's path at the kerb, never on a friend.
+  const clearThePath = (index: number) => {
     const taken: Vec3[] = [];
     for (const prop of props.all()) {
-      if (prop.heldBy !== null || !inStrip(index, prop, JAM_WAY, 0)) continue;
+      if (prop.heldBy !== null || !inStrip(index, prop, JAM_WAY, 0, JAM_PATH_BEYOND)) continue;
       const place = JAM_SITES[index]!.kerb.find(
         ([x, z]) =>
           players.all().every((player) => Math.hypot(player.pos.x - x, player.pos.z - z) >= KERB_CLEAR) &&
@@ -1090,7 +1094,7 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
       }
     }
     // The props come back to where they were saved; an open way stays open.
-    for (const index of opened) clearForTheDrivers(index);
+    for (const index of opened) clearThePath(index);
     animals?.rearm(vehicle.body.translation());
     enemies?.rearm(enemyFocus());
     knifeDamage = [];
@@ -1479,14 +1483,14 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
         const room = (JAM_WAY - JAM_STRIP) / 2;
         return [-room, 0, room].some((aside) => props.all().every((prop) => !inStrip(index, prop, JAM_STRIP, aside)));
       }),
-    openBlockage(index, by) {
+    openBlockage(index) {
       const closer = closers[index];
       if (closer === undefined || closer === null) return;
       physics.removeCollider(physics.getCollider(closer), true);
       closers[index] = null;
       opened.add(index);
       jamTraffic!.open(index);
-      if (by === 'drivers') clearForTheDrivers(index);
+      clearThePath(index);
     },
     holdVehicle() {
       vehicleHeld = true;
