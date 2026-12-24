@@ -1,0 +1,112 @@
+import { JAM_RIAD, JAM_STREET, getCourse, jamFloor, quarterInside } from '@lodgy/shared';
+import * as THREE from 'three';
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
+import { courseModelKeys } from './courseModels';
+import { ARGUMENT, JAM_ATTENDANT, createJamPeople } from './jamPeople';
+import { ORANGES, createJamScene, jamPropMesh, withFlankers } from './jamScene';
+import { SCREEN_NAMES } from './laptopScreens';
+import { buildQuarter } from './quarterScene';
+import { RIAD_DOOR, RIAD_SIGN, createRiadFront } from './riadFront';
+
+beforeAll(() => {
+  const context = new Proxy({}, { get: () => () => ({ addColorStop: vi.fn() }) });
+  vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => context }) });
+});
+afterAll(() => vi.unstubAllGlobals());
+
+const eye = (x: number, z: number) => {
+  const camera = new THREE.PerspectiveCamera();
+  camera.position.set(x, jamFloor(x, z) + 2, z);
+  return camera;
+};
+
+describe('the street by day', () => {
+  test('the works are gone, their way is asphalt, and no block stands on the riad', () => {
+    const night = buildQuarter();
+    const jam = buildQuarter(true);
+    const ids = (build: typeof night) => [...build.kit.bounds.values()].map((b) => (b as unknown as { id: string }).id);
+    expect(ids(night).some((id) => id.startsWith('works'))).toBe(true);
+    expect(ids(jam).some((id) => id.startsWith('works'))).toBe(false);
+    expect(ids(jam)).toContain('new-street');
+    const paint = [...jam.kit.bounds.values()].find((b) => (b as unknown as { id: string }).id === 'new-street')!;
+    for (const x of [paint.box.min.x, paint.box.max.x]) expect(quarterInside(JAM_STREET, x, 0)).toBe(true);
+  });
+
+  test('the jam fetches its own models and not the roadworks', () => {
+    const keys = courseModelKeys('jam', []);
+    for (const key of ['wed.banana', 'wed.umbrella', 'wed.delivery-scooter', 'wed.fruit-cart', 'decor.stall', 'quarter.car-minivan']) expect(keys).toContain(key);
+    expect(keys.filter((key) => key.startsWith('decor.works.'))).toEqual([]);
+  });
+
+  test.each([false, true])('the scene builds and runs (lite %s)', (lite) => {
+    const scene = createJamScene(getCourse('jam'), { lite, flat: true });
+    const traffic = withFlankers([{ id: 'a', kind: 'car', x: 43, y: 0, z: 240, yaw: 0, speed: 0 }]);
+    scene.update({ camera: eye(43, 20), now: 1, parked: false, signal: null, open: [false, false, false], traffic });
+    const oranges = scene.group.getObjectByName('oranges') as THREE.InstancedMesh;
+    expect(oranges.count).toBe(ORANGES[lite ? 'lite' : 'full']);
+    expect(oranges.visible).toBe(true);
+    const reflections = scene.group.getObjectByName('reflections') as THREE.InstancedMesh;
+    expect(reflections.count).toBeGreaterThan(0);
+    expect(scene.group.getObjectByName('riad-front')).toBeDefined();
+    expect(scene.group.getObjectByName('quarter-sky')).toBeUndefined();
+    // Cleared, the way through the cart is swept of its fruit.
+    const near = () => {
+      const m = new THREE.Matrix4();
+      return Array.from({ length: oranges.count }, (_, i) => (oranges.getMatrixAt(i, m), new THREE.Vector3().setFromMatrixPosition(m))).filter((p) => Math.abs(p.x - 40) < 1.45).length;
+    };
+    const before = near();
+    for (let t = 1.1; t < 5; t += 0.1) scene.update({ camera: eye(43, 20), now: t, parked: false, signal: null, open: [false, true, false] });
+    expect(near()).toBeLessThan(before / 3);
+    scene.dispose();
+  });
+
+  test('the fixed vehicles of the three blockages are added to the traffic', () => {
+    const list = withFlankers([]);
+    expect(list).toHaveLength(6);
+    expect(list.filter((v) => v.kind === 'carriage')).toHaveLength(1);
+    expect(list.every((v) => v.speed === 0)).toBe(true);
+  });
+
+  test('only the scooter and the cart have their own look', () => {
+    expect(jamPropMesh('jam-crate-0')).toBeNull();
+    expect(jamPropMesh('unknown')).toBeNull();
+  });
+});
+
+describe('the riad and the people', () => {
+  test('the front stays on its plot and the pavement before it, with its doorway clear', () => {
+    const riad = createRiadFront({ lite: true });
+    const box = new THREE.Box3().setFromObject(riad.group);
+    expect(box.min.x).toBeGreaterThan(JAM_RIAD.x0 - 1.1);
+    expect(box.max.x).toBeLessThan(JAM_RIAD.x1 + 0.1);
+    expect(box.min.z).toBeGreaterThan(JAM_RIAD.z0 - 0.1);
+    expect(box.max.z).toBeLessThan(JAM_RIAD.z1 + 0.1);
+    // Along the line of sight through the door nothing stands in the first 1.3 m.
+    riad.group.updateMatrixWorld(true);
+    const from = new THREE.Vector3(JAM_RIAD.x0 - 3, riad.group.position.y + 1.6, -94);
+    const hit = new THREE.Raycaster(from, new THREE.Vector3(1, 0, 0)).intersectObject(riad.group, true)[0];
+    expect(hit?.distance ?? Infinity).toBeGreaterThan(4.3);
+    expect(RIAD_DOOR.half * 2).toBeGreaterThanOrEqual(2.2);
+    riad.dispose();
+  });
+
+  test('the two drivers face each other and step aside once it is settled; the attendant waits by the door', () => {
+    const course = getCourse('jam');
+    const people = createJamPeople(course);
+    const camera = eye(-10, -30);
+    people.update({ camera, now: 1, settled: false, parked: false });
+    const [a, b] = ['driver-0', 'driver-1'].map((name) => people.group.getObjectByName(name)!);
+    expect(a!.position.distanceTo(b!.position)).toBeCloseTo(1.6, 1);
+    people.update({ camera, now: 2, settled: true, parked: false });
+    expect(a!.position.distanceTo(b!.position)).toBeGreaterThan(9);
+    people.update({ camera: eye(-58, -92), now: 3, settled: true, parked: false });
+    const attendant = people.group.getObjectByName('attendant')!;
+    expect([attendant.position.x, attendant.position.z]).toEqual([JAM_ATTENDANT.x, JAM_ATTENDANT.z]);
+    people.dispose();
+  });
+
+  test('no brand is named in any of the words', () => {
+    const words = [...ARGUMENT, ...SCREEN_NAMES, RIAD_SIGN].join(' ').toLowerCase();
+    expect(words).not.toMatch(/nutella|nestl|vespa|apple|google|netflix|youtube|tiktok|cola|uber|airbnb/);
+  });
+});
