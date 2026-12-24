@@ -76,6 +76,8 @@ export interface MassageView {
   calms: number;
   // The run that wakes: the good moves of the others out of those asked, and the s left to count.
   rescue?: { out: CharacterId[]; good: number; asked: number; left: number };
+  // The board at the tea.
+  result?: MassageResult;
 }
 
 export interface MassageResult {
@@ -292,6 +294,7 @@ export function massageView(m: Massage): MassageView {
     late: m.late,
     friends: Object.fromEntries(friendsOf(m).map(({ id, friend }) => [id, { table: friend.table, health: friend.health, out: friend.out, from: Math.round(friend.from * 100) / 100, yells: friend.yells }])),
     calms: m.calms,
+    ...(m.part === 'tea' ? { result: massageResult(m) } : {}),
     ...(run ? { rescue: { out: friendsOf(m).filter(({ friend }) => friend.out).map(({ id }) => id), good: run.good, asked: run.asked, left: Math.max(0, Math.ceil(run.left - EPSILON)) } } : {}),
   };
 }
