@@ -442,7 +442,11 @@ export function createPalaisPeople(group: THREE.Group, material: THREE.Material,
         }
         if (role === 'photographer') {
           if ((act === 'photo' && !m.walker.moving) || act === 'finale') flash = (flash + seconds) % (act === 'photo' ? 3.7 : 7.3);
-          if (flash > 0.2 && flash < 0.32 || clock < flashUntil) add('halo', m.figure.held?.getWorldPosition(spot) ?? m.figure.root.position, 2.6, 0xe8f0ff, 2.4);
+          if (flash > 0.2 && flash < 0.32 || clock < flashUntil) {
+            // Before the lens, where the camera itself does not hide it.
+            const at = (m.figure.held ?? m.figure.root).getWorldPosition(spot);
+            add('halo', { x: at.x - Math.sin(m.walker.yaw) * 0.3, y: at.y + 0.05, z: at.z - Math.cos(m.walker.yaw) * 0.3 }, 2.6, 0xe8f0ff, 2.4);
+          }
         }
         if (role === 'waiter') {
           const carried = dinner ? cakeShown(dinner.part) : act === 'finale';

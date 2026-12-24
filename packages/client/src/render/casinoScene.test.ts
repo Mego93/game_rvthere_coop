@@ -122,6 +122,8 @@ describe('the casino', () => {
     scene.update({ seconds: 0.1, viewer, casino: view('bets'), luizGuest: true });
     const all = chips();
     expect(all).toBeGreaterThan(1);
+    // The room's own stakes make way for the friends'.
+    expect(scene.group.getObjectByName('stakes-solid')!.visible).toBe(false);
     expect(scene.group.getObjectByName('luiz-guest')!.visible).toBe(true);
     scene.update({ seconds: 0.1, viewer, casino: view('result', 3) });
     // Red 3 won: the black stake is raked in and the ring lies on the cell.

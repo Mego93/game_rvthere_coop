@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { HUMAN_BONES } from './humanRig';
 import { aimBone, seatedAt, type ArmPose as ArmWays } from './palaisFigures';
 import { POSES } from './palaisPeople';
+import { painted } from './palaisProps';
 import { createPlayerMesh, disposePlayerMesh, placePlayerMesh, playEmote, seatPlayerMesh } from './playerMesh';
 
 // The friends' own figures at the dinner: in their chairs, dancing, clapping, getting out of a tip.
@@ -31,13 +32,19 @@ interface State {
   danced: number;
 }
 
-let shapes: { card: THREE.BufferGeometry; phone: THREE.BufferGeometry; cardMaterial: THREE.Material; phoneMaterial: THREE.Material } | null = null;
+// Shared by every figure and kept for the life of the page.
+let shapes: { card: THREE.BufferGeometry; phone: THREE.BufferGeometry; material: THREE.Material } | null = null;
 function propShapes() {
   return (shapes ??= {
-    card: new THREE.BoxGeometry(0.34, 0.42, 0.015),
-    phone: new THREE.BoxGeometry(0.035, 0.14, 0.07),
-    cardMaterial: new THREE.MeshStandardMaterial({ color: 0x7a1424, emissive: 0x2a060c, roughness: 0.6 }),
-    phoneMaterial: new THREE.MeshStandardMaterial({ color: 0x15151a, emissive: 0x3a6ad0, emissiveIntensity: 0.5, roughness: 0.3 }),
+    // A card in a gilt edge with a red band, which reads across a dim table.
+    card: painted([
+      [new THREE.BoxGeometry(0.24, 0.3, 0.012), 0xb08a3a],
+      [new THREE.BoxGeometry(0.21, 0.27, 0.016), 0xd8c494],
+      [new THREE.BoxGeometry(0.21, 0.05, 0.02).translate(0, 0.06, 0), 0x7a1424],
+      ...[-0.02, -0.055, -0.09].map((y) => [new THREE.BoxGeometry(0.14, 0.008, 0.02).translate(0, y, 0), 0x5a3a20] as const),
+    ]),
+    phone: painted([[new THREE.BoxGeometry(0.02, 0.125, 0.062), 0x1c1c22], [new THREE.BoxGeometry(0.022, 0.03, 0.02).translate(0, 0.035, 0), 0x6a7088]]),
+    material: new THREE.MeshBasicMaterial({ vertexColors: true }),
   });
 }
 
@@ -78,7 +85,7 @@ export function createDinnerFriends(): DinnerFriends {
     let found = state.props[kind];
     if (!found) {
       const s = propShapes();
-      found = kind === 'menu' ? new THREE.Mesh(s.card, s.cardMaterial) : new THREE.Mesh(s.phone, s.phoneMaterial);
+      found = new THREE.Mesh(kind === 'menu' ? s.card : s.phone, s.material);
       found.name = kind === 'menu' ? 'menu-card' : 'hand-phone';
       mesh.add(found);
       state.props[kind] = found;
@@ -111,15 +118,17 @@ export function createDinnerFriends(): DinnerFriends {
         aimBone(lower, hand, world.set(wanted[1][0] * sign, wanted[1][1], wanted[1][2]).applyQuaternion(facing), state.weight);
       }
     }
-    const head = bone(HUMAN_BONES.head);
-    if (head && Math.abs(state.tilt) > 0.01) {
-      keep(state, head);
-      head.updateWorldMatrix(true, false);
-      // Back about the figure's own side axis.
-      const back = new THREE.Quaternion().setFromAxisAngle(world.set(1, 0, 0).applyQuaternion(facing), -state.tilt);
-      const now = head.getWorldQuaternion(new THREE.Quaternion()).premultiply(back);
-      head.quaternion.copy(now.premultiply(head.parent!.getWorldQuaternion(scratch).invert()));
-      head.updateMatrixWorld(true);
+    if (Math.abs(state.tilt) <= 0.01) return;
+    // Back about the figure's own side axis, the neck and the head each taking a share.
+    for (const [name, share] of [[HUMAN_BONES.neck, 0.45], [HUMAN_BONES.head, 0.55]] as const) {
+      const part = bone(name);
+      if (!part) continue;
+      keep(state, part);
+      part.updateWorldMatrix(true, false);
+      const back = new THREE.Quaternion().setFromAxisAngle(world.set(1, 0, 0).applyQuaternion(facing), -state.tilt * share);
+      const now = part.getWorldQuaternion(new THREE.Quaternion()).premultiply(back);
+      part.quaternion.copy(now.premultiply(part.parent!.getWorldQuaternion(scratch).invert()));
+      part.updateMatrixWorld(true);
     }
   };
 
@@ -136,7 +145,7 @@ export function createDinnerFriends(): DinnerFriends {
       const at = mesh.getObjectByName(kind === 'menu' ? HUMAN_BONES.head : HUMAN_BONES.handRight)!.getWorldPosition(world);
       mesh.worldToLocal(at);
       // The figure faces -Z in its own frame.
-      if (kind === 'menu') thing.position.set(at.x, at.y, at.z - 0.27);
+      if (kind === 'menu') thing.position.set(at.x, at.y - 0.09, at.z - 0.27);
       else thing.position.set(at.x, at.y + 0.04, at.z);
     }
   };
@@ -194,7 +203,7 @@ export function createDinnerFriends(): DinnerFriends {
       let tilt = 0;
       if (gesture) {
         arms = gestureArms(gesture);
-        if (gesture === 'ceiling') tilt = 0.6;
+        if (gesture === 'ceiling') tilt = 0.8;
       } else if (laughing && now < laughing.until && laughing.id !== id) {
         arms = clapArms(now * 2.5);
         tilt = 0.25 + Math.sin(now * 16) * 0.1;

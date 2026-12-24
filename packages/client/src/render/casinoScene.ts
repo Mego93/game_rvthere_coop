@@ -108,6 +108,7 @@ export function createCasinoScene(_course: BuiltCourse, { lite }: { lite: boolea
   ring.name = 'winner';
   ring.visible = false;
   group.add(chips, ring);
+  const decor = group.getObjectByName('stakes-solid');
   const relight = lightFigures(materials.figure);
   const luiz = createLuizGuest(group, relight);
   const acting = createDinnerFriends();
@@ -161,6 +162,7 @@ export function createCasinoScene(_course: BuiltCourse, { lite }: { lite: boolea
       materials.update(seconds);
       for (const glow of built.glows) glow.update(seconds);
       const game = view.casino ?? null;
+      if (decor) decor.visible = game === null;
       stack(game);
       luiz.casino(game !== null && view.luizGuest === true, acting, seconds, clock);
       if (game) roll(game, seconds);
