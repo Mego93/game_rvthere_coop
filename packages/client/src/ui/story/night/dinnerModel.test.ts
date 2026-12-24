@@ -124,3 +124,11 @@ describe('a paused game', () => {
     expect(clock.choose('menu', 61)).toEqual({ choice: 'menu', took: 1 });
   });
 });
+
+describe('Luiz’s bars', () => {
+  test('are not there before the first one is filled', () => {
+    const finale = (level: number) => view({ part: 'finale', finale: { beatStartIn: 2, period: 1, beats: 20, level } });
+    expect(model(finale(0)).level).toBeNull();
+    expect(model(finale(1)).level).toBe(1);
+  });
+});

@@ -1,4 +1,4 @@
-import { BET_MIN, BET_STEP, CHARACTER_NAMES, FINALE_LEVEL_MAX, type Bet, type CasinoView, type CharacterId, type DinnerView, type TipGesture } from '@lodgy/shared';
+import { BET_MIN, BET_STEP, CHARACTER_NAMES, FINALE_LEVEL_MAX, FINALE_RUN, type Bet, type CasinoView, type CharacterId, type DinnerView, type TipGesture } from '@lodgy/shared';
 import { casinoBoard, cellKey, CLOTH_CELLS, betName, money, stepAmount, type ClothSpot } from './casinoModel';
 import { dinnerBoard, type DinnerModel } from './dinnerModel';
 import { NIGHT_STYLE } from './nightStyle';
@@ -105,7 +105,7 @@ export function createNightUi(doc: Document, opts: { touch: boolean }, handlers:
   const result = box('night-result');
   result.setAttribute('role', 'status');
   const luiz = box('night-luiz');
-  el('b', luiz, '', '', 'Luiz');
+  el('b', luiz, '', '', `${FINALE_RUN} good beats in a row fire up Luiz`);
   const meter = el('div', luiz, '', 'night-level');
   const pips = Array.from({ length: FINALE_LEVEL_MAX }, () => el('i', meter));
   const complaint = el('span', luiz);

@@ -71,7 +71,7 @@ export function dinnerModel({ view, me, since, start, now, answered, chosen }: D
     tip: tip && me && !chosen && tip.asked.includes(me) && tip.left > since ? { gesture: tip.gesture, left: tip.left - since, from: TIPPERS[view.part] ?? 'The house' } : null,
     beat,
     countdown: finale && until > 0 ? Math.ceil(until - 1e-6) : null,
-    level: finale?.level ?? null,
+    level: finale?.level || null,
   };
 }
 
