@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { SIDES, faceOf, stretches } from './quarterBuildings';
 import { QuarterKit, showQuarterDetail, type TagBounds } from './quarterKit';
 import { bakeQuarterLight, lampGlows } from './quarterLight';
-import { ARMS, ATTENDANT, beats } from './quarterPeople';
+import { ARMS, ATTENDANT, beats, givesWay } from './quarterPeople';
 import { buildQuarter, createQuarterScene } from './quarterScene';
 import { createTrafficView, pickFor } from './trafficView';
 
@@ -132,6 +132,15 @@ describe('light and people', () => {
         for (const solid of QUARTER_SOLIDS) expect(Math.abs(x - solid.x) < solid.w / 2 + 0.2 && Math.abs(z - solid.z) < solid.d / 2 + 0.2, `${solid.key} at ${x.toFixed(1)},${z.toFixed(1)}`).toBe(false);
       }
     }
+  });
+
+  test('walkers give way to the car, sooner the faster it comes, and without one only to the eye', () => {
+    const eye = { x: 100, z: 100 };
+    expect(givesWay(0, 0, eye, null)).toBe(false);
+    expect(givesWay(0, 0, { x: 1, z: 0 }, null)).toBe(true);
+    expect(givesWay(0, 0, eye, { x: 3, z: 0, speed: 0 })).toBe(true);
+    expect(givesWay(0, 0, eye, { x: 8, z: 0, speed: 0 })).toBe(false);
+    expect(givesWay(0, 0, eye, { x: 8, z: 0, speed: 12 })).toBe(true);
   });
 
   test('the attendant stands clear on the pavement and has a wave for every signal', () => {

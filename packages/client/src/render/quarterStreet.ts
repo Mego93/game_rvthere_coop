@@ -5,6 +5,7 @@ import {
 import * as THREE from 'three';
 import type { QuarterBuild } from './quarterBuildings';
 import { Face } from './quarterFacade';
+import { FURNITURE, furniture } from './quarterPark';
 import { FAR, NEAR, type QuarterKit, type QuarterMaterial } from './quarterKit';
 import { signUv, streetPlate } from './quarterSigns';
 import { seeded } from './soukDressing';
@@ -14,6 +15,9 @@ import { seeded } from './soukDressing';
 const GRADE_TURNS = [-230, -140, -90, -50, 100, 200];
 const SPLIT = 20;
 const MARK_LIFT = 0.012;
+// Past white: the asphalt's picture is nearly black by itself.
+const ROAD = new THREE.Color(1.9, 1.8, 1.85);
+const PAINT = new THREE.Color(1.35, 1.33, 1.25);
 
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
@@ -25,7 +29,7 @@ function cutsAlong(a: number, b: number, extra: readonly number[] = []): number[
 }
 
 // A level rectangle of ground, lifted `lift` above the street.
-export function sheet(kit: QuarterKit, material: QuarterMaterial, x0: number, x1: number, z0: number, z1: number, lift: number, tint: number): void {
+export function sheet(kit: QuarterKit, material: QuarterMaterial, x0: number, x1: number, z0: number, z1: number, lift: number, tint: number | THREE.Color): void {
   const xs = cutsAlong(x0, x1);
   const zs = cutsAlong(z0, z1, GRADE_TURNS);
   for (let j = 0; j + 1 < zs.length; j++) {
@@ -64,7 +68,7 @@ const nodeNear = (x: number, z: number, reach: number): boolean => Object.values
 function ground(build: QuarterBuild): void {
   const { kit } = build;
   kit.tagged('flat', 'asphalt', () => {
-    for (const r of disjoint(QUARTER_ASPHALT)) sheet(kit, 'road', r.x0, r.x1, r.z0, r.z1, 0, 0xb9b4bc);
+    for (const r of disjoint(QUARTER_ASPHALT)) sheet(kit, 'road', r.x0, r.x1, r.z0, r.z1, 0, ROAD);
   });
   kit.tagged('flat', 'pavement', () => {
     for (const r of QUARTER_PAVEMENTS) sheet(kit, 'pave', r.x0, r.x1, r.z0, r.z1, QUARTER_KERB, 0xd8ab90);
@@ -106,7 +110,7 @@ function ground(build: QuarterBuild): void {
 }
 
 // A painted stripe from one point to another.
-function stripe(kit: QuarterKit, ax: number, az: number, bx: number, bz: number, width: number, tint: number, lift = MARK_LIFT): void {
+function stripe(kit: QuarterKit, ax: number, az: number, bx: number, bz: number, width: number, tint: number | THREE.Color, lift = MARK_LIFT): void {
   const length = Math.hypot(bx - ax, bz - az);
   const [px, pz] = [(-(bz - az) / length) * (width / 2), ((bx - ax) / length) * (width / 2)];
   const at = (x: number, z: number) => v(x, quarterHeight(z) + lift, z);
@@ -117,7 +121,7 @@ const inRoundabout = (x: number, z: number, grow = 0): boolean => QUARTER_ROUNDA
 
 function markings(build: QuarterBuild): void {
   const { kit } = build;
-  const white = 0xd9d5c8;
+  const white = PAINT;
   kit.tagged('flat', 'markings', () => {
     kit.detail(NEAR, () => {
       for (const e of QUARTER_ROADS.edges) {
@@ -193,14 +197,28 @@ function litter(build: QuarterBuild): void {
   kit.tagged('flat', 'litter', () => {
     kit.detail(NEAR, () => {
       for (const r of disjoint(QUARTER_ASPHALT)) {
-        const n = Math.floor(((r.x1 - r.x0) * (r.z1 - r.z0)) / 130);
+        const n = Math.floor(((r.x1 - r.x0) * (r.z1 - r.z0)) / 70);
         for (let i = 0; i < n; i++) {
           const x = r.x0 + 0.8 + random() * Math.max(0, r.x1 - r.x0 - 1.6);
           const z = r.z0 + 0.8 + random() * Math.max(0, r.z1 - r.z0 - 1.6);
           const what = random();
-          if (what < 0.12) flatShape('decal', x, z, 0.34, 10, 0.006, 0x2a272a, 0);
+          if (what < 0.14) {
+            flatShape('decal', x, z, 0.46, 12, 0.005, 0x9a948c, 0);
+            flatShape('decal', x, z, 0.37, 12, 0.007, 0x35323a, 0.2);
+            for (let k = -2; k <= 2; k++) stripe(kit, x - 0.24, z + k * 0.11, x + 0.24, z + k * 0.11, 0.035, 0x8a847c, 0.009);
+          }
           else if (what < 0.45) flatShape('decal', x, z, 0.5 + random() * 1.4, 7, 0.004 + random() * 0.002, [0x4a454c, 0x55505a, 0x403c42][i % 3]!, random() * 6);
-          else for (let k = 0; k < 6; k++) flatShape('decal', x + random() - 0.5, z + random() - 0.5, 0.05, 4, 0.008, [0x8a6a2a, 0x6a7a30, 0xb8347a][k % 3]!, random() * 6);
+          else if (what < 0.8) {
+            // A seam of tar, wandering as it was poured.
+            let [px, pz] = [x, z];
+            const long = r.x1 - r.x0 > r.z1 - r.z0;
+            for (let k = 0; k < 7; k++) {
+              const nx = THREE.MathUtils.clamp(px + (long ? 1.1 : (random() - 0.5) * 0.8), r.x0 + 0.1, r.x1 - 0.1);
+              const nz = THREE.MathUtils.clamp(pz + (long ? (random() - 0.5) * 0.8 : 1.1), r.z0 + 0.1, r.z1 - 0.1);
+              if (Math.hypot(nx - px, nz - pz) > 0.2) stripe(kit, px, pz, nx, nz, 0.07 + random() * 0.05, 0x17151a, 0.0075);
+              [px, pz] = [nx, nz];
+            }
+          } else for (let k = 0; k < 6; k++) flatShape('decal', x + random() - 0.5, z + random() - 0.5, 0.05, 4, 0.008, [0x8a6a2a, 0x6a7a30, 0xb8347a][k % 3]!, random() * 6);
         }
       }
       for (const r of QUARTER_PAVEMENTS) {
@@ -253,11 +271,12 @@ function palm(build: QuarterBuild, s: QuarterSolid, i: number): void {
   kit.tagged('solid', `palm-${i}`, () => {
     kit.box('stone', s.x - 0.25, s.x + 0.25, s.floor - 0.1, s.floor + 0.12, s.z - 0.25, s.z + 0.25, 0x9a7a66, 'b');
     const rings = 9;
+    kit.detail(FAR, () => kit.add('wood', new THREE.CylinderGeometry(top, bottom, height, 5, 1, true), 0x83603f, new THREE.Matrix4().setPosition(s.x, s.floor + height / 2, s.z)));
     for (let k = 0; k < rings; k++) {
       const a = k / rings;
       const r = bottom - (bottom - top) * a;
       // Each ring flares at its head, as the stubs of old fronds do.
-      kit.add('wood', new THREE.CylinderGeometry(Math.min(0.3, r * 1.08), r * 0.9, height / rings, 7, 1, true), k % 2 ? 0x8a6a48 : 0x77583c, new THREE.Matrix4().makeRotationY(k * 0.5).setPosition(s.x, s.floor + (k + 0.5) * (height / rings), s.z));
+      kit.detail(NEAR, () => kit.add('wood', new THREE.CylinderGeometry(Math.min(0.3, r * 1.08), r * 0.9, height / rings, 7, 1, true), k % 2 ? 0x8a6a48 : 0x77583c, new THREE.Matrix4().makeRotationY(k * 0.5).setPosition(s.x, s.floor + (k + 0.5) * (height / rings), s.z)));
     }
   });
   build.plants.push({ kind: 'palm', x: s.x, y: s.floor, z: s.z, height: 7 + (i % 3) * 0.7, yaw: i * 1.7 });
@@ -294,7 +313,9 @@ function tree(build: QuarterBuild, s: QuarterSolid, i: number): void {
       p.setZ(k, p.getZ(k) * knot);
     }
     g.computeVertexNormals();
-    kit.add('wood', g, 0x6a5440, new THREE.Matrix4().makeRotationY(turn).setPosition(s.x, s.floor + (a + b) / 2, s.z));
+    const place = new THREE.Matrix4().makeRotationY(turn).setPosition(s.x, s.floor + (a + b) / 2, s.z);
+    kit.detail(NEAR, () => kit.add('wood', g, 0x6a5440, place));
+    kit.detail(FAR, () => kit.add('wood', new THREE.CylinderGeometry(r1, r0, b - a, 5, 1, true), 0x6a5440, place));
   };
   kit.tagged('solid', `tree-${i}`, () => {
     trunk(-0.1, 0.35, 0.4, 0.37, i);
@@ -358,6 +379,19 @@ function island(build: QuarterBuild, index: number): void {
         build.halos.push({ x: r.x + Math.cos(a) * d, y: top + 0.2 + (1 - (d / 2) ** 2) * random() * 1.6, z: r.z + Math.sin(a) * d, size: 0.22, colour: 0xa8e4ff });
       }
     });
+  }
+  // The great circle is the brightest square of the quarter.
+  const great = r.island > 8;
+  const ring = great ? 10 : 6;
+  for (let i = 0; i < ring; i++) {
+    const a = (i / ring) * Math.PI * 2;
+    const at = great ? r.lane : r.lane * 0.9;
+    build.glows.push({ x: r.x + Math.cos(a) * at, z: r.z + Math.sin(a) * at, radius: great ? 15 : 11, colour: [1, 0.74, 0.46], strength: great ? 1.1 : 0.7 });
+    if (great || i % 2 === 0) {
+      // Uplights set flush in the rim.
+      const [ux, uz] = [r.x + Math.cos(a) * r.island * 0.96, r.z + Math.sin(a) * r.island * 0.96];
+      build.halos.push({ x: ux, y: top + 0.08, z: uz, size: great ? 2.2 : 1.4, colour: 0xffc070 });
+    }
   }
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2;
@@ -456,7 +490,7 @@ function park(build: QuarterBuild): void {
       for (let i = 0; i + 1 < xs.length; i++) {
         const [a, b, c, d] = [xs[i]!, xs[i + 1]!, zs[j]!, zs[j + 1]!];
         const shade = 0.5 + 0.5 * Math.sin(a * 0.11 + c * 0.07) * Math.sin(c * 0.13 - a * 0.05);
-        const tint = new THREE.Color(0x6a8a4a).lerp(new THREE.Color(0xa8b47a), shade).getHex();
+        const tint = new THREE.Color(0x86ad5c).lerp(new THREE.Color(0xd8e09a), shade).getHex();
         kit.polygon('grass', [at(a, d), at(b, d), at(b, c)], tint);
         kit.polygon('grass', [at(a, d), at(b, c), at(a, c)], tint);
       }
@@ -496,6 +530,25 @@ function park(build: QuarterBuild): void {
       build.glows.push({ x, z, radius: 10, colour: [1, 0.7, 0.45], strength: 1 });
     }
   });
+  // Flush pools lit from below, with jets that a car could drive through.
+  kit.tagged('flat', 'park-pools', () => {
+    for (const [x, z] of [paths[0]!(0.32), paths[0]!(0.68), paths[1]!(0.4), paths[2]!(0.5), paths[2]!(0)]) {
+      if (!inside(x, z)) continue;
+      const rim = (radius: number, lift: number) => Array.from({ length: 12 }, (_, i) => { const a = -(i / 12) * Math.PI * 2; return at(x + Math.cos(a) * radius, z + Math.sin(a) * radius, lift); });
+      kit.polygon('tile', rim(4.2, 0.14), 0xffffff);
+      kit.polygon('water', rim(3.3, 0.17), 0x2ab0d8);
+      for (let i = 0; i < 140; i++) {
+        // Six arcs falling inward and one standing jet.
+        const arc = i % 7;
+        const t = random();
+        const a = (arc / 6) * Math.PI * 2;
+        const d = arc === 6 ? random() * 0.15 : 3 - t * 2.4;
+        const high = arc === 6 ? t * 2.2 : Math.sin(t * Math.PI) * 1.2;
+        build.halos.push({ x: x + Math.cos(a) * d, y: quarterFloor(x, z) + 0.2 + high, z: z + Math.sin(a) * d, size: 0.28, colour: 0x9ad8ff });
+      }
+      build.glows.push({ x, z, radius: 10, colour: [0.35, 0.75, 1], strength: 1.1 });
+    }
+  });
   kit.tagged('flat', 'park-beds', () => {
     kit.detail(NEAR, () => {
       const tuft = (x: number, z: number, h: number, r: number, tint: number) => {
@@ -526,14 +579,14 @@ function park(build: QuarterBuild): void {
   });
   kit.tagged('flat', 'park-lights', () => {
     for (const path of paths) {
-      for (let i = 2; i < 30; i += 2) {
-        const [x, z] = path(i / 30);
-        const [lx, lz] = [x + 1.6, z + 1.6];
+      for (let i = 2; i < 40; i++) {
+        const [x, z] = path(i / 40);
+        const [lx, lz] = [x + (i % 2 ? 2.1 : -2.1), z + (i % 2 ? 1.6 : -1.6)];
         if (!inside(lx, lz)) continue;
         const y = quarterFloor(lx, lz);
         kit.add('glow', new THREE.CylinderGeometry(0.07, 0.09, 0.22, 6), 0xffe0a0, new THREE.Matrix4().setPosition(lx, y + 0.11, lz));
         build.halos.push({ x: lx, y: y + 0.24, z: lz, size: 0.9, colour: 0xffc870 });
-        build.glows.push({ x: lx, z: lz, radius: 7, colour: [1, 0.75, 0.45], strength: 0.9 });
+        build.glows.push({ x: lx, z: lz, radius: 8.5, colour: [1, 0.75, 0.45], strength: 1.15 });
       }
     }
   });
@@ -557,10 +610,12 @@ export function buildStreet(build: QuarterBuild): void {
   let lamps = 0;
   let palms = 0;
   let trees = 0;
+  let pieces = 0;
   for (const s of QUARTER_SOLIDS) {
     if (s.key === 'quarter.lamp') lamp(build, s, lamps++);
     else if (s.key === 'quarter.palm') palm(build, s, palms++);
     else if (s.key === 'quarter.tree') tree(build, s, trees++);
+    else if ((FURNITURE as readonly string[]).includes(s.key)) furniture(build, s, pieces++);
   }
   QUARTER_ROUNDABOUTS.forEach((_, i) => island(build, i));
   for (const sign of QUARTER_SIGNS) signPost(build, sign);

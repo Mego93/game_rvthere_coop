@@ -135,9 +135,21 @@ function wave(human: Human, signal: AttendantSignal, seconds: number): void {
   }
 }
 
+// The players' car: where it is and how fast it goes, in m/s.
+export interface PlayerCar {
+  x: number;
+  z: number;
+  speed: number;
+}
+
+// Whether a walker at (x, z) should be out of the way: of the eye close by, and of the car from further off the faster it comes.
+export function givesWay(x: number, z: number, eye: { x: number; z: number }, car: PlayerCar | null): boolean {
+  return Math.hypot(eye.x - x, eye.z - z) < STEP_ASIDE || (car !== null && Math.hypot(car.x - x, car.z - z) < STEP_ASIDE + 1.4 + Math.abs(car.speed) * 0.6);
+}
+
 export interface Strollers {
   group: THREE.Group;
-  update(args: { camera: THREE.Camera; now: number; parked: boolean; signal: AttendantSignal | null; avoid?: readonly { x: number; z: number }[] }): void;
+  update(args: { camera: THREE.Camera; now: number; parked: boolean; signal: AttendantSignal | null; car?: PlayerCar | null }): void;
   dispose(): void;
 }
 
@@ -157,7 +169,7 @@ export function createStrollers(opts: { lite: boolean }): Strollers {
 
   return {
     group,
-    update({ camera, now, parked, signal, avoid = [] }) {
+    update({ camera, now, parked, signal, car = null }) {
       const seconds = last === null ? 0 : Math.min(0.1, Math.max(0, now - last));
       last = now;
       const eye = camera.position;
@@ -182,8 +194,8 @@ export function createStrollers(opts: { lite: boolean }): Strollers {
           group.add(entry.root);
         }
         entry.root.visible = true;
-        const near = [eye, ...avoid].some((o) => Math.hypot(o.x - p.x, o.z - p.z) < STEP_ASIDE);
-        p.w.aside += ((near ? 0.9 : 0) - p.w.aside) * Math.min(1, seconds * 5);
+        const near = givesWay(p.x, p.z, eye, car);
+        p.w.aside += ((near ? 1.1 : 0) - p.w.aside) * Math.min(1, seconds * 5);
         const x = p.x + p.w.beat.ox * p.w.aside;
         const z = p.z + p.w.beat.oz * p.w.aside;
         entry.root.position.set(x, quarterHeight(z) + QUARTER_KERB, z);
