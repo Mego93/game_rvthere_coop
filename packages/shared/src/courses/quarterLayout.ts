@@ -218,7 +218,7 @@ const block = (r: QuarterRect, kind: QuarterBlockKind, h: number): QuarterBlock 
 
 const NAMED: readonly QuarterBlock[] = [
   block(rect('casino', -232, -207.5, -100, -70), 'casino', 10),
-  block(rect('restaurant', 8, 32, -56, -39.9), 'restaurant', 7),
+  block(rect('restaurant', 8, 32, -56, -39.9), 'restaurant', 6),
   block(rect('rampart-west', -192.5, 32.5, 34, 40), 'rampart', 7),
   block(rect('rampart-east', 47.5, 232.5, 34, 40), 'rampart', 7),
   block(rect('tower-garden', 250, 300, -240, -190), 'garden', QUARTER_WALL_HEIGHT),
@@ -250,6 +250,14 @@ function merged(rects: QuarterRect[]): QuarterRect[] {
   return out;
 }
 
+// Parcels in the way of the tower's sightlines from the roads: a lower hotel, or garden walls only.
+const TOWER_VIEW: Readonly<Record<string, number>> = {
+  ...Object.fromEntries([19, 36, 47, 54, 87, 114, 131, 132, 171, 189, 219, 221, 222, 224].map((n) => [`parcel-${n}`, QUARTER_WALL_HEIGHT])),
+  'parcel-177': 9,
+  'parcel-179': 9,
+  'parcel-227': 17,
+};
+
 // The longest side of a parcel, and the narrowest that can carry a hotel.
 const PARCEL = 40;
 const HOTEL_WIDTH = 10;
@@ -270,8 +278,11 @@ function parcels(): QuarterBlock[] {
       for (const [z0, z1] of split(r.z0, r.z1, PROFILE.map(([z]) => z))) {
         const narrow = Math.min(x1 - x0, z1 - z0) < HOTEL_WIDTH;
         const n = out.length;
-        const kind: QuarterBlockKind = narrow ? 'wall' : (n * 7) % 5 < 2 ? 'garden' : 'hotel';
-        out.push(block(rect(`parcel-${n}`, x0, x1, z0, z1), kind, kind === 'hotel' ? 9 + ((n * 5) % 4) * 3 : QUARTER_WALL_HEIGHT));
+        const planned: QuarterBlockKind = narrow ? 'wall' : (n * 7) % 5 < 2 ? 'garden' : 'hotel';
+        const low = TOWER_VIEW[`parcel-${n}`];
+        const h = low ?? (planned === 'hotel' ? 9 + ((n * 5) % 4) * 3 : QUARTER_WALL_HEIGHT);
+        const kind = planned === 'hotel' && h === QUARTER_WALL_HEIGHT ? 'garden' : planned;
+        out.push(block(rect(`parcel-${n}`, x0, x1, z0, z1), kind, h));
       }
     }
   }
@@ -354,7 +365,7 @@ export interface QuarterLandmark {
   z: number;
 }
 
-export const QUARTER_TOWER = deepFreeze({ x: 275, z: -215, size: 8, height: 45 });
+export const QUARTER_TOWER = deepFreeze({ x: 275, z: -215, size: 12, height: 88 });
 
 export const QUARTER_LANDMARKS: readonly QuarterLandmark[] = deepFreeze([
   { id: 'tower', kind: 'tower', label: 'Mosque tower and gardens', x: QUARTER_TOWER.x, z: QUARTER_TOWER.z },
