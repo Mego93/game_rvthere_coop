@@ -146,7 +146,7 @@ describe('resuming a day', () => {
   it('keeps done goals and works the others out again from who is present', () => {
     const saved = done(startGoals(monday, ['rafael']), 'buggy');
     expect(saved.map((s) => s.status)).toEqual(['done', 'pending', 'skipped', 'pending']);
-    expect(resumeGoals(monday, saved, ['luiz', 'huu']).map((s) => s.status)).toEqual(['done', 'pending', 'pending', 'pending']);
+    expect(resumeGoals(monday, saved, ['luiz', 'nandan']).map((s) => s.status)).toEqual(['done', 'pending', 'pending', 'pending']);
     expect(resumeGoals(monday, done(saved, 'tailor'), ['rafael']).map((s) => s.status)).toEqual(['done', 'pending', 'done', 'pending']);
     expect(resumeGoals(monday, [], CHARACTER_IDS)).toEqual(startGoals(monday, CHARACTER_IDS));
   });
