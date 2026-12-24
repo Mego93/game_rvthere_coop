@@ -166,11 +166,12 @@ const windowView: Paint = (c, s) => {
   c.fill();
 };
 // What a lit opening shows from a room: sky over the garden and its wall, or at night the dark with a faint reflection.
-export type SkyTime = 'day' | 'sunset' | 'night';
+export type SkyTime = 'day' | 'sunset' | 'night' | 'rain';
 const SKIES: Record<SkyTime, { sky: readonly [string, string]; wall: string; leaves: readonly [string, string]; glow: number; holes: number }> = {
   day: { sky: ['#8fc4f2', '#eef7ff'], wall: '#e3c497', leaves: ['#8fb862', '#4f7a3c'], glow: 0xc4dcf0, holes: 0x6fd6c4 },
   sunset: { sky: ['#8f86b8', '#ffb972'], wall: '#d98e58', leaves: ['#7c7440', '#41432a'], glow: 0xf0a868, holes: 0xd8a076 },
   night: { sky: ['#0a1530', '#1d3158'], wall: '#1a1c2a', leaves: ['#101a24', '#080d14'], glow: 0x16264a, holes: 0x1c3a5c },
+  rain: { sky: ['#697786', '#aab4be'], wall: '#8d7d6a', leaves: ['#56704a', '#2c4230'], glow: 0x8794a4, holes: 0x4a8a88 },
 };
 const outlook = (time: SkyTime): Paint => (c, s, r) => {
   const { sky, wall, leaves } = SKIES[time];
@@ -250,6 +251,7 @@ export interface VillaMaterials {
   // The materials whose glow is turned up at night, with their day strength.
   lamps: readonly THREE.MeshStandardMaterial[];
   setNight(on: boolean): void;
+  setWarm(): void;
   setSky(time: SkyTime): void;
 }
 
@@ -259,8 +261,12 @@ const GYM_LIT: Record<SkyTime, { colour: number; strength: number }> = {
   day: { colour: 0xfff1de, strength: 0.6 },
   sunset: { colour: 0xffb878, strength: 0.6 },
   night: { colour: 0xffc890, strength: 0.6 },
+  rain: { colour: 0xffd8ae, strength: 0.45 },
 };
 const GYM_SURFACES: readonly MaterialName[] = ['gymBoards', 'gymFloor', 'gymMirror'];
+const INDOORS: ReadonlySet<string> = new Set(['ceiling', 'renderInside', 'floorLiving', 'rugs', 'linen', 'velvet', 'curtain', 'cabinet', 'chair']);
+const WARM_SHARE = 0.34;
+const LAMPLIGHT = 0xff8f38;
 export const NIGHT_LIT: readonly (readonly [MaterialName, number, number])[] = [
   ['ceiling', 0xf4f0f4, 0.66], ['renderInside', 0xfff0dc, 0.95], ['floorLiving', 0xfff4e6, 0.92],
   ['rugs', WARM, 0.32], ['linen', 0xffecd6, 0.82], ['velvet', 0xfff0e0, 0.75], ['curtain', 0xffe8d0, 0.7], ['cabinet', 0xd8dce8, 0.2], ['chair', 0xc0c8e0, 0.08],
@@ -415,7 +421,16 @@ export function createVillaMaterials(lite: boolean): VillaMaterials {
     }
   };
   setNight(false);
-  const views = { day: null, sunset: null, night: null } as Record<SkyTime, THREE.Texture | null>;
+  // The lamps lit indoors under a grey sky: a share of the night's glow, on what is under the roof.
+  const setWarm = () => {
+    setNight(false);
+    for (const { material, strength } of night) {
+      if (!INDOORS.has(material.name)) continue;
+      material.emissive.setHex(LAMPLIGHT);
+      material.emissiveIntensity = strength * WARM_SHARE;
+    }
+  };
+  const views = { day: null, sunset: null, night: null, rain: null } as Record<SkyTime, THREE.Texture | null>;
   for (const time of Object.keys(views) as SkyTime[]) views[time] = paint(outlook(time), size, false);
   const setSky = (time: SkyTime) => {
     const window = get('daylight');
@@ -433,7 +448,7 @@ export function createVillaMaterials(lite: boolean): VillaMaterials {
     }
   };
   setSky('day');
-  return { get, lamps, setNight, setSky };
+  return { get, lamps, setNight, setWarm, setSky };
 }
 
 export type MaterialName =

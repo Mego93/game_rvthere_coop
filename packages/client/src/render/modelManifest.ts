@@ -1,5 +1,6 @@
 import { ANIMAL_HALF_GOAT, COIN_RADIUS, ITEM_KINDS, PROP_KINDS } from '@lodgy/shared';
 import { QUARTER_MODELS } from './quarterModels';
+import { WEDNESDAY_MODELS } from './wednesdayModels';
 import { SOUK_MODELS } from './soukModels';
 
 export type ModelTarget = number | { x: number; y: number; z: number };
@@ -306,6 +307,8 @@ export const MODEL_MANIFEST = {
   ...SOUK_MODELS,
   // the rich quarter (step 41e-1); they load with its course only
   ...QUARTER_MODELS,
+  // Wednesday's (step 41f); they load with the villa and the jam only
+  ...WEDNESDAY_MODELS,
 } as const satisfies Record<string, ModelEntry>;
 
 export type ModelKey = keyof typeof MODEL_MANIFEST;
