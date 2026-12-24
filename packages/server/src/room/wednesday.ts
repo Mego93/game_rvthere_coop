@@ -30,9 +30,6 @@ export interface WednesdayContext extends CrewContext {
   day: () => DayDef;
 }
 
-// What the riad's street does beyond any world.
-type JamWorld = World & Partial<{ jamClear(): boolean[]; openBlockage(index: number, by: 'friends' | 'drivers'): void; holdVehicle(): void }>;
-
 interface Trip {
   jam: ReturnType<typeof newJam>;
   crew: Crew;
@@ -150,7 +147,7 @@ export function createWednesday(ctx: WednesdayContext) {
     elapsed: (): number => trip?.jam.elapsed ?? 0,
 
     // On the way, every tick. True when the group goes home.
-    jamStep(world: JamWorld, inputs: ReadonlyMap<string, InputFields>): boolean {
+    jamStep(world: World, inputs: ReadonlyMap<string, InputFields>): boolean {
       const t = trip!;
       t.crew.welcome(world);
       if (t.ending !== null) {
@@ -167,18 +164,18 @@ export function createWednesday(ctx: WednesdayContext) {
         place: world.course.jam!,
         car: { pos: vehicle.pos, rot: vehicle.rot, speed: Math.hypot(vehicle.linvel.x, vehicle.linvel.y, vehicle.linvel.z) },
         friends,
-        clear: world.jamClear?.() ?? [],
+        clear: world.jamClear(),
         moving: true,
         complained: t.complained,
       }, TICK_DT);
       t.complained = false;
       for (const effect of effects) {
-        if (effect.kind === 'open') world.openBlockage?.(effect.index, effect.by);
+        if (effect.kind === 'open') world.openBlockage(effect.index, effect.by);
         if (effect.kind !== 'arrived') continue;
         const def = pending('jam');
         if (def) ctx.setWeek(goalDone(ctx.week(), def.id, present()));
         if (!effect.late) for (const id of present()) ctx.week().friends[id].happiness = clamp(ctx.week().friends[id].happiness + ON_TIME_HAPPINESS);
-        world.holdVehicle?.();
+        world.holdVehicle();
         t.ending = RIAD_ENDING_SECONDS;
       }
       const shown = JSON.stringify(jamView(t.jam));

@@ -96,7 +96,7 @@ async function wednesday(options: Options = {}) {
   const pending: WorldEvent[] = [];
   const holding = new Map<string, Partial<InputFields>>();
   const seqs = new Map<string, number>();
-  // What the jam's world is told and answers, until the street is built.
+  // Stands in for the street's answers, on a course without its blockages.
   const street = { clear: [false, false, false], opened: [] as [number, string][], held: 0 };
   const run = (ticks: number) => {
     for (let i = 0; i < ticks; i++) {
