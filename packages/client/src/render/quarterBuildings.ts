@@ -108,7 +108,7 @@ export function lantern(build: QuarterBuild, face: Face, u: number, y: number, c
 }
 
 // Flowers that climb a wall and hang over its head: flat clumps of leaves laid one over another.
-export function bougainvillea(build: QuarterBuild, face: Face, u: number, y0: number, y1: number, width: number, random: () => number): void {
+export function bougainvillea(build: QuarterBuild, face: Face, u: number, y0: number, y1: number, width: number, random: () => number, lo = -Infinity, hi = Infinity): void {
   const { kit } = build;
   const flower = random() < 0.72 ? [0xd9207f, 0xe8409a, 0xb01464] : random() < 0.5 ? [0xd93a28, 0xf06030, 0xb02818] : [0x9a2fc0, 0xb85ae0, 0x7a2098];
   const green = [0x2f6b2a, 0x3f7a30, 0x23501f];
@@ -117,7 +117,7 @@ export function bougainvillea(build: QuarterBuild, face: Face, u: number, y0: nu
     const t = random();
     // Thick at the top, a trail at the foot.
     const y = y0 + (y1 - y0) * Math.sqrt(t);
-    const cu = u + (random() - 0.5) * width * (0.25 + 0.75 * t);
+    const cu = Math.min(hi - 0.5, Math.max(lo + 0.5, u + (random() - 0.5) * width * (0.25 + 0.75 * t)));
     const r = 0.22 + random() * 0.3;
     const turn = random() * Math.PI;
     const d = 0.02 + random() * 0.07;
@@ -172,7 +172,7 @@ function hotelBay(build: QuarterBuild, face: Face, u0: number, u1: number, y0: n
     face.slab('metal', u - 0.62, u + 0.62, o.sill + 0.9, o.sill + 0.97, 0.02, 0.09, IRON);
   }
   // Now and then a window box or a climbing flower.
-  if (random() < 0.14) bougainvillea(build, face, u + (random() - 0.5), o.sill - 0.5, o.sill + 0.35, 1.3, random);
+  if (random() < 0.14) bougainvillea(build, face, u + (random() - 0.5), o.sill - 0.5, o.sill + 0.35, 1.3, random, u - 1.2, u + 1.2);
 }
 
 const GROUND_FLOOR = 4.3;
@@ -306,7 +306,7 @@ function wallStretch(build: QuarterBuild, block: QuarterBlock, face: Face, u0: n
         face.shape((i + seed) % 3 === 0 ? 'tile' : 'render', [[u - o.w / 2, o.sill], [u + o.w / 2, o.sill], [u + o.w / 2, o.spring], [u, o.spring + archRise(o.w, 'pointed')], [u - o.w / 2, o.spring]], -0.09, (i + seed) % 3 === 0 ? 0xffffff : shade(tint, 0.86));
         archBand(face, 'render', o, 0.12, 0.04, shade(tint, 1.18));
       }
-      if (random() < 0.45) bougainvillea(build, face, a + random() * bay * 0.6 + bay * 0.2, block.floor + 0.8 + random() * 1.4, top - 0.62, 1.6 + random() * 2, random);
+      if (random() < 0.45) bougainvillea(build, face, a + random() * bay * 0.6 + bay * 0.2, block.floor + 0.8 + random() * 1.4, top - 0.62, 1.6 + random() * 2, random, u0, u1);
       face.slab('render', Math.max(u0, a - 0.2), a + 0.2, foot, top, 0, 0.08, shade(tint, 1.08));
       if (i % 2 === 0) lantern(build, face, a, top - 0.85);
     }
