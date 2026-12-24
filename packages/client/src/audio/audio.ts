@@ -1,5 +1,6 @@
 import type { Vec3 } from '@lodgy/shared';
 import { crowdSamples } from './crowd';
+import { SYNTHESISED, synthSamples, type SynthName } from './synth';
 import { SOUND_FILES, type LoopName, type SoundName } from './soundMap';
 
 export interface AudioDeps {
@@ -42,16 +43,17 @@ export function createAudio(deps: AudioDeps): GameAudio {
   const loops = new Map<LoopName, Loop>();
 
   const CROWD_SECONDS = 6;
-  // Made on the first request: only the souk asks.
+  const synthesised = (name: string): name is SynthName => (SYNTHESISED as readonly string[]).includes(name);
+  // Made on the first request: only the worlds that ask pay for them.
   const bufferFor = (context: AudioContext, name: SoundName | LoopName) => {
-    if (name === 'crowd' && !buffers.has(name)) {
+    if ((name === 'crowd' || synthesised(name)) && !buffers.has(name)) {
       try {
-        const samples = crowdSamples(context.sampleRate, CROWD_SECONDS);
+        const samples = name === 'crowd' ? crowdSamples(context.sampleRate, CROWD_SECONDS) : synthSamples(name, context.sampleRate);
         const buffer = context.createBuffer(1, samples.length, context.sampleRate);
         buffer.getChannelData(0).set(samples);
         buffers.set(name, buffer);
       } catch (error) {
-        console.warn('No crowd sound', error);
+        console.warn(`No ${name} sound`, error);
       }
     }
     return buffers.get(name);
@@ -139,7 +141,7 @@ export function createAudio(deps: AudioDeps): GameAudio {
     },
     play(name, opts = {}) {
       const context = ready();
-      const buffer = buffers.get(name);
+      const buffer = context ? bufferFor(context, name) : undefined;
       if (!context || !buffer) return;
       const { source, gain, panner } = connect(context, buffer, opts.volume ?? 1, opts.at);
       source.onended = () => {

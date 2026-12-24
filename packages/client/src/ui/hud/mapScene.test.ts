@@ -95,3 +95,14 @@ describe('mapScene (R11, A8)', () => {
     expect(ids).toEqual(['vehicle', 'a', 'b']);
   });
 });
+
+it('hides traffic beyond the ring and pins the restaurant to it', () => {
+  const plan = createMapPlan([], { x: 0, z: 0 }, 200);
+  const scene = mapScene(plan, [
+    { id: 'vehicle', kind: 'vehicle', x: 0, z: 0 },
+    { id: 'traffic-a', kind: 'traffic', x: 900, z: 0 },
+    { id: 'restaurant', kind: 'restaurant', x: 900, z: 0 },
+  ]);
+  expect(scene.items.map((item) => item.entity.id)).toEqual(['vehicle', 'restaurant']);
+  expect(scene.items[1]!.x).toBeLessThanOrEqual(197);
+});

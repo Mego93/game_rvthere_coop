@@ -290,6 +290,8 @@ function gymInside(kit: Kit, m: VillaMaterials): void {
   });
   for (let x = 20; x < 33; x += 3.1) mirror('x', G.z1 - VILLA_WALL_HALF - 0.03, x, 2.2);
   mirror('z', G.x1 - VILLA_WALL_HALF - 0.03, 17, 2.2);
+  // The two mats of Tuesday's workout.
+  for (const [x, z, name] of [[20.5, 18.25, 'towelBlue'], [30.2, 14.05, 'fabricMustard']] as const) kit.box(m.get(name), 0.85, 0.04, 1.95, x, y, z, 0.01);
   for (const [x, z] of [[29.5, 20.9], [30, 21.3]] as const) kit.cyl(m.get('black'), 0.13, 0.17, 0.3, x, y, z, 12);
   for (let k = 0; k < 3; k++) kit.box(m.get('white'), 0.5, 0.06, 0.32, 33.4, 0.95 + k * 0.065, 17, 0.02);
   kit.box(m.get('woodLight'), 0.4, 0.05, 1.2, 33.5, 0.88, 17.2, 0.01);
