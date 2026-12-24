@@ -89,6 +89,9 @@ const spots: Spot[] = [
   spot('gate', 'gate', 0, 0, 27, 7),
   spot('atm', 'atm', -8, 0, 34, 2),
   spot('shop', 'shop', 8, 0, 34, 2.5),
+  // Tuesday's exercise places: two treadmills, the bench, the rack and two mats.
+  ...([[22.5, 13.35], [25.1, 13.35], [25.9, 15.4], [31.6, 17.05], [20.5, 18.2], [30.2, 14]] as const).map(([x, z], i) => spot(`gym-${i}`, 'gym', x, VILLA_FLOOR.gym, z, 0.8)),
+  spot('pool', 'pool', (POOL.x0 + POOL.x1) / 2, -POOL.depth, (POOL.z0 + POOL.z1) / 2, 3),
 ];
 
 const draft: BuiltCourse = {

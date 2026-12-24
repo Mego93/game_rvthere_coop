@@ -114,3 +114,40 @@ export const CROWD_ASIDE_DISTANCE = 1.2;
 export const HOSTILE_CROWD = 2;
 export const HOSTILE_SECONDS = 30;
 export const HOSTILE_KO_SECONDS = 5;
+
+// Step 41e-1: Tuesday.
+export const GYM_BEAT_SECONDS = 1.3;
+// s either side of the beat.
+export const GYM_BEAT_WINDOW = 0.2;
+export const GYM_REPS_EACH = 20;
+export const GYM_REPS_MIN = 5;
+export const GYM_HEALTH = 10;
+export const GYM_TIREDNESS = 10;
+export const POOL_STAY_SECONDS = 5;
+export const FLOAT_TIREDNESS_PER_SECOND = -1;
+export const FLOAT_HAPPINESS_PER_SECOND = 0.5;
+export const FLOAT_TIREDNESS_DAY_LIMIT = -30;
+export const FLOAT_HAPPINESS_DAY_LIMIT = 10;
+export const CANNONBALL_HAPPINESS = 2;
+export const CANNONBALLS_A_DAY = 5;
+// 19:00 on the 600 s day from 8:00 to 23:00.
+export const SUNSET_CLOCK = 440;
+export const GATE_NOTICE_SECONDS = 5;
+export const LOST_SECONDS = 120;
+// m by road.
+export const LOST_PROGRESS = 50;
+// Degrees from the kerb line.
+export const PARK_ANGLE = 10;
+export const PARK_HOLD_SECONDS = 2;
+export const PARK_CLOCK_SECONDS = 90;
+export const PARK_NEAR = 15;
+export const KNOCK_PRICE = 50;
+export const KNOCK_MAX = 200;
+export const KNOCK_GAP_SECONDS = 2;
+export const ATTENDANT_PRICE = 20;
+export const ATTENDANT_PARKS_PRICE = 50;
+export const ATTENDANT_WRONG = 0.25;
+export const CLEAN_PARK_HAPPINESS = 5;
+export const DOOR_RADIUS = 15;
+// s of the "coming soon" view before the villa.
+export const EVENING_END_SECONDS = 8;

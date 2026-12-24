@@ -143,6 +143,8 @@ export interface Players {
   setSeat(id: string, seatId: string | null, pos?: Vec3): void;
   // Clears velocity, seat, ground, hold and respawnIn; grounded false.
   teleport(id: string, pos: Vec3): void;
+  // Knocked off the ground with this velocity; nothing for a seated or flying player.
+  shove(id: string, velocity: Vec3): void;
   // The pushes found by the last stepOnFoot, cleared by the call (rule F4).
   takePushIntents(): PushIntent[];
   // The falls found by the last stepOnFoot (rule H3), cleared by the call.
@@ -588,6 +590,14 @@ export function createPlayers(rapier: Rapier, physics: RapierWorld, vehicle: Veh
   };
 
   return {
+    shove(id, velocity) {
+      const state = entries.get(id)?.state;
+      if (!state || state.seat !== null || state.flying) return;
+      state.carry = { x: velocity.x, z: velocity.z };
+      state.vy = velocity.y;
+      state.grounded = false;
+      state.ground = null;
+    },
     add(id) {
       const existing = entries.get(id);
       if (existing) return existing.state;
