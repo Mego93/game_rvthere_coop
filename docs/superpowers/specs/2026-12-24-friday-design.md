@@ -258,7 +258,8 @@ Until 41g-2 is built, the group sees the glowing balloons with "The flight is co
 
 ## Saving
 
-- Nothing new is stored in the saved week. The missing things, the games' progress and the scores live only in the current day.
+- The missing things, the games' progress and the scores live only in the current day.
+- **Moments for Saturday:** the look back in `2026-12-24-saturday-design.md` lets each day add its own. Friday adds what each friend was still missing in the photo, the most falls, and the game of the week with its winner. They are stored only if the week's list of moments exists by then. If it does not, the step that builds the list adds them.
 - **The morning is not saved in pieces.** A week reopened before the return to the villa starts again from the alarm, because the clock still stands at its start. What is saved until then must be the morning itself, so that reopening never collects the shuttle's happiness twice. After the return, the existing saving after each goal applies.
 - A week reopened in the afternoon starts each game at 50 % if the vibecoding goal was done, else at 0 %.
 
