@@ -9,6 +9,7 @@ import { SPOT_KINDS, type SpotKind } from '../story/days';
 import { createWorld, type World } from '../world';
 import { courseIds, getCourse } from './index';
 import { terrainHeightAt } from '../terrain';
+import { inWater } from '../story/pool';
 import { villa } from './villa';
 import { VILLA_CAPS, VILLA_DOORS, VILLA_GYM_RECT, VILLA_SOLIDS, VILLA_WALLS, solidBox } from './villaSolids';
 
@@ -93,7 +94,7 @@ describe('V2: the spots', () => {
 
   test('counts per kind', () => {
     const counts = Object.fromEntries(SPOT_KINDS.map((kind) => [kind, ofKind(kind).length]));
-    expect(counts).toEqual({ kitchen: 1, chef: 1, laptop: 6, bed: 6, couch: 6, board: 1, atm: 1, shop: 1, gate: 1, tailor: 0 });
+    expect(counts).toEqual({ kitchen: 1, chef: 1, laptop: 6, bed: 6, couch: 6, board: 1, atm: 1, shop: 1, gate: 1, tailor: 0, gym: 6, pool: 1 });
   });
 
   test('ids are unique and numbered per kind, the couch as couch-0 to couch-5', () => {
@@ -407,5 +408,31 @@ describe('the villa: nobody climbs out', () => {
 
   test('not from the ice bath onto the garden wall and on over the roofs', () => {
     expect(perchesFrom(17.2, 0.95, 7.9)).toEqual([]);
+  });
+});
+
+describe('Tuesday: the gym places and the pool', () => {
+  const places = villa.spots!.filter((spot) => spot.kind === 'gym');
+
+  test('has six places in the pavilion, each 0.8 across its radius and clear of every solid', () => {
+    expect(places.map((spot) => spot.id)).toEqual(['gym-0', 'gym-1', 'gym-2', 'gym-3', 'gym-4', 'gym-5']);
+    for (const place of places) {
+      expect(place.radius).toBe(0.8);
+      expect(place.pos.x - 0.8).toBeGreaterThan(VILLA_GYM_RECT.x0);
+      expect(place.pos.x + 0.8).toBeLessThan(VILLA_GYM_RECT.x1);
+      expect(place.pos.z - 0.8).toBeGreaterThan(VILLA_GYM_RECT.z0);
+      expect(place.pos.z + 0.8).toBeLessThan(VILLA_GYM_RECT.z1);
+      for (const solid of VILLA_SOLIDS) {
+        const gap = Math.hypot(Math.max(0, Math.abs(place.pos.x - solid.x) - solid.w / 2), Math.max(0, Math.abs(place.pos.z - solid.z) - solid.d / 2));
+        expect(gap, `${place.id} ${solid.key} at ${solid.x} ${solid.z}`).toBeGreaterThanOrEqual(0.8);
+      }
+      for (const other of places) if (other !== place) expect(Math.hypot(other.pos.x - place.pos.x, other.pos.z - place.pos.z)).toBeGreaterThan(1.6);
+    }
+  });
+
+  test('has a pool spot in the water', () => {
+    const pool = villa.spots!.find((spot) => spot.kind === 'pool')!;
+    expect(pool.pos.y).toBe(-1);
+    expect(inWater(pool.pos)).toBe(true);
   });
 });

@@ -217,6 +217,18 @@ export function fakeRepublic(week: Week, id: CharacterId, pick: 0 | 1 | 2, rand:
   return { ok: true, week: next, outcome };
 }
 
+// A charge that cannot be refused: cash first, then the bank, never under zero.
+export function payCashThenBank(week: Week, id: CharacterId, amount: number): Week {
+  const next = copy(week);
+  if (!(amount > 0)) return next;
+  const f = next.friends[id];
+  const fromCash = Math.min(f.cash, amount);
+  f.cash -= fromCash;
+  f.bank -= Math.min(f.bank, amount - fromCash);
+  f.lastSpend = next.clock;
+  return next;
+}
+
 // A goal done gives happiness to every present friend (default all).
 export function goalDone(week: Week, goalId: string, present: readonly CharacterId[] = CHARACTER_IDS): Week {
   const next = copy(week);
