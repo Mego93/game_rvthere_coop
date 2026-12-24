@@ -122,3 +122,19 @@ describe('days', () => {
     expect(tailor(CHARACTER_IDS)).toBe('pending');
   });
 });
+
+describe('Tuesday', () => {
+  const tuesday = STORY_DAYS[3]!;
+  it('is the workout, the pool and the restaurant, with nothing gating the restaurant', () => {
+    expect(tuesday.goals).toEqual([
+      { id: 'workout', label: 'Work out together', kind: 'gym', spot: 'gym' },
+      { id: 'pool', label: 'Pool until sunset', kind: 'pool', spot: 'pool' },
+      { id: 'restaurant', label: 'Find the restaurant', kind: 'drive', spot: 'gate', venue: 'quarter', minigame: 'quarter' },
+    ]);
+  });
+
+  it('is never completed by using a spot', () => {
+    const states = startGoals(tuesday, ['luiz']);
+    for (const kind of ['gym', 'pool', 'gate'] as const) expect(spotGoalsDone(tuesday, states, kind, spot, {}, ['luiz'])).toEqual([]);
+  });
+});
