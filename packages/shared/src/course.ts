@@ -1,4 +1,5 @@
 import type { Surface } from './constants';
+import type { RoomPlace } from './courses/palaisLayout';
 import type { Pose, Quat, Vec3 } from './math';
 import type { EnemyEvent } from './enemies';
 import type { TrafficKind, TrafficLane } from './traffic';
@@ -117,6 +118,12 @@ export interface CourseJam {
   marker: Vec3;
 }
 
+// Where the massage holds each friend, by table order: his table while the song plays, his chair at the tea.
+export interface CourseRiad {
+  tables: RoomPlace[];
+  tea: RoomPlace[];
+}
+
 export interface BuiltCourse {
   id: string;
   // The name the lobby shows, for a course with no def.
@@ -163,6 +170,9 @@ export interface BuiltCourse {
   // Tuesday's drive: the parking space, the yaw of its kerb line, the restaurant's door, the parked neighbours (indices in `walls`) and the traffic's lanes.
   quarter?: { bay: Box; bayYaw: number; door: Vec3; neighbours: number[]; lanes: TrafficLane[] };
   jam?: CourseJam;
+  riad?: CourseRiad;
+  // Water across the road, where the tyres hold less.
+  puddles?: Box[];
   // The vehicle stands where it is: nobody boards or pushes it.
   parked?: true;
   // Golf worlds: the tee, where the player on turn stands (the origin of field coordinates).

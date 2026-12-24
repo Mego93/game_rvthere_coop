@@ -8,7 +8,7 @@ import { groundHeightBelow } from './groundProbe';
 import { createItemDirector, markDropped, mixSeed, planItemDrops, rearmItems, stepItemDirector, unfireItem, type ItemDropEvent } from './itemDrops';
 import { createAnimals, type Animals } from './animals';
 import { createTraffic, type Traffic, type TrafficSnapshot } from './traffic';
-import { KNOCK_GAP_SECONDS } from './story/constants';
+import { KNOCK_GAP_SECONDS, PUDDLE_GRIP } from './story/constants';
 import { GROUP_TRAFFIC, GROUP_WORLD, groups } from './groups';
 import { enemyNavOf } from './enemyNav';
 import { createSellers, type SellerEvent, type SellerSnapshot, type Sellers } from './sellers';
@@ -73,6 +73,8 @@ export interface WorldOptions {
   harmless?: boolean;
   // A downed player is not auto-respawned: he stays down until revived (story worlds and outings).
   holdDowned?: boolean;
+  // Nobody gets out of a seat (the drive home through the storm).
+  lockedSeats?: boolean;
   // The vehicle burns no fuel without the world being a story world (the story's buggy race).
   freeFuel?: boolean;
   // The run time starts when the vehicle first moves more than START_MOVE_METRES from its spawn (the buggy race).
@@ -200,6 +202,8 @@ export interface World {
   pin(playerId: string, place: { x: number; y: number; z: number; yaw: number } | null): void;
   // Whether an emote may play: on foot, not downed, not respawning, nothing in the hands.
   canEmote(playerId: string): boolean;
+  // Takes all speed from the vehicle where it is.
+  stopVehicle(): void;
   // Sets the vehicle down at rest on the ground pose, its fuel and health as they are.
   parkVehicle(pose: Pose): void;
   // Puts the item in a free slot of a present player; false when there is none.
@@ -552,6 +556,7 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
         releaseHook(player.id, 'stow');
         players.setSeat(player.id, action.seatId);
       } else if (action?.kind === 'exitSeat') {
+        if (options.lockedSeats) continue;
         const seat = vehicleConfig.seats.find((candidate) => candidate.id === player.seat);
         players.setSeat(player.id, null, (seat && players.findExit(seat)) ?? players.findSpawn(player.id));
       } else if (action?.kind === 'throw') {
@@ -1114,8 +1119,12 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
         const next = weatherAt(schedule, runTicks);
         if (next !== weather) {
           weather = next;
-          vehicle.setGripScale(gripOf(weather));
+          if (!course.puddles) vehicle.setGripScale(gripOf(weather));
         }
+      }
+      if (course.puddles) {
+        const at = vehicle.body.translation();
+        vehicle.setGripScale(gripOf(weather) * (course.puddles.some((puddle) => insideBox(at, puddle)) ? PUDDLE_GRIP : 1));
       }
       const onFoot = stepInputsFor(inputs, lost);
       for (const player of players.all()) player.slot = slotOf(onFoot.get(player.id)?.fields.slot ?? 0) ?? player.slot;
@@ -1424,6 +1433,10 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
       }
     },
     teleportPlayer: (id, pos) => players.teleport(id, pos),
+    stopVehicle() {
+      vehicle.body.setLinvel(vec3(0, 0, 0), true);
+      vehicle.body.setAngvel(vec3(0, 0, 0), true);
+    },
     parkVehicle(pose) {
       vehicle.resetTo(pose, vehicle.fuel(), vehicle.health());
       // Set down by hand: no knock is owed for where it was.
