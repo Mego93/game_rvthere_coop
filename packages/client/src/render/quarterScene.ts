@@ -41,11 +41,6 @@ export function createQuarterScene(_course: BuiltCourse, opts: { lite: boolean; 
   build.kit.flush(statics, (name) => materials.get(name));
   group.add(statics);
 
-  const halos = createHalos(build.halos.length);
-  build.halos.forEach((halo, i) => halos.set(i, halo));
-  halos.count(build.halos.length);
-  group.add(halos.points);
-
   const own: (() => void)[] = [];
   // A model's instance with its own lit copies of the materials.
   const dressed = (key: string, change: (material: THREE.MeshStandardMaterial) => void = () => {}): THREE.Group | null => {
@@ -87,17 +82,19 @@ export function createQuarterScene(_course: BuiltCourse, opts: { lite: boolean; 
       const [bl, br, tr, tl] = signUv(plate);
       [tl, tr, bl, br].forEach((p, i) => uv.setXY(i, p![0], p![1]));
       g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(12).fill(1), 3));
-      stand(new THREE.Mesh(g, materials.get('sign')), `plate-${s.key}`, s.x + end * (s.w / 2 - 0.02), s.floor + 0.55, s.z, (end * Math.PI) / 2);
+      stand(new THREE.Mesh(g, materials.get('sign')), `plate-${s.key}`, s.x + end * (s.w / 2 + 0.03), s.floor + 0.55, s.z, (end * Math.PI) / 2);
       own.push(() => g.dispose());
     }
   });
 
   // The mosque's tower, seen from outside only, lit from below.
   const tower = dressed('quarter.tower', (m) => {
-    m.emissive.set(0x8a6a44);
+    m.emissive.set(0xd8aa78);
     m.emissiveMap = m.map;
     m.fog = false;
   });
+  // The floodlights at its foot.
+  for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) build.halos.push({ x: QUARTER_TOWER.x + dx * 4.5, y: quarterHeight(QUARTER_TOWER.z) + 4.4, z: QUARTER_TOWER.z + dz * 4.5, size: 3, colour: 0xffd9a0 });
   if (tower) stand(fitted(tower, { x: QUARTER_TOWER.size, y: QUARTER_TOWER.height, z: QUARTER_TOWER.size }), 'tower', QUARTER_TOWER.x, quarterHeight(QUARTER_TOWER.z) + QUARTER_KERB, QUARTER_TOWER.z);
 
   // Plant and machinery behind the hoarding.
@@ -141,6 +138,11 @@ export function createQuarterScene(_course: BuiltCourse, opts: { lite: boolean; 
     }
     for (const { batch } of batches.values()) batch.commit();
   };
+
+  const halos = createHalos(build.halos.length);
+  build.halos.forEach((halo, i) => halos.set(i, halo));
+  halos.count(build.halos.length);
+  group.add(halos.points);
 
   const people = createStrollers({ lite });
   group.add(people.group);

@@ -475,9 +475,25 @@ function park(build: QuarterBuild): void {
         const [bx, bz] = path((i + 1) / 90);
         if (!inside(ax, az) || !inside(bx, bz)) continue;
         const l = Math.hypot(bx - ax, bz - az) || 1;
-        const [nx, nz] = [(-(bz - az) / l) * 1.2, ((bx - ax) / l) * 1.2];
-        kit.polygon('pave', [at(ax + nx, az + nz, 0.03), at(bx + nx, bz + nz, 0.03), at(bx - nx, bz - nz, 0.03), at(ax - nx, az - nz, 0.03)], 0xe0b898);
+        const [nx, nz] = [(-(bz - az) / l) * 1.6, ((bx - ax) / l) * 1.6];
+        // High enough that the swell of the grass does not come through.
+        const lift = 0.1;
+        for (const [from, to, tint] of [[-1, 1, 0xf2d2b0], [-1.22, -1, 0x8fc0b0], [1, 1.22, 0x8fc0b0]] as const) kit.polygon('pave', [at(ax + nx * to, az + nz * to, lift), at(bx + nx * to, bz + nz * to, lift), at(bx + nx * from, bz + nz * from, lift), at(ax + nx * from, az + nz * from, lift)], tint);
       }
+    }
+  });
+  // Great tiled stars where the paths cross.
+  kit.tagged('flat', 'park-stars', () => {
+    for (const [x, z] of [paths[0]!(0.5), paths[1]!(0.2), paths[1]!(0.8), paths[2]!(0.25), paths[2]!(0.75)]) {
+      if (!inside(x, z)) continue;
+      for (const [radius, lift, tint, turn] of [[5, 0.11, 0xffffff, 0], [5, 0.115, 0xf0d8c0, Math.PI / 8], [2.2, 0.125, 0xffffff, Math.PI / 8]] as const) {
+        for (let i = 0; i < 8; i++) {
+          const a = turn + (i / 8) * Math.PI * 2;
+          const tip = (b: number, r: number) => at(x + Math.cos(b) * r, z + Math.sin(b) * r, lift);
+          kit.polygon('tile', [at(x, z, lift), tip(a + Math.PI / 8, radius * 0.6), tip(a, radius), tip(a - Math.PI / 8, radius * 0.6)], tint);
+        }
+      }
+      build.glows.push({ x, z, radius: 10, colour: [1, 0.7, 0.45], strength: 1 });
     }
   });
   kit.tagged('flat', 'park-beds', () => {
@@ -489,13 +505,13 @@ function park(build: QuarterBuild): void {
           kit.polygon('leaf', [v(x - sx, y, z - sz), v(x + sx, y, z + sz), v(x + sx, y + h, z + sz), v(x - sx, y + h, z - sz)], tint, [[0, 0], [1, 0], [1, 1], [0, 1]]);
         }
       };
-      for (let i = 0; i < 1300; i++) {
+      for (let i = 0; i < 2000; i++) {
         const x = p.x0 + 2 + random() * (p.x1 - p.x0 - 4);
         const z = p.z0 + 2 + random() * (p.z1 - p.z0 - 4);
         if (!inside(x, z)) continue;
         tuft(x, z, 0.16 + random() * 0.14, 0.2 + random() * 0.14, [0x7a9a50, 0x5a7a3a, 0x9aa860][i % 3]!);
       }
-      for (let bed = 0; bed < 44; bed++) {
+      for (let bed = 0; bed < 70; bed++) {
         const x = p.x0 + 6 + random() * (p.x1 - p.x0 - 12);
         const z = p.z0 + 6 + random() * (p.z1 - p.z0 - 12);
         const tint = [0xd9207f, 0xf0b020, 0xe04028, 0xeae4ff, 0x9a4ad0][bed % 5]!;

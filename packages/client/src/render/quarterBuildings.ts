@@ -279,6 +279,33 @@ function claimSigns(kit: QuarterKit, blocks: readonly QuarterBlock[]): void {
 }
 const nearestFace = (block: QuarterBlock, mark: { id: string }, face: Face): boolean => signFaces.get(mark.id)?.block === block.id && signFaces.get(mark.id)?.side === face.out.join();
 
+// A house's side above its lower neighbour: small windows, a string course, drain pipes and a coping.
+function partyWall(build: QuarterBuild, block: QuarterBlock, face: Face, u0: number, u1: number, from: number, seed: number): void {
+  const { kit } = build;
+  const top = topOf(block);
+  const random = seeded(seed + 97);
+  const tint = RENDER[(seed >> 1) % RENDER.length]!;
+  face.panel('render', u0, u1, from - 0.05, top, 0, tint);
+  if (block.kind !== 'hotel' && block.kind !== 'casino' && block.kind !== 'restaurant') return;
+  face.slab('stone', u0, u1, top - 0.14, top, 0, 0.09, TRIM);
+  for (let y = top - 2.9; y > from + 0.3; y -= 3.1) {
+    kit.detail(NEAR, () => face.slab('stone', u0, u1, y - 0.35, y - 0.22, 0, 0.06, shade(tint, 1.2)));
+    for (let u = u0 + 1.6; u < u1 - 1.2; u += 3.4) {
+      if (random() < 0.25) continue;
+      const o: Opening = { u, w: 0.85, sill: y, spring: y + 1.1, style: 'pointed' };
+      const room = random() < 0.55 ? Math.floor(random() * 6) : 6 + Math.floor(random() * 2);
+      pane(face, o, 0.03, room, room < 6 ? WARM[room % WARM.length]! : 0x8fa4c8);
+      kit.detail(NEAR, () => {
+        archBand(face, 'render', o, 0.11, 0.05, TRIM);
+        face.slab('stone', u - 0.6, u + 0.6, y - 0.1, y, 0, 0.09, TRIM);
+      });
+    }
+  }
+  kit.detail(NEAR, () => {
+    for (let u = u0 + 3.2; u < u1 - 1; u += 10.2) face.slab('metal', u - 0.05, u + 0.05, from, top - 0.14, 0, 0.08, 0x4a3a34);
+  });
+}
+
 // A garden wall, plastered and coped, with blind arches, lamps, doors and flowers.
 function wallStretch(build: QuarterBuild, block: QuarterBlock, face: Face, u0: number, u1: number, seed: number): void {
   const { kit } = build;
@@ -330,6 +357,8 @@ function rampartStretch(build: QuarterBuild, block: QuarterBlock, face: Face, u0
   kit.detail(NEAR, () => {
     // The face is never quite flat: each corner of the grid stands a few centimetres out.
     const depth = Array.from({ length: (columns + 1) * (rows + 1) }, () => -random() * 0.085);
+    // Damp and dust at the foot, sun-bleached patches above: the colour runs from corner to corner.
+    const shades = depth.map((_, k) => shade(tones[Math.floor(random() * tones.length)]!, k <= columns ? 0.74 : 0.94 + random() * 0.14));
     for (let j = 0; j < rows; j++) {
       const y0 = foot + ((top - foot) * j) / rows;
       const y1 = foot + ((top - foot) * (j + 1)) / rows;
@@ -337,9 +366,9 @@ function rampartStretch(build: QuarterBuild, block: QuarterBlock, face: Face, u0
         const a = u0 + ((u1 - u0) * i) / columns;
         const b = u0 + ((u1 - u0) * (i + 1)) / columns;
         const d = (ci: number, cj: number) => depth[cj * (columns + 1) + ci]!;
-        const tone = tones[Math.floor(random() * tones.length)]!;
-        kit.polygon('render', [face.at(a, y0, d(i, j)), face.at(b, y0, d(i + 1, j)), face.at(b, y1, d(i + 1, j + 1))], tone);
-        kit.polygon('render', [face.at(a, y0, d(i, j)), face.at(b, y1, d(i + 1, j + 1)), face.at(a, y1, d(i, j + 1))], tone);
+        const c = (ci: number, cj: number) => shades[cj * (columns + 1) + ci]!;
+        kit.polygon('render', [face.at(a, y0, d(i, j)), face.at(b, y0, d(i + 1, j)), face.at(b, y1, d(i + 1, j + 1))], [c(i, j), c(i + 1, j), c(i + 1, j + 1)]);
+        kit.polygon('render', [face.at(a, y0, d(i, j)), face.at(b, y1, d(i + 1, j + 1)), face.at(a, y1, d(i, j + 1))], [c(i, j), c(i + 1, j + 1), c(i, j + 1)]);
       }
     }
     for (let y = block.floor + 1.5; y < top - 0.8; y += 1.7) {
@@ -633,7 +662,7 @@ export function buildBlocks(build: QuarterBuild, blocks: readonly QuarterBlock[]
         kit.tagged('solid', block.id, () => {
           if (!s.open) {
             // Above a lower neighbour only the bare wall shows.
-            if (s.from < topOf(block) - 0.05) face.panel('render', s.u0, s.u1, s.from - 0.05, topOf(block), 0, RENDER[index % RENDER.length]!);
+            if (s.from < topOf(block) - 0.05) partyWall(build, block, face, s.u0, s.u1, s.from, seed);
             return;
           }
           if (block.kind === 'hotel') hotelStretch(build, block, face, s.u0, s.u1, seed);

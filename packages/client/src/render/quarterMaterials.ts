@@ -184,7 +184,7 @@ const leaves: Paint = (c, s, r) => {
 const LAMPLIGHT = `
 vec4 quarterAt = texture2D(quarterLight, (vQuarterPos.xz + vQuarterNormal.xz * 0.6 - quarterArea.xy) / quarterArea.zw);
 float quarterAbove = vQuarterPos.y - (quarterAt.a * ${HEIGHT_SPAN.toFixed(1)} + (${HEIGHT_BASE.toFixed(1)}));
-outgoingLight += diffuseColor.rgb * (quarterAt.rgb * 1.7 * (1.0 - 0.8 * smoothstep(3.0, 10.0, quarterAbove)) + vec3(0.035, 0.038, 0.075));
+outgoingLight += diffuseColor.rgb * (quarterAt.rgb * 2.9 * (1.0 - 0.8 * smoothstep(3.0, 10.0, quarterAbove)) + vec3(0.075, 0.08, 0.15));
 `;
 
 export function createQuarterMaterials(lite: boolean, flat: boolean, light: QuarterLight, signs: THREE.Texture | null): QuarterMaterials {
