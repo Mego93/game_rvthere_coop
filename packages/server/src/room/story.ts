@@ -431,10 +431,11 @@ export function createStoryDirector(host: StoryHost) {
     }
     checkTailor();
     const goal = pendingOfKind('souk');
-    if (!goal || snaps.length === 0 || !explored(world) || tailorWaits()) return;
+    // With the souk done in an earlier session, only the tailor brought them back.
+    if (snaps.length === 0 || (goal && !explored(world)) || tailorWaits()) return;
     const car = world.snapshot().vehicle.pos;
     if (!snaps.every((snap) => snap && snap.downed === null && Math.hypot(snap.pos.x - car.x, snap.pos.z - car.z) <= SOUK_CAR_RADIUS)) return;
-    week = goalDone(week!, goal.id, present());
+    if (goal) week = goalDone(week!, goal.id, present());
     soukLeaveIn = SOUK_RETURN_SECONDS;
     dirty = true;
   };
