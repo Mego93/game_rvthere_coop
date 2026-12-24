@@ -52,6 +52,14 @@ export function groundMaterial(surface: Surface, { lite = false, flat = false, t
   return new THREE.MeshStandardMaterial({ color: surface === 'mud' ? MUD_TINT : tinted(0xffffff, land), map, normalMap: lite ? null : groundTexture(set, 'normal'), roughness: 1, metalness: 0, ...offset });
 }
 
+// Rammed earth, or the flat colour when its texture did not load.
+export function wallMaterial({ lite = false, flat = false }: SceneOptions): THREE.MeshStandardMaterial {
+  const map = flat ? null : groundTexture('red-earth', 'diffuse');
+  if (!map) return solid(0xc98a5a);
+  // The texture is dark: a tint above 1 brings it back to the ochre of a plastered wall.
+  return new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(2.4, 2.7, 3.2), map, normalMap: lite ? null : groundTexture('red-earth', 'normal'), normalScale: new THREE.Vector2(0.3, 0.3), roughness: 1, metalness: 0 });
+}
+
 function mergedMesh(boxes: readonly Box[], material: THREE.Material, bottom: boolean, part: 'all' | 'top' | 'sides' = 'all', ramps = false): THREE.Mesh | null {
   const merged = mergeBoxes(boxes, undefined, bottom, part, ramps);
   if (!merged) return null;
@@ -153,7 +161,7 @@ export function createScene(course: BuiltCourse, options: SceneOptions = {}): TH
     if (kerb) scene.add(kerb);
   }
   for (const mesh of createGroundPatchMeshes(course, (surface) => groundMaterial(surface, options))) scene.add(mesh);
-  const walls = mergedMesh(rails.size > 0 ? drawn.filter((box) => !rails.has(box)) : drawn, solid(0xc98a5a), true);
+  const walls = mergedMesh(rails.size > 0 ? drawn.filter((box) => !rails.has(box)) : drawn, wallMaterial(options), true);
   if (walls) scene.add(walls);
   if (deck.size > 0 || rails.size > 0) scene.add(createBridgeMeshes(bridges));
   scene.add(createWaterMeshes(course, options));
