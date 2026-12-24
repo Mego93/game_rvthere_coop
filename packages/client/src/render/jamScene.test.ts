@@ -74,6 +74,19 @@ describe('the street by day', () => {
 });
 
 describe('the riad and the people', () => {
+  test('light off the pool moves on the courtyard walls', () => {
+    const riad = createRiadFront({ lite: true });
+    const light = riad.group.getObjectByName('pool-light') as THREE.Group;
+    expect(light.children.length).toBeGreaterThan(0);
+    const offset = () => ((light.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial).map?.offset.toArray();
+    riad.update(1);
+    const before = offset();
+    riad.update(2);
+    if (before) expect(offset()).not.toEqual(before);
+    expect(riad.group.getObjectByName('court-lantern')).toBeDefined();
+    riad.dispose();
+  });
+
   test('the front stays on its plot and the pavement before it, with its doorway clear', () => {
     const riad = createRiadFront({ lite: true });
     const box = new THREE.Box3().setFromObject(riad.group);

@@ -328,6 +328,7 @@ export function createJamScene(course: BuiltCourse, opts: { lite: boolean; flat:
       last = now;
       quarter.update({ camera, now, parked, signal }, car);
       riad.group.visible = Math.hypot(camera.position.x - riad.group.position.x, camera.position.z - riad.group.position.z) < 100;
+      if (riad.group.visible) riad.update(now);
       people.update({ camera, now, parked, settled: open[2] === true, car });
       oranges.visible = Math.hypot(camera.position.x - site.pos.x, camera.position.z - site.pos.z) < 70;
       if (oranges.visible) roll(seconds, open[1] === true, car);

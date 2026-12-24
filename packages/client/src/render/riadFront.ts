@@ -1,6 +1,7 @@
 import { JAM_DOOR, JAM_RIAD } from '@lodgy/shared';
 import * as THREE from 'three';
 import { fitted, hasModel, instantiate, shadowed, type FitSize } from './models';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mergeStatic } from './mergeStatic';
 import { Kit, painted, type Paint } from './villaKit';
 
@@ -13,11 +14,22 @@ const HALF = (JAM_RIAD.z1 - JAM_RIAD.z0) / 2;
 const DEEP = JAM_RIAD.x1 - JAM_RIAD.x0;
 const HIGH = JAM_RIAD.h;
 const WALL = 0.42;
-const COURT = { half: 4.2, deep: 6 };
-const LEAF_OPEN = 1.25;
+const COURT = { half: 3.6, deep: 10 };
+// The room left behind the arcade, and the pool: its half width and its near and far edges.
+const BEYOND = 2.6;
+const POOL = { half: 1.35, z0: -2.3, z1: -5.9 };
+const GALLERY = 3.45;
+const ARCHES = [
+  { x: -2.45, half: 0.8, spring: 1.9, crown: 2.75 },
+  { x: 0, half: 1.25, spring: 2.15, crown: 3.2 },
+  { x: 2.45, half: 0.8, spring: 1.9, crown: 2.75 },
+] as const;
+const LEAF_OPEN = 1.52;
 
 export interface RiadFront {
   group: THREE.Group;
+  // Moves the pool's light on the walls; `now` in seconds.
+  update(now: number): void;
   dispose(): void;
 }
 
@@ -132,6 +144,40 @@ const plaque: Paint = (c, s) => {
   c.restore();
 };
 
+// The bright net that water throws on a wall: wobbling rings crossing each other.
+const caustic: Paint = (c, s, r) => {
+  c.fillStyle = '#000000';
+  c.fillRect(0, 0, s, s);
+  c.lineCap = 'round';
+  for (let n = 0; n < 22; n++) {
+    const [x, y, size] = [r() * s, r() * s, s * (0.08 + r() * 0.12)];
+    const wobble = [r() * 6, r() * 6];
+    c.strokeStyle = `rgba(255,255,255,${0.14 + r() * 0.3})`;
+    c.lineWidth = 1 + r() * 2.2;
+    // Drawn again across each edge, so that the picture repeats.
+    for (const dx of [-s, 0, s]) {
+      for (const dy of [-s, 0, s]) {
+        c.beginPath();
+        for (let i = 0; i <= 24; i++) {
+          const a = (i / 24) * Math.PI * 2;
+          const reach = size * (1 + 0.28 * Math.sin(a * 3 + wobble[0]!) + 0.18 * Math.sin(a * 5 + wobble[1]!));
+          c[i ? 'lineTo' : 'moveTo'](x + dx + Math.cos(a) * reach, y + dy + Math.sin(a) * reach * 0.7);
+        }
+        c.stroke();
+      }
+    }
+  }
+};
+
+const glowSpot: Paint = (c, s) => {
+  const soft = c.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+  soft.addColorStop(0, '#ffffff');
+  soft.addColorStop(0.35, '#6a6a6a');
+  soft.addColorStop(1, '#000000');
+  c.fillStyle = soft;
+  c.fillRect(0, 0, s, s);
+};
+
 // The door's arch from its right foot over the crown to its left foot, pointed and drawn in at the springing.
 function archPoints(half: number, spring: number, crown: number, steps = 14): THREE.Vector2[] {
   const side = (sign: number) =>
@@ -180,10 +226,12 @@ export function createRiadFront(opts: { lite: boolean }): RiadFront {
     iron: make('riad-iron', 0x2a2624, { roughness: 0.5, metalness: 0.7 }),
     greenTile: make('riad-greenTile', 0x2f7a55, { roughness: 0.2, metalness: 0.2 }),
     clay: make('riad-clay', 0xa8552f, { roughness: 0.8 }),
+    // Inside the court the daylight comes only from above: its walls are deeper than the front's.
+    tadelakt: make('riad-tadelakt', 0x8a4a36, { roughness: 0.5, emissive: 0x1c0a06 }),
+    deep: make('riad-deep', 0x3a1f18, { roughness: 0.7, emissive: 0x140804, noShadow: true }),
     glow: make('riad-glow', 0xffe2a8, { emissive: 0xffb050, emissiveIntensity: 1.4, noShadow: true }),
-    pool: make('riad-pool', 0x2fd0e0, { emissive: 0x17a8d8, emissiveIntensity: 0.95, roughness: 0.05, noShadow: true }),
-    blueWall: make('riad-blueWall', 0x2e6a86, { emissive: 0x0a4a70, emissiveIntensity: 0.55, noShadow: true }),
-    floor: make('riad-floor', 0xcdb79a, { map: picture(zellige, size / 2), color: 0x9fb4bc, roughness: 0.2, tile: 1.6 }),
+    pool: make('riad-pool', 0x04344a, { emissive: 0x05506e, emissiveIntensity: 0.75, roughness: 0.05, noShadow: true }),
+    floor: make('riad-floor', 0x5a5048, { map: picture(zellige, size / 2), color: 0x55606a, roughness: 0.2, tile: 1.6 }),
     towel: make('riad-towel', 0xf4efe6, { side: THREE.DoubleSide, roughness: 1 }),
     towelBlue: make('riad-towelBlue', 0x2b62b8, { side: THREE.DoubleSide, roughness: 1 }),
     towelRed: make('riad-towelRed', 0xc04a38, { side: THREE.DoubleSide, roughness: 1 }),
@@ -309,51 +357,149 @@ export function createRiadFront(opts: { lite: boolean }): RiadFront {
     });
   }
 
+  // The courtyard seen through the door: the lit pool, an arcade with room behind it, a gallery's iron rail with towels, one lantern.
+  // One kit for the front and the court, so that each material is drawn once.
+  const court = kit;
+  const back = -WALL - COURT.deep;
+  const mid = -WALL - COURT.deep / 2;
+  court.box(m.floor, COURT.half * 2, 0.05, COURT.deep, 0, 0, mid);
+  for (const side of [-1, 1]) {
+    court.box(m.tadelakt, 0.15, 6, COURT.deep, side * COURT.half, 0, mid);
+    court.box(m.zellige, 0.06, 1.1, COURT.deep, side * (COURT.half - 0.1), 0, mid);
+  }
+  court.box(m.deep, COURT.half * 2, 6, 0.15, 0, 0, back);
+
+  // The arcade, two metres and more before the far wall.
+  const arcade = back + BEYOND;
+  const wall = new THREE.Shape();
+  wall.moveTo(-COURT.half, 0);
+  for (const { x, half: w, spring: from, crown: to } of ARCHES) {
+    wall.lineTo(x - w, 0);
+    for (const p of archPoints(w, from, to, 10).reverse()) wall.lineTo(x + p.x, p.y);
+    wall.lineTo(x + w, 0);
+  }
+  wall.lineTo(COURT.half, 0);
+  wall.lineTo(COURT.half, GALLERY);
+  wall.lineTo(-COURT.half, GALLERY);
+  court.add(m.tadelakt, extrude(wall, 0.34), 0, 0, arcade - 0.34);
+  for (const { x, half: w, spring: from, crown: to } of ARCHES) {
+    const trim = new THREE.Shape();
+    const outer = archPoints(w + 0.16, from, to + 0.19, 10);
+    const inner = archPoints(w, from, to, 10);
+    outer.forEach((p, i) => trim[i ? 'lineTo' : 'moveTo'](p.x, p.y));
+    for (const p of [...inner].reverse()) trim.lineTo(p.x, p.y);
+    court.add(m.stucco, extrude(trim, 0.06), x, 0, arcade);
+    for (const side of [-1, 1]) {
+      court.cyl(m.trim, 0.085, 0.085, from - 0.35, x + side * (w + 0.02), 0.15, arcade + 0.06, sides);
+      court.box(m.trim, 0.26, 0.15, 0.26, x + side * (w + 0.02), 0, arcade + 0.06, 0.03);
+      court.box(m.stucco, 0.3, 0.22, 0.28, x + side * (w + 0.02), from - 0.2, arcade + 0.04, 0.03);
+    }
+  }
+  // Behind it: a lit niche, a low table and a bench with cushions.
+  const niche = new THREE.Shape();
+  niche.moveTo(-0.5, 0);
+  for (const p of archPoints(0.5, 1.1, 1.75, 8).reverse()) niche.lineTo(p.x, p.y);
+  niche.lineTo(0.5, 0);
+  court.add(m.glow, extrude(niche, 0.04), 0.35, 0.55, back + 0.08);
+  for (let i = -3; i <= 3; i++) court.box(m.darkWood, 0.03, 1.7, 0.03, 0.35 + i * 0.13, 0.55, back + 0.14);
+  court.box(m.cedar, 3.4, 0.4, 0.7, 0, 0, back + 0.55, 0.05);
+  for (const [x, material] of [[-1.25, m.towelRed], [-0.45, m.towelBlue], [1.2, m.towel]] as const) court.box(material, 0.6, 0.42, 0.22, x, 0.4, back + 0.36, 0.09);
+  court.cyl(m.brass, 0.34, 0.34, 0.03, -0.75, 0.48, back + 1.35, sides + 4);
+  court.cyl(m.darkWood, 0.05, 0.16, 0.48, -0.75, 0, back + 1.35, sides);
+
+  // The pool between its edges.
+  const poolZ = (POOL.z0 + POOL.z1) / 2;
+  const long = POOL.z0 - POOL.z1;
+  court.box(m.pool, POOL.half * 2, 0.03, long, 0, 0.06, poolZ);
+  for (const x of [-1, 1]) court.box(m.trim, 0.2, 0.14, long + 0.4, x * (POOL.half + 0.1), 0.02, poolZ, 0.04);
+  for (const z of [POOL.z0 + 0.1, POOL.z1 - 0.1]) court.box(m.trim, POOL.half * 2 + 0.4, 0.14, 0.2, 0, 0.02, z, 0.04);
+
+  // The gallery over the arcade, its wrought-iron rail and the towels hung over it.
+  court.box(m.cedar, COURT.half * 2, 0.16, 0.8, 0, GALLERY, arcade + 0.06, 0.03);
+  const rail = arcade + 0.42;
+  const top = GALLERY + 0.98;
+  for (const y of [GALLERY + 0.24, top]) court.rod(m.iron, 0.028, [-COURT.half, y, rail], [COURT.half, y, rail], 6);
+  for (let x = -COURT.half + 0.15; x < COURT.half; x += 0.26) {
+    court.rod(m.iron, 0.014, [x, GALLERY + 0.16, rail], [x, top, rail], 4);
+    court.add(m.iron, new THREE.TorusGeometry(0.085, 0.011, 4, 10), x + 0.13, GALLERY + 0.62, rail);
+  }
+  for (const [x, material, drop] of [[-1.15, m.towelRed, 0.9], [0.15, m.towel, 1.05], [1.3, m.towelBlue, 0.95]] as const) {
+    for (const [dz, fall] of [[0.06, drop], [-0.06, drop * 0.55]] as const) {
+      const cloth = new THREE.PlaneGeometry(0.72, fall, 10, 6);
+      const at = cloth.getAttribute('position');
+      for (let i = 0; i < at.count; i++) at.setZ(i, Math.sin(at.getX(i) * 17 + x) * 0.04 * (0.5 - at.getY(i) / fall));
+      cloth.computeVertexNormals();
+      court.add(material, cloth, x, top + 0.05 - fall / 2, rail + dz);
+    }
+    court.cyl(material, 0.065, 0.065, 0.72, x + 0.36, top + 0.01, rail, 10, new THREE.Euler(0, 0, Math.PI / 2));
+  }
+  // Doors of the rooms upstairs, one with its light on.
+  for (const x of [-1.7, 0, 1.7]) {
+    const door = new THREE.Shape();
+    door.moveTo(-0.42, 0);
+    for (const p of archPoints(0.42, 1.25, 1.75, 8).reverse()) door.lineTo(p.x, p.y);
+    door.lineTo(0.42, 0);
+    court.add(x === 0 ? m.glow : m.darkWood, extrude(door, 0.05), x, GALLERY + 0.16, back + 0.08);
+  }
+  // The one lantern, hung from a chain before the middle arch.
+  const hanging = kit;
+  const [lx, ly, lz] = [0.42, 2.25, arcade + 0.9];
+  hanging.rod(m.iron, 0.012, [lx, ly + 0.66, lz], [lx, 5.2, lz]);
+  hanging.cyl(m.brass, 0.03, 0.2, 0.22, lx, ly + 0.44, lz, 6);
+  hanging.cyl(m.glow, 0.18, 0.13, 0.38, lx, ly + 0.06, lz, 6);
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * Math.PI * 2;
+    hanging.rod(m.brass, 0.01, [lx + Math.cos(a) * 0.19, ly + 0.45, lz + Math.sin(a) * 0.19], [lx + Math.cos(a) * 0.14, ly + 0.05, lz + Math.sin(a) * 0.14], 4);
+  }
+  hanging.cyl(m.brass, 0.14, 0.04, 0.14, lx, ly - 0.08, lz, 6);
+  hanging.ball(m.brass, 0.04, lx, ly - 0.12, lz);
   kit.flush(group);
 
-  // The courtyard seen through the door: a lit pool, a banana tree, towels over a gallery's rail.
-  const court = new Kit(lite);
-  const back = -WALL - COURT.deep;
-  court.box(m.floor, COURT.half * 2, 0.05, COURT.deep, 0, 0, -WALL - COURT.deep / 2);
-  for (const side of [-1, 1]) court.box(m.wall, 0.15, 5.6, COURT.deep, side * COURT.half, 0, -WALL - COURT.deep / 2);
-  court.box(m.blueWall, COURT.half * 2, 5.6, 0.15, 0, 0, back);
-  // Arches in the far wall, lit from inside.
-  for (const x of [-2.7, 0, 2.7]) {
-    const niche = new THREE.Shape();
-    niche.moveTo(-0.75, 0);
-    for (const p of archPoints(0.75, 1.6, 2.5, 8).reverse()) niche.lineTo(p.x, p.y);
-    niche.lineTo(0.75, 0);
-    court.add(x === 0 ? m.glow : m.darkWood, extrude(niche, 0.05), x, 0.05, back + 0.07);
-    court.add(m.trim, new THREE.TorusGeometry(0.8, 0.05, 4, 14, Math.PI), x, 1.65, back + 0.12);
+  // What the light does: a warm halo at the lantern, and the pool's blue moving over the floor and the walls.
+  const shine = (name: string, paint: Paint, colour: number, opacity: number, repeat = true) => {
+    const map = painted(128, ++seed, paint, repeat);
+    if (map) textures.push(map);
+    const material = new THREE.MeshBasicMaterial({ map, color: colour, transparent: true, opacity: map ? opacity : 0, blending: THREE.AdditiveBlending, depthWrite: false });
+    material.name = name;
+    materials.push(material);
+    return material;
+  };
+  const owned: THREE.BufferGeometry[] = [];
+  const lay = (target: THREE.Group, material: THREE.Material, w: number, h: number, x: number, y: number, z: number, turn: THREE.Euler, tile: number) => {
+    const geometry = new THREE.PlaneGeometry(w, h);
+    const uv = geometry.getAttribute('uv');
+    if (tile) for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * w) / tile, (uv.getY(i) * h) / tile);
+    owned.push(geometry);
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(x, y, z);
+    mesh.rotation.copy(turn);
+    mesh.renderOrder = 2;
+    target.add(mesh);
+    return mesh;
+  };
+  const poolLight = new THREE.Group();
+  poolLight.name = 'pool-light';
+  const waves = [shine('ripple', caustic, 0x3fd8ff, 0.75), shine('ripple2', caustic, 0x57b8ff, 0.55)];
+  for (const [i, ripple] of waves.entries()) {
+    const sheets = new THREE.Group();
+    for (const side of [-1, 1]) lay(sheets, ripple, COURT.deep - BEYOND, 2.6, side * (COURT.half - 0.14 - i * 0.004), 1.3, (arcade - WALL) / 2, new THREE.Euler(0, -side * Math.PI / 2, 0), 2.1);
+    lay(sheets, ripple, COURT.half * 2, 2.2, 0, 1.1, back + 0.17 + i * 0.004, new THREE.Euler(), 2.1);
+    lay(sheets, ripple, POOL.half * 2, long, 0, 0.082 + i * 0.002, poolZ, new THREE.Euler(-Math.PI / 2, 0, 0), 1.5);
+    const parts = sheets.children.map((child) => {
+      const mesh = child as THREE.Mesh;
+      mesh.updateMatrix();
+      return mesh.geometry.applyMatrix4(mesh.matrix);
+    });
+    const one = mergeGeometries(parts);
+    owned.push(one);
+    const mesh = new THREE.Mesh(one, ripple);
+    mesh.renderOrder = 2;
+    poolLight.add(mesh);
   }
-  // The pool between its edges.
-  court.box(m.pool, 3.0, 0.03, 2.8, 0, 0.06, -3);
-  for (const x of [-1.6, 1.6]) court.box(m.trim, 0.2, 0.14, 3.2, x, 0.02, -3, 0.04);
-  for (const z of [-1.5, -4.5]) court.box(m.trim, 3.8, 0.14, 0.2, 0, 0.02, z, 0.04);
-  // The gallery and its rail of turned wood, with the towels hung over it.
-  court.box(m.cedar, COURT.half * 2, 0.18, 1.1, 0, 3.0, back + 0.6, 0.03);
-  const rail = back + 1.15;
-  court.box(m.cedar, COURT.half * 2, 0.09, 0.09, 0, 4.05, rail, 0.02);
-  for (let x = -COURT.half + 0.2; x < COURT.half; x += 0.24) court.cyl(m.darkWood, 0.028, 0.038, 0.87, x, 3.18, rail, 6);
-  for (const [x, material, long] of [[-1.25, m.towelRed, 1.3], [0.1, m.towel, 1.55], [1.35, m.towelBlue, 1.4]] as const) {
-    for (const [dz, drop] of [[0.075, long], [-0.075, long * 0.55]] as const) {
-      const cloth = new THREE.PlaneGeometry(0.8, drop, 10, 6);
-      const at = cloth.getAttribute('position');
-      for (let i = 0; i < at.count; i++) at.setZ(i, Math.sin(at.getX(i) * 17 + x) * 0.035 * (0.5 - at.getY(i) / drop));
-      cloth.computeVertexNormals();
-      court.add(material, cloth, x, 4.14 - drop / 2, rail + dz);
-    }
-    court.cyl(material, 0.075, 0.075, 0.8, x + 0.4, 4.11, rail, 10, new THREE.Euler(0, 0, Math.PI / 2));
-  }
-  // A second rail low by the pool, with one more towel, in sight from the street.
-  court.rod(m.brass, 0.025, [1.25, 1.05, -1.3], [1.25, 1.05, -2.9], 6);
-  for (const z of [-1.3, -2.9]) court.rod(m.brass, 0.025, [1.25, 0.05, z], [1.25, 1.05, z], 6);
-  const hung = new THREE.PlaneGeometry(0.9, 0.75, 10, 5);
-  const fold = hung.getAttribute('position');
-  for (let i = 0; i < fold.count; i++) fold.setZ(i, Math.sin(fold.getX(i) * 15) * 0.04 * (0.5 - fold.getY(i)));
-  hung.computeVertexNormals();
-  court.add(m.towelBlue, hung, 1.23, 0.7, -2.1, new THREE.Euler(0, -Math.PI / 2, 0));
-  court.flush(group);
+  group.add(poolLight);
+  const halo = shine('halo', glowSpot, 0xffa850, 0.75, false);
+  lay(group, halo, 1.7, 1.7, lx, ly + 0.25, lz + 0.22, new THREE.Euler(), 0).name = 'court-lantern';
+  lay(group, shine('pool-glow', glowSpot, 0x1aa6d8, 0.2, false), POOL.half * 2 + 2, long + 2, 0, 0.17, poolZ, new THREE.Euler(-Math.PI / 2, 0, 0), 0);
 
   const plants = new THREE.Group();
   const stand = (key: string, x: number, y: number, z: number, fit: FitSize, yaw: number) => {
@@ -363,7 +509,8 @@ export function createRiadFront(opts: { lite: boolean }): RiadFront {
     root.position.set(x, y, z);
     plants.add(shadowed(root));
   };
-  stand('wed.banana', -1.35, 0.05, -2.4, { y: 2.9 }, 0.7);
+  stand('wed.banana', -1.75, 0.05, -3.9, { y: 3.3 }, 0.7);
+  stand('wed.banana', 1.85, 0.05, -6.3, { y: 2.3 }, 2.6);
   for (const side of [-1, 1]) stand('decor.tree.olive', side * 3.5, 0.58, 0.55, { y: 1.9 }, side * 1.3);
 
   group.add(plants);
@@ -373,11 +520,16 @@ export function createRiadFront(opts: { lite: boolean }): RiadFront {
   group.rotation.y = -Math.PI / 2;
   return {
     group,
+    update(now) {
+      waves.forEach((wave, i) => wave.map?.offset.set((now * (i ? -0.045 : 0.06)) % 1, (Math.sin(now * (i ? 0.7 : 0.9)) * 0.06)));
+      halo.opacity = halo.map ? 0.72 + 0.05 * Math.sin(now * 7) * Math.sin(now * 3.1) : 0;
+    },
     dispose() {
       // The models' geometry and materials are shared; only what was made here is freed.
       group.traverse((object) => {
         if (object instanceof THREE.Mesh && object.name.startsWith('villa-')) object.geometry.dispose();
       });
+      for (const geometry of owned) geometry.dispose();
       for (const material of materials) material.dispose();
       for (const texture of textures) texture.dispose();
       group.removeFromParent();
