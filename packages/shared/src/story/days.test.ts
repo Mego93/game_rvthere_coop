@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CHARACTER_IDS, type CharacterId } from '../characters';
-import { STORY_DAYS, goalReady, minigameAtGate, outingAtGate, spotGoalsDone, startGoals, togetherNear, type DayDef } from './days';
+import { STORY_DAYS, goalReady, minigameAtGate, outingAtGate, spotGoalsDone, startGoals, togetherNear, resumeAtGate, resumeGoals, type DayDef } from './days';
 
 const day = STORY_DAYS[0]!;
 const spot = { x: 0, y: 0, z: 0 };
@@ -136,5 +136,28 @@ describe('Tuesday', () => {
   it('is never completed by using a spot', () => {
     const states = startGoals(tuesday, ['luiz']);
     for (const kind of ['gym', 'pool', 'gate'] as const) expect(spotGoalsDone(tuesday, states, kind, spot, {}, ['luiz'])).toEqual([]);
+  });
+});
+
+describe('resuming a day', () => {
+  const monday = STORY_DAYS[2]!;
+  const done = (states: ReturnType<typeof startGoals>, ...ids: string[]) => states.map((s) => (ids.includes(s.id) ? { ...s, status: 'done' as const } : s));
+
+  it('keeps done goals and works the others out again from who is present', () => {
+    const saved = done(startGoals(monday, ['rafael']), 'buggy');
+    expect(saved.map((s) => s.status)).toEqual(['done', 'pending', 'skipped', 'pending']);
+    expect(resumeGoals(monday, saved, ['luiz', 'nandan']).map((s) => s.status)).toEqual(['done', 'pending', 'pending', 'pending']);
+    expect(resumeGoals(monday, done(saved, 'tailor'), ['rafael']).map((s) => s.status)).toEqual(['done', 'pending', 'done', 'pending']);
+    expect(resumeGoals(monday, [], CHARACTER_IDS)).toEqual(startGoals(monday, CHARACTER_IDS));
+  });
+
+  it('leads from the gate to a place only reached through another', () => {
+    const states = startGoals(monday, CHARACTER_IDS);
+    expect(resumeAtGate(monday, states)).toBeNull();
+    expect(resumeAtGate(monday, done(states, 'buggy'))?.venue).toBe('camp');
+    expect(resumeAtGate(monday, done(states, 'buggy', 'lunch'))?.venue).toBe('souk');
+    expect(resumeAtGate(monday, done(states, 'buggy', 'lunch', 'tailor', 'souk'))).toBeNull();
+    const tuesday = STORY_DAYS[3]!;
+    expect(resumeAtGate(tuesday, startGoals(tuesday, CHARACTER_IDS))).toBeNull();
   });
 });

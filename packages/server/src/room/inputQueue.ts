@@ -21,6 +21,8 @@ export interface InputQueue {
   next(): TickInput;
   // The sequence number of the last input consumed; 0 before any.
   ackSeq(): number;
+  // Drops what is waiting and lets go of what was held; the numbering goes on.
+  clear(): void;
 }
 
 export function createInputQueue(): InputQueue {
@@ -60,5 +62,10 @@ export function createInputQueue(): InputQueue {
       return { input: result, fresh: true };
     },
     ackSeq: () => ackSeq,
+    clear() {
+      queue.length = 0;
+      last = neutralInput(last);
+      ticksWithoutInput = 0;
+    },
   };
 }

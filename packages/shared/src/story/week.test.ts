@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CHARACTER_IDS, type CharacterId } from '../characters';
 import { TAJINE_HEAL } from '../constants';
 import { COFFEE_FAST, FAKE_REPUBLIC_OUTCOMES, STORY_BANK_START, STORY_PRICES } from './constants';
-import { buy, complain, eat, endDay, fakeRepublic, freeMeal, goalDone, loseDay, newWeek, payCashThenBank, parseWeek, phoneBuy, sayPhrase, serialiseWeek, speedFactor, stepNeeds, vibecodeTick, withdraw, type Week } from './week';
+import { buy, complain, eat, endDay, fakeRepublic, freeMeal, goalDone, loseDay, newWeek, payCashThenBank, parseWeek, phoneBuy, sayPhrase, serialiseWeek, speedFactor, stepNeeds, storyCheckpoint, vibecodeTick, withdraw, type Week } from './week';
 
 const ALL = CHARACTER_IDS;
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
@@ -419,5 +419,20 @@ describe('payCashThenBank', () => {
     payCashThenBank(week, 'luiz', 50);
     expect(week.friends.luiz.cash).toBe(80);
     expect(payCashThenBank(week, 'luiz', 0).friends.luiz.lastSpend).toBeNull();
+  });
+});
+
+describe('storyCheckpoint', () => {
+  it('is a copy of the week as it stands, its morning included, that survives the store', () => {
+    const week = newWeek();
+    week.clock = 120;
+    week.goals = [{ id: 'a', status: 'done' }];
+    const kept = storyCheckpoint(week);
+    week.friends.luiz.cash = 999;
+    week.morning!.friends.luiz.cash = 5;
+    expect(kept).toMatchObject({ clock: 120, goals: [{ id: 'a', status: 'done' }] });
+    expect(kept.friends.luiz.cash).toBe(0);
+    expect(kept.morning!.friends.luiz.cash).toBe(0);
+    expect(parseWeek(serialiseWeek(kept))).toEqual(kept);
   });
 });

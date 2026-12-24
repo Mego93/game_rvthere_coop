@@ -647,16 +647,17 @@ test('S9 (review 3): a room that empties mid-day keeps the morning, and a later 
   second.room.dispose();
 });
 
-test('S9 (review 3): a save during an outing is the morning, never half a day', async () => {
+test('S9 (step 47): a save during an outing is the moment of the last goal done', async () => {
   const store = createMemoryWeekStore();
   const ctx = await toOuting({ store });
   expect(ctx.room.debugWorld()!.course.id).toBe('desert');
   ctx.room.hold(ctx.players[0]!, ctx.time());
   await flush();
   const saved = parseWeek((await store.load('villa'))!)!;
-  expect(saved.goals).toEqual([]);
-  expect(saved.friends.sounile.cash).toBe(0);
-  expect(saved.clock).toBe(0);
+  expect(saved.goals.filter((g) => g.status === 'done').map((g) => g.id)).toEqual(['eat']);
+  expect(saved.friends.sounile.cash).toBe(45);
+  expect(saved.clock).toBeGreaterThan(0);
+  expect(saved.morning!.friends.sounile.cash).toBe(0);
   ctx.room.dispose();
 });
 

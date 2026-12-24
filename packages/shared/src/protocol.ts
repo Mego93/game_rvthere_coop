@@ -91,7 +91,9 @@ export type ClientMessage =
   | { type: 'attendantParks' }
   // PrimeGolf: yaw in radians, power in [0, 1] and curve in [-1, 1]; accepted from the player on turn only.
   | { type: 'golfShot'; yaw: number; power: number; curve: number }
-  | { type: 'resetWeek' };
+  | { type: 'resetWeek' }
+  // The admin stops the world, or starts the countdown that moves it again.
+  | { type: 'pause'; on: boolean };
 
 // Story mode: what the phone and the shop menu can ask for; amounts are whole dirhams.
 export type PhoneAction =
@@ -150,7 +152,11 @@ export interface LobbyMessage {
   chain: boolean;
   mode: RoomMode;
   // Present when mode is 'story'. While a world sets its own time or weather, `timeOfDay` and `weather` above are that world's.
-  story?: { day: number; finishedDays: number[] };
+  // `clock` is the seconds into a day that has started.
+  story?: { day: number; finishedDays: number[]; clock?: number };
+  // The admin paused the run; `resumeIn` is the seconds of countdown left once they resume.
+  paused?: true;
+  resumeIn?: number;
 }
 
 export interface ResultsMessage {
@@ -621,6 +627,8 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return typeof fields.on === 'boolean' ? { type: 'float', on: fields.on } : null;
     case 'attendantParks':
       return { type: 'attendantParks' };
+    case 'pause':
+      return typeof fields.on === 'boolean' ? { type: 'pause', on: fields.on } : null;
     case 'golfShot': {
       const { yaw, power, curve } = fields;
       return finite(yaw) && finite(power) && finite(curve) ? { type: 'golfShot', yaw: wrapAngle(yaw), power: clamp(power, 0, 1), curve: clamp(curve, -1, 1) } : null;
@@ -813,7 +821,9 @@ export function parseServerMessage(raw: string): ServerMessage | null {
         isWeatherSetting(data.weather) &&
         typeof data.chain === 'boolean' &&
         isRoomMode(data.mode) &&
-        (data.story === undefined || (isRecord(data.story) && Number.isSafeInteger(data.story.day) && Array.isArray(data.story.finishedDays) && data.story.finishedDays.every((day) => Number.isSafeInteger(day))))
+        (data.story === undefined || (isRecord(data.story) && Number.isSafeInteger(data.story.day) && Array.isArray(data.story.finishedDays) && data.story.finishedDays.every((day) => Number.isSafeInteger(day)) && (data.story.clock === undefined || finite(data.story.clock)))) &&
+        (data.paused === undefined || data.paused === true) &&
+        (data.resumeIn === undefined || (finite(data.resumeIn) && data.resumeIn >= 0))
         ? message
         : null;
     case 'daySummary':
