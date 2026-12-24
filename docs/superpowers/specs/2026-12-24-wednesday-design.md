@@ -1,6 +1,6 @@
 # Story mode: Wednesday, rain and a massage
 
-Status: written on 2026-12-24, waiting for the owner's approval. It builds on `2026-11-18-story-mode-design.md` (characters, traits, days), `2026-11-21-story-mode-framework-design.md` (the framework) and `2026-12-23-tuesday-design.md` (Tuesday), and does not repeat them. Suggested roadmap name: step 41f, built in two parts. Building starts once Tuesday's first part (41e-1) is in `main`, because Wednesday reuses its quarter, traffic and beat button.
+Status: approved by the owner on 2026-12-24. It builds on `2026-11-18-story-mode-design.md` (characters, traits, days), `2026-11-21-story-mode-framework-design.md` (the framework) and `2026-12-23-tuesday-design.md` (Tuesday), and does not repeat them. Suggested roadmap name: step 41f, built in two parts. Building starts once Tuesday's first part (41e-1) is in `main`, because Wednesday reuses its quarter, traffic and beat button.
 
 "Owner" marks what the owner decided or accepted in the conversation. "My call" marks what the writer filled in.
 
