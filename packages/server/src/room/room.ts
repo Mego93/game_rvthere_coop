@@ -414,6 +414,11 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       if (relit) broadcastLobby();
       broadcastSnapshot(next);
     },
+    relight(look) {
+      if (storyLook?.timeOfDay === look.timeOfDay && storyLook.weather === look.weather) return;
+      storyLook = look;
+      broadcastLobby();
+    },
     broadcast,
     send(playerId, message) {
       const player = players.find((entry) => entry.playerId === playerId);
