@@ -1,4 +1,4 @@
-import { ROAD_WIDTH, VILLA_GATE, routeFrame, type BuiltCourse, type Vec3 } from '@lodgy/shared';
+import { ROAD_WIDTH, VILLA_GATE, routeFrame, surfaceYAt, type BuiltCourse, type Vec3 } from '@lodgy/shared';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Look } from './conditions';
@@ -18,6 +18,11 @@ export const FLASH_GAP_SECONDS = 20;
 // Farther off a patch of water is lost in the murk.
 const PUDDLE_REACH = 90;
 const BURST_SECONDS = 0.9;
+// m ahead of the eye where the car's nose is, as the chase camera follows it, and how far the headlights reach from there.
+const NOSE = 13;
+const BEAM_REACH = 60;
+const BEAM_ROWS = 24;
+const BEAM_ACROSS = [-1, -0.75, -0.4, 0, 0.4, 0.75, 1] as const;
 
 export interface StormScene {
   group: THREE.Group;
@@ -36,11 +41,11 @@ export function flashAt(since: number, reducedMotion: boolean): number {
   return Math.sin((since / long) * Math.PI) ** 2 * (reducedMotion ? 0.6 : 1);
 }
 
-// Night and rain, under a deep blue sky: the road, its edges and its bends can be read well past 60 m.
+// Night and rain, under a deep blue sky: the road and its bends can be read 60 m ahead; farther off the rain takes it all.
 export function stormLook(look: Look): Look {
   return {
-    ...look, sky: 0x14254a, sunColour: 0x9fb6f0, sunIntensity: 0.55, ambient: 0.85, environmentIntensity: 0.3, backgroundIntensity: 0.1, hdriBackground: false, exposure: 1, rain: false, headlights: true, playerLights: false,
-    fog: { colour: 0x14254a, near: 45, far: 190 },
+    ...look, sky: 0x14254a, sunColour: 0x9fb6f0, sunIntensity: 0.55, ambient: 0.85, environmentIntensity: 0.3, backgroundIntensity: 0.1, hdriBackground: false, exposure: 1, rain: false, headlights: false, playerLights: false,
+    fog: { colour: 0x14254a, near: 40, far: 125 },
   };
 }
 
@@ -81,19 +86,83 @@ const rings: Paint = (c, s, r) => {
   }
 };
 
-// Fading upward and in ragged tufts.
-const mist: Paint = (c, s, r) => {
-  c.clearRect(0, 0, s, s);
-  for (let i = 0; i < 90; i++) {
-    const [x, size] = [r() * s, s * (0.04 + r() * 0.08)];
-    const y = s - r() * r() * s * 0.7;
-    const soft = c.createRadialGradient(x, y, 0, x, y, size);
-    soft.addColorStop(0, 'rgba(255,255,255,0.45)');
-    soft.addColorStop(1, 'rgba(255,255,255,0)');
-    c.fillStyle = soft;
-    c.fillRect(x - size, y - size, size * 2, size * 2);
-  }
+const smooth = THREE.MathUtils.smoothstep;
+
+// How much water lies at (u, v) of a puddle's square: full in the middle, fading out along a ragged edge, none at the border.
+export function puddleMask(u: number, v: number, seed: number): number {
+  const [x, y] = [(u - 0.5) * 2, (v - 0.5) * 2];
+  const turn = Math.atan2(y, x);
+  const edge = 0.74 + 0.14 * Math.sin(3 * turn + seed) + 0.04 * Math.sin(5 * turn + seed * 2.3) + 0.015 * Math.sin(9 * turn + seed * 5.1);
+  const body = 1 - smooth(Math.hypot(x, y), edge - 0.42, edge + 0.1);
+  return body * smooth(Math.min(u, 1 - u, v, 1 - v), 0, 0.04);
+}
+
+// Paints a square from each pixel's (u, v).
+const pixels = (colour: (u: number, v: number) => readonly [number, number, number, number]): Paint => (c, size) => {
+  const image = c.createImageData(size, size);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) image.data.set(colour((x + 0.5) / size, 1 - (y + 0.5) / size), (y * size + x) * 4);
+  c.putImageData(image, 0, 0);
 };
+
+// Where the far lamps lie on the water: u across it, how wide and how strong.
+const STREAKS = [[0.24, 0.018, 1], [0.63, 0.03, 0.75], [0.79, 0.012, 0.9]] as const;
+
+// Still water on a night road: near black, paler with the sky toward its far end, the lamps drawn out long on it.
+const water = (seed: number): Paint =>
+  pixels((u, v) => {
+    const sky = smooth(v, 0.15, 1) * 0.8 + 0.2 * Math.sin(v * 23 + Math.sin(u * 9 + seed) * 2) * smooth(v, 0.3, 1);
+    let lamp = 0;
+    for (const [at, wide, strong] of STREAKS) {
+      const shake = Math.sin(v * 27 + at * 40 + seed) * wide * 0.25;
+      lamp += strong * Math.exp(-(((u - at - shake) / wide) ** 2)) * (0.35 + 0.65 * Math.abs(Math.sin(v * 37 + at * 17))) * smooth(v, 0.1, 0.9);
+    }
+    return [10 + 38 * sky + 235 * lamp, 14 + 52 * sky + 165 * lamp, 24 + 82 * sky + 80 * lamp, 232 * puddleMask(u, v, seed)];
+  });
+
+const shape = (seed: number): Paint =>
+  pixels((u, v) => {
+    const m = 255 * puddleMask(u, v, seed);
+    return [m, m, m, 255];
+  });
+
+// Value noise that repeats across the square, for the clouds.
+const clouds: Paint = (c, size, r) => {
+  const layers = [4, 8, 16, 32].map((cells, i) => ({ cells, weight: 0.5 ** i, at: Array.from({ length: cells * cells }, r) }));
+  pixels((u, v) => {
+    let sum = 0;
+    for (const { cells, weight, at } of layers) {
+      const [x, y] = [u * cells, v * cells];
+      const [i, j] = [Math.floor(x), Math.floor(y)];
+      const [fx, fy] = [smooth(x - i, 0, 1), smooth(y - j, 0, 1)];
+      const value = (a: number, b: number) => at[(b % cells) * cells + (a % cells)]!;
+      sum += weight * THREE.MathUtils.lerp(THREE.MathUtils.lerp(value(i, j), value(i + 1, j), fx), THREE.MathUtils.lerp(value(i, j + 1), value(i + 1, j + 1), fx), fy);
+    }
+    const grey = (255 * sum) / 1.875;
+    return [grey, grey, grey, 255];
+  })(c, size, r);
+};
+
+// Two layers of cloud sliding over one another, drawn behind everything round the eye; a flash lights them from within.
+function createClouds(map: THREE.Texture | null) {
+  const uniforms = { uMap: { value: map }, uTime: { value: 0 }, uFlash: { value: 0 } };
+  const geometry = new THREE.SphereGeometry(100, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2);
+  const material = new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: 'varying vec3 vWay;\nvoid main() {\n  vWay = position;\n  vec4 at = projectionMatrix * vec4( mat3( viewMatrix ) * position, 1.0 );\n  gl_Position = at.xyww;\n}',
+    fragmentShader:
+      'uniform sampler2D uMap;\nuniform float uTime;\nuniform float uFlash;\nvarying vec3 vWay;\nvoid main() {\n  vec3 way = normalize( vWay );\n  vec2 over = way.xz / ( way.y + 0.16 );\n  float low = texture2D( uMap, over * 0.3 + vec2( 0.011, 0.004 ) * uTime ).r;\n  float high = texture2D( uMap, over * 0.72 + vec2( 0.019, -0.006 ) * uTime ).r;\n  float thick = smoothstep( 0.3, 0.72, low * 0.65 + high * 0.35 );\n  vec3 colour = mix( vec3( 0.0045, 0.012, 0.047 ), vec3( 0.036, 0.062, 0.15 ), thick );\n  colour += uFlash * vec3( 0.4, 0.45, 0.68 ) * ( 0.06 + thick * thick * high * 1.5 );\n  gl_FragColor = vec4( colour, smoothstep( 0.01, 0.16, way.y ) );\n  #include <colorspace_fragment>\n}',
+    transparent: true,
+    depthWrite: false,
+    side: THREE.BackSide,
+  });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = 'storm-clouds';
+  mesh.frustumCulled = false;
+  mesh.renderOrder = -2;
+  // Without a canvas there is no cloud to draw.
+  mesh.visible = map !== null;
+  return { mesh, uniforms, geometry, material };
+}
 
 export function createStormScene(course: BuiltCourse, opts: { lite: boolean }): StormScene {
   const { lite } = opts;
@@ -103,9 +172,14 @@ export function createStormScene(course: BuiltCourse, opts: { lite: boolean }): 
   const materials: THREE.Material[] = [];
   const geometries: THREE.BufferGeometry[] = [];
   let seed = 90;
-  const picture = (paint: Paint, repeat = true) => {
-    const texture = painted(128, ++seed, paint, repeat);
+  const picture = (paint: Paint, repeat = true, size = 128) => {
+    const texture = painted(size, ++seed, paint, repeat);
     if (texture) textures.push(texture);
+    return texture;
+  };
+  // A picture read as numbers, not as colour.
+  const numbers = (texture: THREE.Texture | null) => {
+    if (texture) texture.colorSpace = THREE.NoColorSpace;
     return texture;
   };
   const shine = (name: string, map: THREE.Texture | null, colour: number, opacity: number) => {
@@ -116,21 +190,20 @@ export function createStormScene(course: BuiltCourse, opts: { lite: boolean }): 
   };
   const frame = routeFrame(course);
 
-  // Each puddle: still water dark as the sky, its sheen and the rings of the rain on it, laid to the road's slope.
-  const water = new THREE.MeshStandardMaterial({ color: 0x1a2c4a, roughness: 0.04, metalness: 0.7, transparent: true, opacity: 0.85, emissive: 0x1b3560, depthWrite: false });
-  water.name = 'storm-water';
-  materials.push(water);
+  // Each puddle: dark water laid on the ground itself, its edge fading into the wet road, the rain's rings on it and the drops bouncing off it.
   const ringMap = picture(rings);
   ringMap?.repeat.set(5, 4);
-  const sheenMap = picture(caustic);
-  const ripple = shine('storm-ripple', ringMap, 0xbcd8ff, ringMap ? 0.6 : 0);
-  const sheen = shine('storm-sheen', sheenMap, 0x6a9ae8, sheenMap ? 0.7 : 0);
-  // The bright lip of the water, which shows it from far off.
-  const rim = shine('storm-rim', null, 0x8fb8ff, 0.3);
-  // Rain bouncing off the water: it stands up from the road where the flat of a puddle is lost.
-  const SPLASHES = lite ? 50 : 110;
+  const WIDE = ROAD_WIDTH;
+  const shapes = [0, 1].map((k) => ({ water: picture(water(1.3 + k * 2.6), false, 256), mask: numbers(picture(shape(1.3 + k * 2.6), false)) }));
+  const over = (material: THREE.MeshBasicMaterial, name: string) => {
+    material.name = name;
+    Object.assign(material, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+    materials.push(material);
+    return material;
+  };
+  const SPLASHES = lite ? 40 : 90;
   const splashMap = picture(glowSpot, false);
-  const splashLook = new THREE.PointsMaterial({ ...(splashMap ? { map: splashMap } : {}), color: 0xd4e6ff, size: 0.14, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+  const splashLook = new THREE.PointsMaterial({ ...(splashMap ? { map: splashMap } : {}), color: 0xb8c8e8, size: 0.08, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false });
   materials.push(splashLook);
   const splashShape = new THREE.BufferGeometry();
   splashShape.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SPLASHES * 3), 3));
@@ -141,79 +214,53 @@ export function createStormScene(course: BuiltCourse, opts: { lite: boolean }): 
       const hop = (now * 1.7 + i * 0.618) % 1;
       // Each drop lands somewhere new every time.
       const turn = Math.floor(now * 1.7 + i * 0.618);
-      at.setXYZ(i, (((i * 0.754 + turn * 0.37) % 1) - 0.5) * (ROAD_WIDTH - 1), 0.06 + 4 * hop * (1 - hop) * 0.3, (((i * 0.569 + turn * 0.21) % 1) - 0.5) * 5);
+      at.setXYZ(i, (((i * 0.754 + turn * 0.37) % 1) - 0.5) * (ROAD_WIDTH - 3), 0.05 + 4 * hop * (1 - hop) * 0.16, (((i * 0.569 + turn * 0.21) % 1) - 0.5) * 4.5);
     }
     at.needsUpdate = true;
   };
   bounce(0);
-  // A low mist of spray standing over the water: upright, so that it holds its height from far off.
-  const mistMap = picture(mist, false);
-  const mistShape = new THREE.PlaneGeometry(ROAD_WIDTH, 0.9);
-  mistShape.translate(0, 0.45, 0);
-  geometries.push(mistShape);
-  const hazes: THREE.MeshBasicMaterial[] = [];
+  const wetShines: THREE.MeshBasicMaterial[] = [];
   const puddles = (course.puddles ?? []).map((box, i) => {
     const hit = frame.nearest(box.center.x, box.center.z);
     const along = frame.cum[hit.i]! + (frame.cum[hit.i + 1]! - frame.cum[hit.i]!) * hit.t;
-    const long = box.halfExtents.z * 2;
+    const middle = frame.pointAt(along);
     const spot = new THREE.Group();
     spot.name = `puddle-${i}`;
-    // A ragged oval across the whole road.
-    const shape = new THREE.PlaneGeometry(ROAD_WIDTH, long, 16, 8);
-    shape.rotateX(-Math.PI / 2);
-    const at = shape.getAttribute('position');
+    spot.position.set(middle.x, frame.heightAtAlong(along), middle.z);
+    // Longer than the water that slows the car, so that its edge can fade.
+    const LONG = box.halfExtents.z * 2 + 3;
+    const sheet = new THREE.PlaneGeometry(1, 1, 24, 28);
+    const at = sheet.getAttribute('position');
+    const uv = sheet.getAttribute('uv');
     for (let v = 0; v < at.count; v++) {
-      const [x, z] = [at.getX(v), at.getZ(v)];
-      const across = x / (ROAD_WIDTH / 2);
-      at.setZ(v, z * (0.95 - 0.3 * across * across + 0.14 * Math.sin(x * 2.3 + i) * Math.sign(z)));
+      const on = along + (uv.getY(v) - 0.5) * LONG;
+      const off = (uv.getX(v) - 0.5) * WIDE;
+      const centre = frame.pointAt(on);
+      const [x, z] = [centre.x - centre.tz * off, centre.z + centre.tx * off];
+      at.setXYZ(v, x - spot.position.x, (surfaceYAt(course, x, z) ?? frame.heightAtAlong(on)) + 0.012 - spot.position.y, z - spot.position.z);
     }
-    const middle = frame.pointAt(along);
-    const yaw = Math.atan2(-middle.tx, -middle.tz);
-    for (let v = 0; v < at.count; v++) {
-      // Its local -z runs on along the road.
-      const on = -at.getZ(v);
-      at.setY(v, frame.heightAtAlong(along + on) - frame.heightAtAlong(along));
-    }
-    shape.computeVertexNormals();
-    geometries.push(shape);
-    const lip = new THREE.BufferGeometry();
-    const edge: number[] = [];
-    for (const row of [0, 8]) {
-      for (let c = 0; c < 16; c++) {
-        const [u, v] = [row * 17 + c, row * 17 + c + 1];
-        const deep = row ? -0.22 : 0.22;
-        const corner = (i: number, more: number) => edge.push(at.getX(i), at.getY(i) + 0.045, at.getZ(i) + more);
-        corner(u, 0); corner(v, 0); corner(u, deep); corner(v, 0); corner(v, deep); corner(u, deep);
-      }
-    }
-    lip.setAttribute('position', new THREE.Float32BufferAttribute(edge, 3));
-    geometries.push(lip);
-    const line = new THREE.Mesh(lip, rim);
-    line.renderOrder = 4;
-    rim.side = THREE.DoubleSide;
-    // A phone does without the lip and the second sheen.
-    if (!lite) spot.add(line);
-    for (const [k, material] of (lite ? [water, ripple] : [water, sheen, ripple]).entries()) {
-      const mesh = new THREE.Mesh(shape, material);
-      mesh.position.y = 0.025 + k * 0.006;
-      mesh.renderOrder = 1 + k;
+    sheet.computeBoundingSphere();
+    geometries.push(sheet);
+    const look = shapes[i % shapes.length]!;
+    const lay = (name: string, material: THREE.MeshBasicMaterial, order: number) => {
+      const mesh = new THREE.Mesh(sheet, material);
+      mesh.name = name;
+      mesh.renderOrder = order;
       spot.add(mesh);
-    }
+    };
+    lay('storm-water', over(new THREE.MeshBasicMaterial(look.water ? { map: look.water } : { color: 0x0a1226, opacity: 0.8 }), 'storm-water'), 1);
+    // The sky lies brighter on water the flatter it is seen.
+    const glint = over(new THREE.MeshBasicMaterial({ ...(look.mask ? { alphaMap: look.mask } : {}), color: 0xaabce4, opacity: 0, blending: THREE.AdditiveBlending }), 'storm-glint');
+    wetShines.push(glint);
+    lay('storm-glint', glint, 2);
+    if (!lite && ringMap && look.mask) lay('storm-ripple', over(new THREE.MeshBasicMaterial({ map: ringMap, alphaMap: look.mask, color: 0x6f86b8, opacity: 0.5, blending: THREE.AdditiveBlending }), 'storm-ripple'), 3);
     const drops = new THREE.Points(splashShape, splashLook);
     drops.name = 'storm-drops';
+    drops.renderOrder = 4;
     drops.frustumCulled = false;
+    drops.rotation.y = Math.atan2(-middle.tx, -middle.tz);
+    drops.position.y = 0.02;
     spot.add(drops);
-    const haze = shine('storm-mist', mistMap, 0x8fc0ff, 0);
-    haze.side = THREE.DoubleSide;
-    hazes.push(haze);
-    for (const z of lite ? [0] : [-1.8, 0, 1.8]) {
-      const sheet = new THREE.Mesh(mistShape, haze);
-      sheet.name = 'storm-mist';
-      sheet.position.z = z;
-      spot.add(sheet);
-    }
-    spot.position.set(middle.x, frame.heightAtAlong(along), middle.z);
-    spot.rotation.y = yaw;
     group.add(spot);
     return spot;
   });
@@ -222,7 +269,7 @@ export function createStormScene(course: BuiltCourse, opts: { lite: boolean }): 
   const wetMap = picture(caustic);
   const wet = shine('storm-wet', wetMap, 0x35528c, wetMap ? 0.22 : 0);
   wetMap?.repeat.set(1, 0.35);
-  const paint = new THREE.MeshBasicMaterial({ color: 0xaebbd4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, side: THREE.DoubleSide });
+  const paint = new THREE.MeshBasicMaterial({ color: 0x8d99b4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, side: THREE.DoubleSide });
   paint.name = 'storm-paint';
   materials.push(paint);
   wet.side = THREE.DoubleSide;
@@ -235,7 +282,7 @@ export function createStormScene(course: BuiltCourse, opts: { lite: boolean }): 
   };
   // A phone does without the glaze.
   if (!lite) lay('storm-glaze', ribbon(frame, -ROAD_WIDTH / 2, ROAD_WIDTH / 2, 0.015), wet);
-  const sides = [-edge, edge].map((off) => ribbon(frame, off - 0.09, off + 0.09, 0.075));
+  const sides = [-edge, edge].map((off) => ribbon(frame, off - 0.06, off + 0.06, 0.075));
   lay('storm-lines', mergeGeometries(sides)!, paint);
   for (const side of sides) side.dispose();
   const make = (name: string, colour: number, more: THREE.MeshStandardMaterialParameters = {}) => {
@@ -384,25 +431,106 @@ export function createStormScene(course: BuiltCourse, opts: { lite: boolean }): 
   gate.rotation.y = Math.atan2(-end.tx, -end.tz);
   group.add(gate);
 
-  // The headlights' long beam, broad enough to show both edges and the next bend.
-  const beam = new THREE.SpotLight(0xfff0d8, 90, 110, 0.55, 1, 0.8);
+  // The headlights: one long soft beam from well above the road, so that nothing near is burnt and it dies away by 60 m.
+  const beam = new THREE.SpotLight(0xfff0d8, 3.2, 82, 0.41, 1, 0);
   beam.name = 'storm-beam';
   group.add(beam, beam.target);
   const ahead = new THREE.Vector3();
 
-  // The water thrown up by a car.
-  const DROPS = lite ? 120 : 260;
-  const burst = new THREE.BufferGeometry();
-  burst.setAttribute('position', new THREE.BufferAttribute(new Float32Array(DROPS * 3), 3));
-  const burstLook = new THREE.PointsMaterial({ map: picture(glowSpot, false), color: 0xbcd4ff, size: 0.2, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false });
-  const spray = new THREE.Points(burst, burstLook);
-  spray.name = 'storm-spray';
-  spray.visible = false;
-  spray.frustumCulled = false;
-  group.add(spray);
-  geometries.push(burst);
-  materials.push(burstLook);
-  let thrown: { at: Vec3; since: number } | null = null;
+  // Its light on the road: laid along the road itself, so that it goes round the bends, with no edge anywhere.
+  const columns = BEAM_ACROSS.length;
+  const lightShape = new THREE.BufferGeometry();
+  lightShape.setAttribute('position', new THREE.BufferAttribute(new Float32Array(BEAM_ROWS * columns * 3), 3));
+  const shades: number[] = [];
+  const faces: number[] = [];
+  for (let j = 0; j < BEAM_ROWS; j++) {
+    const run = j / (BEAM_ROWS - 1);
+    const along = smooth(run, 0, 0.12) * (1 - smooth(run, 0.3, 1));
+    for (let i = 0; i < columns; i++) {
+      const lit = along * (1 - BEAM_ACROSS[i]! ** 2) ** 1.5;
+      shades.push(lit, lit * 0.93, lit * 0.8);
+      if (j && i) faces.push((j - 1) * columns + i - 1, (j - 1) * columns + i, j * columns + i - 1, (j - 1) * columns + i, j * columns + i, j * columns + i - 1);
+    }
+  }
+  lightShape.setAttribute('color', new THREE.Float32BufferAttribute(shades, 3));
+  lightShape.setIndex(faces);
+  const lightLook = new THREE.MeshBasicMaterial({ color: 0x585040, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 });
+  const pool = new THREE.Mesh(lightShape, lightLook);
+  pool.name = 'storm-pool';
+  pool.frustumCulled = false;
+  pool.renderOrder = 5;
+  group.add(pool);
+  geometries.push(lightShape);
+  materials.push(lightLook);
+  const layBeam = (from: number) => {
+    const at = lightShape.getAttribute('position');
+    for (let j = 0; j < BEAM_ROWS; j++) {
+      const run = j / (BEAM_ROWS - 1);
+      const along = from + run * BEAM_REACH;
+      const centre = frame.pointAt(Math.min(along, frame.total));
+      const y = frame.heightAtAlong(Math.min(along, frame.total)) + 0.09;
+      const half = 2.2 + 3.6 * run;
+      for (let i = 0; i < columns; i++) {
+        const off = BEAM_ACROSS[i]! * half;
+        at.setXYZ(j * columns + i, centre.x - centre.tz * off, y, centre.z + centre.tx * off);
+      }
+    }
+    at.needsUpdate = true;
+  };
+
+  // The water a car throws up: from each side's wheels a fan of fine drops and a soft mist.
+  const DROPS = lite ? 180 : 420;
+  const MIST = lite ? 14 : 30;
+  const softMap = picture(glowSpot, false);
+  const thrownPoints = (name: string, count: number, size: number, colour: number) => {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+    const material = new THREE.PointsMaterial({ ...(softMap ? { map: softMap } : {}), color: colour, size, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+    const points = new THREE.Points(geometry, material);
+    points.name = name;
+    points.visible = false;
+    points.frustumCulled = false;
+    // Over the water it comes out of.
+    points.renderOrder = 6;
+    group.add(points);
+    geometries.push(geometry);
+    materials.push(material);
+    return { points, geometry, material };
+  };
+  const spray = thrownPoints('storm-spray', DROPS, 0.12, 0xd2ddf0);
+  const fog = thrownPoints('storm-spray-mist', MIST, 1.6, 0x8b98b4);
+  const scatterOf = (i: number, k: number) => {
+    const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453;
+    return x - Math.floor(x);
+  };
+  let thrown: { at: Vec3; way: { tx: number; tz: number }; ground: number; since: number } | null = null;
+  const fly = (t: number) => {
+    const { at: from, way, ground } = thrown!;
+    const put = (points: typeof spray, count: number, spot: (i: number, side: number) => readonly [out: number, up: number, on: number]) => {
+      const at = points.geometry.getAttribute('position');
+      for (let i = 0; i < count; i++) {
+        const side = i % 2 ? 1 : -1;
+        const [out, up, on] = spot(i, side);
+        at.setXYZ(i, from.x - way.tz * side * out + way.tx * on, ground + up, from.z + way.tx * side * out + way.tz * on);
+      }
+      at.needsUpdate = true;
+      points.points.visible = true;
+    };
+    put(spray, DROPS, (i) => {
+      const age = Math.max(0, t - scatterOf(i, 4) * 0.2);
+      return [0.85 + (0.8 + 4.6 * scatterOf(i, 1)) * age, Math.max(0, 0.1 + (1 + 4.2 * scatterOf(i, 2)) * age - 6 * age * age), (scatterOf(i, 3) - 0.65) * 5 * age - scatterOf(i, 5) * 0.8];
+    });
+    put(fog, MIST, (i) => [0.9 + (0.3 + 2.4 * scatterOf(i, 1)) * t, 0.25 + 1.5 * scatterOf(i, 2) * t, (scatterOf(i, 3) - 0.7) * (1 + 3 * t)]);
+    const left = 1 - t / BURST_SECONDS;
+    // The water stays bright for most of its flight and goes out at the end.
+    spray.material.opacity = 0.9 * Math.sqrt(left);
+    fog.material.opacity = 0.4 * Math.sqrt(left);
+  };
+
+  const cloud = createClouds(numbers(picture(clouds, true, 256)));
+  group.add(cloud.mesh);
+  geometries.push(cloud.geometry);
+  materials.push(cloud.material);
 
   const sky = new THREE.HemisphereLight(0xcfd8ff, 0x39435c, 0);
   sky.name = 'lightning';
@@ -417,40 +545,37 @@ export function createStormScene(course: BuiltCourse, opts: { lite: boolean }): 
     group,
     update({ camera, now, reducedMotion }) {
       const eye = camera.position;
-      level = frame.heightAt(frame.nearest(eye.x, eye.z));
+      const here = frame.nearest(eye.x, eye.z);
+      level = frame.heightAt(here);
+      layBeam(frame.cum[here.i]! + (frame.cum[here.i + 1]! - frame.cum[here.i]!) * here.t + NOSE);
       camera.getWorldDirection(ahead).setY(0).normalize();
-      // From just in front of the car toward the road well ahead.
-      beam.position.set(eye.x + ahead.x * 3, level + 3.6, eye.z + ahead.z * 3);
-      beam.target.position.set(eye.x + ahead.x * 40, level, eye.z + ahead.z * 40);
+      // From over the car, which the camera follows about 11 m behind.
+      beam.position.set(eye.x + ahead.x * 8, level + 6.5, eye.z + ahead.z * 8);
+      beam.target.position.set(eye.x + ahead.x * 36, level, eye.z + ahead.z * 36);
       rain.update(camera, now);
       ringMap?.offset.set(0, (now * 0.6) % 1);
-      sheenMap?.offset.set((now * 0.07) % 1, (now * 0.11) % 1);
       bounce(now);
       puddles.forEach((spot, i) => {
         const away = Math.hypot(spot.position.x - eye.x, spot.position.z - eye.z);
         spot.visible = away < PUDDLE_REACH;
-        // Thick from afar, gone by the time the car is in it.
-        hazes[i]!.opacity = mistMap ? 0.75 * THREE.MathUtils.smoothstep(away, 9, 34) : 0;
+        wetShines[i]!.opacity = 0.14 + 0.82 * smooth(away, 16, 46);
       });
       gate.visible = Math.hypot(gate.position.x - eye.x, gate.position.z - eye.z) < 220;
-      sky.intensity = flashAt(now - struck, reducedMotion) * 1.1;
-      spray.visible = thrown !== null && now - thrown.since < BURST_SECONDS;
-      if (spray.visible && thrown) {
-        const t = now - thrown.since;
-        const at = burst.getAttribute('position');
-        for (let i = 0; i < DROPS; i++) {
-          const angle = i * 2.399;
-          const out = 0.8 + (i % 11) * 0.12 + t * (1.5 + (i % 5));
-          at.setXYZ(i, thrown.at.x + Math.cos(angle) * out, thrown.at.y + t * (2 + (i % 7) * 0.7) - t * t * 6, thrown.at.z + Math.sin(angle) * out);
-        }
-        at.needsUpdate = true;
-      }
+      const flash = flashAt(now - struck, reducedMotion);
+      sky.intensity = flash * 1.1;
+      cloud.uniforms.uFlash.value = flash;
+      cloud.uniforms.uTime.value = reducedMotion ? 0 : now % 1000;
+      const age = thrown ? now - thrown.since : Infinity;
+      if (age >= 0 && age < BURST_SECONDS) fly(age);
+      else spray.points.visible = fog.points.visible = false;
     },
     lightning(now) {
       if (now - struck >= FLASH_GAP_SECONDS) struck = now;
     },
     splash(at, now) {
-      thrown = { at, since: now };
+      const hit = frame.nearest(at.x, at.z);
+      const way = frame.pointAt(frame.cum[hit.i]! + (frame.cum[hit.i + 1]! - frame.cum[hit.i]!) * hit.t);
+      thrown = { at, way, ground: surfaceYAt(course, at.x, at.z) ?? frame.heightAt(hit), since: now };
     },
     dispose() {
       rain.dispose();

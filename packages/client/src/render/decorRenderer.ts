@@ -15,6 +15,8 @@ export interface DecorOptions {
   softwareGl: boolean;
   // The course's theme, for the tint of its plants and rocks.
   theme?: string;
+  // m, a nearer limit than the device's for this course's scenery.
+  reach?: number;
 }
 
 export interface DecorRenderer {
@@ -81,8 +83,9 @@ function withPlaces(source: THREE.BufferGeometry, place: THREE.InstancedBufferAt
 
 const materialId = (material: THREE.Material | THREE.Material[]) => (Array.isArray(material) ? material.map((m) => m.uuid).join(',') : material.uuid);
 
-export function createDecorRenderer(placements: readonly DecorPlacement[], route: readonly (readonly [number, number])[], { touch, softwareGl, theme }: DecorOptions): DecorRenderer {
-  const limits: DecorLimits = softwareGl ? SOFTWARE_DECOR : touch ? TOUCH_DECOR : DESKTOP_DECOR;
+export function createDecorRenderer(placements: readonly DecorPlacement[], route: readonly (readonly [number, number])[], { touch, softwareGl, theme, reach = Infinity }: DecorOptions): DecorRenderer {
+  const device: DecorLimits = softwareGl ? SOFTWARE_DECOR : touch ? TOUCH_DECOR : DESKTOP_DECOR;
+  const limits: DecorLimits = { ...device, radius: Math.min(device.radius, reach) };
   const shadows = !touch && !softwareGl;
   const distance = fadeDistance({ touch, softwareGl });
   const tint = decorTint(theme);

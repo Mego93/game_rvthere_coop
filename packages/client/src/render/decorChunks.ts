@@ -13,6 +13,11 @@ export const TOUCH_DECOR: DecorLimits = { radius: 200, cap: 1200 };
 // Software GL rasterises on the CPU: with more than about 100 instances a frame is slow enough to break the e2e timing.
 export const SOFTWARE_DECOR: DecorLimits = { radius: 120, cap: 100 };
 
+// Sunday's road is driven at night in heavy rain: the land and what stands on it are drawn only this far, and the far landmarks not at all.
+export const courseReach = (courseId: string): number => (courseId === 'storm-home' ? 120 : Infinity);
+const HIDDEN: Readonly<Record<string, readonly string[]>> = { 'storm-home': ['decor.cliffs', 'decor.mountains', 'decor.mosque', 'decor.kasbah'] };
+export const seenOn = <T extends { model: string }>(courseId: string, placements: T[]): T[] => (HIDDEN[courseId] ? placements.filter((p) => !HIDDEN[courseId]!.includes(p.model)) : placements);
+
 export interface DecorCell {
   id: number;
   minX: number;
