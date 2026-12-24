@@ -65,9 +65,11 @@ describe('the riad', () => {
   test('he wears no shoes on the table, and his slippers wait on the floor', () => {
     const scene = createRiadScene({ lite: true });
     run(scene, [lying('huu', 2)], null);
-    const slippers = find(scene, 'towel-2').children.filter((o) => o.name === 'slipper');
-    expect(slippers).toHaveLength(2);
-    for (const shoe of slippers) expect(shoe.getWorldPosition(new THREE.Vector3()).y - RIAD_TABLES[2]!.y).toBeLessThan(0.1);
+    const slippers = find(scene, 'slippers') as THREE.InstancedMesh;
+    const matrix = new THREE.Matrix4();
+    const worn = Array.from({ length: slippers.count }, (_, i) => (slippers.getMatrixAt(i, matrix), matrix.clone())).filter((m) => m.determinant() !== 0);
+    expect(worn).toHaveLength(2);
+    for (const m of worn) expect(new THREE.Vector3().setFromMatrixPosition(m).y - RIAD_TABLES[2]!.y).toBeLessThan(0.1);
     scene.dispose();
   });
 
