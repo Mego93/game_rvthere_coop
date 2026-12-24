@@ -38,9 +38,13 @@ const STYLE = `
 #jam-marker { position: absolute; transform: translate(-50%, -100%); text-align: center; white-space: nowrap; font: 700 12px/1.2 var(--font-display); }
 #jam-marker i { display: block; width: 10px; height: 10px; margin: 3px auto 0; transform: rotate(45deg); background: var(--hud); border: 2px solid var(--hud-ink); }
 #jam-end { top: 62%; padding: 12px 28px; font: 700 26px/1.2 var(--font-display); color: var(--hud); }
+/* The view through the riad's door is left to itself. */
+body.jam-ending #hud, body.jam-ending #story-needs, body.jam-ending #story-buttons, body.jam-ending #touch-actions, body.jam-ending #touch-slots, body.jam-ending #touch-view, body.jam-ending #touch-joystick { display: none !important; }
 #jam-ui.touch { font-size: 11px; }
 #jam-ui.touch #jam-card { top: calc(96px + var(--safe-top)); padding: 3px 10px; }
 #jam-ui.touch #jam-card b { font-size: 14px; }
+/* At the villa the phone's story buttons are under the clock. */
+#jam-ui.touch #jam-card.villa { top: calc(142px + var(--safe-top)); }
 #jam-ui.touch #jam-calm { top: 44%; padding: 3px 10px; }
 #jam-ui.touch #jam-calm svg { width: 30px; height: 30px; }
 #jam-ui.touch #jam-end { font-size: 18px; padding: 8px 16px; }
@@ -88,6 +92,7 @@ export function createJamUi(doc: Document, opts: { touch: boolean }): JamUi {
 
   return {
     update(view) {
+      doc.body.classList.toggle('jam-ending', view.ending);
       marker.hidden = !view.marker || view.ending;
       if (view.marker) {
         marker.style.left = `${view.marker.x}px`;
@@ -99,6 +104,7 @@ export function createJamUi(doc: Document, opts: { touch: boolean }): JamUi {
       if (key === shown) return;
       shown = key;
       card.hidden = view.ending || (view.head === null && view.line === null);
+      card.classList.toggle('villa', view.head === null);
       head.hidden = view.head === null;
       head.textContent = view.head ?? '';
       head.classList.toggle('urgent', view.urgent);
@@ -114,6 +120,9 @@ export function createJamUi(doc: Document, opts: { touch: boolean }): JamUi {
       end.hidden = !view.ending;
     },
     setVisible: (visible) => void (root.hidden = !visible),
-    dispose: () => root.remove(),
+    dispose() {
+      doc.body.classList.remove('jam-ending');
+      root.remove();
+    },
   };
 }

@@ -65,6 +65,10 @@ describe('the drivers’ 45 s', () => {
   });
 });
 
+it('drops the drivers’ bar once the car stands at the riad', () => {
+  expect(jamModel(input({ jam: view({ reached: [9, null, null], stopped: true }) })).drivers).toBeNull();
+});
+
 describe('calming a man', () => {
   const jam = view({ open: [true, true, false], calm: [2, 0] });
   it('is offered beside him on foot, with what has been done', () => {

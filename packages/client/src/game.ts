@@ -1281,7 +1281,7 @@ export function createGame(
         const distance = Math.hypot(jamData.marker.x - local.pos.x, jamData.marker.z - local.pos.z);
         const at = projectMarker(project, cameraSpaceZ, add(jamData.marker, vec3(0, 4, 0)), window.innerWidth, window.innerHeight);
         // Held clear of the panels at the top and of the screen's edges.
-        if (distance > 10 && !at.behind) marker = { x: Math.min(window.innerWidth - 40, Math.max(40, at.x)), y: Math.max(window.innerHeight * 0.34, at.y), text: `Riad ${Math.round(distance)} m` };
+        if (distance > 10 && !at.behind) marker = { x: Math.min(window.innerWidth - 40, Math.max(40, at.x)), y: Math.max(window.innerHeight * (view.touchUi ? 0.5 : 0.34), at.y), text: `Riad ${Math.round(distance)} m` };
       }
       const calm = model?.calm ?? null;
       jamUi.update({

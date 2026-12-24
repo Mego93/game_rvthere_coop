@@ -80,7 +80,7 @@ function calming({ jam, place, me }: JamModelInput): JamModel['calm'] {
 
 export function jamModel(input: JamModelInput): JamModel {
   const { jam, present } = input;
-  const since = jam.ending ? null : (jam.reached[jam.open.indexOf(false)] ?? null);
+  const since = jam.ending || jam.stopped ? null : (jam.reached[jam.open.indexOf(false)] ?? null);
   return {
     time: timeLine(jam),
     line: nextThing(input),
