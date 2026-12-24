@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SPOT_LABELS, markerShown } from '../ui/story/spots';
 import { createBackdrop } from './arrivalBackdrop';
+import { createLaptopScreens } from './laptopScreens';
+import { breakfastSeen, createBreakfast } from './villaBreakfast';
+import { createVillaRain } from './villaRain';
 import { BAKED, bakeRooms } from './villaBake';
 import { createGroundPatchMeshes } from './groundPatchMesh';
 import type { SceneOptions } from './groundTextures';
@@ -13,14 +16,15 @@ import { PATH_LAMPS, buildGrounds, groundAt } from './villaGrounds';
 import { buildHouse } from './villaHouse';
 import { Kit, painted } from './villaKit';
 import { NEIGHBOURS, OLIVES, OUTSIDE_PALMS, PALMS, PHONE_SKIPS, PLACEMENTS, SHADE_TREES, SHRUBS, TABLE_LAPTOPS, VILLA_POOL, VILLA_WATER_Y, seatFor } from './villaLayout';
-import { NIGHT_LIT, createVillaMaterials } from './villaMaterials';
+import { NIGHT_LIT, createVillaMaterials, type SkyTime } from './villaMaterials';
 import { THINGS } from './villaThings';
 import { createPoolWater } from './water';
 
 export interface VillaScene {
   group: THREE.Group;
   // Moves the markers' visibility, bobs them, and seats the absent friends on the couch.
-  update(args: { feet: Vec3 | null; absent: readonly CharacterId[]; now: number; night: boolean; rain?: boolean; sunset?: boolean }): void;
+  // `wednesday` lays the breakfast and opens the six screens.
+  update(args: { feet: Vec3 | null; absent: readonly CharacterId[]; now: number; night: boolean; rain?: boolean; sunset?: boolean; wednesday?: boolean }): void;
   dispose(): void;
 }
 
@@ -34,6 +38,7 @@ const LAP = { y: 0.47, z: -0.09 };
 // The glow of the lamps by day and by night, in the order of the materials' `lamps`.
 const DAY_GLOW = [0.45, 0.45, 0];
 const NIGHT_GLOW = [1.8, 2.2, 1.0];
+const RAIN_GLOW = [1.3, 0.45, 0.2];
 
 function modelAt(key: string, x: number, y: number, z: number, size: FitSize, yaw: number): THREE.Group | null {
   if (!hasModel(key)) return null;
@@ -177,6 +182,13 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
   const built = new THREE.Group();
   kit.flush(built);
   group.add(built);
+  const panes = built.children.filter((mesh): mesh is THREE.Mesh => ['villa-window', 'villa-daylight', 'villa-glass'].includes(mesh.name));
+  const drops = createVillaRain(panes, lite);
+  group.add(drops.group);
+  const breakfast = createBreakfast(lite);
+  const screens = createLaptopScreens();
+  breakfast.group.visible = screens.group.visible = false;
+  group.add(breakfast.group, screens.group);
   // The baked colours dim both the daylight on a surface and the light it gives back at night.
   for (const name of BAKED) {
     const material = materials.get(name);
@@ -186,7 +198,7 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
     };
     material.customProgramCacheKey = () => 'villa-baked';
   }
-  const relight = bakeRooms(built.children);
+  const relight = bakeRooms(built.children, lite);
   // The plain-coloured things are drawn together, but for those whose glow the night turns up.
   const stillBuilt = new THREE.Group();
   // What changes at night keeps its own material, which the merge of plain colours would swap for another.
@@ -324,11 +336,16 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
   let wet = false;
   let last: number | null = null;
   let lit: boolean | null = null;
-  let sky: 'day' | 'sunset' | 'night' | null = null;
+  let sky: SkyTime | null = null;
+  let lamplit: boolean | null = null;
   return {
     group,
-    update({ feet, absent, now, night, rain = false, sunset = false }) {
-      const time = night ? 'night' : sunset ? 'sunset' : 'day';
+    update({ feet, absent, now, night, rain = false, sunset = false, wednesday = false }) {
+      const time: SkyTime = night ? 'night' : rain ? 'rain' : sunset ? 'sunset' : 'day';
+      breakfast.group.visible = wednesday && breakfastSeen(feet, lite);
+      screens.group.visible = false;
+      if (wednesday) screens.update(now, feet);
+      drops.update(now, rain, night, feet);
       if (time !== sky) materials.setSky((sky = time));
       if (rain !== wet) {
         wet = rain;
@@ -339,16 +356,19 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
           material.metalness = rain ? 0.2 : metalness;
         }
       }
-      if (night !== lit) {
+      const grey = rain && !night;
+      if (night !== lit || grey !== lamplit) {
         lit = night;
+        lamplit = grey;
         glows.group.visible = night;
         // The underwater lamps light the basin from inside.
         materials.get('poolTile').emissiveIntensity = night ? 1.5 : 0.16;
-        materials.setNight(night);
-        relight(night);
-        fill.value = night ? (lite ? 0.55 : 0.3) : lite ? 0.25 : 0.12;
-        for (const material of furnishings) material.emissiveIntensity = night ? 0.3 : 0;
-        materials.lamps.forEach((lamp, i) => (lamp.emissiveIntensity = (night ? NIGHT_GLOW : DAY_GLOW)[i]!));
+        if (grey) materials.setWarm();
+        else materials.setNight(night);
+        relight(night, grey);
+        fill.value = night ? (lite ? 0.55 : 0.3) : grey ? (lite ? 0.42 : 0.24) : lite ? 0.25 : 0.12;
+        for (const material of furnishings) material.emissiveIntensity = night ? 0.3 : grey ? 0.14 : 0;
+        materials.lamps.forEach((lamp, i) => (lamp.emissiveIntensity = (night ? NIGHT_GLOW : grey ? RAIN_GLOW : DAY_GLOW)[i]!));
       }
       ripples?.offset.set((now * 0.031) % 1, (now * 0.019) % 1);
       const seconds = last === null ? 0 : Math.max(0, now - last);
@@ -381,6 +401,9 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
       for (const figure of absentFigures.values()) disposePlayerMesh(figure);
       absentFigures.clear();
       for (const material of filled.values()) material.dispose();
+      drops.dispose();
+      breakfast.dispose();
+      screens.dispose();
     },
   };
 }

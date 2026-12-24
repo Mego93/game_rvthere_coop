@@ -353,14 +353,23 @@ export function* scatterDecorSteps(course: BuiltCourse, def: CourseDef | null, s
   // Mud patches (decor stays 1 m clear of them) and the hidden obstacle walls (1 m clear), the walls bucketed by 32 m cells.
   const mud = course.ground.filter((g) => g.surface === 'mud');
   const WALL_CELL = 32;
-  const wallCells = new Map<string, Box[]>();
+  // A square's number, from its column and row; small enough that the engine keeps it as a whole number.
+  const squareKey = (i: number, j: number) => (i + 8192) * 16384 + (j + 8192);
+  const blockerCells = new Map<number, { x: number; z: number }[]>();
+  for (const b of blockers) {
+    const key = squareKey(Math.floor(b.x / WALL_CELL), Math.floor(b.z / WALL_CELL));
+    const list = blockerCells.get(key);
+    if (list) list.push(b);
+    else blockerCells.set(key, [b]);
+  }
+  const wallCells = new Map<number, Box[]>();
   for (const box of course.corridor ? course.walls.slice(course.corridor.wallsFrom) : []) {
     const reach = Math.hypot(box.halfExtents.x, box.halfExtents.z) + 1;
     for (let i = Math.floor((box.center.x - reach) / WALL_CELL); i <= Math.floor((box.center.x + reach) / WALL_CELL); i++) {
       for (let j = Math.floor((box.center.z - reach) / WALL_CELL); j <= Math.floor((box.center.z + reach) / WALL_CELL); j++) {
-        const list = wallCells.get(`${i},${j}`);
+        const list = wallCells.get(squareKey(i, j));
         if (list) list.push(box);
-        else wallCells.set(`${i},${j}`, [box]);
+        else wallCells.set(squareKey(i, j), [box]);
       }
     }
   }
@@ -371,22 +380,21 @@ export function* scatterDecorSteps(course: BuiltCourse, def: CourseDef | null, s
 
   const out: DecorPlacement[] = [];
   const taken: { x: number; z: number; r: number }[] = [];
-  const grid = new Map<string, { x: number; z: number; r: number }[]>();
+  const grid = new Map<number, { x: number; z: number; r: number }[]>();
   const CELL = 24;
-  const cellKey = (x: number, z: number) => `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
+  const cellKey = (x: number, z: number) => squareKey(Math.floor(x / CELL), Math.floor(z / CELL));
   const BIG = 12;
 
   const crowded = (x: number, z: number, r: number): boolean => {
     for (const o of taken) if (Math.abs(x - o.x) < r + o.r && Math.hypot(x - o.x, z - o.z) < r + o.r) return true;
-    if (r > BIG) {
-      for (const list of grid.values()) for (const o of list) if (Math.abs(x - o.x) < r + o.r && Math.hypot(x - o.x, z - o.z) < r + o.r) return true;
-      return false;
-    }
     const cx = Math.floor(x / CELL);
     const cz = Math.floor(z / CELL);
-    for (let i = cx - 1; i <= cx + 1; i++) {
-      for (let j = cz - 1; j <= cz + 1; j++) {
-        for (const o of grid.get(`${i},${j}`) ?? []) if (Math.hypot(x - o.x, z - o.z) < r + o.r) return true;
+    // What stands in the grid is no wider than BIG.
+    const cells = Math.ceil((r + BIG) / CELL);
+    for (let i = cx - cells; i <= cx + cells; i++) {
+      for (let j = cz - cells; j <= cz + cells; j++) {
+        const list = grid.get(squareKey(i, j));
+        if (list) for (const o of list) if (Math.abs(x - o.x) < r + o.r && Math.hypot(x - o.x, z - o.z) < r + o.r) return true;
       }
     }
     return false;
@@ -406,7 +414,7 @@ export function* scatterDecorSteps(course: BuiltCourse, def: CourseDef | null, s
   // Tries one placement; `reach` is the distance band from the centre line the item's own rules allow.
   const land = theme === 'mountain' && corridor ? mountainLand(course) : null;
   const sheer = (x: number, z: number, r: number, ground: number): boolean =>
-    [[r, 0], [-r, 0], [0, r], [0, -r]].some(([dx, dz]) => Math.abs(landHeight(course, x + dx!, z + dz!) - ground) > r);
+    Math.abs(landHeight(course, x + r, z) - ground) > r || Math.abs(landHeight(course, x - r, z) - ground) > r || Math.abs(landHeight(course, x, z + r) - ground) > r || Math.abs(landHeight(course, x, z - r) - ground) > r;
 
   const place = (key: ModelKey, x: number, z: number, yaw: number, scale: number, reach: readonly [number, number], radius: number): boolean => {
     const { distance } = routeDistance(course, x, z);
@@ -416,13 +424,18 @@ export function* scatterDecorSteps(course: BuiltCourse, def: CourseDef | null, s
       const local = localBox(stop.zone, x, z);
       if (Math.abs(local.x) <= stop.zone.halfExtents.x + STOP_MARGIN && Math.abs(local.z) <= stop.zone.halfExtents.z + STOP_MARGIN) return false;
     }
-    for (const b of blockers) if (Math.abs(x - b.x) < OBJECT_CLEARANCE && Math.hypot(x - b.x, z - b.z) < OBJECT_CLEARANCE) return false;
+    for (let i = Math.floor((x - OBJECT_CLEARANCE) / WALL_CELL); i <= Math.floor((x + OBJECT_CLEARANCE) / WALL_CELL); i++) {
+      for (let j = Math.floor((z - OBJECT_CLEARANCE) / WALL_CELL); j <= Math.floor((z + OBJECT_CLEARANCE) / WALL_CELL); j++) {
+        const list = blockerCells.get(squareKey(i, j));
+        if (list) for (const b of list) if (Math.abs(x - b.x) < OBJECT_CLEARANCE && Math.hypot(x - b.x, z - b.z) < OBJECT_CLEARANCE) return false;
+      }
+    }
     for (const w of water) {
       const local = localBox(w, x, z);
       if (Math.abs(local.x) <= w.halfExtents.x + WATER_MARGIN && Math.abs(local.z) <= w.halfExtents.z + WATER_MARGIN) return false;
     }
     for (const box of mud) if (inBox(box, x, z, MUD_MARGIN)) return false;
-    for (const box of wallCells.get(`${Math.floor(x / WALL_CELL)},${Math.floor(z / WALL_CELL)}`) ?? []) if (inBox(box, x, z, WALL_MARGIN)) return false;
+    for (const box of wallCells.get(squareKey(Math.floor(x / WALL_CELL), Math.floor(z / WALL_CELL))) ?? []) if (inBox(box, x, z, WALL_MARGIN)) return false;
     if (crowded(x, z, radius)) return false;
     if (key !== 'decor.grass.reeds' && rivers.length > 0 && submerged(x, z)) return false;
     // No shop stands within sight of another with the same sign.

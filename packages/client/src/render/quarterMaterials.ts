@@ -197,10 +197,37 @@ float quarterNoise(vec2 p) {
 }
 `;
 
-const LAMPLIGHT = `
+// By night the lamps and a blue fill do the lighting; by day the sun does, and the lamps only warm what is near them.
+const lamplight = (day: boolean) => `
 vec4 quarterAt = texture2D(quarterLight, (vQuarterPos.xz + vQuarterNormal.xz * 0.6 - quarterArea.xy) / quarterArea.zw);
 float quarterAbove = vQuarterPos.y - (quarterAt.a * ${HEIGHT_SPAN.toFixed(1)} + (${HEIGHT_BASE.toFixed(1)}));
-outgoingLight += diffuseColor.rgb * (quarterAt.rgb * 2.9 * (1.0 - 0.8 * smoothstep(3.0, 10.0, quarterAbove)) + vec3(0.075, 0.08, 0.15));
+outgoingLight += diffuseColor.rgb * (quarterAt.rgb * ${day ? '0.55' : '2.9'} * (1.0 - 0.8 * smoothstep(3.0, 10.0, quarterAbove))${day ? '' : ' + vec3(0.075, 0.08, 0.15)'});
+`;
+
+// By day in the rain: the asphalt and the paving darkened by the water, and puddles that give the grey sky back.
+const soaked = (dark: number, mirror: number) => `
+float quarterWet = smoothstep(0.55, 0.6, quarterNoise(vQuarterPos.xz * 0.3) * 0.62 + quarterNoise(vQuarterPos.xz * 0.95) * 0.38);
+vec3 quarterWay = normalize(vQuarterPos - cameraPosition);
+float quarterGlance = pow(1.0 - clamp(-quarterWay.y, 0.0, 1.0), 4.0);
+outgoingLight = mix(outgoingLight * ${dark.toFixed(2)}, vec3(0.2, 0.25, 0.32), 0.45 * quarterGlance * ${mirror.toFixed(2)});
+// A puddle gives back the sky, and under it the dark fronts of the houses with their lit windows.
+float quarterTurn = atan(quarterWay.z, quarterWay.x);
+// Rings where the drops land, each square of ground in its own time.
+vec2 quarterCell = vQuarterPos.xz * 2.6;
+float quarterDrop = quarterHash(floor(quarterCell));
+float quarterAge = fract(quarterTime * 1.5 + quarterDrop * 7.0);
+float quarterRing = (1.0 - smoothstep(0.0, 0.07, abs(length(fract(quarterCell) - 0.5) - quarterAge * 0.45))) * (1.0 - quarterAge);
+float quarterUp = -quarterWay.y + (quarterNoise(vQuarterPos.xz * 3.1) - 0.5) * 0.025 + quarterRing * 0.09;
+float quarterRoofs = 0.07 + 0.3 * quarterNoise(vec2(quarterTurn * 7.0, 3.0));
+float quarterGlint = step(0.74, quarterNoise(vec2(quarterTurn * 34.0, quarterUp * 26.0))) * step(quarterUp, quarterRoofs);
+vec3 quarterSeen = mix(vec3(0.1, 0.055, 0.04), vec3(0.13, 0.17, 0.235), smoothstep(quarterRoofs - 0.02, quarterRoofs + 0.02, quarterUp));
+quarterSeen += vec3(0.55, 0.33, 0.12) * quarterGlint;
+// Looked straight down at, water is dark and clear; only far off is it a mirror.
+float quarterMirror = 0.16 + 0.74 * pow(1.0 - clamp(-quarterWay.y, 0.0, 1.0), 3.0);
+quarterSeen *= 0.75 + 0.5 * quarterNoise(vec2(quarterTurn * 5.0, quarterUp * 7.0));
+outgoingLight = mix(outgoingLight, outgoingLight * 0.55 * (1.0 - quarterMirror) + quarterSeen * quarterMirror, quarterWet);
+outgoingLight += vec3(0.09, 0.12, 0.16) * quarterRing * quarterWet;
+outgoingLight += quarterAt.rgb * (0.015 + 0.035 * quarterWet);
 `;
 
 // A sign's plate is drawn thinner as the eye comes to it, and not at all right before it.
@@ -209,7 +236,10 @@ const NEAR_SIGN = `
 if (smoothstep(${SIGN_FADE[0].toFixed(1)}, ${SIGN_FADE[1].toFixed(1)}, distance(vQuarterPos, cameraPosition)) <= fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
 `;
 
-export function createQuarterMaterials(lite: boolean, flat: boolean, light: QuarterLight, signs: THREE.Texture | null): QuarterMaterials {
+// Seconds, for the rings on the wet ground.
+export const quarterRainTime = { value: 0 };
+
+export function createQuarterMaterials(lite: boolean, flat: boolean, light: QuarterLight, signs: THREE.Texture | null, day = false): QuarterMaterials {
   const size = lite ? 256 : 512;
   const lightTexture = new THREE.DataTexture(light.data, light.width, light.height, THREE.RGBAFormat);
   lightTexture.magFilter = lightTexture.minFilter = THREE.LinearFilter;
@@ -229,15 +259,16 @@ export function createQuarterMaterials(lite: boolean, flat: boolean, light: Quar
         .replace('#include <project_vertex>', '#include <project_vertex>\nvec4 quarterVertex = vec4(transformed, 1.0);\nvec3 quarterFacing = objectNormal;\n#ifdef USE_BATCHING\nquarterVertex = batchingMatrix * quarterVertex;\nquarterFacing = mat3(batchingMatrix) * quarterFacing;\n#endif\n#ifdef USE_INSTANCING\nquarterVertex = instanceMatrix * quarterVertex;\nquarterFacing = mat3(instanceMatrix) * quarterFacing;\n#endif\nvQuarterPos = (modelMatrix * quarterVertex).xyz;\nvQuarterNormal = normalize(mat3(modelMatrix) * quarterFacing);');
       let fragment = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vQuarterPos;\nvarying vec3 vQuarterNormal;\nuniform sampler2D quarterLight;\nuniform vec4 quarterArea;')
-        .replace('#include <opaque_fragment>', `${LAMPLIGHT}${kind === 'road' ? SHEEN : ''}#include <opaque_fragment>`);
-      if (kind === 'road') fragment = fragment.replace('uniform sampler2D quarterLight;', `uniform sampler2D quarterLight;${NOISE}`);
+        .replace('#include <opaque_fragment>', `${lamplight(day)}${day ? (kind === 'road' ? soaked(0.34, 0.6) : kind === 'pave' ? soaked(0.52, 0.4) : '') : kind === 'road' ? SHEEN : ''}#include <opaque_fragment>`);
+      if (kind === 'road' || (day && kind === 'pave')) fragment = fragment.replace('uniform sampler2D quarterLight;', `uniform sampler2D quarterLight;${day ? 'uniform float quarterTime;' : ''}${NOISE}`);
+      if (day) shader.uniforms.quarterTime = quarterRainTime;
       if (kind === 'sign') fragment = fragment.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>${NEAR_SIGN}`);
       // What shines does so in its own colour.
-      const shine = kind === 'glow' ? '1.5' : kind === 'window' ? '1.25' : kind === 'sign' ? '0.75' : kind === 'water' ? '0.5' : null;
+      const shine = kind === 'glow' ? (day ? '0.9' : '1.5') : kind === 'window' ? (day ? '0.22' : '1.25') : kind === 'sign' ? (day ? '0.12' : '0.75') : kind === 'water' ? (day ? '0.1' : '0.5') : null;
       if (shine) fragment = fragment.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb * ${shine};`);
       shader.fragmentShader = fragment;
     };
-    material.customProgramCacheKey = () => `quarter-${kind ?? 'lit'}`;
+    material.customProgramCacheKey = () => `quarter-${kind ?? 'lit'}${day ? '-day' : ''}`;
   };
 
   let seed = 900;

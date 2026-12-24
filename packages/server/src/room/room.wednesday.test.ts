@@ -102,7 +102,7 @@ async function wednesday(options: Options = {}) {
   const pending: WorldEvent[] = [];
   const holding = new Map<string, Partial<InputFields>>();
   const seqs = new Map<string, number>();
-  // What the jam's world is told and answers, until the street is built.
+  // Stands in for the street's answers, on a course without its blockages.
   const street = { clear: [false, false, false], opened: [] as [number, string][], held: 0 };
   const run = (ticks: number) => {
     for (let i = 0; i < ticks; i++) {
@@ -306,6 +306,32 @@ describe('T2: vibecoding together', () => {
     ctx.sit(ctx.players[2]!);
     ctx.seconds(10.2);
     expect(ctx.status('vibeTogether')).toBe('done');
+    ctx.room.dispose();
+  });
+});
+
+describe('who is at a laptop', () => {
+  test('is told at the villa while the goal is open, each time the list changes', async () => {
+    const ctx = await wednesday(two);
+    const [luiz, huu] = ctx.players as [RoomPlayer, RoomPlayer];
+    expect(ctx.state().vibing).toEqual([]);
+    ctx.sit(huu);
+    expect(ctx.state().vibing).toEqual(['huu']);
+    ctx.sit(luiz);
+    expect(ctx.state().vibing).toEqual(['luiz', 'huu']);
+    ctx.stand(huu);
+    expect(ctx.state().vibing).toEqual(['luiz']);
+    ctx.sit(huu);
+    ctx.seconds(10.5);
+    expect(ctx.status('vibeTogether')).toBe('done');
+    expect(ctx.state().vibing).toBeUndefined();
+    ctx.room.dispose();
+  });
+
+  test('is not told on the way to the riad', async () => {
+    const ctx = await wednesday();
+    ctx.leave();
+    expect(ctx.state().vibing).toBeUndefined();
     ctx.room.dispose();
   });
 });

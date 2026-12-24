@@ -5,8 +5,10 @@ import type { MaterialName } from './villaMaterials';
 
 // The light and shade of the rooms, baked into vertex colours once: one set for the day and one for the night.
 export const BAKED: readonly MaterialName[] = ['floorLiving', 'floorWing', 'renderInside', 'ceiling', 'velvet', 'curtain', 'linen', 'cabinet', 'chair'];
-// Triangles are split until no edge is longer than this, so that there are vertices to carry the light.
-const EDGE = 0.6;
+// Triangles are split until no edge is longer than this, so that there are vertices to carry the light: wider apart on phones,
+// and on the furniture, whose light follows its shape.
+const EDGE = { full: 0.78, lite: 1.18 };
+const FURNITURE_EDGE = 1.6;
 const H = VILLA_HOUSE_RECT;
 const LOW = VILLA_WALL_HEIGHT - BIG_ROOM.drop;
 // Where daylight comes in: the doors and the windows that rooms have behind their glass.
@@ -53,7 +55,10 @@ function toWall(x: number, z: number, nx: number, nz: number): number {
   return near;
 }
 
-export function lightAt(p: THREE.Vector3, n: THREE.Vector3, material: MaterialName, night: boolean, out: THREE.Color): THREE.Color {
+// Under a grey sky the lamps that are lit make warm islands: the sofa, the coffee table, the breakfast table, the worktop.
+const WARM_SPOTS: readonly (readonly [number, number, number])[] = [[-9.6, -6.6, 1.5], [-6.8, -6.8, 1.3], [-8.5, -11.4, 1.7], [-9.2, -16.6, 1.9]];
+
+export function lightAt(p: THREE.Vector3, n: THREE.Vector3, material: MaterialName, night: boolean, out: THREE.Color, rain = false): THREE.Color {
   if (!inHouse(p.x, p.y, p.z)) return out.setRGB(1, 1, 1);
   const flat = Math.abs(n.y) > 0.7;
   const big = p.x > BIG_ROOM.x0 - 0.1 && p.x < BIG_ROOM.x1 + 0.1 && p.z > BIG_ROOM.z0 - 0.1;
@@ -107,12 +112,19 @@ export function lightAt(p: THREE.Vector3, n: THREE.Vector3, material: MaterialNa
   const v = shade * level;
   out.setRGB(v, v * 0.95, v * (night ? 0.86 : 0.87));
   if (warm) out.setRGB(out.r + warm * shade, out.g + warm * shade * 0.7, out.b + warm * shade * 0.08);
+  if (rain && !night) {
+    // The daylight comes in weak and blue.
+    out.setRGB(out.r * 0.66, out.g * 0.76, out.b * 0.94);
+    let lit = 0;
+    for (const [x, z, reach] of WARM_SPOTS) lit = Math.max(lit, Math.exp(-((across(p.x - x, p.z - z) / reach) ** 2)));
+    out.setRGB(out.r + lit * shade * 0.95, out.g + lit * shade * 0.5, out.b + lit * shade * 0.1);
+  }
   return out;
 }
 
 // Splits every triangle of a mesh in the house until it is fine enough, sharing the new corners; the floor's hidden underside is left alone.
 // A mesh already fine enough is returned as it was.
-function refine(source: THREE.BufferGeometry): THREE.BufferGeometry {
+function refine(source: THREE.BufferGeometry, edge: number): THREE.BufferGeometry {
   const names = ['position', 'normal', 'uv'] as const;
   const from = names.map((name) => source.getAttribute(name).array);
   const count = source.getAttribute('position').count;
@@ -143,7 +155,7 @@ function refine(source: THREE.BufferGeometry): THREE.BufferGeometry {
   const push = (a: number, b: number, c: number, depth: number): void => {
     const [ab, bc, ca] = [length(a, b), length(b, c), length(c, a)];
     const longest = Math.max(ab, bc, ca);
-    if (longest > EDGE * EDGE && depth < 24) {
+    if (longest > edge * edge && depth < 24) {
       const x = (data[a * 8]! + data[b * 8]! + data[c * 8]!) / 3;
       const y = (data[a * 8 + 1]! + data[b * 8 + 1]! + data[c * 8 + 1]!) / 3;
       const z = (data[a * 8 + 2]! + data[b * 8 + 2]! + data[c * 8 + 2]!) / 3;
@@ -170,12 +182,13 @@ function refine(source: THREE.BufferGeometry): THREE.BufferGeometry {
 }
 
 // Splits the meshes of the baked materials and returns the switch between day and night. Each setting is worked out the first time it is asked for.
-export function bakeRooms(meshes: readonly THREE.Object3D[]): (night: boolean) => void {
-  const baked: { name: MaterialName; geometry: THREE.BufferGeometry; sets: [Float32Array?, Float32Array?] }[] = [];
+export function bakeRooms(meshes: readonly THREE.Object3D[], lite = false): (night: boolean, rain?: boolean) => void {
+  const baked: { name: MaterialName; geometry: THREE.BufferGeometry; sets: (Float32Array | undefined)[] }[] = [];
   for (const name of BAKED) {
     const mesh = meshes.find((object): object is THREE.Mesh => object.name === `villa-${name}`);
     if (!mesh) continue;
-    const geometry = refine(mesh.geometry);
+    const furniture = name === 'velvet' || name === 'curtain' || name === 'linen' || name === 'cabinet' || name === 'chair';
+    const geometry = refine(mesh.geometry, furniture ? FURNITURE_EDGE : EDGE[lite ? 'lite' : 'full']);
     if (geometry !== mesh.geometry) {
       mesh.geometry.dispose();
       mesh.geometry = geometry;
@@ -184,14 +197,15 @@ export function bakeRooms(meshes: readonly THREE.Object3D[]): (night: boolean) =
     baked.push({ name, geometry, sets: [] });
   }
   const [p, n, colour] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Color()];
-  return (night) => {
+  return (night, rain = false) => {
+    const which = night ? 1 : rain ? 2 : 0;
     for (const { name, geometry, sets } of baked) {
-      let set = sets[night ? 1 : 0];
+      let set = sets[which];
       if (!set) {
         const position = geometry.getAttribute('position');
         const normal = geometry.getAttribute('normal');
-        set = sets[night ? 1 : 0] = new Float32Array(position.count * 3);
-        for (let i = 0; i < position.count; i++) lightAt(p.fromBufferAttribute(position, i), n.fromBufferAttribute(normal, i), name, night, colour).toArray(set, i * 3);
+        set = sets[which] = new Float32Array(position.count * 3);
+        for (let i = 0; i < position.count; i++) lightAt(p.fromBufferAttribute(position, i), n.fromBufferAttribute(normal, i), name, night, colour, rain).toArray(set, i * 3);
       }
       const attribute = geometry.getAttribute('color') as THREE.BufferAttribute;
       attribute.array.set(set);

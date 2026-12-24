@@ -2,12 +2,15 @@ import { QUARTER_BAY, QUARTER_KERB, QUARTER_PAVEMENTS, QUARTER_ROADS, QUARTER_SO
 import * as THREE from 'three';
 import { createAnimator, type Animator } from './humanAnimator';
 import { HUMAN_SCALE, STRIDE_SPEEDS } from './humanMotion';
+import { hasModel, instantiate } from './models';
 import { createFigureClock, createHuman, disposeHuman, type Human, type HumanLook } from './humanRig';
 import { SOUK_PEOPLE_LOOKS } from './soukPeople';
 
 // Walkers on the pavements, who step out of the way, and the parking attendant in a yellow vest.
 
 export const STROLLERS = { full: { count: 16, range: 55 }, lite: { count: 7, range: 36 } } as const;
+// Fewer go out in the rain, and each holds an umbrella.
+const IN_THE_RAIN = { full: { count: 9, range: 40 }, lite: { count: 3, range: 30 } } as const;
 // Where the attendant stands: behind the parked car's place, on the pavement.
 export const ATTENDANT = { x: QUARTER_BAY.x + 5.6, z: -38.5 };
 const STEP_ASIDE = 2.6;
@@ -66,7 +69,7 @@ export function beats(): Beat[] {
   return out;
 }
 
-const person = (look: Partial<HumanLook> & Pick<HumanLook, 'outfit' | 'top'>): HumanLook => ({ ...SOUK_PEOPLE_LOOKS[0]!, robe: undefined, hat: 'none', ...look });
+export const person = (look: Partial<HumanLook> & Pick<HumanLook, 'outfit' | 'top'>): HumanLook => ({ ...SOUK_PEOPLE_LOOKS[0]!, robe: undefined, hat: 'none', ...look });
 const WALKERS: readonly HumanLook[] = [
   ...SOUK_PEOPLE_LOOKS.slice(0, 8),
   person({ outfit: 'suit', top: '#1d2233', under: '#f2efe8', trousers: '#1d2233', facial: 'none' }),
@@ -76,14 +79,14 @@ const WALKERS: readonly HumanLook[] = [
 ];
 const VEST: HumanLook = person({ outfit: 'halfzip', top: '#ffe11a', under: '#ffe11a', trim: '#f2f4f6', trousers: '#2b2f3a', hat: 'cap', facial: 'moustache' });
 
-interface Figure {
+export interface Figure {
   root: THREE.Group;
   human: Human | null;
   animator: Animator | null;
   clock: (seconds: number, distance: number) => number | null;
 }
 
-function figure(look: HumanLook): Figure {
+export function figure(look: HumanLook): Figure {
   const root = new THREE.Group();
   const human = createHuman(look, { whole: true });
   if (human) {
@@ -94,7 +97,7 @@ function figure(look: HumanLook): Figure {
   return { root, human, animator: human ? createAnimator(human) : null, clock: createFigureClock() };
 }
 
-const drop = (f: Figure) => {
+export const drop = (f: Figure) => {
   f.root.removeFromParent();
   if (f.human) disposeHuman(f.human);
 };
@@ -114,7 +117,7 @@ const turn = new THREE.Quaternion();
 const parent = new THREE.Quaternion();
 
 // Swings a bone so that its child lies in the given direction of the world.
-function aim(bone: THREE.Object3D, child: THREE.Object3D, direction: THREE.Vector3): void {
+export function aim(bone: THREE.Object3D, child: THREE.Object3D, direction: THREE.Vector3): void {
   bone.updateWorldMatrix(true, true);
   from.setFromMatrixPosition(child.matrixWorld).sub(to.setFromMatrixPosition(bone.matrixWorld)).normalize();
   turn.setFromUnitVectors(from, direction);
@@ -122,7 +125,7 @@ function aim(bone: THREE.Object3D, child: THREE.Object3D, direction: THREE.Vecto
   bone.quaternion.premultiply(parent.clone().invert().multiply(turn).multiply(parent));
 }
 
-function wave(human: Human, signal: AttendantSignal, seconds: number): void {
+export function wave(human: Human, signal: AttendantSignal, seconds: number): void {
   const pose = ARMS[signal];
   const swing = 0.5 + 0.5 * Math.sin(seconds * 6);
   for (const [upper, lower, hand, way] of [
@@ -153,8 +156,34 @@ export interface Strollers {
   dispose(): void;
 }
 
-export function createStrollers(opts: { lite: boolean }): Strollers {
-  const budget = STROLLERS[opts.lite ? 'lite' : 'full'];
+// The canopy's foot, where a hand holds it, in a figure's frame (front -Z).
+const UMBRELLA_HELD = { x: 0.16, y: 1.2, z: -0.18 };
+const UMBRELLA_TINTS = [0x1f3a66, 0x8a1f2a, 0x20604a, 0x2b2b30, 0xd8c28a, 0x5a3a78];
+
+export function holdUmbrella(root: THREE.Object3D, i: number): void {
+  const umbrella = hasModel('wed.umbrella') ? instantiate('wed.umbrella') : null;
+  if (!umbrella) return;
+  umbrella.name = 'umbrella';
+  umbrella.traverse((object) => {
+    const mesh = object as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    let tinted = tints.get(i % UMBRELLA_TINTS.length);
+    if (!tinted) {
+      tinted = (mesh.material as THREE.MeshStandardMaterial).clone();
+      tinted.color.setHex(UMBRELLA_TINTS[i % UMBRELLA_TINTS.length]!);
+      tinted.userData = { shared: true };
+      tints.set(i % UMBRELLA_TINTS.length, tinted);
+    }
+    mesh.material = tinted;
+  });
+  umbrella.position.set(UMBRELLA_HELD.x, UMBRELLA_HELD.y, UMBRELLA_HELD.z);
+  root.add(umbrella);
+}
+// One material a colour, for every umbrella of every scene.
+const tints = new Map<number, THREE.MeshStandardMaterial>();
+
+export function createStrollers(opts: { lite: boolean; jam?: boolean }): Strollers {
+  const budget = (opts.jam ? IN_THE_RAIN : STROLLERS)[opts.lite ? 'lite' : 'full'];
   const group = new THREE.Group();
   group.name = 'quarter-people';
   const routes = beats();
@@ -190,6 +219,7 @@ export function createStrollers(opts: { lite: boolean }): Strollers {
           const free = pool.length >= budget.count * 2 ? pool.findIndex((e) => !shown.has(e.walker)) : -1;
           if (free >= 0) drop(pool.splice(free, 1)[0]!);
           entry = { ...figure({ ...look, face: p.i % 6 }), walker: p.i };
+          if (opts.jam) holdUmbrella(entry.root, p.i);
           pool.push(entry);
           group.add(entry.root);
         }
@@ -205,6 +235,8 @@ export function createStrollers(opts: { lite: boolean }): Strollers {
         if (passed !== null) entry.animator?.update({ base: 'walk', once: false, rate: p.w.pace / (STRIDE_SPEEDS.walk * HUMAN_SCALE) }, passed);
       }
 
+      // On Wednesday the attendant waits by the riad, which the jam scene draws.
+      if (opts.jam) return;
       const here = Math.hypot(ATTENDANT.x - eye.x, ATTENDANT.z - eye.z);
       if (!attendant && here < 90) {
         attendant = figure(VEST);

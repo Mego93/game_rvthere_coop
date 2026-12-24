@@ -1,6 +1,5 @@
-import { routeFrame, type BuiltCourse } from '@lodgy/shared';
-import { mountainRelief } from './mountainRelief';
-import { routeDistance } from './terrain';
+import { routeFrame, type BuiltCourse, type RouteHit } from '@lodgy/shared';
+import { mountainRelief, type Relief } from './mountainRelief';
 
 // The mountain road looks out over a valley: on that side the ridge that pens the car in is not drawn, and the land falls away. Drawing only, the physics is unchanged.
 
@@ -9,6 +8,8 @@ export const VALLEY_FROM = 80;
 // m over which it falls from there.
 const FALL = 30;
 const NEAR_CELL = 8;
+// m from the middle of such a square to its corners.
+const NEAR_REACH = NEAR_CELL * Math.SQRT1_2;
 const NONE = [0, 0] as const;
 // m below the road, the drawn land of the valley side.
 export const VALLEY_DROP = 26;
@@ -19,10 +20,10 @@ const smooth = (t: number): number => {
 };
 
 export interface MountainLand {
-  // How much (x, z) lies on the valley side of the road nearest to it, 0 to 1.
-  side(x: number, z: number): number;
-  // The height to draw the corridor's land at, `y` being its physics height.
-  drawn(x: number, z: number, y: number): number;
+  // How much (x, z) lies on the valley side of the road nearest to it, 0 to 1; `along` is that nearest place on the road, where the caller knows it.
+  side(x: number, z: number, along?: number): number;
+  // The height to draw the corridor's land at, `y` being its physics height and `hit` the nearest place on the road, where the caller knows it.
+  drawn(x: number, z: number, y: number, hit?: RouteHit): number;
 }
 
 // Kept per course, so that what one drawer has asked, the next need not work out again.
@@ -52,8 +53,8 @@ function buildLand(course: BuiltCourse): MountainLand {
   };
   // The valley is where the road came from: the foot of the climb.
   const [sx, sz] = route[0]!;
-  const side = (x: number, z: number): number => {
-    const [px, pz] = pointAt(frame.nearest(x, z).along);
+  const side = (x: number, z: number, along = frame.nearest(x, z).along): number => {
+    const [px, pz] = pointAt(along);
     const a = Math.hypot(sx - px, sz - pz);
     const b = Math.hypot(x - px, z - pz);
     if (a < 1 || b < 1) return 0;
@@ -63,33 +64,39 @@ function buildLand(course: BuiltCourse): MountainLand {
   };
   // How far the valley side pulls the land down at a point, and to what height: asked many times over for the same points as a stage is built.
   const pulls = new Map<number, Map<number, readonly [pull: number, floor: number]>>();
-  // The distance from the road at the middle of each NEAR_CELL m square: most points are settled by it, without a search of their own.
-  const middles = new Map<number, number>();
+  // Whether each NEAR_CELL m square round the route surely lies within VALLEY_FROM of the road (1) or not (2), by its middle: most points are settled by it, without a search of their own. 0 is not yet asked.
+  const left = Math.floor((Math.min(...route.map((p) => p[0])) - VALLEY_FROM) / NEAR_CELL);
+  const top = Math.floor((Math.min(...route.map((p) => p[1])) - VALLEY_FROM) / NEAR_CELL);
+  const across = Math.ceil((Math.max(...route.map((p) => p[0])) + VALLEY_FROM) / NEAR_CELL) - left;
+  const down = Math.ceil((Math.max(...route.map((p) => p[1])) + VALLEY_FROM) / NEAR_CELL) - top;
+  const squares = new Uint8Array(across * down);
   const surelyNear = (x: number, z: number): boolean => {
-    const i = Math.floor(x / NEAR_CELL);
-    const j = Math.floor(z / NEAR_CELL);
-    const key = (i + 32768) * 65536 + (j + 32768);
-    let middle = middles.get(key);
-    if (middle === undefined) middles.set(key, (middle = routeDistance(course, (i + 0.5) * NEAR_CELL, (j + 0.5) * NEAR_CELL).distance));
-    return middle + NEAR_CELL * Math.SQRT1_2 <= VALLEY_FROM;
+    const i = Math.floor(x / NEAR_CELL) - left;
+    const j = Math.floor(z / NEAR_CELL) - top;
+    if (i < 0 || j < 0 || i >= across || j >= down) return false;
+    let found = squares[i + j * across]!;
+    if (found === 0) squares[i + j * across] = found = frame.nearest((i + left + 0.5) * NEAR_CELL, (j + top + 0.5) * NEAR_CELL).d + NEAR_REACH <= VALLEY_FROM ? 1 : 2;
+    return found === 1;
   };
-  const pullAt = (x: number, z: number): readonly [number, number] => {
+  const pullAt = (x: number, z: number, known?: RouteHit): readonly [number, number] => {
     if (surelyNear(x, z)) return NONE;
     let row = pulls.get(x);
     if (!row) pulls.set(x, (row = new Map()));
     let found = row.get(z);
     if (!found) {
-      const { distance, y: road } = routeDistance(course, x, z);
-      found = distance <= VALLEY_FROM ? [0, 0] : [smooth((distance - VALLEY_FROM) / FALL) * side(x, z), road - VALLEY_DROP];
+      const hit = known ?? frame.nearest(x, z);
+      found = hit.d <= VALLEY_FROM ? NONE : [smooth((hit.d - VALLEY_FROM) / FALL) * side(x, z, hit.along), frame.heightAt(hit) - VALLEY_DROP];
       row.set(z, found);
     }
     return found;
   };
+  let relief: Relief | null = null;
   return {
     side,
-    drawn(x, z, physics) {
-      const y = physics + mountainRelief(course).delta(x, z);
-      const [pull, floor] = pullAt(x, z);
+    drawn(x, z, physics, hit) {
+      relief ??= mountainRelief(course);
+      const y = physics + relief.delta(x, z);
+      const [pull, floor] = pullAt(x, z, hit);
       return pull === 0 ? y : y + (Math.min(y, floor) - y) * pull;
     },
   };

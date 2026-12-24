@@ -23,3 +23,7 @@ describe('step 46: the place name', () => {
 it('step 41e: the quarter has a name of its own', () => {
   expect(placeName('quarter', 'quarter', [], null)).toBe('The gardens');
 });
+
+it('names the way to the riad as the quarter it goes through', () => {
+  expect(placeName('jam', 'Jam', [], null, null)).toBe('The gardens');
+});

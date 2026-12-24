@@ -431,6 +431,8 @@ export interface StoryStateMessage {
   // At the riad, and the windscreen on the way home.
   massage?: MassageView;
   storm?: WindscreenView;
+  // Wednesday's villa: who is at a laptop, while everyone at once is still asked.
+  vibing?: CharacterId[];
   dinner?: DinnerView;
   casino?: CasinoView;
 }
@@ -869,6 +871,7 @@ const isStoryState = (data: Record<string, unknown>): boolean =>
   (data.jam === undefined || isJamView(data.jam)) &&
   (data.massage === undefined || isMassageView(data.massage)) &&
   (data.storm === undefined || isWindscreenView(data.storm)) &&
+  (data.vibing === undefined || isCharacterList(data.vibing)) &&
   (data.dinner === undefined || isDinnerView(data.dinner)) &&
   (data.casino === undefined || isCasinoView(data.casino));
 

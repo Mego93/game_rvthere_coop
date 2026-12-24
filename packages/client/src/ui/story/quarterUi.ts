@@ -1,6 +1,6 @@
 import { QUARTER_BLOCKS, QUARTER_BOUNDS, QUARTER_LANDMARKS, QUARTER_PARK, QUARTER_ROADS, QUARTER_ROUNDABOUTS } from '@lodgy/shared';
 import type { ParkingCard } from './driveView';
-import { clampView, isMapKey, mapMarkup, mapModel, mapView, zoomAt, type MapView } from './touristMap';
+import { clampView, isMapKey, mapMarkup, mapModel, mapView, zoomAt, type MapView, type TouristMapModel } from './touristMap';
 
 // Tuesday's drive: the tourist map, the parking card, the view button, the attendant's fade and the end of the day.
 export interface QuarterUi {
@@ -83,7 +83,7 @@ const STYLE = `
 #quarter-fade.dark { opacity: 1; }
 `;
 
-export function createQuarterUi(doc: Document, opts: { touch: boolean; onView(): void; onAccept(): void }): QuarterUi {
+export function createQuarterUi(doc: Document, opts: { touch: boolean; onView(): void; onAccept(): void; paper?: TouristMapModel }): QuarterUi {
   const root = doc.createElement('div');
   root.id = 'quarter-ui';
   root.classList.toggle('touch', opts.touch);
@@ -118,7 +118,7 @@ export function createQuarterUi(doc: Document, opts: { touch: boolean; onView():
   const viewButton = button('quarter-view-button', '', buttons, () => opts.onView());
   const map = el('div', 'quarter-map');
   const picture = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  const paper = mapModel({ roads: QUARTER_ROADS, blocks: QUARTER_BLOCKS, park: QUARTER_PARK, bounds: QUARTER_BOUNDS, landmarks: QUARTER_LANDMARKS, rounds: QUARTER_ROUNDABOUTS }, 'Palais Jade Mahalle');
+  const paper = opts.paper ?? mapModel({ roads: QUARTER_ROADS, blocks: QUARTER_BLOCKS, park: QUARTER_PARK, bounds: QUARTER_BOUNDS, landmarks: QUARTER_LANDMARKS, rounds: QUARTER_ROUNDABOUTS }, 'Palais Jade Mahalle');
   picture.setAttribute('viewBox', `0 0 ${paper.width} ${paper.height}`);
   picture.setAttribute('width', String(paper.width));
   picture.setAttribute('height', String(paper.height));

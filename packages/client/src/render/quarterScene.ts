@@ -1,16 +1,16 @@
-import { QUARTER_BAY, QUARTER_KERB, QUARTER_SOLIDS, QUARTER_TOWER, QUARTER_WORKS, quarterHeight, type AttendantSignal, type BuiltCourse } from '@lodgy/shared';
+import { JAM_BLOCKS, QUARTER_BAY, QUARTER_KERB, QUARTER_SOLIDS, QUARTER_TOWER, QUARTER_WORKS, quarterHeight, type AttendantSignal, type BuiltCourse } from '@lodgy/shared';
 import * as THREE from 'three';
 import { fitted, instantiate } from './models';
 import { buildBlocks, type Planting, type QuarterBuild } from './quarterBuildings';
 import { createHalos } from './quarterHalos';
 import { batchOf, partsOf, type Batch } from './quarterInstances';
-import { QuarterKit, showQuarterDetail } from './quarterKit';
+import { JAM_LITE_NEAR, QuarterKit, showQuarterDetail } from './quarterKit';
 import { bakeQuarterLight, lampGlows, landmarkGlows } from './quarterLight';
 import { createQuarterMaterials } from './quarterMaterials';
 import { createStrollers, type PlayerCar } from './quarterPeople';
 import { signTexture, signUv } from './quarterSigns';
 import { SKY_FOG, createQuarterSky } from './quarterSky';
-import { buildStreet } from './quarterStreet';
+import { buildStreet, streetPlan } from './quarterStreet';
 import { stackTower } from './quarterTower';
 
 export const PLANT_RANGE = { full: 120, lite: 60 } as const;
@@ -26,20 +26,21 @@ export interface QuarterScene {
 }
 
 // Everything that stands still, without a model or a picture: what the tests measure.
-export function buildQuarter(): QuarterBuild {
+export function buildQuarter(jam = false): QuarterBuild {
   const build: QuarterBuild = { kit: new QuarterKit(), halos: [], plants: [], glows: [] };
-  buildBlocks(build);
-  buildStreet(build);
+  buildBlocks(build, jam ? JAM_BLOCKS : undefined);
+  buildStreet(build, streetPlan(jam));
   return build;
 }
 
-export function createQuarterScene(_course: BuiltCourse, opts: { lite: boolean; flat: boolean }): QuarterScene {
-  const { lite, flat } = opts;
+// `jam` is Wednesday: the same streets by day in the rain, the works finished and the riad's place left empty.
+export function createQuarterScene(_course: BuiltCourse, opts: { lite: boolean; flat: boolean; jam?: boolean }): QuarterScene {
+  const { lite, flat, jam = false } = opts;
   const group = new THREE.Group();
   group.name = 'quarter';
-  const build = buildQuarter();
+  const build = buildQuarter(jam);
   const signs = flat ? null : signTexture(lite);
-  const materials = createQuarterMaterials(lite, flat, bakeQuarterLight([...lampGlows(), ...landmarkGlows(), ...build.glows]), signs);
+  const materials = createQuarterMaterials(lite, flat, bakeQuarterLight([...lampGlows(), ...landmarkGlows(), ...build.glows]), signs, jam);
   const statics = new THREE.Group();
   build.kit.flush(statics, (name) => materials.get(name));
   group.add(statics);
@@ -92,12 +93,13 @@ export function createQuarterScene(_course: BuiltCourse, opts: { lite: boolean; 
 
   // The mosque's tower, seen from outside only, lit from below.
   const tower = dressed('quarter.tower', (m) => {
+    if (jam) return;
     m.emissive.set(0xd8aa78);
     m.emissiveMap = m.map;
     m.fog = false;
   });
   // The floodlights at its foot.
-  for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) build.halos.push({ x: QUARTER_TOWER.x + (dx * QUARTER_TOWER.size) / 2, y: quarterHeight(QUARTER_TOWER.z) + 4.4, z: QUARTER_TOWER.z + (dz * QUARTER_TOWER.size) / 2, size: 3, colour: 0xffd9a0 });
+  if (!jam) for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) build.halos.push({ x: QUARTER_TOWER.x + (dx * QUARTER_TOWER.size) / 2, y: quarterHeight(QUARTER_TOWER.z) + 4.4, z: QUARTER_TOWER.z + (dz * QUARTER_TOWER.size) / 2, size: 3, colour: 0xffd9a0 });
   if (tower) {
     const stacked = new THREE.Group();
     for (const part of partsOf(tower)) {
@@ -112,7 +114,7 @@ export function createQuarterScene(_course: BuiltCourse, opts: { lite: boolean; 
 
   // Plant and machinery behind the hoarding.
   const works = (key: string, name: string, dx: number, z: number, yaw: number) => {
-    const model = dressed(key);
+    const model = jam ? null : dressed(key);
     if (model) stand(model, name, (QUARTER_WORKS.x0 + QUARTER_WORKS.x1) / 2 + dx, quarterHeight(z), z, yaw);
   };
   works('decor.works.digger', 'works-digger', 1, 4, 0.6);
@@ -153,14 +155,16 @@ export function createQuarterScene(_course: BuiltCourse, opts: { lite: boolean; 
   };
 
   const halos = createHalos(build.halos.length);
-  build.halos.forEach((halo, i) => halos.set(i, halo));
+  // Lamps left burning in the rain glow small.
+  build.halos.forEach((halo, i) => halos.set(i, jam ? { ...halo, size: halo.size * 0.4 } : halo));
   halos.count(build.halos.length);
   group.add(halos.points);
 
-  const sky = createQuarterSky(lite);
-  group.add(sky.group);
+  // By day the sky is the game's own overcast.
+  const sky = jam ? null : createQuarterSky(lite);
+  if (sky) group.add(sky.group);
 
-  const people = createStrollers({ lite });
+  const people = createStrollers({ lite, jam });
   group.add(people.group);
 
   let at: { x: number; z: number } | null = null;
@@ -169,18 +173,18 @@ export function createQuarterScene(_course: BuiltCourse, opts: { lite: boolean; 
     update({ camera, now, parked, signal }, car = null) {
       // The game's own night fades to brown; the quarter's to its blue.
       const fog = (group.parent as THREE.Scene | null)?.fog;
-      fog?.color.setHex(SKY_FOG);
+      if (!jam) fog?.color.setHex(SKY_FOG);
       const eye = camera.position;
       if (!at || Math.hypot(eye.x - at.x, eye.z - at.z) > REFRESH) {
         at = { x: eye.x, z: eye.z };
-        showQuarterDetail(statics, eye.x, eye.z, lite);
+        showQuarterDetail(statics, eye.x, eye.z, lite, jam && lite ? JAM_LITE_NEAR : undefined);
         plant(eye.x, eye.z);
       }
       people.update({ camera, now, parked, signal, car });
     },
     dispose() {
       people.dispose();
-      sky.dispose();
+      sky?.dispose();
       halos.dispose();
       for (const { batch } of batches.values()) batch.dispose();
       for (const undo of own) undo();

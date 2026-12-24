@@ -1,4 +1,4 @@
-import { minigameAtGate, outingAtGate, resumeAtGate, STORY_DAYS, type GoalState, type Spot, type SpotKind, type Vec3 } from '@lodgy/shared';
+import { MIDDAY_CLOCK, minigameAtGate, outingAtGate, resumeAtGate, STORY_DAYS, type GoalState, type Spot, type SpotKind, type Vec3 } from '@lodgy/shared';
 
 // Metres within which a spot's marker and prompt show.
 export const SPOT_MARKER_RANGE = 6;
@@ -20,10 +20,18 @@ const PROMPTS: Record<SpotKind, string> = {
 
 const EVENING_GATE: Readonly<Record<string, string>> = { palais: 'Go to the Palais Jade Mahalle', casino: 'Go to the casino' };
 
+const jamPending = (day: number, goals: readonly GoalState[]): boolean =>
+  STORY_DAYS[day]?.goals.some((goal) => goal.kind === 'jam' && goals.some((state) => state.id === goal.id && state.status === 'pending')) === true;
+
+// What the gate says while the way to the riad is not yet open.
+export const gateWait = (day: number, goals: readonly GoalState[], night: boolean, clock: number): string | null =>
+  !night && clock < MIDDAY_CLOCK && jamPending(day, goals) ? 'The appointment is at 14:00' : null;
+
 // The goal the gate would start today, by its label; null when it starts nothing.
-export function gateGoalLabel(day: number, goals: readonly GoalState[], night = false): string | null {
+export function gateGoalLabel(day: number, goals: readonly GoalState[], night = false, clock = Infinity): string | null {
   const def = STORY_DAYS[day];
   if (!def) return null;
+  if (jamPending(day, goals)) return night || clock < MIDDAY_CLOCK ? null : 'Go to the riad';
   const drive = def.goals.find((goal) => goal.kind === 'drive' && goals.some((state) => state.id === goal.id && state.status === 'pending'));
   const goal = outingAtGate(def, goals) ?? minigameAtGate(def, goals) ?? drive;
   if (goal) return goal.label;
@@ -37,8 +45,9 @@ export function gateGoalLabel(day: number, goals: readonly GoalState[], night = 
 export const SPOT_LABELS: Record<SpotKind, string> = { kitchen: 'EAT', chef: 'PIZZA', laptop: 'CODE', bed: 'BED', couch: 'SOFA', board: 'GOALS', atm: 'ATM', shop: 'SHOP', gate: 'GO', tailor: 'TAILOR', gym: 'GYM', pool: 'POOL' };
 
 // What the use key does at a spot; a bed does nothing before night and a couch nothing at all, so they have no key.
-export function spotPrompt(kind: SpotKind, night: boolean, gateLabel: string | null = null): string | null {
+export function spotPrompt(kind: SpotKind, night: boolean, gateLabel: string | null = null, wait: string | null = null): string | null {
   if (kind === 'couch') return null;
+  if (kind === 'gate' && wait !== null) return wait;
   if (kind === 'gate') return gateLabel === null ? PROMPTS.gate : `F: ${gateLabel}`;
   if (kind === 'bed' && !night) return null;
   return PROMPTS[kind];

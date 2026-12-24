@@ -3,13 +3,13 @@ import { eveningSamples, isEvening, LOOP_SECONDS } from './music';
 export { LOOP_SECONDS };
 
 // Tuesday's sounds are made here: no recording is shipped, so there is nothing to credit.
-export const SYNTHESISED = ['beat', 'honk', 'splash', 'alarm', 'chime', 'whoosh', 'laugh', 'shutter', 'fanfare', 'ballDrop', 'wheel', 'dinnerMusic', 'finaleMusic', 'casinoMusic'] as const;
+export const SYNTHESISED = ['beat', 'honk', 'splash', 'alarm', 'chime', 'whoosh', 'laugh', 'shutter', 'fanfare', 'ballDrop', 'wheel', 'dinnerMusic', 'finaleMusic', 'casinoMusic', 'roofRain', 'mumble', 'oranges', 'door'] as const;
 export type SynthName = (typeof SYNTHESISED)[number];
 
 const TAU = Math.PI * 2;
 const PEAK = 0.7;
 
-const SECONDS = { beat: 0.12, honk: 0.45, splash: 1.1, alarm: 1.4 };
+const SECONDS = { beat: 0.12, honk: 0.45, splash: 1.1, alarm: 1.4, roofRain: 2, mumble: 2, oranges: 1.6, door: 1.2 };
 
 const square = (phase: number) => Math.tanh(4 * Math.sin(TAU * phase));
 
@@ -18,6 +18,7 @@ export function synthSamples(name: SynthName, rate: number, rand: () => number =
   const count = Math.round(rate * SECONDS[name]);
   const out = new Float32Array(count);
   let low = 0;
+  let drop = 0;
   for (let i = 0; i < count; i++) {
     const t = i / rate;
     const left = 1 - i / count;
@@ -29,6 +30,28 @@ export function synthSamples(name: SynthName, rate: number, rand: () => number =
       // Noise that darkens as the water closes over.
       low += (rand() * 2 - 1 - low) * (0.6 * Math.exp(-t * 3) + 0.04);
       out[i] = low * Math.min(1, t * 200) * left * left;
+    } else if (name === 'roofRain') {
+      // A hiss on tin with single drops over it.
+      low += (rand() * 2 - 1 - low) * 0.35;
+      if (rand() < 90 / rate) drop = 1;
+      drop *= Math.exp(-260 / rate);
+      out[i] = (low * 0.6 + drop * Math.sin(TAU * 2100 * t) * 0.35) * Math.min(1, t * 100, left * 200);
+    } else if (name === 'mumble') {
+      // Two voices taking turns, syllables without words.
+      const second = t % 1 >= 0.5;
+      const syllable = Math.max(0, Math.sin(TAU * (second ? 3.5 : 4.5) * t)) ** 0.6 * Math.sin(Math.PI * ((t % 0.5) / 0.5));
+      const hz = (second ? 190 : 120) * (1 + 0.12 * Math.sin(TAU * 2 * t));
+      out[i] = (Math.sin(TAU * hz * t) + 0.5 * Math.sin(TAU * hz * 2 * t) + 0.3 * Math.sin(TAU * hz * 3 * t)) * syllable;
+    } else if (name === 'oranges') {
+      // Soft knocks, fewer as they come to rest.
+      if (rand() < (22 * left) / rate) drop = 1;
+      drop *= Math.exp(-55 / rate);
+      out[i] = drop * Math.sin(TAU * 140 * t) * Math.min(1, left * 4);
+    } else if (name === 'door') {
+      // A heavy latch, then old wood turning.
+      low += (rand() * 2 - 1 - low) * 0.08;
+      out[i] = Math.sin(TAU * 90 * t) * Math.exp(-t * 20) + (t > 0.2 ? (low + 0.25 * square((70 + 30 * t) * t)) * Math.sin((Math.PI * (t - 0.2)) / 1) * 0.5 : 0);
+      out[i]! *= Math.min(1, left * 8);
     } else out[i] = square((t % 0.35 < 0.175 ? 940 : 700) * t) * Math.min(1, t * 60, left * 6);
   }
   const most = out.reduce((top, v) => Math.max(top, Math.abs(v)), 0) || 1;

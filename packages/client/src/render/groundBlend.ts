@@ -66,7 +66,9 @@ export function roadField(route: readonly (readonly [number, number])[]): RoadFi
         const x = x0 + i * CELL;
         const z = z0 + j * CELL;
         const t = length === 0 ? 0 : Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / length));
-        const value = Math.min(255, Math.round(Math.hypot(x - ax - t * dx, z - az - t * dz) * 4));
+        const ex = x - ax - t * dx;
+        const ez = z - az - t * dz;
+        const value = Math.min(255, Math.round(Math.sqrt(ex * ex + ez * ez) * 4));
         if (value < data[j * width + i]!) data[j * width + i] = value;
       }
     }
@@ -231,19 +233,8 @@ varying vec4 vGroundSlope;
 float groundNoise( vec2 p ) { return texture2D( uNoise, p / 256.0 ).r; }
 `;
 
-// The average of a texture's green in linear light, so that using it as detail keeps the palette's brightness.
-function meanOf(texture: THREE.Texture | null): number {
-  if (!texture || typeof document === 'undefined') return 0.4;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 16;
-  const context = canvas.getContext('2d');
-  if (!context) return 0.4;
-  context.drawImage(texture.image as CanvasImageSource, 0, 0, 16, 16);
-  const pixels = context.getImageData(0, 0, 16, 16).data;
-  let sum = 0;
-  for (let i = 1; i < pixels.length; i += 4) sum += (pixels[i]! / 255) ** 2.2;
-  return Math.max(0.02, sum / (pixels.length / 4));
-}
+// The average of each detail texture's green in linear light, so that using it as detail keeps the palette's brightness. Taken once, from each image drawn to a 16 x 16 canvas in Chromium: reading them back on the page held every race's start up while they decoded.
+export const DETAIL_MEANS = { sand: 0.2985, gravel: 0.2222 } as const;
 
 export function createGroundLook(route: readonly (readonly [number, number])[], theme: Theme, { flat = false, lite = false, palette: own }: { flat?: boolean; lite?: boolean; palette?: GroundPalette } = {}): GroundLook {
   const field = roadField(route);
@@ -263,8 +254,8 @@ export function createGroundLook(route: readonly (readonly [number, number])[], 
     uNoise: { value: noise },
     uDetail: { value: detail },
     uStones: { value: stones },
-    uDetailMean: { value: meanOf(detail) },
-    uStonesMean: { value: meanOf(stones) },
+    uDetailMean: { value: DETAIL_MEANS.sand },
+    uStonesMean: { value: DETAIL_MEANS.gravel },
     uFieldOrigin: { value: new THREE.Vector2(field.x0, field.z0) },
     uFieldSize: { value: new THREE.Vector2(field.width * field.cell, field.height * field.cell) },
     uFieldCells: { value: new THREE.Vector2(field.width, field.height) },

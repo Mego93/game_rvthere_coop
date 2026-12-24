@@ -1,4 +1,5 @@
 import {
+  CHARACTER_IDS,
   GATE_NOTICE_SECONDS,
   MIDDAY_CLOCK,
   ON_TIME_HAPPINESS,
@@ -29,9 +30,6 @@ export interface WednesdayContext extends CrewContext {
   day: () => DayDef;
 }
 
-// What the riad's street does beyond any world.
-type JamWorld = World & Partial<{ jamClear(): boolean[]; openBlockage(index: number, by: 'friends' | 'drivers'): void; holdVehicle(): void }>;
-
 interface Trip {
   jam: ReturnType<typeof newJam>;
   crew: Crew;
@@ -49,6 +47,8 @@ export function createWednesday(ctx: WednesdayContext) {
   let leaveIn: number | null = null;
   // s every present friend has been at a laptop without a break.
   let together = 0;
+  // Who is at a laptop, in the order of the friends.
+  let vibing: CharacterId[] = [];
   // Ticks of vibecoding together each friend has had the bonus of today.
   const bonuses = new Map<CharacterId, number>();
   let trip: Trip | null = null;
@@ -86,6 +86,7 @@ export function createWednesday(ctx: WednesdayContext) {
     newWorld() {
       leaveIn = null;
       together = 0;
+      vibing = [];
       trip = null;
     },
 
@@ -126,6 +127,11 @@ export function createWednesday(ctx: WednesdayContext) {
         ctx.setWeek(goalDone(ctx.week(), def.id, present()));
         ctx.changed();
       }
+      const atLaptop = def ? CHARACTER_IDS.filter((id) => host.connected().some((player) => player.characterId === id && laptops.has(player.playerId))) : [];
+      if (atLaptop.join() !== vibing.join()) {
+        vibing = atLaptop;
+        ctx.changed();
+      }
       skipToMidday();
       if (night) leaveIn = null;
       if (leaveIn === null) return false;
@@ -147,7 +153,7 @@ export function createWednesday(ctx: WednesdayContext) {
     elapsed: (): number => trip?.jam.elapsed ?? 0,
 
     // On the way, every tick. True when the group goes home.
-    jamStep(world: JamWorld, inputs: ReadonlyMap<string, InputFields>): boolean {
+    jamStep(world: World, inputs: ReadonlyMap<string, InputFields>): boolean {
       const t = trip!;
       t.crew.welcome(world);
       if (t.ending !== null) {
@@ -170,18 +176,18 @@ export function createWednesday(ctx: WednesdayContext) {
         place: world.course.jam!,
         car: { pos: vehicle.pos, rot: vehicle.rot, speed: Math.hypot(vehicle.linvel.x, vehicle.linvel.y, vehicle.linvel.z) },
         friends,
-        clear: world.jamClear?.() ?? [],
+        clear: world.jamClear(),
         moving: true,
         complained: t.complained,
       }, TICK_DT);
       t.complained = false;
       for (const effect of effects) {
-        if (effect.kind === 'open') world.openBlockage?.(effect.index, effect.by);
+        if (effect.kind === 'open') world.openBlockage(effect.index, effect.by);
         if (effect.kind !== 'arrived') continue;
         const def = pending('jam');
         if (def) ctx.setWeek(goalDone(ctx.week(), def.id, present()));
         if (!effect.late) for (const id of present()) ctx.week().friends[id].happiness = clamp(ctx.week().friends[id].happiness + ON_TIME_HAPPINESS);
-        world.holdVehicle?.();
+        world.holdVehicle();
         late = effect.late;
         t.ending = RIAD_ENDING_SECONDS;
       }
@@ -200,10 +206,13 @@ export function createWednesday(ctx: WednesdayContext) {
     holdsLoss: (): boolean => trip !== null && (trip.ending !== null || trip.crew.allDown()),
 
     // Wednesday's part of the story state; `home` is at the villa.
-    view(home: boolean, night: boolean): Pick<StoryStateMessage, 'gateOpen' | 'leavingIn' | 'jam'> {
+    view(home: boolean, night: boolean): Pick<StoryStateMessage, 'gateOpen' | 'leavingIn' | 'jam' | 'vibing'> {
       if (trip) return { jam: jamView(trip.jam) };
-      if (!home || !pending('jam')) return {};
+      if (!home) return {};
+      const laptops = pending('vibeTogether') ? { vibing: [...vibing] } : {};
+      if (!pending('jam')) return laptops;
       return {
+        ...laptops,
         ...(!night && ctx.week().clock >= MIDDAY_CLOCK ? { gateOpen: true as const } : {}),
         ...(leaveIn !== null ? { leavingIn: Math.ceil(leaveIn - 1e-6) } : {}),
       };
