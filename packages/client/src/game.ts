@@ -594,7 +594,7 @@ export function createGame(
     quarterUi?.fade();
   };
   const quarterUi = quarterData
-    ? createQuarterUi(document, { touch: view.touchUi !== null, bay: { x: quarterData.bay.center.x, z: quarterData.bay.center.z }, onView: () => (viewToggle = true), onAccept: acceptOffer })
+    ? createQuarterUi(document, { touch: view.touchUi !== null, onView: () => (viewToggle = true), onAccept: acceptOffer })
     : null;
   // The views from above and from the restaurant's door take the camera over.
   const quarterCamera = (vehiclePos: Vec3 | null) => {

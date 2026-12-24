@@ -1,53 +1,86 @@
+import { QUARTER_BLOCKS, QUARTER_BOUNDS, QUARTER_LANDMARKS, QUARTER_PARK, QUARTER_ROADS, QUARTER_ROUNDABOUTS } from '@lodgy/shared';
 import { describe, expect, it } from 'vitest';
-import { isMapKey, mapAllowed, mapModel } from './touristMap';
+import { clampView, isMapKey, mapAllowed, mapMarkup, mapModel, mapView, zoomAt, type MapBox } from './touristMap';
 
-const roads = {
-  nodes: { a: [-100, 0], b: [100, 0], c: [100, 100], d: [100, -100] } as Record<string, [number, number]>,
-  edges: [
-    { id: 'ab', from: 'a', to: 'b', width: 12, name: 'Avenue des Palmes' },
-    { id: 'bc', from: 'b', to: 'c', width: 9, name: 'Rue du Four' },
-    { id: 'bd', from: 'b', to: 'd', width: 9, name: 'Rue du Four', closed: true as const },
-  ],
-};
-const bay = { x: 0, z: 0 };
-const model = mapModel(roads, bay, [{ label: 'Tower', kind: 'tower', x: 100, z: -100 }, { label: 'Roadworks', kind: 'roadworks', x: 50, z: 0 }], [{ x: -100, z: 0, island: 5, half: 14 }], 400);
+const data = { roads: QUARTER_ROADS, blocks: QUARTER_BLOCKS, park: QUARTER_PARK, bounds: QUARTER_BOUNDS, landmarks: QUARTER_LANDMARKS, rounds: QUARTER_ROUNDABOUTS };
+const model = mapModel(data, 'Palais Jade Mahalle');
+const screens = [[1280, 720], [844, 390], [667, 375]] as const;
+const meet = (a: MapBox, b: MapBox) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+const named = (name: string) => model.labels.filter((l) => l.lines.join(' ') === name);
+const streetNames = [...new Set(QUARTER_ROADS.edges.map((e) => e.name))];
 
-describe('mapModel', () => {
-  it('keeps the shape, north up, inside the square', () => {
-    for (const line of model.lines) for (const v of [line.x1, line.y1, line.x2, line.y2]) expect(v).toBeGreaterThanOrEqual(0), expect(v).toBeLessThanOrEqual(400);
-    const ab = model.lines[0]!;
-    const bd = model.lines[2]!;
-    expect(ab.y1).toBeCloseTo(ab.y2, 6);
-    expect(ab.x2).toBeGreaterThan(ab.x1);
-    expect(bd.y2).toBeLessThan(bd.y1);
-    // The same metres are the same pixels east and south.
-    expect((ab.x2 - ab.x1) / 200).toBeCloseTo((bd.y1 - bd.y2) / 100, 6);
+describe('the tourist map', () => {
+  it('is the quarter edge to edge, north up, the same metres the same pixels both ways', () => {
+    expect(model.width / model.height).toBeCloseTo((QUARTER_BOUNDS.x1 - QUARTER_BOUNDS.x0) / (QUARTER_BOUNDS.z1 - QUARTER_BOUNDS.z0), 6);
+    expect(model.blocks.length).toBeGreaterThan(200);
+    for (const b of model.blocks) for (const [v, max] of [[b.x, model.width], [b.y, model.height], [b.x + b.w, model.width], [b.y + b.h, model.height]] as const) expect(v >= -1e-6 && v <= max + 1e-6).toBe(true);
+    expect(named('Rue des Roses')[0]!.box.y).toBeLessThan(named('Avenue des Remparts')[0]!.box.y);
   });
 
-  it('draws a closed road like any other: the map knows nothing of roadworks', () => {
-    expect(model.lines).toHaveLength(3);
-    expect(model.lines[2]).not.toHaveProperty('closed');
+  it('writes every street and every place once', () => {
+    for (const name of [...streetNames, ...QUARTER_LANDMARKS.filter((l) => l.kind !== 'roadworks').map((l) => l.label)]) expect(named(name), name).toHaveLength(1);
   });
 
-  it('names each street once, upright along its longest stretch', () => {
-    expect(model.streets.map((s) => s.name).sort()).toEqual(['Avenue des Palmes', 'Rue du Four']);
-    for (const street of model.streets) expect(Math.abs(street.angle)).toBeLessThanOrEqual(90);
-    expect(model.streets.find((s) => s.name === 'Avenue des Palmes')!.angle).toBeCloseTo(0, 6);
+  it('writes each street name along its street, in it or right beside, no longer than it and not squeezed', () => {
+    for (const name of streetNames) {
+      const label = named(name)[0]!;
+      const on = model.lines.filter((line) => line.name === name);
+      const across = label.angle === 0;
+      const same = on.filter((l) => (across ? l.y1 === l.y2 && Math.abs(l.y1 - label.y) <= 23 : l.x1 === l.x2 && Math.abs(l.x1 - label.x) <= 23));
+      expect(same.length, name).toBeGreaterThan(0);
+      const ends = same.flatMap((l) => (across ? [l.x1, l.x2] : [l.y1, l.y2]));
+      const [from, to] = across ? [label.box.x, label.box.x + label.box.w] : [label.box.y, label.box.y + label.box.h];
+      expect(from, name).toBeGreaterThanOrEqual(Math.min(...ends) - 1e-6);
+      expect(to, name).toBeLessThanOrEqual(Math.max(...ends) + 1e-6);
+      expect(label.length[0]! / (name.length * label.size * 0.55), name).toBeGreaterThan(0.72);
+    }
   });
 
-  it('circles the restaurant and marks the landmarks', () => {
-    expect(model.restaurant.x).toBeCloseTo((model.lines[0]!.x1 + model.lines[0]!.x2) / 2, 6);
-    expect(model.landmarks).toEqual([{ name: 'Tower', kind: 'tower', x: model.lines[2]!.x2, y: model.lines[2]!.y2 }]);
-    expect(model.rounds).toHaveLength(1);
-    expect(model.rounds[0]!.x).toBeCloseTo(model.lines[0]!.x1, 6);
+  it('lets no label touch another, the circle, the compass or the scale, and keeps all on the paper', () => {
+    const boxes = [...model.labels.map((l) => [l.lines.join(' '), l.box] as const), ['compass', model.compass] as const, ['scale', model.scaleBar.box] as const];
+    for (const [i, [a, box]] of boxes.entries()) {
+      expect(box.x >= 0 && box.y >= 0 && box.x + box.w <= model.width && box.y + box.h <= model.height, a).toBe(true);
+      // The scale's figure is written on its own plate.
+      for (const [b, other] of boxes.slice(i + 1)) if (!(a === '100 m' && b === 'scale')) expect(meet(box, other), `${a} x ${b}`).toBe(false);
+    }
+    for (const label of model.labels) expect(meet(label.box, model.restaurant.box), label.lines.join(' ')).toBe(false);
   });
 
-  it('does not show the roadworks', () => {
-    expect(model.landmarks.map((l) => l.name)).not.toContain('Roadworks');
+  it.each(screens)('is read at %ix%i: every name at 11 px or more as it opens, none over another', (w, h) => {
+    const view = mapView(model, w, h);
+    for (const label of model.labels) expect(label.size * view.zoom).toBeGreaterThanOrEqual(11);
+    const screen = model.labels.map((l) => ({ x: view.x + l.box.x * view.zoom, y: view.y + l.box.y * view.zoom, w: l.box.w * view.zoom, h: l.box.h * view.zoom }));
+    screen.forEach((a, i) => screen.slice(i + 1).forEach((b) => expect(meet(a, b)).toBe(false)));
   });
 
-  it('has no car on it', () => {
-    expect(Object.keys(model).sort()).toEqual(['landmarks', 'lines', 'restaurant', 'rounds', 'streets']);
+  it('shows whole on a desktop; on a phone it fills the height and is dragged and pinched', () => {
+    const desk = mapView(model, 1280, 720);
+    expect(desk.y).toBeGreaterThanOrEqual(0);
+    expect(model.height * desk.zoom).toBeLessThanOrEqual(720);
+    const phone = mapView(model, 844, 390);
+    expect(model.height * phone.zoom).toBeGreaterThan(390);
+    // The restaurant is in sight.
+    expect(phone.y + model.restaurant.y * phone.zoom).toBeGreaterThan(0);
+    expect(phone.y + model.restaurant.y * phone.zoom).toBeLessThan(390);
+    expect(clampView(model, 844, 390, { ...phone, y: 500 }).y).toBe(0);
+    expect(clampView(model, 844, 390, { ...phone, y: -5000 }).y).toBeCloseTo(390 - model.height * phone.zoom, 6);
+    const out = zoomAt(model, 844, 390, phone, 0.01, 422, 195);
+    expect(model.height * out.zoom).toBeCloseTo(390, 6);
+    const near = zoomAt(model, 844, 390, phone, 2, 422, 195);
+    expect((422 - near.x) / near.zoom).toBeCloseTo((422 - phone.x) / phone.zoom, 6);
+    expect(zoomAt(model, 844, 390, phone, 100, 0, 0).zoom).toBe(2.5);
+  });
+
+  it('circles the restaurant', () => {
+    const block = QUARTER_BLOCKS.find((b) => b.kind === 'restaurant')!;
+    const scale = model.width / (QUARTER_BOUNDS.x1 - QUARTER_BOUNDS.x0);
+    expect(model.restaurant.x).toBeCloseTo(((block.x0 + block.x1) / 2 - QUARTER_BOUNDS.x0) * scale, 6);
+  });
+
+  it('knows nothing of roadworks or of the car', () => {
+    expect(mapModel({ ...data, landmarks: data.landmarks.filter((l) => l.kind !== 'roadworks') }, 'Palais Jade Mahalle')).toEqual(model);
+    expect(model.lines.every((l) => !('closed' in l))).toBe(true);
+    expect(mapMarkup(model)).not.toMatch(/roadworks|car\b|lodgy/i);
   });
 });
 

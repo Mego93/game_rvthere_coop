@@ -1,6 +1,6 @@
-import { QUARTER_LANDMARKS, QUARTER_ROADS, QUARTER_ROUNDABOUTS } from '@lodgy/shared';
+import { QUARTER_BLOCKS, QUARTER_BOUNDS, QUARTER_LANDMARKS, QUARTER_PARK, QUARTER_ROADS, QUARTER_ROUNDABOUTS } from '@lodgy/shared';
 import type { ParkingCard } from './driveView';
-import { isMapKey, mapMarkup, mapModel } from './touristMap';
+import { clampView, isMapKey, mapMarkup, mapModel, mapView, zoomAt, type MapView } from './touristMap';
 
 // Tuesday's drive: the tourist map, the parking card, the view button, the attendant's fade and the end of the day.
 export interface QuarterUi {
@@ -15,7 +15,6 @@ export interface QuarterUi {
   dispose(): void;
 }
 
-const MAP_SIZE = 600;
 const FADE_MS = 1500;
 
 const STYLE = `
@@ -38,28 +37,49 @@ body.day-over #touch-actions, body.day-over #touch-slots, body.day-over #touch-v
 #quarter-ui.touch #quarter-park b { font-size: 14px; }
 #quarter-ui.touch #quarter-wheels { margin-top: 2px; }
 #quarter-ui.touch #quarter-wheels i { height: 9px; }
-#quarter-map { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: auto; touch-action: none; background: rgba(10, 8, 6, 0.55); }
-#quarter-map figure { margin: 0; position: relative; height: min(88vh, 88vw); aspect-ratio: 1; background: #f4ead5; border-radius: 6px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6); color: #3b2f22; text-shadow: none; }
-#quarter-map svg { width: 100%; height: 100%; display: block; }
-#quarter-map figcaption { position: absolute; left: 12px; top: 8px; font: 700 15px/1.2 var(--font-display); }
-#quarter-map figcaption small { display: block; font: 600 10px/1.3 var(--font-text); }
-#quarter-ui #quarter-map button { position: absolute; right: 8px; top: 8px; min-height: 36px; background: #3b2f22; color: #fff; }
-#quarter-map .edge { stroke: #8a745a; stroke-linecap: round; }
+#quarter-map { position: absolute; inset: 0; overflow: hidden; pointer-events: auto; touch-action: none; cursor: grab; background: rgba(10, 8, 6, 0.72); }
+#quarter-map svg { position: absolute; left: 0; top: 0; transform-origin: 0 0; display: block; text-shadow: none; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6); }
+#quarter-ui #quarter-map button { position: absolute; right: calc(8px + var(--safe-right)); top: calc(8px + var(--safe-top)); min-height: 36px; background: #3b2f22; color: #fff; }
+#quarter-map .ground { fill: #efe0bd; }
+#quarter-map .house { stroke: #b98a63; stroke-width: 0.8; }
+#quarter-map .h0 { fill: #e6b08a; }
+#quarter-map .h1 { fill: #e9bd93; }
+#quarter-map .h2 { fill: #dfa181; }
+#quarter-map .court { fill: #f3d9b5; }
+#quarter-map .wall { fill: #dcc291; }
+#quarter-map .garden { fill: #bfd093; stroke: #8fa567; stroke-width: 0.8; }
+#quarter-map .bush, #quarter-map .leaf { fill: #6f9349; }
+#quarter-map .leaf2 { fill: #55793a; }
+#quarter-map .park { fill: #b3ca84; stroke: #6f8b4b; stroke-width: 1.5; }
+#quarter-map .water { fill: #7fc4cc; stroke: #f4ead5; stroke-width: 1.5; }
+#quarter-map .rampart { fill: #a5533a; }
+#quarter-map .casino { fill: #b98ab0; stroke: #7c4f74; }
+#quarter-map .restaurant { fill: #e58b6b; }
+#quarter-map .edge { stroke: #a9855f; stroke-linecap: round; }
 #quarter-map .road { stroke: #fffaf0; stroke-linecap: round; }
-#quarter-map .round { fill: #fffaf0; stroke: #8a745a; stroke-width: 1.5; }
-#quarter-map .island { fill: #9dbb74; }
-#quarter-map text { text-anchor: middle; fill: #3b2f22; stroke: #f4ead5; stroke-width: 3; paint-order: stroke; font-family: var(--font-text); }
-#quarter-map text.end { text-anchor: end; }
-#quarter-map text.start { text-anchor: start; }
-#quarter-map .street { font-size: 11px; font-weight: 500; stroke: #fffaf0; }
-#quarter-map .place { font-size: 12px; font-weight: 700; }
-#quarter-map .mark { fill: #b4532a; stroke: #fff; stroke-width: 1.5; }
-#quarter-map .mark.park { fill: #4d7c32; }
-#quarter-map .goal { fill: none; stroke: #c0262d; stroke-width: 4; stroke-dasharray: 9 5; }
-#quarter-map .goal-name { font-size: 15px; font-weight: 800; fill: #c0262d; }
-#quarter-ui.touch #quarter-map .street { font-size: 13px; }
-#quarter-ui.touch #quarter-map .place { font-size: 15px; }
-#quarter-ui.touch #quarter-map .goal-name { font-size: 18px; }
+#quarter-map .round { fill: #fffaf0; stroke: #a9855f; stroke-width: 1.5; }
+#quarter-map .island { fill: #8fae5f; stroke: #5d7a3c; }
+#quarter-map .rose { fill: #c8415a; }
+#quarter-map .marigold { fill: #eea22b; }
+#quarter-map .icon { stroke: #4a2e1c; stroke-width: 1; stroke-linejoin: round; }
+#quarter-map .stone { fill: #d9a066; }
+#quarter-map .clay { fill: #b4532a; }
+#quarter-map .wallface { fill: #fff3dd; }
+#quarter-map .card { fill: #fffaf0; stroke: #4a2e1c; stroke-width: 0.8; }
+#quarter-map .red { fill: #c0262d; }
+#quarter-map .dark { fill: #4a2e1c; }
+#quarter-map .trunk { stroke: #6b4a2b; stroke-width: 3; }
+#quarter-map .plate, #quarter-map .dial { fill: #fff6e0; stroke: #8a745a; stroke-width: 1; }
+#quarter-map .goal { fill: none; stroke: #c0262d; stroke-width: 3.5; stroke-dasharray: 9 4; }
+#quarter-map .ribbon { fill: #b4532a; stroke: #7a3319; stroke-width: 2; }
+#quarter-map .frame { fill: none; stroke: #8a5a36; stroke-width: 3; }
+#quarter-map text { text-anchor: middle; dominant-baseline: central; fill: #3b2a1c; font-family: var(--font-text); }
+#quarter-map text.street { font-weight: 600; stroke: #fffaf0; stroke-width: 3; paint-order: stroke; }
+#quarter-map text.place { font-weight: 700; stroke: #fff6e0; stroke-width: 3; paint-order: stroke; }
+#quarter-map text.goal { fill: #a91d24; stroke: #fff6e0; stroke-width: 3.5; stroke-dasharray: none; paint-order: stroke; font-weight: 800; }
+#quarter-map text.title { font-family: var(--font-display); font-weight: 700; fill: #fff6e0; }
+#quarter-map text.subtitle { font-weight: 600; fill: #ffe2b8; }
+#quarter-map text.note { font-weight: 700; }
 #quarter-fade { position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity 0.5s; }
 #quarter-fade.dark { opacity: 1; }
 #quarter-end { position: absolute; left: 50%; bottom: calc(10% + var(--safe-bottom)); transform: translateX(-50%); padding: 12px 28px; text-align: center; white-space: nowrap; background: var(--hud-box); border: solid var(--hud); border-width: 2px 0; }
@@ -67,7 +87,7 @@ body.day-over #touch-actions, body.day-over #touch-slots, body.day-over #touch-v
 #quarter-ui.touch #quarter-end b { font-size: 17px; }
 `;
 
-export function createQuarterUi(doc: Document, opts: { touch: boolean; bay: { x: number; z: number }; onView(): void; onAccept(): void }): QuarterUi {
+export function createQuarterUi(doc: Document, opts: { touch: boolean; onView(): void; onAccept(): void }): QuarterUi {
   const root = doc.createElement('div');
   root.id = 'quarter-ui';
   root.classList.toggle('touch', opts.touch);
@@ -101,15 +121,45 @@ export function createQuarterUi(doc: Document, opts: { touch: boolean; bay: { x:
   const mapButton = button('quarter-map-button', opts.touch ? 'Map' : 'M · Map', buttons, () => setMap(true));
   const viewButton = button('quarter-view-button', '', buttons, () => opts.onView());
   const map = el('div', 'quarter-map');
-  const figure = el('figure', '', map);
   const picture = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  picture.setAttribute('viewBox', `0 0 ${MAP_SIZE} ${MAP_SIZE}`);
-  picture.innerHTML = mapMarkup(mapModel(QUARTER_ROADS, opts.bay, QUARTER_LANDMARKS, QUARTER_ROUNDABOUTS, MAP_SIZE), MAP_SIZE, 'Palais Jade Mahalle');
-  figure.append(picture);
-  const caption = el('figcaption', '', figure);
-  caption.textContent = 'Marrakech, the gardens';
-  el('small', '', caption).textContent = 'Tourist map';
-  button('quarter-map-close', 'Close', figure, () => setMap(false));
+  const paper = mapModel({ roads: QUARTER_ROADS, blocks: QUARTER_BLOCKS, park: QUARTER_PARK, bounds: QUARTER_BOUNDS, landmarks: QUARTER_LANDMARKS, rounds: QUARTER_ROUNDABOUTS }, 'Palais Jade Mahalle');
+  picture.setAttribute('viewBox', `0 0 ${paper.width} ${paper.height}`);
+  picture.setAttribute('width', String(paper.width));
+  picture.setAttribute('height', String(paper.height));
+  picture.innerHTML = mapMarkup(paper);
+  map.append(picture);
+  button('quarter-map-close', 'Close', map, () => setMap(false));
+  // Dragged with one finger or the mouse, pinched with two.
+  let view: MapView = { zoom: 1, x: 0, y: 0 };
+  const fingers = new Map<number, { x: number; y: number }>();
+  const size = () => [map.clientWidth, map.clientHeight] as const;
+  const show = (next: MapView) => {
+    view = next;
+    picture.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`;
+  };
+  map.addEventListener('pointerdown', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    map.setPointerCapture(event.pointerId);
+  });
+  map.addEventListener('pointermove', (event) => {
+    const was = fingers.get(event.pointerId);
+    if (!was) return;
+    const now = { x: event.clientX, y: event.clientY };
+    fingers.set(event.pointerId, now);
+    const [w, h] = size();
+    const other = [...fingers].find(([id]) => id !== event.pointerId)?.[1];
+    if (!other) return show(clampView(paper, w, h, { ...view, x: view.x + now.x - was.x, y: view.y + now.y - was.y }));
+    const spread = Math.hypot(was.x - other.x, was.y - other.y);
+    if (spread > 0) show(zoomAt(paper, w, h, view, Math.hypot(now.x - other.x, now.y - other.y) / spread, (now.x + other.x) / 2, (now.y + other.y) / 2));
+  });
+  for (const end of ['pointerup', 'pointercancel'] as const) map.addEventListener(end, (event) => void fingers.delete(event.pointerId));
+  map.addEventListener('wheel', (event) => {
+    event.preventDefault();
+    const [w, h] = size();
+    show(zoomAt(paper, w, h, view, Math.exp(-event.deltaY * 0.0015), event.clientX, event.clientY));
+  });
   const fade = el('div', 'quarter-fade');
   const end = el('div', 'quarter-end');
   el('b', '', end).textContent = 'The dinner is coming soon';
@@ -122,8 +172,11 @@ export function createQuarterUi(doc: Document, opts: { touch: boolean; bay: { x:
   let shown = '';
   let timer: ReturnType<typeof setTimeout> | null = null;
   const setMap = (on: boolean) => {
+    const was = open;
     open = on && allowed;
     map.hidden = !open;
+    fingers.clear();
+    if (open && !was) show(mapView(paper, ...size()));
     root.classList.toggle('mapped', open);
   };
 
