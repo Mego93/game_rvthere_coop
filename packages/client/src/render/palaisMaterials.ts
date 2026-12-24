@@ -181,6 +181,8 @@ export interface RoomMaterials {
   model(map: THREE.Texture | null, cutout: boolean, tint: number, gloss: number, metal: number, glow: number): THREE.MeshBasicMaterial;
   light(input: RoomLightInput): void;
   ball(x: number, y: number, z: number, reach: number): void;
+  // The share of the lamps that is on.
+  dim(share: number): void;
   update(seconds: number): void;
   dispose(): void;
 }
@@ -199,6 +201,8 @@ export function createRoomMaterials(layers: readonly Layer[], stage: { z0: numbe
     uSheet: { value: paintSheet(layers, lite) },
   };
   const made: THREE.Material[] = [];
+  let most = 1;
+  let share = 1;
   const make = (kind: Kind, parameters: THREE.MeshBasicMaterialParameters, finish: THREE.Vector4): THREE.MeshBasicMaterial => {
     const material = new THREE.MeshBasicMaterial({ fog: false, ...parameters });
     material.name = `room-${kind}`;
@@ -234,9 +238,14 @@ export function createRoomMaterials(layers: readonly Layer[], stage: { z0: numbe
       const b = baked.bounds;
       shared.uFrom.value.set(b.x0, b.y0, b.z0);
       shared.uSize.value.set(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0);
-      shared.uMost.value = baked.most;
+      most = baked.most;
+      shared.uMost.value = most * share;
     },
     ball: (x, y, z, reach) => void shared.uBall.value.set(x, y, z, reach),
+    dim(to) {
+      share = to;
+      shared.uMost.value = most * share;
+    },
     update: (seconds) => void (shared.uTime.value = (shared.uTime.value + seconds) % 3600),
     dispose() {
       for (const material of made) material.dispose();

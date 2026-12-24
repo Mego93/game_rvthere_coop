@@ -1,10 +1,13 @@
-import { PALAIS_BOUNDS, type BuiltCourse } from '@lodgy/shared';
+import { PALAIS_BOUNDS, PALAIS_LUIZ, PALAIS_SEATS, PALAIS_TABLE, palaisFloorAt, type BuiltCourse, type DinnerView } from '@lodgy/shared';
 import * as THREE from 'three';
 import type { Look } from './conditions';
 import { RoomKit } from './palaisKit';
+import { foodAt, lightOfPart, type ActFriend } from './palaisActing';
+import { createDinnerFriends, createLuizGuest } from './palaisFriends';
 import { createRoomMaterials } from './palaisMaterials';
 import { createPalaisPeople, type PalaisAct } from './palaisPeople';
 import { BALL, buildPalais, palaisAmbient } from './palaisRooms';
+import { pizzaGeometry, tajineGeometry } from './palaisProps';
 import { PALAIS_LAYERS } from './palaisSheet';
 
 export interface RoomView {
@@ -14,7 +17,10 @@ export interface RoomView {
 
 export interface RoomScene {
   group: THREE.Group;
-  update(view: RoomView & { act?: PalaisAct }): void;
+  // With `dinner` the evening follows it and `act` is not read; `friends` are those who are here, where they are.
+  update(view: RoomView & { act?: PalaisAct; dinner?: DinnerView | null; friends?: readonly ActFriend[] }): void;
+  // The photographer's flash.
+  flash?(): void;
   // Lights a figure of the game (a friend, Luiz) by the room's lamps, as its own people are.
   light(figure: THREE.Object3D): void;
   dispose(): void;
@@ -62,22 +68,56 @@ export function createPalaisScene(_course: BuiltCourse, { lite }: { lite: boolea
 
   const people = createPalaisPeople(group, materials.figure, { lite, model: materials.model });
   let act: PalaisAct = 'evening';
+  let light = 1;
+  // One dish for every chair, made once and shown when its friend is served.
+  const dishes = { tajine: tajineGeometry(), pizza: pizzaGeometry() };
+  for (const geometry of Object.values(dishes)) geometry.userData.shared = true;
+  const top = (palaisFloorAt(PALAIS_TABLE.x, PALAIS_TABLE.z) ?? 0) + PALAIS_TABLE.h;
+  const places = new Map(PALAIS_SEATS.map(({ id, seat }) => {
+    const [dx, dz] = [-Math.sin(seat.yaw), -Math.cos(seat.yaw)];
+    const inward = Math.abs(dx) > 0.5 ? 0.56 : 0.5;
+    const mesh = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(dishes.tajine, materials.figure);
+    mesh.name = `dish-${id}`;
+    mesh.visible = false;
+    mesh.position.set(seat.x + dx * inward, top + 0.015, seat.z + dz * inward);
+    group.add(mesh);
+    return [id, mesh];
+  }));
+  const relight = lightFigures(materials.figure);
+  const luiz = createLuizGuest(group, relight);
+  const luizActing = createDinnerFriends();
+  let clock = 0;
   return {
     group,
     update(view) {
       const seconds = Math.min(MAX_STEP, Math.max(0, view.seconds));
       if (view.act) act = view.act;
+      clock += seconds;
       materials.update(seconds);
+      const { dinner } = view;
+      luiz.dinner(dinner, luizActing, seconds, clock);
+      light += ((dinner ? lightOfPart(dinner.part) : act === 'finale' ? lightOfPart('finale') : 1) - light) * Math.min(1, seconds * 2.5);
+      materials.dim(light);
+      const served = dinner ? foodAt(dinner.part, view.friends ?? [], dinner.luizGuest) : [];
+      for (const [id, mesh] of places) {
+        const dish = served.find((entry) => entry.seat === id);
+        mesh.visible = dish !== undefined;
+        if (dish) mesh.geometry = dishes[dish.kind];
+      }
       for (const glow of built.glows) glow.update(seconds);
       ball.rotation.y -= seconds * 0.12;
-      people.update({ seconds, viewer: view.viewer, act });
+      people.update({ seconds, viewer: view.viewer, act, dinner, friends: view.friends });
     },
-    light: lightFigures(materials.figure),
+    flash: () => people.flash!(),
+    light: relight,
     dispose() {
+      luiz.dispose();
       people.dispose();
       built.dispose();
       facets.dispose();
       tones.dispose();
+      dishes.tajine.dispose();
+      dishes.pizza.dispose();
       materials.dispose();
       group.clear();
     },
