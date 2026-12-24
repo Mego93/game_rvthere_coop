@@ -1,4 +1,5 @@
 import {
+  CHARACTER_IDS,
   GATE_NOTICE_SECONDS,
   MIDDAY_CLOCK,
   ON_TIME_HAPPINESS,
@@ -49,6 +50,8 @@ export function createWednesday(ctx: WednesdayContext) {
   let leaveIn: number | null = null;
   // s every present friend has been at a laptop without a break.
   let together = 0;
+  // Who is at a laptop, in the order of the friends.
+  let vibing: CharacterId[] = [];
   // Ticks of vibecoding together each friend has had the bonus of today.
   const bonuses = new Map<CharacterId, number>();
   let trip: Trip | null = null;
@@ -80,6 +83,7 @@ export function createWednesday(ctx: WednesdayContext) {
     newWorld() {
       leaveIn = null;
       together = 0;
+      vibing = [];
       trip = null;
     },
 
@@ -118,6 +122,11 @@ export function createWednesday(ctx: WednesdayContext) {
       together = def && allAt(laptops) ? together + TICK_DT : 0;
       if (def && together >= VIBE_TOGETHER_SECONDS - 1e-6) {
         ctx.setWeek(goalDone(ctx.week(), def.id, present()));
+        ctx.changed();
+      }
+      const atLaptop = def ? CHARACTER_IDS.filter((id) => host.connected().some((player) => player.characterId === id && laptops.has(player.playerId))) : [];
+      if (atLaptop.join() !== vibing.join()) {
+        vibing = atLaptop;
         ctx.changed();
       }
       skipToMidday();
@@ -184,10 +193,13 @@ export function createWednesday(ctx: WednesdayContext) {
     holdsLoss: (): boolean => trip !== null && (trip.ending !== null || trip.crew.allDown()),
 
     // Wednesday's part of the story state; `home` is at the villa.
-    view(home: boolean, night: boolean): Pick<StoryStateMessage, 'gateOpen' | 'leavingIn' | 'jam'> {
+    view(home: boolean, night: boolean): Pick<StoryStateMessage, 'gateOpen' | 'leavingIn' | 'jam' | 'vibing'> {
       if (trip) return { jam: jamView(trip.jam) };
-      if (!home || !pending('jam')) return {};
+      if (!home) return {};
+      const laptops = pending('vibeTogether') ? { vibing: [...vibing] } : {};
+      if (!pending('jam')) return laptops;
       return {
+        ...laptops,
         ...(!night && ctx.week().clock >= MIDDAY_CLOCK ? { gateOpen: true as const } : {}),
         ...(leaveIn !== null ? { leavingIn: Math.ceil(leaveIn - 1e-6) } : {}),
       };

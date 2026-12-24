@@ -423,6 +423,8 @@ export interface StoryStateMessage {
   drive?: DriveView;
   // Wednesday's way to the riad.
   jam?: JamView;
+  // Wednesday's villa: who is at a laptop, while everyone at once is still asked.
+  vibing?: CharacterId[];
   dinner?: DinnerView;
   casino?: CasinoView;
 }
@@ -843,6 +845,7 @@ const isStoryState = (data: Record<string, unknown>): boolean =>
   (data.leavingIn === undefined || finite(data.leavingIn)) &&
   (data.drive === undefined || isDriveView(data.drive)) &&
   (data.jam === undefined || isJamView(data.jam)) &&
+  (data.vibing === undefined || isCharacterList(data.vibing)) &&
   (data.dinner === undefined || isDinnerView(data.dinner)) &&
   (data.casino === undefined || isCasinoView(data.casino));
 

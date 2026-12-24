@@ -265,6 +265,32 @@ describe('T2: vibecoding together', () => {
   });
 });
 
+describe('who is at a laptop', () => {
+  test('is told at the villa while the goal is open, each time the list changes', async () => {
+    const ctx = await wednesday(two);
+    const [luiz, huu] = ctx.players as [RoomPlayer, RoomPlayer];
+    expect(ctx.state().vibing).toEqual([]);
+    ctx.sit(huu);
+    expect(ctx.state().vibing).toEqual(['huu']);
+    ctx.sit(luiz);
+    expect(ctx.state().vibing).toEqual(['luiz', 'huu']);
+    ctx.stand(huu);
+    expect(ctx.state().vibing).toEqual(['luiz']);
+    ctx.sit(huu);
+    ctx.seconds(10.5);
+    expect(ctx.status('vibeTogether')).toBe('done');
+    expect(ctx.state().vibing).toBeUndefined();
+    ctx.room.dispose();
+  });
+
+  test('is not told on the way to the riad', async () => {
+    const ctx = await wednesday();
+    ctx.leave();
+    expect(ctx.state().vibing).toBeUndefined();
+    ctx.room.dispose();
+  });
+});
+
 describe('T3: the bonus', () => {
   // Happiness one tick of vibecoding gives Luiz, the goal's own 5 left out.
   const tick = (ctx: Ctx) => {

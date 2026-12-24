@@ -15,3 +15,12 @@ describe('the jam in the story state', () => {
     for (const bad of [{ left: 'x' }, { late: 1 }, { open: [1] }, { reached: ['a'] }, { calm: [1] }, { atDoor: ['bob'] }, { stopped: undefined }, { ending: 'no' }]) expect(state({ jam: { ...jam, ...bad } }), JSON.stringify(bad)).toBeNull();
   });
 });
+
+describe('who is vibecoding, in the story state', () => {
+  test('is a list of characters, and may be left out', () => {
+    expect(state({})).not.toBeNull();
+    expect(state({ vibing: [] })).not.toBeNull();
+    expect(state({ vibing: ['luiz', 'huu'] })).not.toBeNull();
+    for (const bad of ['luiz', ['bob'], 3]) expect(state({ vibing: bad }), JSON.stringify(bad)).toBeNull();
+  });
+});
