@@ -227,6 +227,8 @@ export function createTraffic(rapier: Rapier, physics: RapierWorld, lanes: reado
   };
   let carShape: InstanceType<Rapier['Cuboid']> | null = null;
   let lastCar: Vec3 | null = null;
+  // The car of the first step may have been set down on top of someone.
+  let stepped = false;
 
   const yawAt = (path: Path, s: number): number => {
     const a = pointAt(path, s - 1.5);
@@ -336,10 +338,22 @@ export function createTraffic(rapier: Rapier, physics: RapierWorld, lanes: reado
     step({ vehicle, friends }) {
       const honks: Vec3[] = [];
       const hits: TrafficHit[] = [];
-      if (vehicle && lastCar && Math.hypot(vehicle.pos.x - lastCar.x, vehicle.pos.z - lastCar.z) > JUMPED) {
-        for (const entry of entries) if (Math.hypot(entry.x - vehicle.pos.x, entry.z - vehicle.pos.z) < CLEARED) comeBack(entry, [], vehicle.pos);
+      if (vehicle && (!stepped || (lastCar !== null && Math.hypot(vehicle.pos.x - lastCar.x, vehicle.pos.z - lastCar.z) > JUMPED))) {
+        // Backed up along its lane until clear of the car and of the others, so that nothing is set down inside anything.
+        for (const entry of entries) {
+          if (Math.hypot(entry.x - vehicle.pos.x, entry.z - vehicle.pos.z) >= CLEARED) continue;
+          for (let back = 6; back < entry.path.length; back += 6) {
+            const s = mod(entry.s - back, entry.path.length);
+            const at = pointAt(entry.path, s);
+            if (Math.hypot(at.x - vehicle.pos.x, at.z - vehicle.pos.z) < CLEARED) continue;
+            if (entries.some((other) => other !== entry && Math.hypot(other.x - at.x, other.z - at.z) < 6)) continue;
+            putAt(entry, s);
+            break;
+          }
+        }
       }
       lastCar = vehicle ? vec3(vehicle.pos.x, vehicle.pos.y, vehicle.pos.z) : null;
+      stepped = true;
 
       const circles: Circle[] = entries.flatMap((e, i) => circlesOf(e.x, e.z, e.yaw, TRAFFIC_HALF[e.path.lane.kind], i));
       if (vehicle) {

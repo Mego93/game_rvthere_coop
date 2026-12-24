@@ -129,6 +129,19 @@ describe('the ground (rule 2)', () => {
     expect(terrainHeightAt(quarter, 40, 150)).toBeCloseTo(quarterFloor(40, 150), 3);
   });
 
+  test('a friend set down on a whole metre stands there, and takes no fall', () => {
+    const world = createWorld(RAPIER, { courseId: 'quarter', vehicleId: 'lodgy', story: true });
+    worlds.push(world);
+    world.addPlayer('p1');
+    world.step(new Map());
+    for (const [x, z] of [[30, -30], [31, -30], [-34, -190], [43, 251]] as const) {
+      world.teleportPlayer('p1', { x, y: quarterFloor(x, z) + 0.2, z });
+      for (let i = 0; i < 150; i++) world.step(new Map());
+      expect(world.snapshot().players[0]!.grounded, `${x},${z}`).toBe(true);
+      expect(world.snapshot().players[0]!.health, `${x},${z}`).toBe(100);
+    }
+  });
+
   test('the Lodgy climbs onto a pavement and drives off it again', () => {
     const rig = createRig(RAPIER, 'lodgy', quarter.checkpoints[0]!.spawn, quarter);
     rig.run(1);

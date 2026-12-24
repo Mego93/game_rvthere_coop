@@ -281,6 +281,16 @@ describe('taking a blocked one away (rule 10)', () => {
   });
 });
 
+describe('the car put somewhere else', () => {
+  test('nothing is left inside it where it lands', () => {
+    const space = flat();
+    const traffic = createTraffic(RAPIER, space, [loop()], 1, Array.from({ length: 30 }, (_, i) => ({ lane: 'a', s: 100 + i * 9 })));
+    traffic.step({ vehicle: lodgyAt(200, -100), friends: [] });
+    traffic.step({ vehicle: lodgyAt(0, -200), friends: [] });
+    for (const v of traffic.debug()) expect(Math.hypot(v.x, v.z + 200), v.id).toBeGreaterThan(8);
+  });
+});
+
 describe('hits (rule 11)', () => {
   test('one the Lodgy hits stops 3 s with its horn, then goes on', () => {
     const space = flat();

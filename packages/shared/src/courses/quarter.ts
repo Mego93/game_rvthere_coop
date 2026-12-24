@@ -84,4 +84,6 @@ const flat: BuiltCourse = {
   },
 };
 
-export const quarter: BuiltCourse = deepFreeze(withTerrain(flat, [makePatch('quarter-ground', x0, z0, 2, (x1 - x0) / 2, (z1 - z0) / 2, quarterFloor, 'road')]));
+// Off the whole metres: a walker standing exactly on an edge of the heightfield is not found on the ground.
+const [gx, gz] = [x0 - 0.13, z0 - 0.29];
+export const quarter: BuiltCourse = deepFreeze(withTerrain(flat, [makePatch('quarter-ground', gx, gz, 2, Math.ceil((x1 - gx) / 2), Math.ceil((z1 - gz) / 2), quarterFloor, 'road')]));
