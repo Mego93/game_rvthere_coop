@@ -1,6 +1,6 @@
 # Story mode: Friday, the balloon at sunrise
 
-Status: written on 2026-12-24 from the conversation with the owner; waiting for the owner's approval. It builds on `2026-11-18-story-mode-design.md` (characters, traits, days), `2026-11-21-story-mode-framework-design.md` (the framework), `2026-12-23-tuesday-design.md` (Tuesday) and `2026-12-24-wednesday-design.md` (Wednesday), and does not repeat them. Suggested roadmap name: step 41g, built in two parts. Building starts once Wednesday (41f) is in `main`.
+Status: approved by the owner on 2026-12-24. It builds on `2026-11-18-story-mode-design.md` (characters, traits, days), `2026-11-21-story-mode-framework-design.md` (the framework), `2026-12-23-tuesday-design.md` (Tuesday) and `2026-12-24-wednesday-design.md` (Wednesday), and does not repeat them. Suggested roadmap name: step 41g, built in two parts. Building starts once Wednesday (41f) is in `main`.
 
 "Owner" marks what the owner decided or accepted in the conversation. Everything else is the writer's call, with a starting value the owner can change.
 
