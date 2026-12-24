@@ -299,8 +299,8 @@ export function createVillaMaterials(lite: boolean): VillaMaterials {
     beam: () => textured(0x6b4a2e, paint(wood(0x70492c, 4)), 1, { noShadow: true }),
     // Casts shadows, so that the sun stays out of the rooms.
     roofTop: () => textured(0xc9a982, paint(tiles(0xc9a880, 0x9a805f, 5, 5, 0.2, 3)), 2.5),
-    floorLiving: () => textured(0xe4d9c4, paint(marble, size * 2), 2.4, { roughness: 0.22, metalness: 0.08 }),
-    floorWing: () => textured(0xa97a4e, paint(wood(0xac7c4f, 8)), 1.6),
+    floorLiving: () => textured(0xe4d9c4, paint(marble, size * 2), 2.4, { roughness: 0.22, metalness: 0.08, noShadow: true }),
+    floorWing: () => textured(0xa97a4e, paint(wood(0xac7c4f, 8)), 1.6, { noShadow: true }),
     paving: () => textured(0xd8c5a2, paint(travertine), 2.4),
     poolStone: () => textured(0xae7a68, paint(tiles(0xb17d6a, 0x86594a, 2, 4, 0.16, 2, 0.5)), 1, { noShadow: true }),
     ochre: () => textured(0xd8a662, paint(grain(0xdca965, 0.16)), 1.6),

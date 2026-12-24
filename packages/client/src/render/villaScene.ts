@@ -198,7 +198,7 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
     };
     material.customProgramCacheKey = () => 'villa-baked';
   }
-  const relight = bakeRooms(built.children);
+  const relight = bakeRooms(built.children, lite);
   // The plain-coloured things are drawn together, but for those whose glow the night turns up.
   const stillBuilt = new THREE.Group();
   // What changes at night keeps its own material, which the merge of plain colours would swap for another.
