@@ -23,12 +23,15 @@ const STYLE = `
 #quarter-ui[hidden], #quarter-ui [hidden] { display: none !important; }
 #quarter-ui button { pointer-events: auto; touch-action: none; cursor: pointer; border: 2px solid var(--hud); border-radius: 22px; background: var(--hud-box); color: var(--on-glass); font: 700 13px/1 var(--font-display); min-height: 40px; padding: 0 14px; text-shadow: var(--glass-text-shadow); }
 #quarter-buttons { position: absolute; right: calc(16px + var(--safe-right)); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-#quarter-ui.touch #quarter-buttons { right: auto; left: 50%; top: auto; bottom: calc(10px + var(--safe-bottom)); transform: translateX(-50%); flex-direction: row; }
+#quarter-ui.touch #quarter-buttons { right: calc(12px + var(--safe-right)); top: 60px; transform: none; }
+#quarter-ui.mapped { z-index: 11; }
+/* The courtyard view is only looked at. */
+body.day-over #touch-actions, body.day-over #touch-slots, body.day-over #touch-view { display: none !important; }
 #quarter-park { position: absolute; left: 50%; top: calc(var(--v) * 15 + var(--safe-top)); transform: translateX(-50%); padding: 6px 16px; text-align: center; white-space: nowrap; background: var(--hud-box); border: solid var(--hud); border-width: 0 2px; }
 #quarter-park b { display: block; font: 700 18px/1.2 var(--font-display); color: var(--hud); }
-#quarter-park span { display: block; }
+#quarter-park span:not(#quarter-wheels) { display: block; }
 #quarter-park button { margin-top: 6px; }
-#quarter-wheels { display: inline-grid; grid-template-columns: repeat(2, 9px); gap: 3px 8px; margin-top: 4px; }
+#quarter-wheels { display: inline-grid; grid-template-columns: repeat(2, 9px); gap: 3px 8px; margin-top: 4px; vertical-align: top; }
 #quarter-wheels i { width: 9px; height: 14px; border-radius: 2px; border: 1px solid var(--on-glass); box-sizing: border-box; }
 #quarter-wheels i.in { background: #4ade80; border-color: #4ade80; }
 #quarter-ui.touch #quarter-park { top: calc(96px + var(--safe-top)); padding: 3px 10px; font-size: 11px; }
@@ -54,6 +57,9 @@ const STYLE = `
 #quarter-map .mark.park { fill: #4d7c32; }
 #quarter-map .goal { fill: none; stroke: #c0262d; stroke-width: 4; stroke-dasharray: 9 5; }
 #quarter-map .goal-name { font-size: 15px; font-weight: 800; fill: #c0262d; }
+#quarter-ui.touch #quarter-map .street { font-size: 13px; }
+#quarter-ui.touch #quarter-map .place { font-size: 15px; }
+#quarter-ui.touch #quarter-map .goal-name { font-size: 18px; }
 #quarter-fade { position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity 0.5s; }
 #quarter-fade.dark { opacity: 1; }
 #quarter-end { position: absolute; left: 50%; bottom: calc(10% + var(--safe-bottom)); transform: translateX(-50%); padding: 12px 28px; text-align: center; white-space: nowrap; background: var(--hud-box); border: solid var(--hud); border-width: 2px 0; }
@@ -118,6 +124,7 @@ export function createQuarterUi(doc: Document, opts: { touch: boolean; bay: { x:
   const setMap = (on: boolean) => {
     open = on && allowed;
     map.hidden = !open;
+    root.classList.toggle('mapped', open);
   };
 
   return {
@@ -141,6 +148,7 @@ export function createQuarterUi(doc: Document, opts: { touch: boolean; bay: { x:
       wheels.hidden = view.wheels === null;
       view.wheels?.forEach((inside, i) => dots[i]!.classList.toggle('in', inside));
       end.hidden = !view.ending;
+      doc.body.classList.toggle('day-over', view.ending);
     },
     key(event) {
       if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return false;
@@ -163,6 +171,7 @@ export function createQuarterUi(doc: Document, opts: { touch: boolean; bay: { x:
     dispose() {
       if (timer !== null) clearTimeout(timer);
       root.remove();
+      doc.body.classList.remove('day-over');
     },
   };
 }
