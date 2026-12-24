@@ -1,5 +1,6 @@
 import { DINNER_PARTS, TIP_GESTURES } from './story/constants';
 import type { DinnerView, TipGesture } from './story/dinner';
+import type { JamView } from './story/jam';
 import { isBet, type Bet, type CasinoView } from './story/roulette';
 import { CHAT_MAX_LENGTH, EMOTES, NAME_MAX_LENGTH, PLAYER_COLOUR_PATTERN, SHOP_ITEMS, AMMO_MAX, TREEDENT_SECONDS, KOKE_SECONDS, SHIELD_HP, TIMES_OF_DAY, WEATHERS, WEATHER_SETTINGS, type Emote, type ItemKind, type ShopItem, type TimeOfDay, type Weather, type WeatherSetting } from './constants';
 import { isAppearance, isCharacterId, type Appearance, type CharacterId } from './characters';
@@ -420,6 +421,8 @@ export interface StoryStateMessage {
   // Seconds until the group leaves by the gate, present only during the notice.
   leavingIn?: number;
   drive?: DriveView;
+  // Wednesday's way to the riad.
+  jam?: JamView;
   dinner?: DinnerView;
   casino?: CasinoView;
 }
@@ -801,6 +804,11 @@ const isDriveView = (value: unknown): boolean =>
   isRecord(value) && ['help', 'parked', 'offer', 'ending'].every((key) => typeof value[key] === 'boolean') &&
   (value.clock === null || finite(value.clock)) && finite(value.knocks) &&
   (value.signal === null || (ATTENDANT_SIGNALS as readonly unknown[]).includes(value.signal)) && isCharacterList(value.atDoor);
+const isJamView = (value: unknown): boolean =>
+  isRecord(value) && finite(value.left) && ['late', 'stopped', 'ending'].every((key) => typeof value[key] === 'boolean') &&
+  Array.isArray(value.open) && value.open.every((entry) => typeof entry === 'boolean') &&
+  Array.isArray(value.reached) && value.reached.every((entry) => entry === null || finite(entry)) &&
+  Array.isArray(value.calm) && value.calm.length === 2 && value.calm.every(finite) && isCharacterList(value.atDoor);
 const isWave = (value: unknown): boolean => isRecord(value) && isCharacterList(value.invited) && isCharacterList(value.accepted) && finite(value.beatStartIn) && finite(value.period) && finite(value.beats);
 const isByCharacter = (value: unknown, test: (entry: unknown) => boolean): boolean => isRecord(value) && Object.entries(value).every(([id, entry]) => isCharacterId(id) && test(entry));
 const isDinnerFriend = (value: unknown): boolean =>
@@ -834,6 +842,7 @@ const isStoryState = (data: Record<string, unknown>): boolean =>
   (data.gateOpen === undefined || data.gateOpen === true) &&
   (data.leavingIn === undefined || finite(data.leavingIn)) &&
   (data.drive === undefined || isDriveView(data.drive)) &&
+  (data.jam === undefined || isJamView(data.jam)) &&
   (data.dinner === undefined || isDinnerView(data.dinner)) &&
   (data.casino === undefined || isCasinoView(data.casino));
 

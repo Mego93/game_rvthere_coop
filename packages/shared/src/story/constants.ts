@@ -207,3 +207,22 @@ export const CASINO_TABLE_HAPPINESS = 5;
 export const CASINO_REACH = 3;
 // s from the restaurant found to the dinner.
 export const DINNER_ENTER_SECONDS = 3;
+
+// Step 41f-1: Wednesday. 14:00 on the 600 s day.
+export const MIDDAY_CLOCK = 240;
+export const VIBE_TOGETHER_SECONDS = 10;
+export const VIBE_TOGETHER_HAPPINESS = 8;
+export const VIBE_TOGETHER_MAX = 6;
+export const APPOINTMENT_SECONDS = 180;
+export const APPOINTMENT_SMALL_SECONDS = 240;
+export const APPOINTMENT_SMALL_GROUP = 2;
+export const ON_TIME_HAPPINESS = 5;
+export const BLOCKAGE_SECONDS = 45;
+export const CALM_SECONDS = 3;
+export const CALM_REACH = 2;
+export const RIAD_STOP_SPEED = 0.3;
+export const RIAD_STOP_SECONDS = 1;
+export const RIAD_ENDING_SECONDS = 6;
+// m from the Lodgy's front at which a blockage is reached, and from a man that Luiz's complaint is heard.
+export const BLOCKAGE_REACH = 12;
+export const COMPLAINT_REACH = 5;

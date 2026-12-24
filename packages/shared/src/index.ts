@@ -58,6 +58,7 @@ export * from './story/gym';
 export * from './story/pool';
 export * from './story/parking';
 export * from './story/drive';
+export * from './story/jam';
 export * from './story/beat';
 export * from './story/dinner';
 export * from './story/roulette';
