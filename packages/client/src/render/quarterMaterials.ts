@@ -181,10 +181,26 @@ const leaves: Paint = (c, s, r) => {
   }
 };
 
+// Wet patches on the asphalt that catch the lamps, and a faint shine all over it.
+const SHEEN = `
+float quarterWet = smoothstep(0.56, 0.74, quarterNoise(vQuarterPos.xz * 0.16) * 0.65 + quarterNoise(vQuarterPos.xz * 0.61) * 0.35);
+outgoingLight += quarterAt.rgb * (0.045 + 0.2 * quarterWet) + vec3(0.01, 0.014, 0.035) * quarterWet;
+`;
+
+const NOISE = `
+float quarterHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float quarterNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(quarterHash(i), quarterHash(i + vec2(1.0, 0.0)), f.x), mix(quarterHash(i + vec2(0.0, 1.0)), quarterHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+`;
+
 const LAMPLIGHT = `
 vec4 quarterAt = texture2D(quarterLight, (vQuarterPos.xz + vQuarterNormal.xz * 0.6 - quarterArea.xy) / quarterArea.zw);
 float quarterAbove = vQuarterPos.y - (quarterAt.a * ${HEIGHT_SPAN.toFixed(1)} + (${HEIGHT_BASE.toFixed(1)}));
-outgoingLight += diffuseColor.rgb * (quarterAt.rgb * 1.7 * (1.0 - 0.8 * smoothstep(3.0, 10.0, quarterAbove)) + vec3(0.035, 0.038, 0.075));
+outgoingLight += diffuseColor.rgb * (quarterAt.rgb * 2.9 * (1.0 - 0.8 * smoothstep(3.0, 10.0, quarterAbove)) + vec3(0.075, 0.08, 0.15));
 `;
 
 export function createQuarterMaterials(lite: boolean, flat: boolean, light: QuarterLight, signs: THREE.Texture | null): QuarterMaterials {
@@ -207,7 +223,8 @@ export function createQuarterMaterials(lite: boolean, flat: boolean, light: Quar
         .replace('#include <project_vertex>', '#include <project_vertex>\nvec4 quarterVertex = vec4(transformed, 1.0);\nvec3 quarterFacing = objectNormal;\n#ifdef USE_BATCHING\nquarterVertex = batchingMatrix * quarterVertex;\nquarterFacing = mat3(batchingMatrix) * quarterFacing;\n#endif\n#ifdef USE_INSTANCING\nquarterVertex = instanceMatrix * quarterVertex;\nquarterFacing = mat3(instanceMatrix) * quarterFacing;\n#endif\nvQuarterPos = (modelMatrix * quarterVertex).xyz;\nvQuarterNormal = normalize(mat3(modelMatrix) * quarterFacing);');
       let fragment = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vQuarterPos;\nvarying vec3 vQuarterNormal;\nuniform sampler2D quarterLight;\nuniform vec4 quarterArea;')
-        .replace('#include <opaque_fragment>', `${LAMPLIGHT}#include <opaque_fragment>`);
+        .replace('#include <opaque_fragment>', `${LAMPLIGHT}${kind === 'road' ? SHEEN : ''}#include <opaque_fragment>`);
+      if (kind === 'road') fragment = fragment.replace('uniform sampler2D quarterLight;', `uniform sampler2D quarterLight;${NOISE}`);
       // What shines does so in its own colour.
       const shine = kind === 'glow' ? '1.5' : kind === 'window' ? '1.25' : kind === 'sign' ? '0.75' : kind === 'water' ? '0.5' : null;
       if (shine) fragment = fragment.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb * ${shine};`);

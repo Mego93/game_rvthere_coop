@@ -133,8 +133,12 @@ function merlons(build: QuarterBuild, face: Face, u0: number, u1: number, y: num
   const n = Math.floor((u1 - u0) / gap);
   for (let i = 0; i < n; i++) {
     const u = u0 + ((i + 0.5) * (u1 - u0)) / n;
-    face.slab('render', u - size / 2, u + size / 2, y, y + size * 0.55, -thick, 0, tint);
-    face.slab('render', u - size / 4, u + size / 4, y + size * 0.55, y + size, -thick * 0.8, -0.02, tint);
+    build.kit.detail(NEAR, () => {
+      face.slab('render', u - size / 2, u + size / 2, y, y + size * 0.55, -thick, 0, tint);
+      face.slab('render', u - size / 4, u + size / 4, y + size * 0.55, y + size, -thick * 0.8, -0.02, tint);
+    });
+    // From afar a tooth of the outline is enough.
+    build.kit.detail(FAR, () => face.panel('render', u - size / 2, u + size / 2, y, y + size * 0.75, 0, tint));
   }
 }
 
@@ -176,6 +180,50 @@ function hotelBay(build: QuarterBuild, face: Face, u0: number, u1: number, y0: n
 }
 
 const GROUND_FLOOR = 4.3;
+export const BALCONY_DEPTH = 0.75;
+const CLOTHS = [0xe8e4da, 0x2f6ca0, 0xc8382f, 0xe8b030, 0x3f8a5a, 0xd87aa8];
+
+// A slab on two corbels with an iron rail, and what people keep on one. It hangs far above head height.
+function balcony(build: QuarterBuild, block: QuarterBlock, face: Face, u: number, width: number, y: number, random: () => number): void {
+  const { kit } = build;
+  const [a, b] = [u - width / 2, u + width / 2];
+  const d = BALCONY_DEPTH;
+  kit.tagged('over', block.id, () => {
+    face.slab('stone', a, b, y - 0.14, y, 0, d, TRIM);
+    for (const side of [a + 0.18, b - 0.3]) {
+      face.slab('stone', side, side + 0.12, y - 0.34, y - 0.14, 0, d * 0.55, shade(TRIM, 0.8));
+      face.slab('stone', side, side + 0.12, y - 0.55, y - 0.34, 0, d * 0.25, shade(TRIM, 0.7));
+    }
+    const posts = Math.round(width / 0.28);
+    for (let i = 0; i <= posts; i++) {
+      const x = a + 0.02 + (i * (width - 0.07)) / posts;
+      face.panel('metal', x, x + 0.035, y, y + 0.95, d - 0.02, IRON);
+    }
+    face.slab('wood', a, b, y + 0.95, y + 1.02, d - 0.07, d, WOOD);
+    for (const x of [a, b - 0.04]) face.slab('metal', x, x + 0.04, y + 0.5, y + 0.98, 0, d - 0.04, IRON);
+    const what = random();
+    if (what < 0.3) {
+      // Washing over the rail.
+      for (let x = a + 0.15; x < b - 0.5; x += 0.55) {
+        if (random() < 0.3) continue;
+        face.panel('wood', x, x + 0.42, y + 0.25 + random() * 0.25, y + 0.99, d + 0.015, CLOTHS[Math.floor(random() * CLOTHS.length)]!);
+      }
+    } else if (what < 0.75) {
+      for (const x of [a + 0.3, b - 0.3]) {
+        face.slab('tile', x - 0.16, x + 0.16, y, y + 0.32, d - 0.4, d - 0.12, 0xc86a4a);
+        for (let i = 0; i < 6; i++) {
+          const [cx, cy] = [x + (random() - 0.5) * 0.3, y + 0.35 + random() * 0.5];
+          face.shape('leaf', [[cx - 0.2, cy], [cx, cy - 0.2], [cx + 0.2, cy], [cx, cy + 0.2]], d - 0.3 + random() * 0.2, [0x3f7a30, 0xd9207f, 0x2f6b2a][i % 3]!, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+        }
+      }
+    }
+  });
+}
+
+function airConditioner(face: Face, u: number, y: number): void {
+  face.slab('metal', u - 0.4, u + 0.4, y, y + 0.55, 0, 0.09, 0xc9c6bc);
+  for (let k = 0; k < 4; k++) face.panel('metal', u - 0.34, u + 0.14, y + 0.08 + k * 0.11, y + 0.13 + k * 0.11, 0.095, 0x4a4844);
+}
 
 function hotelStretch(build: QuarterBuild, block: QuarterBlock, face: Face, u0: number, u1: number, seed: number): void {
   const { kit } = build;
@@ -197,12 +245,18 @@ function hotelStretch(build: QuarterBuild, block: QuarterBlock, face: Face, u0: 
     const bay = (b - a) / bays;
     kit.detail(FAR, () => {
       face.panel('render', a, b, foot, top, 0, tint);
+      face.panel('stone', a, b, ground - 0.14, ground + 0.12, 0.03, TRIM);
+      face.panel('stone', a, b, top - 0.3, top, 0.03, TRIM);
       for (let f = 0; f < floors; f++) {
+        const y = ground + f * storey;
+        if (f > 0) face.panel('stone', a, b, y - 0.08, y + 0.08, 0.03, shade(tint, 1.25));
         for (let i = 0; i < bays; i++) {
-          if (random() < 0.3) continue;
           const u = a + (i + 0.5) * bay;
-          const y = ground + f * storey;
-          face.panel('window', u - 0.6, u + 0.6, y + 0.7, y + storey - 0.4, 0.04, WARM[i % WARM.length]!, [[0.05, 0.55], [0.2, 0.55], [0.2, 0.95], [0.05, 0.95]]);
+          // A frame round each window, lit or dark.
+          face.panel('render', u - 0.82, u + 0.82, y + 0.45, y + storey - 0.25, 0.02, TRIM);
+          const lit = (i * 7 + f * 3 + seed) % 5 !== 0;
+          face.panel('window', u - 0.62, u + 0.62, y + 0.6, y + storey - 0.38, 0.045, lit ? WARM[i % WARM.length]! : 0x8fa4c8, lit ? [[0.05, 0.55], [0.2, 0.55], [0.2, 0.95], [0.05, 0.95]] : [[0.55, 0.05], [0.7, 0.05], [0.7, 0.45], [0.55, 0.45]]);
+          if ((i + f + seed) % 3 === 0) face.panel('metal', u - 0.95, u + 0.95, y + 0.3, y + 0.55, 0.06, IRON);
         }
       }
       for (let i = 0; i < bays; i++) face.panel('window', a + (i + 0.5) * bay - 1, a + (i + 0.5) * bay + 1, block.floor, block.floor + 2.9, 0.04, 0xffc57a, [[0.3, 0.6], [0.45, 0.6], [0.45, 0.9], [0.3, 0.9]]);
@@ -234,7 +288,19 @@ function hotelStretch(build: QuarterBuild, block: QuarterBlock, face: Face, u0: 
       face.slab('stone', a, b, ground - 0.14, ground + 0.12, 0, 0.09, TRIM);
       for (let f = 0; f < floors; f++) {
         const y0 = ground + f * storey;
-        for (let i = 0; i < bays; i++) hotelBay(build, face, a + i * bay, a + (i + 1) * bay, y0, y0 + storey, f === 0 && upper === 2 ? 1 : f === floors - 1 && upper === 0 ? 1 : upper, tint, shutter, random);
+        if (f > 0) face.slab('stone', a, b, y0 - 0.1, y0 + 0.08, 0, 0.09, shade(tint, 1.25));
+        for (let i = 0; i < bays; i++) {
+          const kind = f === 0 && upper === 2 ? 1 : f === floors - 1 && upper === 0 ? 1 : upper;
+          hotelBay(build, face, a + i * bay, a + (i + 1) * bay, y0, y0 + storey, kind, tint, shutter, random);
+          const u = a + (i + 0.5) * bay;
+          if (kind !== 1 && (i + f + h) % 2 === 0 && bay > 2.4) balcony(build, block, face, u, Math.min(2.3, bay - 0.5), y0 + 0.25, random);
+          else if (random() < 0.3) airConditioner(face, u + (random() - 0.5) * 0.6, y0 + 0.2);
+          // A carved head over the upper windows.
+          if (kind !== 1) {
+            face.slab('stone', u - 0.82, u + 0.82, y0 + storey - 0.22, y0 + storey - 0.1, 0, 0.09, TRIM);
+            face.slab('tile', u - 0.18, u + 0.18, y0 + storey - 0.55, y0 + storey - 0.22, 0, 0.07, 0xffffff);
+          }
+        }
       }
       face.panel('render', a, b, top - 0.9, top, 0, tint);
       face.slab('tile', a, b, top - 0.72, top - 0.42, 0, 0.03, 0xffffff);
@@ -278,6 +344,40 @@ function claimSigns(kit: QuarterKit, blocks: readonly QuarterBlock[]): void {
   }
 }
 const nearestFace = (block: QuarterBlock, mark: { id: string }, face: Face): boolean => signFaces.get(mark.id)?.block === block.id && signFaces.get(mark.id)?.side === face.out.join();
+
+// A house's side above its lower neighbour: small windows, a string course, drain pipes and a coping.
+function partyWall(build: QuarterBuild, block: QuarterBlock, face: Face, u0: number, u1: number, from: number, seed: number): void {
+  const { kit } = build;
+  const top = topOf(block);
+  const random = seeded(seed + 97);
+  const tint = RENDER[(seed >> 1) % RENDER.length]!;
+  face.panel('render', u0, u1, from - 0.05, top, 0, tint);
+  if (block.kind !== 'hotel' && block.kind !== 'casino' && block.kind !== 'restaurant') return;
+  face.slab('stone', u0, u1, top - 0.14, top, 0, 0.09, TRIM);
+  for (let y = top - 2.9; y > from + 0.3; y -= 3.1) {
+    kit.detail(NEAR, () => face.slab('stone', u0, u1, y - 0.35, y - 0.22, 0, 0.06, shade(tint, 1.2)));
+    for (let u = u0 + 1.6; u < u1 - 1.2; u += 3.4) {
+      if (random() < 0.12) continue;
+      const o: Opening = { u, w: 1, sill: y, spring: y + 1.15, style: 'pointed' };
+      const room = random() < 0.55 ? Math.floor(random() * 6) : 6 + Math.floor(random() * 2);
+      const warm = room < 6 ? WARM[room % WARM.length]! : 0x8fa4c8;
+      kit.detail(FAR, () => face.panel('window', u - 0.5, u + 0.5, y, y + 1.6, 0.03, warm, room < 6 ? [[0.05, 0.55], [0.2, 0.55], [0.2, 0.95], [0.05, 0.95]] : [[0.55, 0.05], [0.7, 0.05], [0.7, 0.45], [0.55, 0.45]]));
+      kit.detail(NEAR, () => {
+        pane(face, o, 0.03, room, warm);
+        archBand(face, 'render', o, 0.14, 0.05, TRIM);
+        face.slab('stone', u - 0.68, u + 0.68, y - 0.1, y, 0, 0.09, TRIM);
+        const what = random();
+        if (what < 0.28 && y - 0.6 > from) balcony(build, block, face, u, 1.9, y - 0.05, random);
+        else if (what < 0.6) {
+          for (const side of [-1, 1]) face.slab('wood', u + side * 0.92 - 0.2, u + side * 0.92 + 0.2, y, y + 1.3, 0, 0.05, SHUTTER[seed % SHUTTER.length]!);
+        } else if (what < 0.75 && u + 1.85 < u1) airConditioner(face, u + 1.4, y + 0.1);
+      });
+    }
+  }
+  kit.detail(NEAR, () => {
+    for (let u = u0 + 3.2; u < u1 - 1; u += 10.2) face.slab('metal', u - 0.05, u + 0.05, from, top - 0.14, 0, 0.08, 0x4a3a34);
+  });
+}
 
 // A garden wall, plastered and coped, with blind arches, lamps, doors and flowers.
 function wallStretch(build: QuarterBuild, block: QuarterBlock, face: Face, u0: number, u1: number, seed: number): void {
@@ -330,6 +430,8 @@ function rampartStretch(build: QuarterBuild, block: QuarterBlock, face: Face, u0
   kit.detail(NEAR, () => {
     // The face is never quite flat: each corner of the grid stands a few centimetres out.
     const depth = Array.from({ length: (columns + 1) * (rows + 1) }, () => -random() * 0.085);
+    // Damp and dust at the foot, sun-bleached patches above: the colour runs from corner to corner.
+    const shades = depth.map((_, k) => shade(tones[Math.floor(random() * tones.length)]!, k <= columns ? 0.74 : 0.94 + random() * 0.14));
     for (let j = 0; j < rows; j++) {
       const y0 = foot + ((top - foot) * j) / rows;
       const y1 = foot + ((top - foot) * (j + 1)) / rows;
@@ -337,9 +439,9 @@ function rampartStretch(build: QuarterBuild, block: QuarterBlock, face: Face, u0
         const a = u0 + ((u1 - u0) * i) / columns;
         const b = u0 + ((u1 - u0) * (i + 1)) / columns;
         const d = (ci: number, cj: number) => depth[cj * (columns + 1) + ci]!;
-        const tone = tones[Math.floor(random() * tones.length)]!;
-        kit.polygon('render', [face.at(a, y0, d(i, j)), face.at(b, y0, d(i + 1, j)), face.at(b, y1, d(i + 1, j + 1))], tone);
-        kit.polygon('render', [face.at(a, y0, d(i, j)), face.at(b, y1, d(i + 1, j + 1)), face.at(a, y1, d(i, j + 1))], tone);
+        const c = (ci: number, cj: number) => shades[cj * (columns + 1) + ci]!;
+        kit.polygon('render', [face.at(a, y0, d(i, j)), face.at(b, y0, d(i + 1, j)), face.at(b, y1, d(i + 1, j + 1))], [c(i, j), c(i + 1, j), c(i + 1, j + 1)]);
+        kit.polygon('render', [face.at(a, y0, d(i, j)), face.at(b, y1, d(i + 1, j + 1)), face.at(a, y1, d(i, j + 1))], [c(i, j), c(i + 1, j + 1), c(i, j + 1)]);
       }
     }
     for (let y = block.floor + 1.5; y < top - 0.8; y += 1.7) {
@@ -461,7 +563,7 @@ function casinoFront(build: QuarterBuild, block: QuarterBlock, face: Face, u0: n
 }
 
 // The door of the restaurant and the courtyard seen through it, lit blue and red.
-export const COURTYARD = { width: 5.4, height: 4.6, depth: 10 };
+export const COURTYARD = { width: 5, height: 4.6, depth: 10 };
 
 function restaurantFront(build: QuarterBuild, block: QuarterBlock, face: Face, u0: number, u1: number): void {
   const { kit } = build;
@@ -470,11 +572,11 @@ function restaurantFront(build: QuarterBuild, block: QuarterBlock, face: Face, u
   const u = QUARTER_DOOR.x - face.at(0, 0).x;
   const floor = QUARTER_DOOR.y;
   const wall = 0x2c2038;
-  const door: Opening = { u, w: COURTYARD.width, sill: floor, spring: floor + 2.7, style: 'pointed' };
+  const door: Opening = { u, w: COURTYARD.width, sill: floor, spring: floor + 1.6, style: 'round' };
   const reach = COURTYARD.width / 2 + 0.7;
   face.panel('render', u0, u1, foot, floor, 0, wall);
   wallAround(face, 'render', wall, u - reach, u + reach, floor, top, door, 0.5, 0x6a3a50);
-  archBand(face, 'tile', door, 0.55, 0.06, 0xffffff);
+  archBand(face, 'tile', door, 0.4, 0.06, 0xffffff);
   for (const [a, b, tint, glow] of [[u0, u - reach, 0x6a8cff, 'b'], [u + reach, u1, 0xff5a5a, 'r']] as const) {
     const bays = Math.max(1, Math.round((b - a) / 3));
     for (let i = 0; i < bays; i++) {
@@ -487,7 +589,7 @@ function restaurantFront(build: QuarterBuild, block: QuarterBlock, face: Face, u
       lantern(build, face, l + 0.15, floor + 3.6, glow === 'b' ? 0x5a86ff : 0xff5040);
     }
   }
-  face.panel('sign', u - 5, u + 5, top - 2.4, top - 0.25, 0.08, 0xffffff, signUv('restaurant'));
+  face.panel('sign', u - 2.9, u + 2.9, top - 1.55, top - 0.1, 0.095, 0xffffff, signUv('restaurant'));
   face.slab('tile', u0, u1, top - 0.14, top, 0, 0.09, 0x8aa8e8);
   for (const side of [-1, 1]) lantern(build, face, u + side * (reach + 0.05), floor + 2.3);
   // The maitre's rope across the door, and its brass posts.
@@ -586,6 +688,16 @@ function crown(build: QuarterBuild, block: QuarterBlock, seed: number): void {
       return;
     }
     if (block.kind !== 'hotel' && block.kind !== 'casino') return;
+    // Lamps along the terrace's edge.
+    for (const [ax, az, bx, bz] of [[x0, z0, x1, z0], [x0, z1, x1, z1], [x0, z0, x0, z1], [x1, z0, x1, z1]] as const) {
+      const n = Math.floor(Math.hypot(bx - ax, bz - az) / 7);
+      for (let i = 0; i < n; i++) {
+        const t = (i + 0.5) / n;
+        const [x, z] = [THREE.MathUtils.clamp(ax + (bx - ax) * t, x0 + 0.5, x1 - 0.5), THREE.MathUtils.clamp(az + (bz - az) * t, z0 + 0.5, z1 - 0.5)];
+        kit.detail(NEAR, () => kit.box('glow', x - 0.1, x + 0.1, top + 0.55, top + 0.8, z - 0.1, z + 0.1, LANTERN, 'b'));
+        build.halos.push({ x, y: top + 0.7, z, size: 0.9, colour: 0xffb860 });
+      }
+    }
     // Roof houses, pergolas and a few pots, well back from the edge.
     const n = Math.max(1, Math.floor((w * d) / 220));
     for (let i = 0; i < n; i++) {
@@ -600,7 +712,9 @@ function crown(build: QuarterBuild, block: QuarterBlock, seed: number): void {
       for (const side of [z - 0.02, z + pd + 0.02]) {
         const out = side > z ? 1 : -1;
         const face = new Face(kit, out > 0 ? x : x + pw, side, [out, 0], [0, out]);
-        pane(face, { u: pw / 2, w: 1.3, sill: top + 0.05, spring: top + 1.4, style: 'pointed' }, 0, Math.floor(random() * 3), 0xffe2b0);
+        const room = Math.floor(random() * 3);
+        kit.detail(NEAR, () => pane(face, { u: pw / 2, w: 1.3, sill: top + 0.05, spring: top + 1.4, style: 'pointed' }, 0, room, 0xffe2b0));
+        kit.detail(FAR, () => face.panel('window', pw / 2 - 0.65, pw / 2 + 0.65, top + 0.05, top + 1.9, 0, 0xffe2b0, [[0.05, 0.55], [0.2, 0.55], [0.2, 0.95], [0.05, 0.95]]));
       }
       if (random() < 0.6) {
         const px = Math.min(x1 - 1, x + pw + 0.5);
@@ -633,7 +747,7 @@ export function buildBlocks(build: QuarterBuild, blocks: readonly QuarterBlock[]
         kit.tagged('solid', block.id, () => {
           if (!s.open) {
             // Above a lower neighbour only the bare wall shows.
-            if (s.from < topOf(block) - 0.05) face.panel('render', s.u0, s.u1, s.from - 0.05, topOf(block), 0, RENDER[index % RENDER.length]!);
+            if (s.from < topOf(block) - 0.05) partyWall(build, block, face, s.u0, s.u1, s.from, seed);
             return;
           }
           if (block.kind === 'hotel') hotelStretch(build, block, face, s.u0, s.u1, seed);

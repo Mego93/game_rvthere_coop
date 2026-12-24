@@ -101,7 +101,7 @@ export class QuarterKit {
   }
 
   // A triangle fan of a flat convex polygon, its corners anticlockwise as seen from its front.
-  polygon(material: QuarterMaterial, corners: readonly THREE.Vector3[], tint: number | THREE.Color, uvs?: readonly Uv[]): void {
+  polygon(material: QuarterMaterial, corners: readonly THREE.Vector3[], tint: number | THREE.Color | readonly number[], uvs?: readonly Uv[]): void {
     let cx = 0;
     let cz = 0;
     for (const p of corners) {
@@ -112,7 +112,9 @@ export class QuarterKit {
     e1.subVectors(corners[1]!, corners[0]!);
     e2.subVectors(corners[2]!, corners[0]!);
     normalScratch.crossVectors(e1, e2).normalize();
-    colour.set(tint);
+    // A list gives each corner its own, which shades from one to the next.
+    const each = Array.isArray(tint) ? (tint as readonly number[]) : null;
+    if (!each) colour.set(tint as number | THREE.Color);
     const base = bucket.position.length / 3;
     corners.forEach((p, i) => {
       this.note(p.x, p.y, p.z);
@@ -121,6 +123,7 @@ export class QuarterKit {
       // Without its own places on the picture a face takes them from the world, so that neighbours run on.
       const uv = uvs?.[i] ?? (Math.abs(normalScratch.y) > 0.7 ? [p.x / 3, p.z / 3] : [(Math.abs(normalScratch.x) > Math.abs(normalScratch.z) ? p.z : p.x) / 3, p.y / 3]);
       bucket.uv.push(uv[0]!, uv[1]!);
+      if (each) colour.set(each[i]!);
       bucket.color.push(colour.r, colour.g, colour.b);
     });
     for (let i = 2; i < corners.length; i++) bucket.index.push(base, base + i - 1, base + i);

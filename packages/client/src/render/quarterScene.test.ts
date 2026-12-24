@@ -1,11 +1,12 @@
-import { ATTENDANT_SIGNALS, QUARTER_BLOCKS, QUARTER_PAVEMENTS, QUARTER_ROUNDABOUTS, QUARTER_SIGNS, QUARTER_SOLIDS, QUARTER_WORKS, quarterBlockBox, quarterInside, quarterSolidBox } from '@lodgy/shared';
+import { ATTENDANT_SIGNALS, getCourse, QUARTER_BLOCKS, QUARTER_PAVEMENTS, QUARTER_ROUNDABOUTS, QUARTER_SIGNS, QUARTER_SOLIDS, QUARTER_WORKS, quarterBlockBox, quarterInside, quarterSolidBox } from '@lodgy/shared';
 import * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
 import { SIDES, faceOf, stretches } from './quarterBuildings';
 import { QuarterKit, showQuarterDetail, type TagBounds } from './quarterKit';
 import { bakeQuarterLight, lampGlows } from './quarterLight';
-import { ARMS, ATTENDANT, beats } from './quarterPeople';
-import { buildQuarter } from './quarterScene';
+import { ARMS, ATTENDANT, beats, givesWay } from './quarterPeople';
+import { buildQuarter, createQuarterScene } from './quarterScene';
+import { createTrafficView, pickFor } from './trafficView';
 
 const build = buildQuarter();
 const bounds = [...build.kit.bounds.values()];
@@ -99,7 +100,7 @@ describe('budgets', () => {
   });
 
   // Counted all round the eye, before anything out of view is dropped.
-  test.each([[false, 700_000], [true, 330_000]])('lite %s keeps the standing triangles under %i everywhere', (lite, limit) => {
+  test.each([[false, 700_000], [true, 345_000]])('lite %s keeps the standing triangles under %i everywhere', (lite, limit) => {
     let most = 0;
     for (let x = -260; x <= 300; x += 40) {
       for (let z = -300; z <= 320; z += 40) {
@@ -133,9 +134,48 @@ describe('light and people', () => {
     }
   });
 
+  test('walkers give way to the car, sooner the faster it comes, and without one only to the eye', () => {
+    const eye = { x: 100, z: 100 };
+    expect(givesWay(0, 0, eye, null)).toBe(false);
+    expect(givesWay(0, 0, { x: 1, z: 0 }, null)).toBe(true);
+    expect(givesWay(0, 0, eye, { x: 3, z: 0, speed: 0 })).toBe(true);
+    expect(givesWay(0, 0, eye, { x: 8, z: 0, speed: 0 })).toBe(false);
+    expect(givesWay(0, 0, eye, { x: 8, z: 0, speed: 12 })).toBe(true);
+  });
+
   test('the attendant stands clear on the pavement and has a wave for every signal', () => {
     expect(QUARTER_PAVEMENTS.some((r) => quarterInside(r, ATTENDANT.x, ATTENDANT.z))).toBe(true);
     for (const solid of QUARTER_SOLIDS) expect(Math.abs(ATTENDANT.x - solid.x) < solid.w / 2 + 0.3 && Math.abs(ATTENDANT.z - solid.z) < solid.d / 2 + 0.3, solid.key).toBe(false);
     expect(Object.keys(ARMS).sort()).toEqual([...ATTENDANT_SIGNALS].sort());
+  });
+});
+
+describe('the scene and the traffic without files', () => {
+  test('the scene is built, updated and taken down', async () => {
+    const scene = new THREE.Scene();
+    const quarter = createQuarterScene(getCourse('quarter'), { lite: true, flat: true });
+    scene.add(quarter.group);
+    const camera = new THREE.PerspectiveCamera();
+    camera.position.set(20, 5, -30);
+    for (const [now, signal] of [[1, null], [1.1, 'back'], [1.2, 'stop']] as const) quarter.update({ camera, now, parked: false, signal });
+    expect(quarter.group.getObjectByName('quarter-render')).toBeDefined();
+    quarter.dispose();
+    expect(scene.children).toHaveLength(0);
+  });
+
+  test('a vehicle keeps its model and paint, and hooting brightens its lamps', () => {
+    expect(pickFor('lane-a:0', 6)).toBe(pickFor('lane-a:0', 6));
+    const scene = new THREE.Scene();
+    const view = createTrafficView(scene, { lite: true });
+    const car = { id: 'a', kind: 'car', x: 1, y: 2, z: 3, yaw: 0, speed: 5 } as const;
+    view.update([car], 1);
+    const points = scene.getObjectByProperty('type', 'Points') as THREE.Points;
+    expect(points.geometry.drawRange.count).toBe(4);
+    // The first lamp is ahead of the car, which faces -z.
+    expect(points.geometry.getAttribute('position').getZ(0)).toBeLessThan(car.z);
+    view.update([], 2);
+    expect(points.geometry.drawRange.count).toBe(0);
+    view.dispose();
+    expect(scene.children).toHaveLength(0);
   });
 });

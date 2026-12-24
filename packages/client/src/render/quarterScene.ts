@@ -3,13 +3,15 @@ import * as THREE from 'three';
 import { fitted, instantiate } from './models';
 import { buildBlocks, type Planting, type QuarterBuild } from './quarterBuildings';
 import { createHalos } from './quarterHalos';
-import { batchOf, type Batch } from './quarterInstances';
+import { batchOf, partsOf, type Batch } from './quarterInstances';
 import { QuarterKit, showQuarterDetail } from './quarterKit';
 import { bakeQuarterLight, lampGlows, landmarkGlows } from './quarterLight';
 import { createQuarterMaterials } from './quarterMaterials';
-import { createStrollers } from './quarterPeople';
+import { createStrollers, type PlayerCar } from './quarterPeople';
 import { signTexture, signUv } from './quarterSigns';
+import { SKY_FOG, createQuarterSky } from './quarterSky';
 import { buildStreet } from './quarterStreet';
+import { stackTower } from './quarterTower';
 
 export const PLANT_RANGE = { full: 120, lite: 60 } as const;
 export const PLANT_CAPACITY = { full: 36, lite: 14 } as const;
@@ -18,7 +20,8 @@ const REFRESH = 4;
 
 export interface QuarterScene {
   group: THREE.Group;
-  update(args: { camera: THREE.Camera; now: number; parked: boolean; signal: AttendantSignal | null }): void;
+  // `car` lets the walkers step out of the players' way.
+  update(args: { camera: THREE.Camera; now: number; parked: boolean; signal: AttendantSignal | null }, car?: PlayerCar | null): void;
   dispose(): void;
 }
 
@@ -40,11 +43,6 @@ export function createQuarterScene(_course: BuiltCourse, opts: { lite: boolean; 
   const statics = new THREE.Group();
   build.kit.flush(statics, (name) => materials.get(name));
   group.add(statics);
-
-  const halos = createHalos(build.halos.length);
-  build.halos.forEach((halo, i) => halos.set(i, halo));
-  halos.count(build.halos.length);
-  group.add(halos.points);
 
   const own: (() => void)[] = [];
   // A model's instance with its own lit copies of the materials.
@@ -87,18 +85,30 @@ export function createQuarterScene(_course: BuiltCourse, opts: { lite: boolean; 
       const [bl, br, tr, tl] = signUv(plate);
       [tl, tr, bl, br].forEach((p, i) => uv.setXY(i, p![0], p![1]));
       g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(12).fill(1), 3));
-      stand(new THREE.Mesh(g, materials.get('sign')), `plate-${s.key}`, s.x + end * (s.w / 2 - 0.02), s.floor + 0.55, s.z, (end * Math.PI) / 2);
+      stand(new THREE.Mesh(g, materials.get('sign')), `plate-${s.key}`, s.x + end * (s.w / 2 + 0.03), s.floor + 0.55, s.z, (end * Math.PI) / 2);
       own.push(() => g.dispose());
     }
   });
 
   // The mosque's tower, seen from outside only, lit from below.
   const tower = dressed('quarter.tower', (m) => {
-    m.emissive.set(0x8a6a44);
+    m.emissive.set(0xd8aa78);
     m.emissiveMap = m.map;
     m.fog = false;
   });
-  if (tower) stand(fitted(tower, { x: QUARTER_TOWER.size, y: QUARTER_TOWER.height, z: QUARTER_TOWER.size }), 'tower', QUARTER_TOWER.x, quarterHeight(QUARTER_TOWER.z) + QUARTER_KERB, QUARTER_TOWER.z);
+  // The floodlights at its foot.
+  for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) build.halos.push({ x: QUARTER_TOWER.x + (dx * QUARTER_TOWER.size) / 2, y: quarterHeight(QUARTER_TOWER.z) + 4.4, z: QUARTER_TOWER.z + (dz * QUARTER_TOWER.size) / 2, size: 3, colour: 0xffd9a0 });
+  if (tower) {
+    const stacked = new THREE.Group();
+    for (const part of partsOf(tower)) {
+      for (const geometry of stackTower(part.geometry, QUARTER_TOWER.size, QUARTER_TOWER.height)) {
+        stacked.add(new THREE.Mesh(geometry, part.material));
+        own.push(() => geometry.dispose());
+      }
+      part.geometry.dispose();
+    }
+    stand(stacked, 'tower', QUARTER_TOWER.x, quarterHeight(QUARTER_TOWER.z) + QUARTER_KERB, QUARTER_TOWER.z);
+  }
 
   // Plant and machinery behind the hoarding.
   const works = (key: string, name: string, dx: number, z: number, yaw: number) => {
@@ -142,23 +152,35 @@ export function createQuarterScene(_course: BuiltCourse, opts: { lite: boolean; 
     for (const { batch } of batches.values()) batch.commit();
   };
 
+  const halos = createHalos(build.halos.length);
+  build.halos.forEach((halo, i) => halos.set(i, halo));
+  halos.count(build.halos.length);
+  group.add(halos.points);
+
+  const sky = createQuarterSky(lite);
+  group.add(sky.group);
+
   const people = createStrollers({ lite });
   group.add(people.group);
 
   let at: { x: number; z: number } | null = null;
   return {
     group,
-    update({ camera, now, parked, signal }) {
+    update({ camera, now, parked, signal }, car = null) {
+      // The game's own night fades to brown; the quarter's to its blue.
+      const fog = (group.parent as THREE.Scene | null)?.fog;
+      fog?.color.setHex(SKY_FOG);
       const eye = camera.position;
       if (!at || Math.hypot(eye.x - at.x, eye.z - at.z) > REFRESH) {
         at = { x: eye.x, z: eye.z };
         showQuarterDetail(statics, eye.x, eye.z, lite);
         plant(eye.x, eye.z);
       }
-      people.update({ camera, now, parked, signal });
+      people.update({ camera, now, parked, signal, car });
     },
     dispose() {
       people.dispose();
+      sky.dispose();
       halos.dispose();
       for (const { batch } of batches.values()) batch.dispose();
       for (const undo of own) undo();
