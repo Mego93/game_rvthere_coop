@@ -149,7 +149,7 @@ async function fallen(open: () => Promise<Ctx>, course: string, wait = 20) {
 }
 
 describe.each(WORLDS)('a downed friend who reloads at %s', (course, open) => {
-  test('comes back down where he lay, timed from his fall', async () => {
+  test('comes back down where he lay, with the time he had left', async () => {
     const ctx = await fallen(open, course);
     const at = ctx.snapOf(ctx.friend).pos;
     ctx.reload();
@@ -157,10 +157,22 @@ describe.each(WORLDS)('a downed friend who reloads at %s', (course, open) => {
     expect(back.downed).not.toBeNull();
     expect(back.health).toBe(0);
     expect(Math.hypot(back.pos.x - at.x, back.pos.z - at.z)).toBeLessThan(0.2);
-    // 25 s of the 60 are gone.
-    ctx.seconds(33);
+    // 20 s of the 60 are gone: the 5 s away do not count.
+    ctx.seconds(37);
     expect(ctx.lost()).toBe(false);
     ctx.seconds(3);
+    expect(ctx.lost()).toBe(true);
+  });
+
+  test('does not lose the day at once when he was away past his 60 s', async () => {
+    const ctx = await fallen(open, course, 45);
+    ctx.room.hold(ctx.friend, 1);
+    ctx.seconds(25);
+    ctx.room.rejoin(ctx.friend, { send: () => {}, close: () => {} }, 2);
+    ctx.seconds(12);
+    expect(ctx.snapOf(ctx.friend).downed).not.toBeNull();
+    expect(ctx.lost()).toBe(false);
+    ctx.seconds(5);
     expect(ctx.lost()).toBe(true);
   });
 
