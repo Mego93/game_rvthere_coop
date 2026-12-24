@@ -518,6 +518,9 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
     return allowed.includes(phase) ? null : 'bad_phase';
   };
 
+  // The dinner and the casino, whose only checkpoint is the car outside the walls.
+  const seatedPlace = () => storyCourse !== null && (world?.course.id === PALAIS_ID || world?.course.id === CASINO_ID);
+
   const enterLobby = () => {
     clearPause();
     if (director.active()) director.abandon();
@@ -759,6 +762,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
     restartCheckpoint(by) {
       const refused = refusal(by, 'playing');
       if (refused) return refused;
+      if (seatedPlace()) return 'bad_phase';
       world?.restartCheckpoint();
       if (paused) {
         clearPause();
@@ -783,6 +787,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
     adminTool(by, tool) {
       const refused = refusal(by, 'playing');
       if (refused) return refused;
+      if (tool === 'skipCheckpoint' && seatedPlace()) return 'bad_phase';
       // A skip moves the whole crew, so the next snapshot is full for everyone.
       if (world?.adminTool(tool, by.playerId) && tool === 'skipCheckpoint') restarted = true;
       return null;

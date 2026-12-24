@@ -714,7 +714,7 @@ export function createGame(
     const key = isAdmin ? JSON.stringify([kickable, paused]) : '';
     if (runMenuKey === `${isAdmin}${key}`) return;
     runMenuKey = `${isAdmin}${key}`;
-    runMenu.update(isAdmin, kickable, paused);
+    runMenu.update(isAdmin, kickable, paused, !isNight);
   };
   // The corner button is only for the run.
   const showMenuButton = () => {

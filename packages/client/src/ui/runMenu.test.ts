@@ -62,3 +62,10 @@ test('step 47: the admin of a paused run resumes it from the menu too', () => {
   expect(runMenuItems(true, true)[1]).toBe('Resume the game');
   expect(runMenuItems(false, true)).toEqual(['Resume']);
 });
+
+test('step 41e-2: no checkpoint to go back or on to at the dinner and the casino', () => {
+  const items = runMenuItems(true, false, false);
+  expect(items).not.toContain('Restart from checkpoint');
+  expect(items).not.toContain('Skip checkpoint');
+  expect(items).toContain('Return to lobby');
+});

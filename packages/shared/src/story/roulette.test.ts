@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CharacterId } from '../characters';
 import { seededRandom } from '../courses/marrakech.extras';
+import { CASINO_BET_SECONDS } from './constants';
 import { betValid, casinoResult, casinoView, newCasino, payout, placeBet, ready, stepCasino, type Bet, type Casino, type CasinoEffect } from './roulette';
 
 const red = (amount = 100): Bet => ({ kind: 'red', amount });
@@ -123,6 +124,23 @@ describe('the casino', () => {
     u.spin();
     expect(u.effects.filter((e) => e.kind === 'stake').at(-1)).toEqual({ kind: 'stake', id: 'huu', own: 30 });
     expect(u.bet('huu', red(10))).toBe(false);
+  });
+
+  it('rounds a stake he can no longer pay down to tens, and drops a bet under the least one', () => {
+    const t = table(['huu', 'luiz'], 100, () => 2.5 / 37);
+    for (let i = 0; i < 2; i++) {
+      t.bet('huu', red(100));
+      t.bet('luiz', red(100));
+      t.spin();
+    }
+    t.bet('huu', red(100));
+    t.bet('luiz', red(100));
+    t.purse.huu = 47;
+    t.purse.luiz = 6;
+    t.step(CASINO_BET_SECONDS + 0.1);
+    expect(t.view().phase).toBe('wheel');
+    expect(t.view().bets).toEqual({ huu: red(40) });
+    expect(t.purse).toEqual({ huu: 7, luiz: 6 });
   });
 
   it('pays all that comes back as cash, and counts a result against his own money only', () => {

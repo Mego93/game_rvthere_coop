@@ -107,8 +107,12 @@ export function casinoResult(casino: Casino): { results: Partial<Record<Characte
 function close(casino: Casino, rand: () => number, money: (id: CharacterId) => number, out: CasinoEffect[]) {
   for (const [id, bet] of Object.entries(casino.bets) as [CharacterId, Bet][]) {
     const chips = casino.chips[id] ?? 0;
-    // Money spent since the bet was placed makes it smaller, never a debt.
-    const stake = Math.min(bet.amount, chips + money(id));
+    // Money spent since the bet was placed makes it smaller, still in whole steps, never a debt.
+    const stake = Math.floor(Math.min(bet.amount, chips + money(id)) / BET_STEP) * BET_STEP;
+    if (stake < BET_MIN) {
+      delete casino.bets[id];
+      continue;
+    }
     const own = Math.max(0, stake - chips);
     casino.chips[id] = chips - (stake - own);
     moneyOf(casino, id).own += own;

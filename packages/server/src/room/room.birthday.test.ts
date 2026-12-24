@@ -497,6 +497,20 @@ describe('at the casino', () => {
   });
 });
 
+describe('restarting at the checkpoint, which is the car outside', () => {
+  for (const [name, open] of [['the table', atDinner], ['the casino', atCasino]] as const) {
+    test(`is refused at ${name}, and moves nobody`, async () => {
+      const ctx = await open();
+      ctx.seconds(12);
+      const before = ctx.players.map((player) => ctx.snapOf(player).pos);
+      expect(ctx.room.restartCheckpoint(ctx.admin)).toBe('bad_phase');
+      expect(ctx.room.adminTool(ctx.admin, 'skipCheckpoint')).toBe('bad_phase');
+      ctx.seconds(1);
+      ctx.players.forEach((player, i) => expect(at(ctx.snapOf(player).pos, before[i]!)).toBe(true));
+    });
+  }
+});
+
 describe('the messages', () => {
   test('reach the room', () => {
     const fake = createFakeDeps(RAPIER);
