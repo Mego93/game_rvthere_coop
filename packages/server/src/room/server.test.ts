@@ -925,3 +925,51 @@ test('a client that says it has loaded is dropped by the usual silence', () => {
   advance(1);
   expect(client.closedByServer).toBe(true);
 });
+
+test('a client that is loading is sent no snapshots, then a full one once it has loaded', () => {
+  const { connect, advance } = setup();
+  const loading = connect();
+  loading.send({ type: 'create', name: 'Amal', token: token(1) });
+  startRun(loading);
+  advance(0.5);
+  loading.send({ type: 'loading' });
+  const before = loading.ofType('snapshot').length;
+  expect(before).toBeGreaterThan(0);
+  advance(4);
+  expect(loading.ofType('snapshot')).toHaveLength(before);
+  loading.send({ type: 'loaded' });
+  advance(0.2);
+  const after = loading.ofType('snapshot').slice(before);
+  expect(after.length).toBeGreaterThan(1);
+  expect(after[0]!.full).toBe(true);
+  expect(after[1]!.full).toBe(false);
+});
+
+test('a client that never says it has loaded gets its snapshots back when the grace ends', () => {
+  const { connect, advance } = setup();
+  const loading = connect();
+  loading.send({ type: 'create', name: 'Amal', token: token(1) });
+  startRun(loading);
+  advance(0.5);
+  loading.send({ type: 'loading' });
+  const before = loading.ofType('snapshot').length;
+  wait(advance, LOAD_SILENCE_GRACE - 1, loading);
+  expect(loading.ofType('snapshot')).toHaveLength(before);
+  wait(advance, 2, loading);
+  expect(loading.ofType('snapshot').length).toBeGreaterThan(before);
+  expect(loading.ofType('snapshot')[before]!.full).toBe(true);
+});
+
+test('a friend who is loading does not hold back the others', () => {
+  const { connect, advance } = setup();
+  const loading = connect();
+  loading.send({ type: 'create', name: 'Amal', token: token(1) });
+  const other = connect();
+  other.send({ type: 'join', room: loading.last('welcome').room, name: 'Badr', token: token(2) });
+  other.send({ type: 'ready', ready: true });
+  startRun(loading);
+  loading.send({ type: 'loading' });
+  const before = other.ofType('snapshot').length;
+  advance(1);
+  expect(other.ofType('snapshot').length).toBeGreaterThan(before + 10);
+});
