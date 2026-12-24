@@ -25,6 +25,9 @@ export function saveFirstPerson(on: boolean, store: Store | null): void {
   try { store?.setItem(STORE_KEY, on ? '1' : '0'); } catch { /* blocked storage: the choice lasts this run only */ }
 }
 
+// The buggy is open under a high roof: its riders look over the dash from their headrests, this far from the seat's own position.
+export const BUGGY_EYE = vec3(0, 0.313, 0.22);
+
 function aimDirection(yaw: number, pitch: number): Vec3 {
   const cosPitch = Math.cos(pitch);
   return vec3(-Math.sin(yaw) * cosPitch, Math.sin(pitch), -Math.cos(yaw) * cosPitch);
@@ -46,7 +49,7 @@ export function seatedPose(
 ): { position: Vec3; target: Vec3 } | null {
   const seat = config.seats.find((candidate) => candidate.id === seatId);
   if (!seat) return null;
-  const local = vec3(seat.pos.x, Math.min(seat.pos.y + PLAYER_EYE_HEIGHT - PLAYER_HEIGHT / 2, config.halfExtents.y - TOP_MARGIN), seat.pos.z);
+  const local = config.id === 'buggy' ? add(seat.pos, BUGGY_EYE) : vec3(seat.pos.x, Math.min(seat.pos.y + PLAYER_EYE_HEIGHT - PLAYER_HEIGHT / 2, config.halfExtents.y - TOP_MARGIN), seat.pos.z);
   const position = add(vehiclePos, rotate(vehicleRot, local));
   return { position, target: add(position, scale(aimDirection(yawOf(vehicleRot) + aimYaw, aimPitch), TARGET_DISTANCE)) };
 }
