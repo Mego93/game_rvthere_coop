@@ -33,6 +33,7 @@ import { WARM_BUDGET_DESKTOP_MS, WARM_BUDGET_TOUCH_MS, cancelWarm, warmCourse, w
 import { installTheme } from './ui/theme';
 import { createTouchUi } from './ui/touchUi';
 import { createStoryUi } from './ui/story/storyUi';
+import { createSoukUi } from './ui/souk/soukUi';
 import { createGolfResults } from './ui/golf/golfHud';
 import { createRaceResults } from './ui/race/raceHud';
 import { raceResultView } from './ui/race/raceView';
@@ -190,7 +191,7 @@ const credits = createCredits(document);
 const tutorial = createTutorial(document, { touch: touchDevice, store: nameStore, onChange: () => game?.setControlsOpen(menuPanelOpen()) });
 
 const helpPanel = createControlsPanel(document, () => game?.setControlsOpen(menuPanelOpen()), () => credits.open());
-const menuPanelOpen = () => helpPanel.isOpen() || tutorial.isOpen() || storyUi.isOpen();
+const menuPanelOpen = () => helpPanel.isOpen() || tutorial.isOpen() || storyUi.isOpen() || soukUi.isOpen();
 // Shown on its own the first time the lobby appears on this page load, unless it was finished or skipped before.
 let tutorialOffered = false;
 window.addEventListener('keydown', (event) => {
@@ -232,6 +233,16 @@ const emoteWheel = createEmoteWheel(document, {
 });
 // The story menus and state live for the page; the game draws from them during a story run.
 const storyUi = createStoryUi(document, { send: (message) => socket?.send(message), onOpenChange: () => game?.setControlsOpen(menuPanelOpen()) });
+const soukUi = createSoukUi(document, {
+  touch: touchDevice,
+  send: (message) => socket?.send(message),
+  onOpenChange: () => game?.setControlsOpen(menuPanelOpen()),
+  onCard: () => game?.releasePointer(),
+  toast: (text) => storyUi.onToast(text),
+  play: (sound) => game?.playSound(sound),
+  friend: () => storyUi.friend(),
+  appearance: () => latestLobby?.players.find((entry) => entry.playerId === playerId)?.appearance ?? null,
+});
 let renderedChat = -1;
 // Redraws the lines only when the log changed.
 function renderChat() {
@@ -295,6 +306,7 @@ function stopGame() {
   golfResults.hide();
   raceResults.hide();
   storyUi.reset();
+  soukUi.reset();
   stageCourse = null;
   touchUi?.setVisible(false);
   overlay.textContent = '';
@@ -348,6 +360,7 @@ function onStage(message: StageMessage) {
   firstSeq = game?.lastSeq() ?? 0;
   game?.stop(true);
   game = null;
+  soukUi.reset();
   startGame({ ...latestLobby, courseId: message.courseId });
   firstSeq = 0;
 }
@@ -412,12 +425,22 @@ function onMessage(message: ServerMessage) {
       game?.pushSnapshot(message);
       return;
     case 'event':
-      if (message.kind === 'spot' && message.spotKind && message.playerId === playerId) storyUi.onSpot(message.spotKind);
+      if (message.kind === 'spot' && message.spotKind && message.playerId === playerId) {
+        storyUi.onSpot(message.spotKind);
+        soukUi.onSpot(message.spotKind);
+      }
+      if ((message.kind === 'sellerGone' || message.kind === 'sellerHostile') && message.sellerId) soukUi.onSellerGone(message.sellerId);
       if (message.kind === 'golfEnd' && message.scores) golfResults.show(message.scores);
       game?.onEvent(message);
       return;
     case 'storyState':
       storyUi.onState(message);
+      return;
+    case 'offer':
+      soukUi.onOffer(message);
+      return;
+    case 'haggleResult':
+      soukUi.onResult(message);
       return;
     case 'toast':
       storyUi.onToast(message.text);
@@ -438,7 +461,7 @@ function onMessage(message: ServerMessage) {
     case 'error':
       // A refused purchase belongs to the shop menu; it never ends the game or reaches the home page.
       if (message.reason === 'cannot_buy') {
-        if (!storyUi.showError()) game?.showShopError();
+        if (!storyUi.showError() && !soukUi.showError()) game?.showShopError();
         return;
       }
       if (playerId !== '') {
@@ -502,7 +525,7 @@ function startGame(lobby: LobbyMessage) {
   touchUi?.setVisible(true);
   // Building the stage and compiling its shaders can block the page for longer than the server waits for a silent client.
   socket?.send({ type: 'loading' });
-  game = createGame({ firstSeq, renderer, overlay, rapier: RAPIER, input, touchUi, pointerGate, audio, muted, softwareGl, firstPerson: loadFirstPerson(fpSearch, storageOrNull()), onViewChange: (on) => saveFirstPerson(on, storageOrNull()), sway: loadSway(storageOrNull()), onSwayChange: (on) => saveSway(on, storageOrNull()), onMute: toggleMute, onHelp: () => helpPanel.open(), onTutorial: () => tutorial.open(), controlsOpen: menuPanelOpen(), chatOpen: chatPanel.isOpen(), emoteOpen: emoteWheel.isOpen(), story: lobby.mode === 'story' ? storyUi : undefined, onChat: () => chatPanel.open(), onEmoteWheel: () => emoteWheel.open(), onEmoteWheelClose: () => emoteWheel.close() }, playerId, lobby, (outgoing) => socket?.send(outgoing));
+  game = createGame({ firstSeq, renderer, overlay, rapier: RAPIER, input, touchUi, pointerGate, audio, muted, softwareGl, firstPerson: loadFirstPerson(fpSearch, storageOrNull()), onViewChange: (on) => saveFirstPerson(on, storageOrNull()), sway: loadSway(storageOrNull()), onSwayChange: (on) => saveSway(on, storageOrNull()), onMute: toggleMute, onHelp: () => helpPanel.open(), onTutorial: () => tutorial.open(), controlsOpen: menuPanelOpen(), chatOpen: chatPanel.isOpen(), emoteOpen: emoteWheel.isOpen(), story: lobby.mode === 'story' ? storyUi : undefined, souk: soukUi, onChat: () => chatPanel.open(), onEmoteWheel: () => emoteWheel.open(), onEmoteWheelClose: () => emoteWheel.close() }, playerId, lobby, (outgoing) => socket?.send(outgoing));
   warmNextStage(lobby);
 }
 

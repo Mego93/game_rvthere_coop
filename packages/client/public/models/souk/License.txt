@@ -1,0 +1,125 @@
+Moroccon Babouche by ramanrafiq
+https://sketchfab.com/3d-models/moroccon-babouche-8535f3461af64ac6a89ece76c9c7cab0
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: babouche.glb
+Modified: decimated, textures resized and re-encoded, normal and ORM maps dropped.
+
+Basket by herda
+https://sketchfab.com/3d-models/basket-a0b900d9de78485bad2534a88e2c19c4
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: basket-tall.glb
+Modified: decimated, textures resized and re-encoded, normal and ORM maps dropped.
+
+Rusty Bicycle by zachiar
+https://sketchfab.com/3d-models/rusty-bicycle-08d23d386ea54399bf56e5f01a392674
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: bicycle.glb
+Modified: decimated, textures resized and re-encoded, normal and ORM maps dropped.
+
+Cat Low Poly by lilyjoyhanna
+https://sketchfab.com/3d-models/cat-low-poly-88c519da2bdc485eac3f63e6e444a404
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: cat.glb
+Modified: decimated, textures resized and re-encoded, normal and ORM maps dropped.
+
+Sleeping Cat On The Bed 1 - 3D scan by albentan2012
+https://sketchfab.com/3d-models/sleeping-cat-on-the-bed-1-3d-scan-ae07a741be6944e8ba5e2657069d3aaf
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: cat-asleep.glb
+Modified: decimated, textures resized and re-encoded, normal and ORM maps dropped.
+
+Dallah - Arabian Coffee pot by CGDELUXE
+https://sketchfab.com/3d-models/dallah-arabian-coffee-pot-1aa080b38eb142688b14e49dc8701ae0
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: coffee-pot.glb
+Modified: the display disc removed; decimated, textures resized and re-encoded, normal and ORM maps dropped.
+
+Copper Tea Pot by richardsp8.2
+https://sketchfab.com/3d-models/copper-tea-pot-27f2ac58f7614f2796630bdc6f18ee2f
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: copper-pot.glb
+Modified: decimated, textures resized and re-encoded, normal and ORM maps dropped.
+
+Mannequin Female Torso Stand by patrickmatthew
+https://sketchfab.com/3d-models/mannequin-female-torso-stand-2c40edfc236141a3b320f46e08984a91
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: dress-form.glb
+Modified: decimated, textures resized and re-encoded, normal and ORM maps dropped.
+
+fez by zeroual.elmehdi
+https://sketchfab.com/3d-models/fez-d23d6744f40c4736812611a211a00579
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: fez.glb
+Modified: decimated, textures resized and re-encoded, normal and ORM maps dropped.
+
+Jewellery Display by MeroJin
+https://sketchfab.com/3d-models/jewellery-display-31564fee21444c76a67179e35a8cdff5
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: jewel-bust.glb
+Modified: decimated, textures resized and re-encoded, normal and ORM maps dropped.
+
+Old Fruit Cart by borcore
+https://sketchfab.com/3d-models/old-fruit-cart-d77e57b59be34c3ea0ee30b0b8fec82f
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: juice-cart.glb
+Modified: decimated, textures resized and re-encoded, normal and ORM maps dropped.
+
+Mannequin (1900s): M size by alekseimoskvin1
+https://sketchfab.com/3d-models/mannequin-1900s-m-size-edce03ca9ee8410b8e0485504597389b
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: mannequin.glb
+Modified: decimated, textures resized and re-encoded, normal and ORM maps dropped.
+
+perfume bottle by elenakozlova479
+https://sketchfab.com/3d-models/perfume-bottle-2318f02b3bfb4587bc6e50ea768b4e77
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: perfume.glb
+Modified: decimated, textures resized and re-encoded, normal and ORM maps dropped.
+
+Antique Ceramic Pottery by conkin
+https://sketchfab.com/3d-models/antique-ceramic-pottery-662fb3735bfa48dc90e51c7ac36baae7
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: pottery.glb
+Modified: decimated, textures resized and re-encoded, normal and ORM maps dropped.
+
+Burlap Sack by clockworkcreations
+https://sketchfab.com/3d-models/burlap-sack-e3b01fcc08e745758e65b1a997d52bf2
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: sack.glb
+Modified: decimated, textures resized and re-encoded, normal and ORM maps dropped.
+
+Leather Bag by maestronoov
+https://sketchfab.com/3d-models/leather-bag-c1969377971847a5aa98aab13613d424
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: satchel.glb
+Modified: decimated, textures resized and re-encoded, normal and ORM maps dropped.
+
+Vintage sewing machine by halilkantarci
+https://sketchfab.com/3d-models/vintage-sewing-machine-4f6c74f9f904439b8554078d1be14821
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: sewing-machine.glb
+Modified: the maker's badges painted over; decimated, textures resized and re-encoded, normal and ORM maps dropped.
+
+Old leather bag by irs1182
+https://sketchfab.com/3d-models/old-leather-bag-45fccda8e74a4127b6a5c660dd1a86dd
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: shoulder-bag.glb
+Modified: decimated, textures resized and re-encoded, normal and ORM maps dropped.
+
+Brown Sneakers by yanix
+https://sketchfab.com/3d-models/brown-sneakers-e6c51d2e77d945d1a0efbca530fb4b5b
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: sneaker.glb
+Modified: decimated, textures resized and re-encoded, normal and ORM maps dropped.
+
+Moroccan Teapot by medbunz
+https://sketchfab.com/3d-models/moroccan-teapot-fc40e14297fa4bb59cf07e48271b46c5
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: teapot.glb
+Modified: decimated, textures resized and re-encoded, normal and ORM maps dropped.
+
+Old Wrist Watch DH by twilightfox
+https://sketchfab.com/3d-models/old-wrist-watch-dh-438651fc63e84a8aaf5f58202a79c157
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: watch.glb
+Modified: decimated, textures resized and re-encoded, normal and ORM maps dropped.

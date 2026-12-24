@@ -36,7 +36,9 @@ import {
 import * as THREE from 'three';
 import { engineRate, rainOn, winchOn } from './audio/engine';
 import type { GameAudio } from './audio/audio';
-import { soundFor } from './audio/soundMap';
+import { soundFor, type SoundName } from './audio/soundMap';
+import { createSoukPeople } from './render/soukPeople';
+import type { SoukUi } from './ui/souk/soukUi';
 import type { GameInput } from './input/source';
 import { hasJoystick } from './input/touch';
 import { createFixedStepper, createFrameClock } from './loop';
@@ -79,6 +81,8 @@ import { createSeatRing, createVehicleMesh, disposeSeatRing, placeSeatRing, plac
 import { worldVehicleId } from './render/worldVehicle';
 import { createAgafayScene } from './render/agafayScene';
 import { createCampScene, type CampScene } from './render/campScene';
+import { soukLook } from './render/soukLook';
+import { createSoukScene, stripPlainGround, type SoukScene } from './render/soukScene';
 import { createVillaScene, type VillaScene } from './render/villaScene';
 import { VILLA_CAMERA_BOXES } from './render/villaLayout';
 import { createArrivalScene } from './render/arrivalScene';
@@ -140,7 +144,10 @@ const THIRD_PERSON_FOV = 60;
 const BOB_RATE = 10;
 // The camera eye eases to a new stance's height in about this long.
 const EYE_EASE_SECONDS = 0.1;
-const LOOPS = ['engine', 'winch', 'rain'] as const;
+const LOOPS = ['engine', 'winch', 'rain', 'crowd'] as const;
+// The murmur at full is heard with this many people within the radius.
+const CROWD_RADIUS = 14;
+const CROWD_FULL = 10;
 // How long the landing popup and the scoreboard stay; the server keeps the ball and the turn for 2.5 s.
 const GOLF_POP_SECONDS = 2.2;
 const GOLF_BOARD_SECONDS = 2.4;
@@ -169,6 +176,9 @@ export interface Game {
   setMuted(muted: boolean): void;
   // Shows "Cannot buy" in the shop menu if it is open.
   showShopError(): void;
+  // Gives the mouse back without opening the run menu, for something on screen to be clicked.
+  releasePointer(): void;
+  playSound(sound: SoundName): void;
   // Switches the camera between first and third person; V and the touch View button call it through the page.
   setFirstPerson(on: boolean): void;
   isFirstPerson(): boolean;
@@ -181,6 +191,8 @@ export interface Game {
 }
 
 export interface GameView {
+  // The souk's offer card, checklist and area names.
+  souk?: SoukUi;
   // Where the input sequence numbers start from; a later stage of a chained run continues the earlier one's.
   firstSeq?: number;
   renderer: THREE.WebGLRenderer;
@@ -249,8 +261,9 @@ export function createGame(
   // The camp draws its own walls (the fence and the tent); the collision stays the shared course's.
   const isCamp = course.id === 'camp';
   const isRace = course.id === 'agafay';
-  // The villa's scene draws its own ground, patches and walls.
-  const sceneCourse = course.id === 'villa' && lobby.mode === 'story' && view.story !== undefined ? { ...course, ground: [], walls: [], terrain: [] } : isGolf ? { ...course, ground: [], walls: [], terrain: [] } : isCamp ? { ...course, walls: [] } : isArrival ? { ...course, walls: [], ...(arrivalStory ? { ground: course.ground.filter((box) => !TERMINAL_GROUND.includes(box)) } : {}) } : course;
+  // The souk and the villa draw their own ground, patches and walls.
+  const isSouk = course.id === 'souk';
+  const sceneCourse = course.id === 'villa' && lobby.mode === 'story' && view.story !== undefined ? { ...course, ground: [], walls: [], terrain: [] } : isGolf ? { ...course, ground: [], walls: [], terrain: [] } : isSouk ? { ...course, ground: [], walls: [], terrain: [], checkpoints: [] } : isCamp ? { ...course, walls: [] } : isArrival ? { ...course, walls: [], ...(arrivalStory ? { ground: course.ground.filter((box) => !TERMINAL_GROUND.includes(box)) } : {}) } : course;
   const theme = getCourseDef(course.id)?.theme;
   const ground = theme && !isArrival ? createGroundLook(course.route, theme, { lite: view.touchUi !== null, flat: view.softwareGl === true, palette: isRace ? STONY_PALETTE : undefined }) : undefined;
   const scene = createScene(sceneCourse, { lite: view.touchUi !== null, flat: view.softwareGl === true, tint, ground, looseRoad: isRace, ...(isArrival ? { kerb: PODIUM_COLOUR, wholeTerrain: true } : {}) });
@@ -299,6 +312,7 @@ export function createGame(
     if (!found) {
       found = conditionsLook(firstLobby.timeOfDay, weather);
       if (arrivalStory) found = arrivalLook(found, firstLobby.timeOfDay);
+      if (isSouk) found = soukLook(found, firstLobby.timeOfDay);
       looks.set(weather, found);
     }
     return found;
@@ -340,6 +354,7 @@ export function createGame(
   const animalMeshes = createAnimalMeshes(scene);
   setLiteHumans(isTouch);
   const enemyMeshes = createEnemyMeshes(scene);
+  const soukPeople = isSouk ? createSoukPeople(scene, { lite: view.touchUi !== null }) : null;
   const shots = createShotEffects(scene);
   let firstPerson = view.firstPerson === true;
   const camera = new THREE.PerspectiveCamera(firstPerson ? FIRST_PERSON_FOV : THIRD_PERSON_FOV, 1, 0.1, 1000);
@@ -490,7 +505,7 @@ export function createGame(
       })
     : null;
   // The camp is walked like the villa (its clock and goals, no race gauges); the buggy race has its own timer.
-  storyHud?.setVenue(course.id === 'villa' || isCamp ? 'villa' : isArrival ? 'foot' : isRace ? 'race' : 'outing');
+  storyHud?.setVenue(course.id === 'villa' || isCamp ? 'villa' : isSouk ? 'souk' : isArrival ? 'foot' : isRace ? 'race' : 'outing');
   // The terminal's exits and the car park's cut are clipping planes on the models.
   if (story && isArrival) renderer.localClippingEnabled = true;
   const arrivalScene = story && isArrival ? createArrivalScene(course, { lite: view.touchUi !== null, flat: view.softwareGl === true, timeOfDay: firstLobby.timeOfDay }) : null;
@@ -503,6 +518,14 @@ export function createGame(
     withScenery(() => {
       camp = createCampScene(course, { lite: view.touchUi !== null, flat: view.softwareGl === true });
       scene.add(camp.group);
+    });
+  }
+  let souk: SoukScene | null = null;
+  if (isSouk) {
+    stripPlainGround(scene);
+    withScenery(() => {
+      souk = createSoukScene(course, { lite: view.touchUi !== null, flat: view.softwareGl === true });
+      scene.add(souk.group);
     });
   }
   // PrimeGolf: the range, the golf HUD, and the shot being made.
@@ -701,7 +724,7 @@ export function createGame(
       if (!info) continue;
       present.add(player.playerId);
       const { characterId, glasses, top, hat, skin, eyes, smile } = info.appearance;
-      const look = `${characterId}|${glasses}|${top}|${hat}|${skin}|${eyes}|${smile}`;
+      const look = `${characterId}|${glasses}|${top}|${hat}|${skin}|${eyes}|${smile}|${JSON.stringify(info.appearance.outfit)}`;
       const sitting = seatsShown(vehicleConfig) && player.seat !== null ? seatedFigureAt(vehicleConfig, player.seat) : null;
       let entry = playerMeshes.get(player.playerId);
       if (entry && (entry.name !== info.name || entry.colour !== info.colour || entry.look !== look || entry.seated !== (sitting !== null))) {
@@ -829,6 +852,7 @@ export function createGame(
     syncPropMeshes(sampled?.props ?? [], players);
     animalMeshes.update(sampled?.animals ?? []);
     enemyMeshes.update(sampled?.enemies ?? [], frameSeconds, camera.position);
+    soukPeople?.update(sampled?.sellers ?? [], frameSeconds, camera.position, playerId);
     shots.update(now / 1000);
 
     const local = players.find((player) => player.playerId === playerId);
@@ -912,10 +936,13 @@ export function createGame(
       ...(local && onFoot ? { eye: eyeHeight } : {}),
     };
     overlay.textContent = overlayText(overlayData);
-    let hudModel = buildHudModel(overlayData, { checkpoints: course.checkpoints, finish: course.finish }, sampled?.enemies ?? []);
+    // In the souk the compass points back to the parked car.
+    const goalCourse = isSouk && overlayData.vehicle ? { checkpoints: [], finish: { ...course.finish, center: overlayData.vehicle.pos } } : course;
+    let hudModel = buildHudModel(overlayData, { checkpoints: goalCourse.checkpoints, finish: goalCourse.finish }, sampled?.enemies ?? []);
     if (raceHud) hudModel = { ...hudModel, timerHidden: true };
     let spotAt: ReturnType<typeof usableSpot> = null;
     let gateLabel: string | null = null;
+    souk?.update({ feet: local ? local.pos : null, night: firstLobby.timeOfDay === 'night' || story?.state()?.night === true, now: now / 1000, eye: camera.position });
     if (story && storyHud) {
       const feet = local ? local.pos : null;
       const state = story.state();
@@ -947,7 +974,7 @@ export function createGame(
     const cash = story ? (story.friend()?.cash ?? 0) : null;
     const speed = lastFeet && local && frameSeconds > 0 ? Math.hypot(local.pos.x - lastFeet.x, local.pos.z - lastFeet.z) / frameSeconds : 0;
     lastFeet = local?.pos ?? null;
-    const outing = story !== undefined && course.id !== 'villa' && course.id !== 'camp';
+    const outing = story !== undefined && course.id !== 'villa' && course.id !== 'camp' && !isSouk;
     const sharedCoins = outing && (course.coins.length > 0 || course.stops.some((stop) => stop.shopCounter));
     const centre = centreText({ timer: hudModel.timer, goal: hudModel.goal, story: storyModel, race: raceHud !== null, outing });
     const place = placeHere();
@@ -971,6 +998,13 @@ export function createGame(
       board: boardData(board.open, seconds),
     });
     hud.setVisible(lobby.phase === 'playing' && !anyOpen());
+    if (isSouk) {
+      const feet = local?.pos ?? null;
+      const people = sampled?.sellers ?? [];
+      view.souk?.update({ feet, people, visible: lobby.phase === 'playing' && !anyOpen(), areas: story?.state()?.areas });
+      const around = feet ? people.filter((s) => Math.hypot(s.x - feet.x, s.z - feet.z) <= CROWD_RADIUS).length : 0;
+      audio.setLoop('crowd', around > 0 && lobby.phase === 'playing', { volume: Math.min(1, around / CROWD_FULL) * 0.3 });
+    }
     storyHud?.setVisible(lobby.phase === 'playing' && !anyOpen() && golfScene === null);
     if (raceHud) {
       raceHud.update(raceHudView(buffer.latestStatus()?.elapsed ?? 0, course.targetTime));
@@ -1124,6 +1158,8 @@ export function createGame(
     isFirstPerson: () => firstPerson,
     setMuted: (muted) => runMenu.setMuted(muted),
     showShopError: () => shopMenu.showError(),
+    releasePointer: releaseLock,
+    playSound: (sound) => audio.play(sound),
     courseId: course.id,
     lastSeq: () => seq,
     stop(keepPointerLock = false) {
@@ -1146,6 +1182,7 @@ export function createGame(
       golfScene?.dispose();
       raceHud?.dispose();
       camp?.dispose();
+      souk?.dispose();
       desert?.dispose();
       view.touchUi?.setFireLabel('Fire');
       villa?.dispose();
@@ -1153,6 +1190,7 @@ export function createGame(
       coinMeshes.dispose();
       animalMeshes.dispose();
       enemyMeshes.dispose();
+      soukPeople?.dispose();
       shots.dispose();
       input.dispose();
       predictor.dispose();

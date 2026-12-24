@@ -50,8 +50,11 @@ import {
   type Week,
   type World,
   type WorldCarry,
+  type HaggleAction,
+  type OutfitPick,
 } from '@lodgy/shared';
 import { createInputQueue, type InputQueue } from './inputQueue';
+import { createSellerFeed } from './sellerFeed';
 import { createStoryDirector, VILLA_ID } from './story';
 import type { Connection, WeekStore } from './types';
 import { createMemoryWeekStore } from './weekStore';
@@ -117,6 +120,9 @@ export interface Room {
   adminTool(by: RoomPlayer, tool: AdminTool): ErrorReason | null;
   // Story mode, while playing: the phone and shop menu; a refused action answers cannot_buy.
   phone(player: RoomPlayer, action: PhoneAction): ErrorReason | null;
+  // Story mode, in the souk: an answer to a seller, and a choice at the tailor's (null is "not today").
+  haggle(player: RoomPlayer, sellerId: string, action: HaggleAction, amount?: number): ErrorReason | null;
+  outfit(player: RoomPlayer, pick: OutfitPick | null): ErrorReason | null;
   // Story mode, while playing: Luiz's complaint; ignored silently when refused.
   complain(player: RoomPlayer): void;
   // Story mode, in PrimeGolf: a shot from the player on turn; ignored silently when refused.
@@ -249,7 +255,10 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       type: 'lobby',
       room: config.noun,
       phase,
-      players: players.map(({ playerId, name, colour, ready, connected, appearance }) => ({ playerId, name, colour, ready, connected, appearance: { ...appearance } })),
+      players: players.map(({ playerId, name, colour, ready, connected, appearance }) => {
+        const outfit = settings.mode === 'story' ? director.outfitOf(appearance.characterId) : null;
+        return { playerId, name, colour, ready, connected, appearance: { ...appearance, ...(outfit ? { outfit } : {}) } };
+      }),
       adminId,
       ...settings,
       courseId: chainIndex === null ? settings.courseId : campaign[chainIndex]!,
@@ -261,6 +270,8 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
   const lastSent = new Map<string, PropSnapshot>();
   // Rule K8: a lost vehicle makes the next broadcast full for everyone.
   let restarted = false;
+  // Sellers are told the same way: who moved, mostly near a friend.
+  const sellerFeed = createSellerFeed();
 
   const broadcastSnapshot = (current: World) => {
     const taken = current.snapshot();
@@ -275,11 +286,15 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       return !sent || movedSince(sent, prop);
     });
     for (const prop of moved) lastSent.set(prop.id, prop);
+    const { sellers, ...rest } = snapshot;
+    const news = sellers ? sellerFeed.next(sellers, snapshot.players.map((entry) => entry.pos), full) : [];
     for (const player of players) {
       if (!player.connected) continue;
       const message: SnapshotMessage = {
         type: 'snapshot',
-        ...snapshot,
+        ...rest,
+        // A newcomer is told everyone, a friend already here only the news.
+        ...(sellers && (!player.sentFull || full) ? { sellers } : news.length > 0 ? { sellers: news } : {}),
         props: player.sentFull && !full ? moved : snapshot.props,
         ackSeq: player.queue.ackSeq(),
         full: !player.sentFull || full,
@@ -696,6 +711,14 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
     phone(player, action) {
       if (phase !== 'playing' || storyCourse === null) return 'bad_phase';
       return director.phone(player.playerId, action) ? null : 'cannot_buy';
+    },
+    haggle(player, sellerId, action, amount) {
+      if (phase !== 'playing' || storyCourse === null) return 'bad_phase';
+      return player.connected && director.haggle(player.playerId, sellerId, action, amount) ? null : 'cannot_buy';
+    },
+    outfit(player, pick) {
+      if (phase !== 'playing' || storyCourse === null) return 'bad_phase';
+      return player.connected && director.outfit(player.playerId, pick) ? null : 'cannot_buy';
     },
     golfShot(player, shot) {
       if (phase === 'playing' && storyCourse !== null && player.connected) director.golfShot(player.playerId, shot);

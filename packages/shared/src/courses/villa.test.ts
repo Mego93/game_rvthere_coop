@@ -93,7 +93,7 @@ describe('V2: the spots', () => {
 
   test('counts per kind', () => {
     const counts = Object.fromEntries(SPOT_KINDS.map((kind) => [kind, ofKind(kind).length]));
-    expect(counts).toEqual({ kitchen: 1, chef: 1, laptop: 6, bed: 6, couch: 6, board: 1, atm: 1, shop: 1, gate: 1 });
+    expect(counts).toEqual({ kitchen: 1, chef: 1, laptop: 6, bed: 6, couch: 6, board: 1, atm: 1, shop: 1, gate: 1, tailor: 0 });
   });
 
   test('ids are unique and numbered per kind, the couch as couch-0 to couch-5', () => {

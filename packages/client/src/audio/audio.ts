@@ -1,4 +1,5 @@
 import type { Vec3 } from '@lodgy/shared';
+import { crowdSamples } from './crowd';
 import { SOUND_FILES, type LoopName, type SoundName } from './soundMap';
 
 export interface AudioDeps {
@@ -39,6 +40,22 @@ export function createAudio(deps: AudioDeps): GameAudio {
   let failed = false;
   const buffers = new Map<string, AudioBuffer>();
   const loops = new Map<LoopName, Loop>();
+
+  const CROWD_SECONDS = 6;
+  // Made on the first request: only the souk asks.
+  const bufferFor = (context: AudioContext, name: SoundName | LoopName) => {
+    if (name === 'crowd' && !buffers.has(name)) {
+      try {
+        const samples = crowdSamples(context.sampleRate, CROWD_SECONDS);
+        const buffer = context.createBuffer(1, samples.length, context.sampleRate);
+        buffer.getChannelData(0).set(samples);
+        buffers.set(name, buffer);
+      } catch (error) {
+        console.warn('No crowd sound', error);
+      }
+    }
+    return buffers.get(name);
+  };
 
   const decodeAll = (context: AudioContext) => {
     for (const [name, url] of Object.entries(SOUND_FILES)) {
@@ -138,7 +155,7 @@ export function createAudio(deps: AudioDeps): GameAudio {
         return;
       }
       const context = ready();
-      const buffer = buffers.get(name);
+      const buffer = context ? bufferFor(context, name) : undefined;
       if (!context || !buffer) return;
       let loop = loops.get(name);
       if (!loop) {
