@@ -433,7 +433,7 @@ export const QUARTER_SOLIDS: readonly QuarterSolid[] = deepFreeze([
   ...islands(),
   ...street(),
   ...trees(),
-  ...QUARTER_SIGNS.map((s) => solid('quarter.signPole', s.x, s.z, 0.2, 0.2, 3)),
+  ...QUARTER_SIGNS.map((s) => solid('quarter.signPole', s.x, s.z, 0.2, 0.2, 3.2)),
   solid('quarter.tower', QUARTER_TOWER.x, QUARTER_TOWER.z, QUARTER_TOWER.size, QUARTER_TOWER.size, QUARTER_TOWER.height),
 ]);
 
