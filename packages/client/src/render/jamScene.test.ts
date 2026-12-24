@@ -157,12 +157,21 @@ describe('the riad and the people', () => {
   test('a driver\'s words stand tall enough to be read from the distance they are seen at', () => {
     // The bubble's height as an angle of sight: its two rows of words are then 12 pixels or more on a phone at 15 m.
     for (const away of [5, 10, 15, 20]) expect(bubbleHeight(away) / away).toBeGreaterThanOrEqual(0.12);
-    expect(bubbleHeight(2)).toBeLessThanOrEqual(0.6);
+    // Near the eye it never takes a larger share of the screen than further off.
+    for (const away of [0.5, 1, 2, 4]) expect(bubbleHeight(away) / away).toBeLessThanOrEqual(0.13 + 1e-9);
     expect(bubbleHeight(60)).toBeLessThanOrEqual(2.6);
   });
 
   test('no brand is named in any of the words', () => {
     const words = [...ARGUMENT, ...SCREEN_NAMES, RIAD_SIGN].join(' ').toLowerCase();
     expect(words).not.toMatch(/nutella|nestl|vespa|apple|google|netflix|youtube|tiktok|cola|uber|airbnb/);
+  });
+});
+
+describe('the fixed carriage beside the argument', () => {
+  test('comes before the traffic, so that a phone\'s few drivers reach it', () => {
+    const list = withFlankers([{ id: 'a', kind: 'scooter', x: 43, y: 0, z: 240, yaw: 0, speed: 0 }]);
+    expect(list[list.length - 1]!.id).toBe('a');
+    expect(list[0]!.id).toBe('flank-0-0');
   });
 });

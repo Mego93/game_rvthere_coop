@@ -39,7 +39,7 @@ export function createQuarterScene(_course: BuiltCourse, opts: { lite: boolean; 
   const group = new THREE.Group();
   group.name = 'quarter';
   const build = buildQuarter(jam);
-  const signs = flat ? null : signTexture(lite);
+  const signs = signTexture(lite);
   const materials = createQuarterMaterials(lite, flat, bakeQuarterLight([...lampGlows(), ...landmarkGlows(), ...build.glows]), signs, jam);
   const statics = new THREE.Group();
   build.kit.flush(statics, (name) => materials.get(name));

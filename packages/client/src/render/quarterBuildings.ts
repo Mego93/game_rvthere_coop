@@ -4,6 +4,7 @@ import { Face, archBand, archRise, outline, pane, wallAround, type Opening } fro
 import { BOTH, FAR, NEAR, type QuarterKit } from './quarterKit';
 import type { QuarterGlow } from './quarterLight';
 import { signUv } from './quarterSigns';
+import { foliage } from './quarterStreet';
 import { seeded } from './soukDressing';
 
 // Every block of the layout as a building drawn out to its box: fronts, roofs and what stands on them.
@@ -379,6 +380,27 @@ function partyWall(build: QuarterBuild, block: QuarterBlock, face: Face, u0: num
   });
 }
 
+const HEDGE = [0x3f7a34, 0x4f8a3a, 0x2f6a2c, 0x6a8f42];
+
+// The planting that stands over a garden wall: clumps of leaves of uneven height, inside the block's edge.
+function hedge(build: QuarterBuild, block: QuarterBlock, face: Face, u0: number, u1: number, random: () => number): void {
+  const { kit } = build;
+  const top = topOf(block);
+  kit.tagged('closed', block.id, () => {
+    for (const [level, step, cards] of [[NEAR, 0.62, 10], [FAR, 1.7, 5]] as const) {
+      kit.detail(level, () => {
+        for (let u = u0 + 0.6; u <= u1 - 0.6; u += step * (0.8 + random() * 0.4)) {
+          const tall = random() < 0.18 ? 1.6 : 1;
+          const r = 0.3 + random() * 0.14 + (level === FAR ? 0.14 : 0);
+          const ry = (0.2 + random() * 0.18) * tall;
+          const p = face.at(u, 0, -r * 1.45);
+          foliage(kit, p.x, top + ry * 0.45, p.z, r, ry, cards, HEDGE, random);
+        }
+      });
+    }
+  });
+}
+
 // A garden wall, plastered and coped, with blind arches, lamps, doors and flowers.
 function wallStretch(build: QuarterBuild, block: QuarterBlock, face: Face, u0: number, u1: number, seed: number): void {
   const { kit } = build;
@@ -414,6 +436,7 @@ function wallStretch(build: QuarterBuild, block: QuarterBlock, face: Face, u0: n
     face.slab('tile', u0, u1, top - 0.18, top, 0, 0.09, 0x9fc6b0);
     face.slab('stone', u0, u1, foot, block.floor + 0.35, 0, 0.06, shade(tint, 0.6));
   });
+  hedge(build, block, face, u0, u1, seeded(seed + 61));
 }
 
 // The old red walls of the city: rammed earth, its putlog holes, buttresses and merlons.

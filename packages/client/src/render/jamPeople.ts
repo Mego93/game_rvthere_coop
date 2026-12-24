@@ -21,7 +21,7 @@ const STAND_ASIDE = 5.6;
 export const JAM_ATTENDANT = { x: (JAM_STOP_RECT.x1 + JAM_DOOR.x) / 2, z: JAM_STOP_RECT.z1 - 3 };
 
 // The bubble grows with the distance, so that its words are read from a car: its height, metres.
-export const bubbleHeight = (away: number): number => Math.min(2.6, Math.max(0.6, away * 0.13));
+export const bubbleHeight = (away: number): number => Math.min(2.6, away * 0.13);
 
 const ROW = 76;
 const EDGE = 26;
@@ -140,9 +140,9 @@ export function createJamPeople(course: BuiltCourse): JamPeople {
           if (bubbleNow) speaker.root.add(bubbleNow);
         }
         if (bubbleNow) {
-          const high = bubbleHeight(bubbleNow.parent!.position.distanceTo(eye));
-          bubbleNow.scale.set(high * (bubbleNow.userData.aspect as number), high, 1);
           bubbleNow.position.y = PLAYER_HEIGHT + 0.2;
+          const high = bubbleHeight(bubbleNow.getWorldPosition(way).distanceTo(eye));
+          bubbleNow.scale.set(high * (bubbleNow.userData.aspect as number), high, 1);
         }
       }
 

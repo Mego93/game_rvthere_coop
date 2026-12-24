@@ -272,8 +272,9 @@ export function createQuarterMaterials(lite: boolean, flat: boolean, light: Quar
   };
 
   let seed = 900;
+  // Painted at every quality: without its picture a card of leaves is a solid square.
   const paint = (p: Paint, s = size, repeat = true) => {
-    const texture = flat ? null : painted(s, ++seed, p, repeat);
+    const texture = painted(s, ++seed, p, repeat);
     if (texture) own.push(texture);
     return texture;
   };
