@@ -99,6 +99,19 @@ Tests (`jam.test.ts`, `jamQueue.test.ts`, `world.jam.test.ts`):
 - T8 the same seed gives the same queue; cost under Tuesday's traffic cost, lowest of five runs.
 - T9 `quarter` itself is unchanged: the pinned hash of its boxes and lanes.
 
+Changed while building (the real geometry):
+- No barrier at z -22 on Rue des Lanternes: the street ends at Rue du Safran and a block already closes it.
+- Front bumpers of the queues at z 197, z 30 and x 7, so that a queue can creep and move up 12 m without reaching its blockage. The third queue's rear stands at z -17.
+- Between groups: 14, 30 and 15 m. At 11 m the scripted Lodgy could not change sides.
+- A queue creeps at most 6 m in all while its way is shut, in steps of 1 to 3 m.
+- A vehicle's middle is 0.975 m from the middle of the way.
+- The collider of a shut way runs from wall to wall (to the divider on the boulevard), pavements included.
+- A queue honks only when a friend or the Lodgy keeps it from moving.
+- `World` also has `jamClear()`, `openBlockage(index, by)` and `holdVehicle()` for the room.
+- When a way opens, by friends or drivers, what lies in the car's path up to 10 m past it is set at the kerb (and again after a restart).
+- No way round a queue: bollards (`jam.bollard`, 1.5 m apart) along both kerbs from the start to x -22 on Rue du Safran. Walkers pass between them, the Lodgy does not.
+- The two 9 m streets are narrowed to 5.85 m along the driver's left kerb by stalls (`jam.stall`) and badly parked cars (`jam.parked`). So the middle of the way, the cart and the argument are at x 41.575 and z -31.575, not x 40 and z -30.
+
 ## Task 3: the look
 
 Files: new `packages/client/src/render/jamScene.ts`, `riadFront.ts`, `villaRain.ts`, `laptopScreens.ts`, `jamPeople.ts`; `quarterScene.ts`, `villaScene.ts`, `quarterLight.ts`, `modelManifest`, both `CREDITS.md`.

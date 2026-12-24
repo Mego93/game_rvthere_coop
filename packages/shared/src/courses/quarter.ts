@@ -11,7 +11,7 @@ const SLAB = 0.4;
 const GRADE_TURNS = [-230, -140, -90, -50, 100, 200];
 
 // A pavement's slab, tilted to the grade; cut where the grade turns.
-function slabs(r: QuarterRect): GroundBox[] {
+export function slabs(r: QuarterRect): GroundBox[] {
   const marks = [r.z0, ...GRADE_TURNS.filter((z) => z > r.z0 && z < r.z1), r.z1];
   return marks.slice(1).map((z1, i) => {
     const z0 = marks[i]!;
@@ -31,7 +31,7 @@ function slabs(r: QuarterRect): GroundBox[] {
 const { x0, x1, z0, z1 } = QUARTER_BOUNDS;
 const EDGE = 0.5;
 const PERIMETER = 12;
-const box = (ax0: number, ax1: number, az0: number, az1: number, bottom: number, top: number): Box => ({
+export const box = (ax0: number, ax1: number, az0: number, az1: number, bottom: number, top: number): Box => ({
   center: vec3((ax0 + ax1) / 2, (top + bottom) / 2, (az0 + az1) / 2),
   halfExtents: vec3((ax1 - ax0) / 2, (top - bottom) / 2, (az1 - az0) / 2),
   rot: IDENTITY,
@@ -47,7 +47,7 @@ const blocks = [
 const walls = [...blocks, ...QUARTER_SOLIDS.map(quarterSolidBox)];
 
 // Heading `yaw`, standing on the road.
-const pose = (x: number, z: number, yaw: number) => ({ pos: vec3(x, quarterFloor(x, z), z), rot: yaw === 0 ? IDENTITY : quatFromAxisAngle(vec3(0, 1, 0), yaw) });
+export const pose = (x: number, z: number, yaw: number) => ({ pos: vec3(x, quarterFloor(x, z), z), rot: yaw === 0 ? IDENTITY : quatFromAxisAngle(vec3(0, 1, 0), yaw) });
 const START = pose(43, 290, 0);
 const trigger = (x: number, z: number, halfX: number, halfZ: number): Box => box(x - halfX, x + halfX, z - halfZ, z + halfZ, -1, 12);
 

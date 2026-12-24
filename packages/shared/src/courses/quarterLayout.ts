@@ -177,7 +177,7 @@ export const QUARTER_OPEN: readonly QuarterRect[] = deepFreeze([
 ]);
 
 // What the given rectangles leave of the bounds, as strips along x joined along z.
-function complement(taken: readonly QuarterRect[], id: string): QuarterRect[] {
+export function complement(taken: readonly QuarterRect[], id: string): QuarterRect[] {
   const b = QUARTER_BOUNDS;
   const cuts = (values: number[], low: number, high: number) => [...new Set(values.map((v) => Math.min(high, Math.max(low, v))))].sort((p, q) => p - q);
   const xs = cuts([b.x0, b.x1, ...taken.flatMap((r) => [r.x0, r.x1])], b.x0, b.x1);
