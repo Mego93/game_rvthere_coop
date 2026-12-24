@@ -9,6 +9,8 @@ export const BOTH = 2;
 export const QUARTER_CHUNK = 40;
 // Metres from the eye to a square: full detail within `near`, the simple shapes beyond it.
 export const QUARTER_DETAIL = { full: { near: 90 }, lite: { near: 45 } };
+// Wednesday's street carries stalls, bollards and a crowd besides: on a phone its buildings lose their ornament sooner.
+export const JAM_LITE_NEAR = 39;
 
 export type QuarterMaterial =
   | 'render' | 'stone' | 'tile' | 'wood' | 'metal' | 'window' | 'glow' | 'leaf' | 'sign' | 'decal' | 'road' | 'pave' | 'soil' | 'grass' | 'water';
@@ -201,8 +203,7 @@ export class QuarterKit {
 }
 
 // Picks each square's detail for an eye at (x, z).
-export function showQuarterDetail(root: THREE.Object3D, x: number, z: number, lite: boolean): void {
-  const { near } = QUARTER_DETAIL[lite ? 'lite' : 'full'];
+export function showQuarterDetail(root: THREE.Object3D, x: number, z: number, lite: boolean, near = QUARTER_DETAIL[lite ? 'lite' : 'full'].near): void {
   root.traverse((object) => {
     const mesh = object as THREE.BatchedMesh;
     if (!mesh.isBatchedMesh) return;

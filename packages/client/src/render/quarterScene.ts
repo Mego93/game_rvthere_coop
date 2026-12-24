@@ -4,7 +4,7 @@ import { fitted, instantiate } from './models';
 import { buildBlocks, type Planting, type QuarterBuild } from './quarterBuildings';
 import { createHalos } from './quarterHalos';
 import { batchOf, partsOf, type Batch } from './quarterInstances';
-import { QuarterKit, showQuarterDetail } from './quarterKit';
+import { JAM_LITE_NEAR, QuarterKit, showQuarterDetail } from './quarterKit';
 import { bakeQuarterLight, lampGlows, landmarkGlows } from './quarterLight';
 import { createQuarterMaterials } from './quarterMaterials';
 import { createStrollers, type PlayerCar } from './quarterPeople';
@@ -177,7 +177,7 @@ export function createQuarterScene(_course: BuiltCourse, opts: { lite: boolean; 
       const eye = camera.position;
       if (!at || Math.hypot(eye.x - at.x, eye.z - at.z) > REFRESH) {
         at = { x: eye.x, z: eye.z };
-        showQuarterDetail(statics, eye.x, eye.z, lite);
+        showQuarterDetail(statics, eye.x, eye.z, lite, jam && lite ? JAM_LITE_NEAR : undefined);
         plant(eye.x, eye.z);
       }
       people.update({ camera, now, parked, signal, car });
