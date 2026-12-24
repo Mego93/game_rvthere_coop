@@ -16,7 +16,7 @@ const GRADE_TURNS = [-230, -140, -90, -50, 100, 200];
 const SPLIT = 20;
 const MARK_LIFT = 0.012;
 // Past white: the asphalt's picture is nearly black by itself.
-const ROAD = new THREE.Color(1.9, 1.8, 1.85);
+const ROAD = new THREE.Color(1.22, 1.17, 1.24);
 const PAINT = new THREE.Color(1.35, 1.33, 1.25);
 
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -186,10 +186,12 @@ function litter(build: QuarterBuild): void {
   const { kit } = build;
   const random = seeded(311);
   const flatShape = (material: QuarterMaterial, x: number, z: number, r: number, sides: number, lift: number, tint: number, turn: number) => {
+    // A wide one is a ragged patch.
     const points = Array.from({ length: sides }, (_, i) => {
       const a = turn - (i / sides) * Math.PI * 2;
-      const px = x + Math.cos(a) * r;
-      const pz = z + Math.sin(a) * r * 0.8;
+      const reach = r > 0.6 ? r * (0.75 + 0.25 * Math.sin(i * 2.7 + x)) : r;
+      const px = x + Math.cos(a) * reach;
+      const pz = z + Math.sin(a) * reach * 0.8;
       return v(px, quarterHeight(pz) + lift, pz);
     });
     kit.polygon(material, points, tint);
@@ -207,7 +209,7 @@ function litter(build: QuarterBuild): void {
             flatShape('decal', x, z, 0.37, 12, 0.007, 0x35323a, 0.2);
             for (let k = -2; k <= 2; k++) stripe(kit, x - 0.24, z + k * 0.11, x + 0.24, z + k * 0.11, 0.035, 0x8a847c, 0.009);
           }
-          else if (what < 0.45) flatShape('decal', x, z, 0.5 + random() * 1.4, 7, 0.004 + random() * 0.002, [0x4a454c, 0x55505a, 0x403c42][i % 3]!, random() * 6);
+          else if (what < 0.45) flatShape('decal', x, z, 0.5 + random() * 1.4, 11, 0.004 + random() * 0.002, [0x605a64, 0x6a6470, 0x56505a][i % 3]!, random() * 6);
           else if (what < 0.8) {
             // A seam of tar, wandering as it was poured.
             let [px, pz] = [x, z];
@@ -215,7 +217,7 @@ function litter(build: QuarterBuild): void {
             for (let k = 0; k < 7; k++) {
               const nx = THREE.MathUtils.clamp(px + (long ? 1.1 : (random() - 0.5) * 0.8), r.x0 + 0.1, r.x1 - 0.1);
               const nz = THREE.MathUtils.clamp(pz + (long ? (random() - 0.5) * 0.8 : 1.1), r.z0 + 0.1, r.z1 - 0.1);
-              if (Math.hypot(nx - px, nz - pz) > 0.2) stripe(kit, px, pz, nx, nz, 0.07 + random() * 0.05, 0x17151a, 0.0075);
+              if (Math.hypot(nx - px, nz - pz) > 0.2) stripe(kit, px, pz, nx, nz, 0.04 + random() * 0.03, 0x302c36, 0.0075);
               [px, pz] = [nx, nz];
             }
           } else for (let k = 0; k < 6; k++) flatShape('decal', x + random() - 0.5, z + random() - 0.5, 0.05, 4, 0.008, [0x8a6a2a, 0x6a7a30, 0xb8347a][k % 3]!, random() * 6);

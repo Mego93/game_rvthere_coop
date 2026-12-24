@@ -40,8 +40,9 @@ async function build() {
   const cars = createTrafficView(scene, { lite: touch });
   const vehicle = getVehicleConfig('lodgy');
   const look = conditionsLook('night', 'clear');
-  const conditions = applyConditions(scene, look, touch, vehicle.halfExtents, !touch, !touch);
-  applySky(renderer, scene, look, 'night', !touch, 'clear', 'night');
+  // As game.ts does on a real GPU: phones get the sky's light too, and no shadows.
+  const conditions = applyConditions(scene, look, touch, vehicle.halfExtents, true, !touch);
+  applySky(renderer, scene, look, 'night', true, 'clear', 'night');
   configureRenderer(renderer, look, !touch);
   const car = createVehicleMesh(vehicle, false, touch);
   scene.add(car);
