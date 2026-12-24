@@ -27,3 +27,8 @@ describe('touchWording (T8, K1)', () => {
     expect(touchWording('Hold F to revive Eve')).toBe('Hold Use to revive Eve');
   });
 });
+
+test("step 41e: the gym's and the pool's lines name the phone's buttons", () => {
+  expect(touchWording('F on the beat to train')).toBe('Tap LIFT on the beat to train');
+  expect(touchWording('Hold F in the water to float')).toBe('Hold Use in the water to float');
+});

@@ -254,7 +254,7 @@ function gymSide(kit: Kit, m: VillaMaterials, along: 'x' | 'z', at: number, mid:
     if (along === 'x') kit.box(m.get(material), long, height, deep, from, y, at);
     else kit.box(m.get(material), deep, height, long, at, y, from);
   };
-  put('blackWood', mid, length, 0, TOP, VILLA_WALL_HALF * 2 - 0.004);
+  put('gymBoards', mid, length, 0, TOP, VILLA_WALL_HALF * 2 - 0.004);
   const bays = Math.max(1, Math.round(length / 3));
   for (let i = 0; i <= bays; i++) put('black', mid - length / 2 + (i * length) / bays, 0.12, 0, TOP, VILLA_WALL_HALF * 2 + 0.04);
 }
@@ -263,9 +263,9 @@ function gymSide(kit: Kit, m: VillaMaterials, along: 'x' | 'z', at: number, mid:
 function gymShell(kit: Kit, m: VillaMaterials): void {
   const [cx, z0, z1] = [(G.x0 + G.x1) / 2, G.z0 - 0.6, G.z1 + 0.3];
   const [w, d, cz] = [G.x1 - G.x0 + 0.5, z1 - z0, (z0 + z1) / 2];
-  kit.add(m.get('blackWood'), new THREE.PlaneGeometry(w - 0.3, d - 0.3), cx, TOP - 0.002, cz, tilt(Math.PI / 2));
-  kit.box(m.get('white'), w, 0.05, d, cx, TOP + 0.08, cz);
-  for (let x = cx - w / 2 + 0.2; x < cx + w / 2; x += 0.45) kit.box(m.get('white'), 0.12, 0.05, d, x, TOP + 0.13, cz);
+  kit.add(m.get('gymBoards'), new THREE.PlaneGeometry(w - 0.3, d - 0.3), cx, TOP - 0.002, cz, tilt(Math.PI / 2));
+  kit.box(m.get('gymRoof'), w, 0.05, d, cx, TOP + 0.08, cz);
+  for (let x = cx - w / 2 + 0.2; x < cx + w / 2; x += 0.45) kit.box(m.get('gymRoof'), 0.12, 0.05, d, x, TOP + 0.13, cz);
   for (const z of [z0 + 0.06, G.z0, G.z1]) kit.box(m.get('black'), w, 0.14, 0.12, cx, TOP - 0.07, z);
   for (const x of [G.x0, G.x1]) kit.box(m.get('black'), 0.12, 0.14, d, x, TOP - 0.07, cz);
   const long = VILLA_GYM_CLOTH;
@@ -284,12 +284,20 @@ function gymShell(kit: Kit, m: VillaMaterials): void {
 function gymInside(kit: Kit, m: VillaMaterials): void {
   const y = VILLA_FLOOR.gym;
   const mirror = (along: 'x' | 'z', at: number, mid: number, width: number) => kit.with(along === 'x' ? mid : at, 0, along === 'x' ? at : mid, along === 'x' ? 0 : Math.PI / 2, () => {
-    kit.box(m.get('mirror'), width, 2.05, 0.02, 0, 0.35, 0);
+    kit.box(m.get('gymMirror'), width, 2.05, 0.02, 0, 0.35, 0);
     for (const side of [-1, 1]) kit.box(m.get('lamp'), 0.17, 2.3, 0.05, (side * (width + 0.14)) / 2, 0.25, 0);
     for (const h of [0.25, 2.38]) kit.box(m.get('lamp'), width + 0.3, 0.17, 0.05, 0, h, 0);
   });
+  // Warm lamps hung along the middle.
+  for (const [x, z] of [[22, 14], [28, 14], [22, 18.5], [28, 18.5]] as const) {
+    for (const side of [-0.8, 0.8]) kit.rod(m.get('iron'), 0.006, [x + side, TOP, z], [x + side, TOP - 0.3, z], 5);
+    kit.box(m.get('black'), 2, 0.05, 0.2, x, TOP - 0.33, z);
+    kit.box(m.get('lamp'), 1.9, 0.04, 0.14, x, TOP - 0.37, z);
+  }
   for (let x = 20; x < 33; x += 3.1) mirror('x', G.z1 - VILLA_WALL_HALF - 0.03, x, 2.2);
   mirror('z', G.x1 - VILLA_WALL_HALF - 0.03, 17, 2.2);
+  // The two mats of Tuesday's workout.
+  for (const [x, z, name] of [[20.5, 18.25, 'towelBlue'], [30.2, 14.05, 'fabricMustard']] as const) kit.box(m.get(name), 0.85, 0.04, 1.95, x, y, z, 0.01);
   for (const [x, z] of [[29.5, 20.9], [30, 21.3]] as const) kit.cyl(m.get('black'), 0.13, 0.17, 0.3, x, y, z, 12);
   for (let k = 0; k < 3; k++) kit.box(m.get('white'), 0.5, 0.06, 0.32, 33.4, 0.95 + k * 0.065, 17, 0.02);
   kit.box(m.get('woodLight'), 0.4, 0.05, 1.2, 33.5, 0.88, 17.2, 0.01);

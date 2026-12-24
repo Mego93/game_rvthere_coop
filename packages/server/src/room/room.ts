@@ -19,6 +19,7 @@ import {
   TICK_DT,
   TICK_RATE,
   corridorOf,
+  createTrafficFeed,
   createWorld,
   defaultAppearance,
   firstFreeCharacter,
@@ -55,7 +56,7 @@ import {
 } from '@lodgy/shared';
 import { createInputQueue, type InputQueue } from './inputQueue';
 import { createSellerFeed } from './sellerFeed';
-import { createStoryDirector, VILLA_ID } from './story';
+import { createStoryDirector, VILLA_ID, type Look } from './story';
 import type { Connection, WeekStore } from './types';
 import { createMemoryWeekStore } from './weekStore';
 
@@ -125,6 +126,10 @@ export interface Room {
   // Story mode, in the souk: an answer to a seller, and a choice at the tailor's (null is "not today").
   haggle(player: RoomPlayer, sellerId: string, action: HaggleAction, amount?: number): ErrorReason | null;
   outfit(player: RoomPlayer, pick: OutfitPick | null): ErrorReason | null;
+  // Story mode, Tuesday: a press on the gym's beat, floating in the pool, the attendant's offer taken; ignored silently when refused.
+  beat(player: RoomPlayer, place: string): void;
+  float(player: RoomPlayer, on: boolean): void;
+  attendantParks(player: RoomPlayer): void;
   // Story mode, while playing: Luiz's complaint; ignored silently when refused.
   complain(player: RoomPlayer): void;
   // Story mode, in PrimeGolf: a shot from the player on turn; ignored silently when refused.
@@ -253,6 +258,8 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
 
   // The course the story's world is on (the villa or an outing's stage), or null outside a story run.
   let storyCourse: string | null = null;
+  // The story world's own time of day and weather, or null where the lobby's hold.
+  let storyLook: Look | null = null;
 
   const broadcastLobby = () => {
     broadcast({
@@ -265,6 +272,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       }),
       adminId,
       ...settings,
+      ...storyLook,
       courseId: chainIndex === null ? settings.courseId : campaign[chainIndex]!,
       ...(settings.mode === 'story' && director.lobbyInfo() ? { story: director.lobbyInfo()! } : {}),
     } satisfies LobbyMessage);
@@ -276,6 +284,8 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
   let restarted = false;
   // Sellers are told the same way: who moved, mostly near a friend.
   const sellerFeed = createSellerFeed();
+  // And the quarter's traffic.
+  const trafficFeed = createTrafficFeed();
 
   const broadcastSnapshot = (current: World) => {
     const taken = current.snapshot();
@@ -290,8 +300,9 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       return !sent || movedSince(sent, prop);
     });
     for (const prop of moved) lastSent.set(prop.id, prop);
-    const { sellers, ...rest } = snapshot;
+    const { sellers, traffic, ...rest } = snapshot;
     const news = sellers ? sellerFeed.next(sellers, snapshot.players.map((entry) => entry.pos), full) : [];
+    const trafficNews = traffic ? trafficFeed.next(traffic, snapshot.players.map((entry) => entry.pos), full) : [];
     for (const player of players) {
       if (!player.connected) continue;
       if (lastNow < player.loadingUntil) {
@@ -303,6 +314,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
         ...rest,
         // A newcomer is told everyone, a friend already here only the news.
         ...(sellers && (!player.sentFull || full) ? { sellers } : news.length > 0 ? { sellers: news } : {}),
+        ...(traffic && (!player.sentFull || full) ? { traffic } : trafficNews.length > 0 ? { traffic: trafficNews } : {}),
         props: player.sentFull && !full ? moved : snapshot.props,
         ackSeq: player.queue.ackSeq(),
         full: !player.sentFull || full,
@@ -314,9 +326,9 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
   };
 
   // A world for the room's configuration, with every player in it and cp-0 recorded.
-  const createRunWorld = (run: number, courseId: string = settings.courseId, story = false, holdDowned = false, vehicleId: string = settings.vehicleId, race = false): World => {
+  const createRunWorld = (run: number, courseId: string = settings.courseId, story = false, holdDowned = false, vehicleId: string = settings.vehicleId, race = false, weather: RoomSettings['weather'] = settings.weather): World => {
     const course = config.courses?.[courseId] ?? getCourse(courseId);
-    const next = createWorld(rapier, { courseId, vehicleId, weather: settings.weather, ambient: course.ambient !== undefined, itemDrops: course.ambient !== undefined, enemies: !story && !race, itemSeed: mixSeed(hashSeed(course.id), run), ...(story ? { story: true } : {}), ...(holdDowned ? { holdDowned: true } : {}), ...(race ? { freeFuel: true, startOnMove: true } : {}) }, course);
+    const next = createWorld(rapier, { courseId, vehicleId, weather, ambient: course.ambient !== undefined, itemDrops: course.ambient !== undefined, enemies: !story && !race, itemSeed: mixSeed(hashSeed(course.id), run), ...(story ? { story: true } : {}), ...(holdDowned ? { holdDowned: true } : {}), ...(race ? { freeFuel: true, startOnMove: true } : {}) }, course);
     try {
       // Held slots join the world when they rejoin.
       for (const player of players) if (player.connected) next.addPlayer(player.playerId);
@@ -330,7 +342,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
   };
 
   const stageMessage = (): StageMessage =>
-    storyCourse !== null ? { type: 'stage', courseId: storyCourse, index: 0, of: 1 } : { type: 'stage', courseId: campaign[chainIndex!]!, index: chainIndex!, of: campaign.length };
+    storyCourse !== null ? { type: 'stage', courseId: storyCourse, index: 0, of: 1, ...storyLook } : { type: 'stage', courseId: campaign[chainIndex!]!, index: chainIndex!, of: campaign.length };
 
   const random = config.random ?? Math.random;
   const weekStore = config.weekStore ?? createMemoryWeekStore();
@@ -343,8 +355,8 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
     connected: () => players.filter((player) => player.connected).map((player) => ({ playerId: player.playerId, characterId: player.appearance.characterId })),
     characterOf: (playerId) => players.find((player) => player.playerId === playerId)?.appearance.characterId,
     world: () => world!,
-    buildWorld: (courseId, story, vehicleId, race) => createRunWorld(story ? runNumber + 1 : runNumber, courseId, story, true, vehicleId, race),
-    swapWorld(next, courseId) {
+    buildWorld: (courseId, story, vehicleId, race, look) => createRunWorld(story ? runNumber + 1 : runNumber, courseId, story, true, vehicleId, race, look?.weather),
+    swapWorld(next, courseId, look) {
       const current = world!;
       world = next;
       tickOffset += worldTicks;
@@ -352,8 +364,11 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       lastSent.clear();
       restarted = true;
       storyCourse = courseId;
+      const relit = storyLook?.timeOfDay !== look?.timeOfDay || storyLook?.weather !== look?.weather;
+      storyLook = look ?? null;
       current.dispose();
       broadcast(stageMessage());
+      if (relit) broadcastLobby();
       broadcastSnapshot(next);
     },
     broadcast,
@@ -414,8 +429,14 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
   // Returns true when this tick won the run.
   const stepOnce = (current: World): boolean => {
     const inputs = new Map<string, InputFields>();
-    for (const player of players) if (player.connected) inputs.set(player.playerId, player.queue.next().input);
-    const events = current.step(inputs);
+    const lost = new Set<string>();
+    for (const player of players) {
+      if (!player.connected) continue;
+      const next = player.queue.next();
+      inputs.set(player.playerId, next.input);
+      if (next.lost) lost.add(player.playerId);
+    }
+    const events = current.step(inputs, lost);
     if (events.some((event) => event.kind === 'vehicleLost')) restarted = true;
     for (const event of events) {
       broadcast({ type: 'event', ...event, tick: event.tick + tickOffset } satisfies EventMessage);
@@ -452,6 +473,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
   const enterLobby = () => {
     if (director.active()) director.abandon();
     storyCourse = null;
+    storyLook = null;
     world?.dispose();
     world = null;
     lastResults = null;
@@ -623,6 +645,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       runNumber += 1;
       chainIndex = settings.chain && !story ? 0 : null;
       storyCourse = stage ? stage.courseId : null;
+      storyLook = null;
       stageCarry = null;
       for (const player of players) {
         player.queue = createInputQueue();
@@ -729,6 +752,15 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
     outfit(player, pick) {
       if (phase !== 'playing' || storyCourse === null) return 'bad_phase';
       return player.connected && director.outfit(player.playerId, pick) ? null : 'cannot_buy';
+    },
+    beat(player, place) {
+      if (phase === 'playing' && storyCourse !== null && player.connected) director.beat(player.playerId, place);
+    },
+    float(player, on) {
+      if (phase === 'playing' && storyCourse !== null && player.connected) director.float(player.playerId, on);
+    },
+    attendantParks(player) {
+      if (phase === 'playing' && storyCourse !== null && player.connected) director.attendantParks(player.playerId);
     },
     golfShot(player, shot) {
       if (phase === 'playing' && storyCourse !== null && player.connected) director.golfShot(player.playerId, shot);

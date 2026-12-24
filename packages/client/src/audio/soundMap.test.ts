@@ -32,6 +32,8 @@ test('E4: every row of the table maps to its sound', () => {
     sellerOffer: null,
     sellerGone: null,
     sellerHostile: 'hurt',
+    knock: 'alarm',
+    honk: 'honk',
   };
   for (const kind of EVENT_KINDS) expect(soundFor(event(kind, { pos: POS, playerId: 'other' }), 'me')?.kind ?? null, kind).toBe(expected[kind]);
 });
@@ -54,7 +56,7 @@ test('E4: coin and purchase are never positional', () => {
 });
 
 test('every sound has a file path under /sounds/', () => {
-  for (const url of Object.values(SOUND_FILES)) expect(url).toMatch(/^\/sounds\/[A-Za-z]+\.(mp3|wav)$/);
+  for (const url of Object.values(SOUND_FILES).filter((u) => u !== null)) expect(url).toMatch(/^\/sounds\/[A-Za-z]+\.(mp3|wav)$/);
 });
 
 test('R10: M toggles mute unless typing or a modifier is held', () => {
@@ -74,4 +76,9 @@ test('T9: a goat or scooter hit plays the impact sound at half volume, at its pl
     expect(soundFor(event(kind, { pos: POS }), 'me')).toEqual({ kind: 'impact', positional: true, volume: 0.5 });
     expect(soundFor(event(kind), 'me')).toEqual({ kind: 'impact', positional: false, volume: 0.5 });
   }
+});
+
+test('a knock sets off the alarm and traffic honks, each at its place', () => {
+  expect(soundFor({ kind: 'knock', pos: { x: 0, y: 0, z: 0 } }, 'p1')).toEqual({ kind: 'alarm', positional: true });
+  expect(soundFor({ kind: 'honk', pos: { x: 0, y: 0, z: 0 } }, 'p1')).toMatchObject({ kind: 'honk', positional: true });
 });

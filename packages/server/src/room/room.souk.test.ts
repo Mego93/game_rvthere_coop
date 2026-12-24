@@ -100,7 +100,7 @@ async function setup(characters: CharacterId[] = ['nandan', 'luiz'], options: { 
       if (world && !patched.has(world)) {
         patched.add(world);
         const step = world.step.bind(world);
-        world.step = (inputs) => [...step(inputs), ...pending.splice(0)];
+        world.step = (...args) => [...step(...args), ...pending.splice(0)];
       }
       time += TICK_DT;
       room.update(time);

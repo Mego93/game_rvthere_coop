@@ -48,7 +48,7 @@ async function startRun(amal: Page, badr: Page): Promise<void> {
 test('a silent drop shows the overlay, and Badr rejoins with his place', async ({ browser }) => {
   const { page: amal } = await newPlayer(browser);
   const { context, page: badr } = await newPlayer(browser);
-  // Until the page says it has loaded, the server allows it a longer silence.
+  // For 30 s from the start of a load, the server allows a page a longer silence.
   const loaded = new Promise<void>((resolve) => {
     badr.on('websocket', (socket) => socket.on('framesent', ({ payload }) => String(payload) === '{"type":"loaded"}' && resolve()));
   });
@@ -60,7 +60,7 @@ test('a silent drop shows the overlay, and Badr rejoins with his place', async (
   await expect(badr.locator('#reconnect')).toHaveText('Reconnecting…');
   // Past the server's silence timeout, B's slot is held: A lists Badr without a state.
   await badr.waitForTimeout(10_000);
-  await expect.poll(() => players(amal)).not.toContain('Badr (');
+  await expect.poll(() => players(amal), { timeout: 35_000 }).not.toContain('Badr (');
   await context.setOffline(false);
   await expect(badr.locator('#reconnect')).toBeHidden({ timeout: 25_000 });
   await expect.poll(() => players(badr)).toContain('Badr (');

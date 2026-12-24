@@ -85,6 +85,10 @@ export type ClientMessage =
   | { type: 'outfit'; pick: OutfitPick }
   | { type: 'outfit'; decline: true }
   | { type: 'complain' }
+  // Tuesday: a press on the gym's beat at a place, floating in the pool, and the driver taking the attendant's offer.
+  | { type: 'beat'; place: string }
+  | { type: 'float'; on: boolean }
+  | { type: 'attendantParks' }
   // PrimeGolf: yaw in radians, power in [0, 1] and curve in [-1, 1]; accepted from the player on turn only.
   | { type: 'golfShot'; yaw: number; power: number; curve: number }
   | { type: 'resetWeek' };
@@ -99,6 +103,7 @@ export type PhoneAction =
 
 export const WITHDRAW_MAX = 100_000;
 const MAX_SELLER_ID = 8;
+const MAX_PLACE_ID = 16;
 
 export const ADMIN_TOOLS = ['skipCheckpoint', 'refill', 'fly', 'infinite'] as const;
 export type AdminTool = (typeof ADMIN_TOOLS)[number];
@@ -144,7 +149,7 @@ export interface LobbyMessage {
   weather: WeatherSetting;
   chain: boolean;
   mode: RoomMode;
-  // Present when mode is 'story'.
+  // Present when mode is 'story'. While a world sets its own time or weather, `timeOfDay` and `weather` above are that world's.
   story?: { day: number; finishedDays: number[] };
 }
 
@@ -210,7 +215,7 @@ export interface PlayerSnapshot {
   slide?: { ticks: number; cooldown: number; air: number; dirX: number; dirZ: number; launch?: number };
 }
 
-export const EVENT_KINDS = ['impact', 'checkpoint', 'vehicleLost', 'pickup', 'use', 'hookAttach', 'hookDetach', 'coin', 'buy', 'hurt', 'downed', 'revive', 'respawn', 'goatHit', 'scooterHit', 'outOfBounds', 'eat', 'shot', 'stab', 'spot', 'golfLand', 'golfEnd', 'sellerOffer', 'sellerGone', 'sellerHostile'] as const;
+export const EVENT_KINDS = ['impact', 'checkpoint', 'vehicleLost', 'pickup', 'use', 'hookAttach', 'hookDetach', 'coin', 'buy', 'hurt', 'downed', 'revive', 'respawn', 'goatHit', 'scooterHit', 'outOfBounds', 'eat', 'shot', 'stab', 'spot', 'golfLand', 'golfEnd', 'sellerOffer', 'sellerGone', 'sellerHostile', 'knock', 'honk'] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 
 export interface EventMessage {
@@ -266,10 +271,37 @@ export type ServerMessage =
   | HaggleResultMessage
   | ToastMessage
   | { type: 'complain'; playerId: string; line: number }
+  | SplashMessage
   | { type: 'fakeRepublic'; pick: 0 | 1 | 2; outcome: number }
   | RaceResultMessage
   | TallyMessage
   | { type: 'ping' };
+
+// Tuesday: a friend jumped into the pool; `pos` is where he went in.
+export interface SplashMessage {
+  type: 'splash';
+  playerId: string;
+  pos: Vec3;
+}
+
+export const ATTENDANT_SIGNALS = ['left', 'right', 'back', 'forward', 'stop'] as const;
+export type AttendantSignal = (typeof ATTENDANT_SIGNALS)[number];
+
+// Tuesday's drive and parking.
+export interface DriveView {
+  // The marker to the restaurant is shown to everyone.
+  help: boolean;
+  parked: boolean;
+  // Seconds left of the time for a clean park; null until the car first comes near the space.
+  clock: number | null;
+  knocks: number;
+  // The attendant offers to park the car; the driver answers with `attendantParks`.
+  offer: boolean;
+  signal: AttendantSignal | null;
+  atDoor: CharacterId[];
+  // The car is parked and everyone is at the door: the courtyard view.
+  ending: boolean;
+}
 
 // What one friend did in this run or story day.
 export interface Tally {
@@ -362,6 +394,15 @@ export interface StoryStateMessage {
   friends: Partial<Record<CharacterId, StoryFriendView>>;
   // In the souk: the areas a friend has stood in.
   areas?: string[];
+  // Tuesday. `gym`: the shared reps, the total wanted and each present friend's own.
+  gym?: { done: number; goal: number; mine: Partial<Record<CharacterId, number>> };
+  // The friends who have been in the water long enough, and those floating on their backs.
+  pool?: { stayed: CharacterId[]; floating?: CharacterId[] };
+  sunset?: true;
+  gateOpen?: true;
+  // Seconds until the group leaves by the gate, present only during the notice.
+  leavingIn?: number;
+  drive?: DriveView;
 }
 
 export interface ToastMessage {
@@ -375,6 +416,9 @@ export interface StageMessage {
   courseId: string;
   index: number;
   of: number;
+  // When present they replace the lobby's for this world.
+  timeOfDay?: TimeOfDay;
+  weather?: WeatherSetting;
 }
 
 // `id` counts a room's chat lines from 1; `at` is the server clock in whole seconds, opaque to clients.
@@ -571,6 +615,12 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       const action = parsePhoneAction(fields.action);
       return action ? { type: 'phone', action } : null;
     }
+    case 'beat':
+      return typeof fields.place === 'string' && fields.place.length > 0 && fields.place.length <= MAX_PLACE_ID ? { type: 'beat', place: fields.place } : null;
+    case 'float':
+      return typeof fields.on === 'boolean' ? { type: 'float', on: fields.on } : null;
+    case 'attendantParks':
+      return { type: 'attendantParks' };
     case 'golfShot': {
       const { yaw, power, curve } = fields;
       return finite(yaw) && finite(power) && finite(curve) ? { type: 'golfShot', yaw: wrapAngle(yaw), power: clamp(power, 0, 1), curve: clamp(curve, -1, 1) } : null;
@@ -696,6 +746,19 @@ const isFriendView = (value: unknown): boolean =>
   (value.angry === undefined || value.angry === true) &&
   (value.played === undefined || value.played === true) &&
   (value.souvenirs === undefined || (Array.isArray(value.souvenirs) && value.souvenirs.every(isText)));
+// Far above the 24 vehicles of the quarter.
+const MAX_TRAFFIC = 64;
+const isTrafficSnapshot = (value: unknown): boolean =>
+  isRecord(value) && isText(value.id) && (value.kind === 'car' || value.kind === 'scooter' || value.kind === 'carriage') &&
+  finite(value.x) && finite(value.y) && finite(value.z) && finite(value.yaw) && finite(value.speed) &&
+  (value.honk === undefined || value.honk === true) && (value.hit === undefined || value.hit === true);
+const isCharacterList = (value: unknown): boolean => Array.isArray(value) && value.every(isCharacterId);
+const isGymView = (value: unknown): boolean =>
+  isRecord(value) && finite(value.done) && finite(value.goal) && isRecord(value.mine) && Object.entries(value.mine).every(([id, reps]) => isCharacterId(id) && finite(reps));
+const isDriveView = (value: unknown): boolean =>
+  isRecord(value) && ['help', 'parked', 'offer', 'ending'].every((key) => typeof value[key] === 'boolean') &&
+  (value.clock === null || finite(value.clock)) && finite(value.knocks) &&
+  (value.signal === null || (ATTENDANT_SIGNALS as readonly unknown[]).includes(value.signal)) && isCharacterList(value.atDoor);
 const isStoryState = (data: Record<string, unknown>): boolean =>
   (data.areas === undefined || (Array.isArray(data.areas) && data.areas.every(isText))) &&
   Number.isSafeInteger(data.day) &&
@@ -705,7 +768,13 @@ const isStoryState = (data: Record<string, unknown>): boolean =>
   Array.isArray(data.goals) &&
   data.goals.every((goal) => isRecord(goal) && isText(goal.id) && isText(goal.label) && GOAL_STATUSES.includes(goal.status as string)) &&
   isRecord(data.friends) &&
-  Object.entries(data.friends).every(([id, view]) => isCharacterId(id) && isFriendView(view));
+  Object.entries(data.friends).every(([id, view]) => isCharacterId(id) && isFriendView(view)) &&
+  (data.gym === undefined || isGymView(data.gym)) &&
+  (data.pool === undefined || (isRecord(data.pool) && isCharacterList(data.pool.stayed) && (data.pool.floating === undefined || isCharacterList(data.pool.floating)))) &&
+  (data.sunset === undefined || data.sunset === true) &&
+  (data.gateOpen === undefined || data.gateOpen === true) &&
+  (data.leavingIn === undefined || finite(data.leavingIn)) &&
+  (data.drive === undefined || isDriveView(data.drive));
 
 // Checks one message from the server. Returns null for anything the page cannot use.
 // The server is trusted, but the page may be older than it, and one snapshot without finite numbers would spoil the interpolation for good.
@@ -770,7 +839,12 @@ export function parseServerMessage(raw: string): ServerMessage | null {
     case 'storyState':
       return isStoryState(data) ? message : null;
     case 'stage':
-      return isText(data.courseId) && isCount(data.index) && isCount(data.of) && data.of >= 1 && data.index < data.of ? message : null;
+      return isText(data.courseId) && isCount(data.index) && isCount(data.of) && data.of >= 1 && data.index < data.of &&
+        (data.timeOfDay === undefined || isTimeOfDay(data.timeOfDay)) && (data.weather === undefined || isWeatherSetting(data.weather))
+        ? message
+        : null;
+    case 'splash':
+      return isText(data.playerId) && isVec3(data.pos) ? message : null;
     case 'snapshot':
       return isCount(data.tick) &&
         isCount(data.ackSeq) &&
@@ -797,6 +871,7 @@ export function parseServerMessage(raw: string): ServerMessage | null {
         Array.isArray(data.props) &&
         data.props.every(isPropSnapshot) &&
         (data.weather === undefined || isWeather(data.weather)) &&
+        (data.traffic === undefined || (Array.isArray(data.traffic) && data.traffic.length <= MAX_TRAFFIC && data.traffic.every(isTrafficSnapshot))) &&
         (data.animals === undefined || (Array.isArray(data.animals) && data.animals.length <= MAX_ANIMALS && data.animals.every(isAnimalSnapshot))) &&
         (data.golf === undefined || isGolfSnapshot(data.golf)) &&
         (data.enemies === undefined || (Array.isArray(data.enemies) && data.enemies.length <= MAX_ENEMIES && data.enemies.every(isEnemySnapshot))) &&

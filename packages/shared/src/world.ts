@@ -7,21 +7,24 @@ import { routeFrame } from './corridor';
 import { groundHeightBelow } from './groundProbe';
 import { createItemDirector, markDropped, mixSeed, planItemDrops, rearmItems, stepItemDirector, unfireItem, type ItemDropEvent } from './itemDrops';
 import { createAnimals, type Animals } from './animals';
+import { createTraffic, type Traffic, type TrafficSnapshot } from './traffic';
+import { KNOCK_GAP_SECONDS } from './story/constants';
+import { GROUP_TRAFFIC, GROUP_WORLD, groups } from './groups';
 import { enemyNavOf } from './enemyNav';
 import { createSellers, type SellerEvent, type SellerSnapshot, type Sellers } from './sellers';
 import { createEnemies, planEnemies, type Enemies, type EnemyEvent, type EnemySnapshot } from './enemies';
 import { hashSeed, planAmbient, type AmbientEvent, type AnimalSnapshot } from './ambient';
 import { boxesOverlap, enteredCheckpoint, insideBox, recordState, type CheckpointRecord } from './checkpoints';
 import { coinTouched } from './coins';
-import { DEFAULT_WEATHER, ENEMY_KNIFE_DAMAGE, ENEMY_SEED_SALT, ENEMY_VEHICLE_DAMAGE, GUN_DAMAGE, KOKE_MULTIPLIER, AMMO_BOX_ROUNDS, AMMO_MAX, GUN_COOLDOWN, GUN_RANGE, TREEDENT_SECONDS, KOKE_SECONDS, SHIELD_HP, SHIELD_SECONDS, TAJINE_HEAL, WEATHER_SEED_SALT, ANIMAL_HEALTH_FLOOR, ITEM_DROP_LIFT, ITEM_DROP_PROBE_LENGTH, ITEM_DROP_PROBE_UP, ANIMAL_HIT_DAMAGE, CORRIDOR_OOB_LANDING_OFFSET, CORRIDOR_OOB_STOP_CLEAR, CORRIDOR_OOB_PROBE_UP, OUT_OF_BOUNDS, DROP_HEIGHT, RAIN_GRIP, GRAVITY, SHOP_PRICES, STOP_OPERATE_RANGE, HEALTH_KIT_HEAL, ITEM_REFUEL, ITEM_REPAIR, PLAYER_KILL_RESPAWN_DELAY, PLAYER_MAX_HEALTH, PLAYER_RESTART_FLOOR, PLAYER_REVIVE_HEALTH, PUSH_MAX_PUSHERS_VEHICLE, RESET_HOLD, RESET_MAX_SPEED, RESET_TIPPED_UP_Y, RESTART_FLOOR, STUCK_DISTANCE, STUCK_WINDOW, TICK_DT, TICK_RATE, type Surface, type Weather, type WeatherSetting, type ShopItem } from './constants';
+import { DEFAULT_WEATHER, ENEMY_KNIFE_DAMAGE, ENEMY_SEED_SALT, ENEMY_VEHICLE_DAMAGE, GUN_DAMAGE, KOKE_MULTIPLIER, AMMO_BOX_ROUNDS, AMMO_MAX, GUN_COOLDOWN, GUN_RANGE, TREEDENT_SECONDS, KOKE_SECONDS, SHIELD_HP, SHIELD_SECONDS, TAJINE_HEAL, WEATHER_SEED_SALT, ANIMAL_HEALTH_FLOOR, ITEM_KINDS, VEHICLE_HIT_DAMAGE, VEHICLE_HIT_SPEED, HIT_COOLDOWN, ITEM_DROP_LIFT, ITEM_DROP_PROBE_LENGTH, ITEM_DROP_PROBE_UP, ANIMAL_HIT_DAMAGE, CORRIDOR_OOB_LANDING_OFFSET, CORRIDOR_OOB_STOP_CLEAR, CORRIDOR_OOB_PROBE_UP, OUT_OF_BOUNDS, DROP_HEIGHT, RAIN_GRIP, GRAVITY, SHOP_PRICES, STOP_OPERATE_RANGE, HEALTH_KIT_HEAL, ITEM_REFUEL, ITEM_REPAIR, PLAYER_KILL_RESPAWN_DELAY, PLAYER_MAX_HEALTH, PLAYER_RESTART_FLOOR, PLAYER_REVIVE_HEALTH, PUSH_MAX_PUSHERS_VEHICLE, RESET_HOLD, RESET_MAX_SPEED, RESET_TIPPED_UP_Y, RESTART_FLOOR, STUCK_DISTANCE, STUCK_WINDOW, TICK_DT, TICK_RATE, type Surface, type Weather, type WeatherSetting, type ShopItem } from './constants';
 import { weatherAt, weatherSchedule } from './weather';
 import type { BuiltCourse, Spot } from './course';
 import type { SpotKind } from './story/days';
 import { getCourse } from './courses/index';
-import { everyoneDowned, stepDowned } from './health';
+import { damageAbove, everyoneDowned, stepDowned } from './health';
 import { holdTargetValid, isSelfItem, pressTarget, stepHold, stepOperateHold, type UseContext } from './holds';
 import { settleQueries } from './settle';
-import { AXIS_Y, add, clamp, length, rotate, scale, sub, vec3, type Vec3 } from './math';
+import { AXIS_Y, add, clamp, length, rotate, scale, sub, vec3, type Pose, type Vec3 } from './math';
 import { createItems } from './items';
 import { inShopRange, interactCandidates, resolveInteract, splitCandidates } from './interact';
 import type { ItemKind } from './constants';
@@ -129,6 +132,8 @@ export interface WorldSnapshot {
   weather?: Weather;
   // Golf worlds once a game has started.
   golf?: GolfSnapshot;
+  // The quarter's vehicles. The world lists all; the room sends a partial list except in a full snapshot.
+  traffic?: TrafficSnapshot[];
   // Sellers and the crowd of a course with a market, hostile ones included. The world lists all; the room sends a partial list except in a full snapshot.
   sellers?: SellerSnapshot[];
 }
@@ -172,7 +177,8 @@ export interface World {
   readonly course: BuiltCourse;
   readonly vehicleConfig: VehicleConfig;
   // Advances one fixed tick and returns that tick's events.
-  step(inputs: ReadonlyMap<string, InputFields>): WorldEvent[];
+  // `lost`: the players whose input stands in for one that has not arrived.
+  step(inputs: ReadonlyMap<string, InputFields>, lost?: ReadonlySet<string>): WorldEvent[];
   snapshot(): WorldSnapshot;
   // Placed at the first valid spawn slot.
   addPlayer(id: string): void;
@@ -190,6 +196,10 @@ export interface World {
   teleportPlayer(id: string, pos: Vec3): void;
   // Whether an emote may play: on foot, not downed, not respawning, nothing in the hands.
   canEmote(playerId: string): boolean;
+  // Sets the vehicle down at rest on the ground pose, its fuel and health as they are.
+  parkVehicle(pose: Pose): void;
+  // Puts the item in a free slot of a present player; false when there is none.
+  giveItem(playerId: string, kind: ItemKind): boolean;
   // Applies at once; the buy event is returned by the next step.
   buy(playerId: string, item: ShopItem): 'ok' | 'cannot_buy';
   status(): WorldStatus;
@@ -227,6 +237,12 @@ export interface World {
   // Frees the physics world. The world must not be used afterwards.
   dispose(): void;
 }
+
+const TRAFFIC_SEED_SALT = 0x7aff1c;
+// m/s upward a friend is thrown with when run down.
+const TRAFFIC_LIFT = 3;
+// m round the chassis that counts as touching a parked neighbour.
+const TOUCH_MARGIN = 0.03;
 
 // The schedule is listed this far ahead; a run longer than two hours keeps the last weather.
 const WEATHER_HORIZON_TICKS = 2 * 3600 * TICK_RATE;
@@ -277,6 +293,30 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
     const list = animals?.snapshot();
     return list ? { animals: list } : {};
   };
+  const traffic: Traffic | null = course.quarter?.lanes.length
+    ? createTraffic(rapier, physics, course.quarter.lanes, mixSeed(options.itemSeed ?? mixSeed(hashSeed(course.id), 1), TRAFFIC_SEED_SALT))
+    : null;
+  // The traffic's bodies are apart from the world's, so that wheels and capsules pass them; only this car runs into them.
+  if (traffic) physics.getCollider(vehicle.chassisHandle).setCollisionGroups(groups(GROUP_WORLD, GROUP_WORLD | GROUP_TRAFFIC));
+  const trafficField = (): { traffic?: TrafficSnapshot[] } => (traffic ? { traffic: traffic.snapshot() } : {});
+  // Damage from being run down, applied with the other damage of the tick.
+  let trafficDamage: PendingDamage[] = [];
+  const neighbours = (course.quarter?.neighbours ?? []).map((index) => {
+    const box = course.walls[index]!;
+    return { box, shape: new rapier.Cuboid(box.halfExtents.x, box.halfExtents.y, box.halfExtents.z) };
+  });
+  const touchProbe = neighbours.length > 0 ? new rapier.Cuboid(vehicleConfig.halfExtents.x + TOUCH_MARGIN, vehicleConfig.halfExtents.y + TOUCH_MARGIN, vehicleConfig.halfExtents.z + TOUCH_MARGIN) : null;
+  let lastTouch = -Infinity;
+  const stepKnocks = (events: WorldEvent[]) => {
+    if (!touchProbe) return;
+    const pos = vehicle.body.translation();
+    const rot = vehicle.body.rotation();
+    if (!neighbours.some(({ box, shape }) => touchProbe.intersectsShape(pos, rot, shape, box.center, box.rot))) return;
+    // Contacts within the gap of each other are one knock, a car left leaning included.
+    if (tick - lastTouch > KNOCK_GAP_SECONDS * TICK_RATE) events.push({ kind: 'knock', tick, pos: vec3(pos.x, pos.y, pos.z) });
+    lastTouch = tick;
+  };
+
   const enemySeed = mixSeed(options.enemySeed ?? options.itemSeed ?? mixSeed(hashSeed(course.id), 1), ENEMY_SEED_SALT);
   const enemyPlan: readonly EnemyEvent[] | undefined =
     options.enemies === true ? (options.enemyPlan ?? course.enemySpawns ?? planEnemies(enemySeed, routeIndex!.length, course.enemyCityShare !== undefined ? routeIndex!.length * (1 - course.enemyCityShare) : null, course.enemyDensity)) : undefined;
@@ -387,13 +427,14 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
 
   const sellerEvent = (event: SellerEvent): WorldEvent => ({ ...event, tick: tick + 1 });
 
-  const stepInputsFor = (inputs: ReadonlyMap<string, InputFields>): Map<string, StepInputs> => {
+  const stepInputsFor = (inputs: ReadonlyMap<string, InputFields>, lost?: ReadonlySet<string>): Map<string, StepInputs> => {
     const result = new Map<string, StepInputs>();
     usePressed.clear();
     for (const { id, slot } of players.all()) {
       const raw = inputs.get(id) ?? { ...NEUTRAL_INPUT, slot };
       const before = previous.get(id) ?? NEUTRAL_INPUT;
-      previous.set(id, raw);
+      // A button held across a hole in the inputs stays one press.
+      if (!lost?.has(id)) previous.set(id, raw);
       const downed = players.get(id)!.downed !== null;
       if (downed) {
         // Rule H5: a downed player's input is neutral; previous still records the raw one.
@@ -834,7 +875,8 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
     const justDowned = new Set<string>();
     // Hits before falls; the debug damage last.
     const rank = { vehicle: 0, prop: 0, knife: 0, fall: 1, debug: 2 };
-    const pending = [...players.takeDamage(), ...knifeDamage, ...debugDamage];
+    const pending = [...players.takeDamage(), ...trafficDamage, ...knifeDamage, ...debugDamage];
+    trafficDamage = [];
     debugDamage = [];
     knifeDamage = [];
     for (const player of players.all()) {
@@ -995,6 +1037,7 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
     animals?.rearm(vehicle.body.translation());
     enemies?.rearm(enemyFocus());
     knifeDamage = [];
+    trafficDamage = [];
     rearmDrops();
     restarts += 1;
     historyNext = 0;
@@ -1056,7 +1099,7 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
   return {
     course,
     vehicleConfig,
-    step(inputs) {
+    step(inputs, lost) {
       if (schedule) {
         const next = weatherAt(schedule, runTicks);
         if (next !== weather) {
@@ -1064,7 +1107,7 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
           vehicle.setGripScale(gripOf(weather));
         }
       }
-      const onFoot = stepInputsFor(inputs);
+      const onFoot = stepInputsFor(inputs, lost);
       for (const player of players.all()) player.slot = slotOf(onFoot.get(player.id)?.fields.slot ?? 0) ?? player.slot;
       const events: WorldEvent[] = queuedEvents.splice(0);
       if (golf) events.push(...golf.take(tick + 1));
@@ -1094,7 +1137,24 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
         }
       }
       stepDrops();
-      const velocityBefore = animals || enemies ? { ...vehicle.body.linvel() } : null;
+      if (traffic) {
+        const onFoot = (player: PlayerState) => player.seat === null && player.respawnIn === null && !player.flying;
+        const body = vehicle.body;
+        const { honks, hits } = traffic.step({
+          vehicle: { pos: body.translation(), rot: body.rotation(), linvel: body.linvel(), half: vehicleConfig.halfExtents },
+          friends: players.all().map((player) => ({ id: player.id, pos: player.pos, yaw: player.yaw, onFoot: onFoot(player) })),
+        });
+        for (const pos of honks) events.push({ kind: 'honk', tick: tick + 1, pos });
+        for (const hit of hits) {
+          const player = players.get(hit.playerId)!;
+          if (player.hitCooldown.has(hit.id)) continue;
+          player.hitCooldown.set(hit.id, HIT_COOLDOWN);
+          players.shove(player.id, vec3(hit.vx, TRAFFIC_LIFT, hit.vz));
+          const amount = damageAbove(hit.speed, VEHICLE_HIT_SPEED, VEHICLE_HIT_DAMAGE);
+          if (amount > 0) trafficDamage.push({ playerId: player.id, source: 'vehicle', amount });
+        }
+      }
+      const velocityBefore = animals || enemies || traffic ? { ...vehicle.body.linvel() } : null;
       vehicle.step({
         throttle: controls?.moveY ?? 0,
         steer: controls?.moveX ?? 0,
@@ -1108,6 +1168,11 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
       players.stepOnFoot(onFoot);
       const impactSpeed = vehicle.afterPhysics();
       if (impactSpeed > 0) events.push({ kind: 'impact', tick, pos: { ...vehicle.body.translation() } });
+      if (traffic && velocityBefore) {
+        const struck = traffic.struck({ pos: vehicle.body.translation(), rot: vehicle.body.rotation(), linvel: velocityBefore, half: vehicleConfig.halfExtents });
+        for (const pos of struck) events.push({ kind: 'honk', tick, pos });
+      }
+      stepKnocks(events);
       if (enemies && velocityBefore && !restartPending && vehicle.health() > 0) {
         const knocked = enemies.knocks({ pos: vehicle.body.translation(), rot: vehicle.body.rotation(), half: vehicleConfig.halfExtents }, Math.hypot(velocityBefore.x, velocityBefore.z));
         if (knocked > 0) vehicle.damage(ENEMY_VEHICLE_DAMAGE * knocked, ANIMAL_HEALTH_FLOOR);
@@ -1197,6 +1262,7 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
       coinsTotal: coinsBase + course.coins.length,
       assisted,
       ...animalField(),
+      ...trafficField(),
       ...enemyField(),
       ...(schedule ? { weather } : {}),
       ...(golf?.snapshot() ? { golf: golf.snapshot()! } : {}),
@@ -1338,6 +1404,18 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
       }
     },
     teleportPlayer: (id, pos) => players.teleport(id, pos),
+    parkVehicle(pose) {
+      vehicle.resetTo(pose, vehicle.fuel(), vehicle.health());
+      // Set down by hand: no knock is owed for where it was.
+      lastTouch = -Infinity;
+    },
+    giveItem(playerId, kind) {
+      const player = players.get(playerId);
+      const free = player?.inventory.indexOf(null) ?? -1;
+      if (!player || free < 0 || !Object.hasOwn(ITEM_KINDS, kind)) return false;
+      player.inventory[free] = kind;
+      return true;
+    },
     canEmote(id) {
       const player = players.get(id);
       return player !== undefined && player.seat === null && player.downed === null && player.respawnIn === null && player.hands === null;

@@ -37,7 +37,7 @@ export interface HudModel {
   downedOthers: { id: string; name: string; pos: Vec3; seconds: number }[];
   mapEntities: {
     id: string;
-    kind: 'vehicle' | 'self' | 'player' | 'enemy' | 'stop' | 'checkpoint' | 'item';
+    kind: 'vehicle' | 'self' | 'player' | 'enemy' | 'stop' | 'checkpoint' | 'item' | 'traffic' | 'restaurant';
     x: number;
     z: number;
     reached?: boolean;

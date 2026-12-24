@@ -16,6 +16,8 @@ export const STYLE = `
 #hud-minimap rect.vehicle { fill: var(--hud); stroke: var(--hud-ink); stroke-width: 2; }
 #hud-minimap .player { fill: var(--glass-good); stroke: var(--hud-ink); stroke-width: 2; }
 #hud-minimap .enemy { fill: var(--glass-bad); stroke: var(--hud-ink); stroke-width: 2; }
+#hud-minimap .traffic { fill: var(--glass-info); stroke: var(--hud-ink); stroke-width: 1.5; }
+#hud-minimap .restaurant { fill: var(--hud); stroke: var(--on-glass); stroke-width: 3; }
 #hud-minimap .stop-fuel { fill: var(--stop-fuel); }
 #hud-minimap .stop-garage { fill: var(--stop-garage); }
 #hud-minimap .item { stroke: var(--glass-halo); stroke-width: 1.5; }
