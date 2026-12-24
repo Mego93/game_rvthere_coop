@@ -658,11 +658,11 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       // Built first: if it throws, the room is still in the lobby, untouched.
       const first = settings.chain ? campaign[0]! : settings.courseId;
       const stage = story ? director.firstStage() : null;
-      const fresh = stage ? director.buildWorld(stage.courseId, stage.story) : createRunWorld(runNumber + 1, first);
+      const fresh = stage ? director.buildWorld(stage.courseId, stage.story, stage.look) : createRunWorld(runNumber + 1, first);
       runNumber += 1;
       chainIndex = settings.chain && !story ? 0 : null;
       storyCourse = stage ? stage.courseId : null;
-      storyLook = null;
+      storyLook = stage?.look ?? null;
       stageCarry = null;
       for (const player of players) {
         player.queue = createInputQueue();
@@ -705,6 +705,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
         stageCarry = carry;
       }
       const old = world;
+      const wasPaused = paused;
       clearPause();
       world = fresh;
       tickOffset += worldTicks;
@@ -714,7 +715,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       old?.dispose();
       // A stage of a chain is restarted within the same run.
       if (chainIndex === null) resetTallies();
-      broadcastLobby();
+      if (wasPaused) broadcastLobby();
       return null;
     },
     restartCheckpoint(by) {

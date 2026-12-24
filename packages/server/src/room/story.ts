@@ -43,6 +43,9 @@ import {
   outingAtGate,
   parseWeek,
   raceResult,
+  resumeAtGate,
+  resumeGoals,
+  storyCheckpoint,
   phoneBuy,
   sayPhrase,
   serialiseWeek,
@@ -142,6 +145,8 @@ const cheapestFood = (): StoryPriced => (Object.entries(STORY_PRICES).sort((a, b
 export function createStoryDirector(host: StoryHost) {
   const dayOf = (week: Week): DayDef => host.days[week.day] ?? STORY_DAYS[0]!;
   let week: Week | null = null;
+  // The week as it stood when the last goal of the day was done, which is what is saved; null while the morning is.
+  let kept: Week | null = null;
   let loading: Promise<void> | null = null;
   // True once a day was played or the week was reset, so that an untouched room never overwrites the store.
   let touched = false;
@@ -190,8 +195,8 @@ export function createStoryDirector(host: StoryHost) {
 
   const save = () => {
     if (!week || !touched) return;
-    // Always the morning's week: progress inside a day is not kept, so a save never holds half a day.
-    const json = serialiseWeek(loseDay(week));
+    // Never the moment of leaving: the last goal's, or the morning.
+    const json = serialiseWeek(kept ?? loseDay(week));
     host.store.save(host.noun, json).catch((error: unknown) => host.log(`could not save the week of ${host.noun}`, error));
   };
 
@@ -207,7 +212,10 @@ export function createStoryDirector(host: StoryHost) {
       const parsed = json === null ? null : parseWeek(json);
       if (json !== null && parsed === null) host.log(`the saved week of ${host.noun} is corrupt; starting a new one`);
       // A reset while loading wins.
-      week ??= parsed ?? newWeek();
+      if (!week) {
+        week = parsed ?? newWeek();
+        kept = week.clock > 0 ? storyCheckpoint(week) : null;
+      }
       host.changed();
     })();
   };
@@ -271,6 +279,23 @@ export function createStoryDirector(host: StoryHost) {
     for (const player of host.connected()) mirrored.add(player.playerId);
     view = [];
     tuesday.newWorld();
+  };
+
+  const doneGoals = (of: Week | null) => of?.goals.filter((goal) => goal.status === 'done').length ?? 0;
+  // Whether a goal of the day, saved as done, is behind the group.
+  const goalIsDone = (goalId: string) => week!.clock > 0 && week!.goals.some((goal) => goal.id === goalId && goal.status === 'done');
+  const eveningDone = () => dayOf(week!).goals.some((goal) => goal.kind === 'drive' && goalIsDone(goal.id));
+  const nextOpening = () => dayOf(week!).opening?.findIndex((entry) => !goalIsDone(entry.goalId)) ?? -1;
+
+  // After whatever may have done a goal: keep and save the week of that moment.
+  const keep = () => {
+    if (!running || doneGoals(week) <= doneGoals(kept)) return;
+    // The quarter's health is only in its world until the group leaves it.
+    if (away?.kind === 'drive') bringHealthHome(host.world());
+    kept = storyCheckpoint(week!);
+    // The evening ends at 23:00 wherever the clock stood when the group left.
+    if (away?.kind === 'drive' && eveningDone()) kept.clock = STORY_DAY_SECONDS;
+    save();
   };
 
   const setGoals = () => {
@@ -345,6 +370,15 @@ export function createStoryDirector(host: StoryHost) {
 
   const pending = (goalId: string) => week!.goals.some((goal) => goal.id === goalId && goal.status === 'pending');
   const pendingOfKind = (kind: 'tailor' | 'souk') => dayOf(week!).goals.find((goal) => goal.kind === kind && pending(goal.id));
+
+  // To the camp by the villa's gate, on a day resumed with its lunch still to eat.
+  const goToCamp = (current: World, goalId: string) => {
+    bringHealthHome(current);
+    host.swapWorld(buildStoryWorld(CAMP_ID, true, BUGGY_ID), CAMP_ID);
+    newWorldState();
+    away = { kind: 'camp', goalId, index: 0 };
+    sendState();
+  };
 
   const goToSouk = (current: World) => {
     bringHealthHome(current);
@@ -545,6 +579,7 @@ export function createStoryDirector(host: StoryHost) {
     const skipped = w.goals.filter((goal) => goal.status === 'skipped').map((goal) => goal.id);
     const summary: ServerMessage = { type: 'daySummary', day: w.day, done, missed, skipped };
     week = endDay(w, missed, present());
+    kept = null;
     save();
     running = false;
     host.broadcast(summary);
@@ -553,6 +588,7 @@ export function createStoryDirector(host: StoryHost) {
 
   const dayLost = () => {
     week = loseDay(week!);
+    kept = null;
     tuesday.newDay();
     host.dayRestarted();
     declined.clear();
@@ -665,6 +701,10 @@ export function createStoryDirector(host: StoryHost) {
         const minigame = minigameAtGate(dayOf(week!), week!.goals);
         if (minigame?.minigame === 'primegolf') startGolf(minigame.id);
         else if (minigame?.minigame === 'buggyRace') startRace(minigame.id);
+        if (minigame || away || nightSince !== null) return;
+        const place = resumeAtGate(dayOf(week!), week!.goals);
+        if (place?.venue === CAMP_ID) goToCamp(world, place.id);
+        else if (place?.venue === SOUK_ID) goToSouk(world);
         return;
       }
       case 'tailor':
@@ -711,14 +751,112 @@ export function createStoryDirector(host: StoryHost) {
     }
   };
 
+  function step(world: World, events: readonly WorldEvent[], inputs: ReadonlyMap<string, InputFields>) {
+    const w = week!;
+    // The clock is paused in PrimeGolf, in the race and on the drive.
+    if (away?.kind !== 'golf' && away?.kind !== 'race' && away?.kind !== 'drive') w.clock += TICK_DT;
+    ticks += 1;
+    if (ticks % VIEW_EVERY_TICKS === 0) refreshView(world);
+    for (const event of events) {
+      if (event.kind === 'downed' && event.playerId) downedAt.set(event.playerId, downClock());
+      else if ((event.kind === 'revive' || event.kind === 'respawn') && event.playerId) downedAt.delete(event.playerId);
+      else if (event.kind === 'golfEnd' && away?.kind === 'golf' && golfLeaveIn === null) golfOver(world);
+      else if (event.kind === 'spot') {
+        onSpot(world, event);
+        // A goal done or a change of world: the rest of this tick's events belong to the old world.
+        if (host.world() !== world) return;
+      } else if (event.kind === 'sellerOffer' && event.playerId && event.sellerId) openOffer(world, event.playerId, event.sellerId);
+      else if (event.kind === 'sellerGone' && event.sellerId) {
+        const offer = offers.get(event.sellerId);
+        if (offer && offers.delete(event.sellerId)) tell(offer.playerId, event.sellerId, { outcome: 'left' });
+      } else if (event.kind === 'shot' && event.playerId && character(event.playerId) === 'rafael' && week!.friends.rafael.anger >= RAPH_ANGER_MAX) friendlyFire(world, event, event.playerId);
+    }
+    for (const [playerId, session] of laptops) {
+      if (inputs.get(playerId)?.use !== true) {
+        laptops.delete(playerId);
+        continue;
+      }
+      session.held += TICK_DT;
+      if (session.held >= VIBECODE_TICK - 1e-6) {
+        session.held -= VIBECODE_TICK;
+        const id = character(playerId);
+        if (id) week = vibecodeTick(week!, id);
+        dirty = true;
+      }
+    }
+    if (ticks % NEEDS_EVERY_TICKS === 0 && away?.kind !== 'golf' && away?.kind !== 'race' && away?.kind !== 'drive') {
+      stepNeedsNow(world, inputs);
+      // A laptop session ends when the friend walks away.
+      for (const [playerId, session] of laptops) {
+        const spot = world.course.spots?.find((entry) => entry.id === session.spotId);
+        const snap = view.find((entry) => entry.playerId === playerId);
+        if (spot && snap && Math.hypot(snap.pos.x - spot.pos.x, snap.pos.z - spot.pos.z) > spot.radius + 1.5) laptops.delete(playerId);
+      }
+    }
+    // A friend who reloads while down is still down, and is timed again.
+    if (away?.kind === 'drive') {
+      // Who got up with the whole group at the checkpoint has no event of it.
+      for (const snap of world.snapshot().players) {
+        if (snap.downed === null) downedAt.delete(snap.playerId);
+        else if (!downedAt.has(snap.playerId)) downedAt.set(snap.playerId, downClock());
+      }
+      if (tuesday.driveStep(world, events)) return endEvening(world);
+    }
+    for (const [playerId, since] of downedAt) {
+      if (tuesday.holdsLoss()) break;
+      if (downClock() - since >= STORY_DOWN_LOSE_SECONDS - 1e-6 && character(playerId)) return dayLost();
+    }
+    if (away?.kind === 'souk' && ticks % NEEDS_EVERY_TICKS === 0 && soukLeaveIn === null) checkSouk(world);
+    if (away?.kind === 'golf') {
+      if (golfLeaveIn !== null) {
+        golfLeaveIn -= TICK_DT;
+        if (golfLeaveIn <= 1e-9) return goToVilla(world);
+      }
+    } else if (away?.kind === 'race') {
+      if (world.status().state === 'won') return raceWon(world);
+    } else if (away?.kind === 'camp') {
+      // Night: the group goes to the villa and an undone lunch counts as missed.
+      if (week!.clock >= STORY_DAY_SECONDS) return goToVilla(world);
+      if (campLeaveIn !== null) {
+        campLeaveIn -= TICK_DT;
+        if (campLeaveIn <= 1e-9) return leaveCamp(world);
+      }
+    } else if (away?.kind === 'souk') {
+      if (week!.clock >= STORY_DAY_SECONDS) return leaveSouk(world);
+      if (soukLeaveIn !== null) {
+        soukLeaveIn -= TICK_DT;
+        if (soukLeaveIn <= 1e-9) return leaveSouk(world);
+      }
+    } else if (away?.kind === 'opening') {
+      // One move per tick: a win and night at once is a single step.
+      if (world.status().state === 'won') return openingDone(world);
+      // Night: the group goes to the villa and the rest of the opening counts as missed.
+      if (week!.clock >= STORY_DAY_SECONDS) return returnToVilla(false, world);
+    } else if (away?.kind === 'drive') {
+      // Stepped above.
+    } else if (away) {
+      if (world.status().state === 'won') return returnToVilla(true, world);
+      if (week!.clock >= STORY_DAY_SECONDS) return returnToVilla(false, world);
+    } else {
+      if (nightSince === null && week!.clock >= STORY_DAY_SECONDS) startNight();
+      if (tuesday.villaStep(world, inputs, nightSince !== null)) return startDrive(world);
+      if (nightSince !== null) {
+        const everyoneInBed = host.connected().length > 0 && host.connected().every((player) => slept.has(player.playerId));
+        if (everyoneInBed || week!.clock - nightSince >= NIGHT_GRACE) return endOfDay();
+      }
+    }
+    if (dirty || ticks % TICK_RATE === 0) sendState();
+  }
+
   return {
     ensureLoaded,
     loaded: () => week !== null,
     active: () => running,
-    lobbyInfo: () => (week ? { day: week.day, finishedDays: [...week.finishedDays] } : undefined),
+    lobbyInfo: () => (week ? { day: week.day, finishedDays: [...week.finishedDays], ...(week.clock > 0 ? { clock: week.clock } : {}) } : undefined),
 
     reset() {
       week = newWeek();
+      kept = null;
       touched = true;
       declined.clear();
       loading ??= Promise.resolve();
@@ -735,19 +873,23 @@ export function createStoryDirector(host: StoryHost) {
       touched = true;
       declined.clear();
       tuesday.newDay();
-      setGoals();
+      const opening = nextOpening();
+      if (week!.clock > 0) week = { ...week!, goals: resumeGoals(dayOf(week!), week!.goals, present()) };
+      else setGoals();
       newWorldState();
-      if (dayOf(week!).opening) enterOpening(0);
+      if (opening >= 0) enterOpening(opening);
+      if (eveningDone()) tuesday.eveningOver();
       sendState();
     },
 
     // The world the day starts in: the first of its opening, or the villa.
-    firstStage: (): { courseId: string; story: boolean } => {
-      const first = dayOf(week!).opening?.[0];
-      return first ? { courseId: first.courseId, story: false } : { courseId: VILLA_ID, story: true };
+    firstStage: (): { courseId: string; story: boolean; look?: Look } => {
+      const first = dayOf(week!).opening?.[nextOpening()];
+      if (first) return { courseId: first.courseId, story: false };
+      return { courseId: VILLA_ID, story: true, ...(eveningDone() ? { look: EVENING } : {}) };
     },
 
-    buildWorld: (courseId: string, story: boolean) => buildStoryWorld(courseId, story),
+    buildWorld: (courseId: string, story: boolean, look?: Look) => buildStoryWorld(courseId, story, undefined, false, false, look),
 
     // The friends nobody plays sit on the couch while the group is at the villa.
     absent: (): CharacterId[] => (away ? [] : CHARACTER_IDS.filter((id) => !present().includes(id))),
@@ -756,6 +898,8 @@ export function createStoryDirector(host: StoryHost) {
     abandon() {
       running = false;
       save();
+      // The room starts again from what was saved, as a room that opens it would.
+      if (week) week = kept ? storyCheckpoint(kept) : loseDay(week);
     },
 
     save,
@@ -803,6 +947,7 @@ export function createStoryDirector(host: StoryHost) {
         host.changed();
       }
       checkTailor();
+      keep();
       dirty = true;
       return true;
     },
@@ -901,7 +1046,9 @@ export function createStoryDirector(host: StoryHost) {
 
     // Tuesday's gym, pool and attendant; false when refused.
     beat(playerId: string, place: string): boolean {
-      return running && away === null && tuesday.beat(host.world(), playerId, place);
+      const counted = running && away === null && tuesday.beat(host.world(), playerId, place);
+      if (counted) keep();
+      return counted;
     },
 
     float(playerId: string, on: boolean) {
@@ -920,100 +1067,8 @@ export function createStoryDirector(host: StoryHost) {
 
     // After the world stepped; `events` are its events and `inputs` the ones it ran on.
     afterStep(world: World, events: readonly WorldEvent[], inputs: ReadonlyMap<string, InputFields>) {
-      const w = week!;
-      // The clock is paused in PrimeGolf, in the race and on the drive.
-      if (away?.kind !== 'golf' && away?.kind !== 'race' && away?.kind !== 'drive') w.clock += TICK_DT;
-      ticks += 1;
-      if (ticks % VIEW_EVERY_TICKS === 0) refreshView(world);
-      for (const event of events) {
-        if (event.kind === 'downed' && event.playerId) downedAt.set(event.playerId, downClock());
-        else if ((event.kind === 'revive' || event.kind === 'respawn') && event.playerId) downedAt.delete(event.playerId);
-        else if (event.kind === 'golfEnd' && away?.kind === 'golf' && golfLeaveIn === null) golfOver(world);
-        else if (event.kind === 'spot') {
-          onSpot(world, event);
-          // A goal done or a change of world: the rest of this tick's events belong to the old world.
-          if (host.world() !== world) return;
-        } else if (event.kind === 'sellerOffer' && event.playerId && event.sellerId) openOffer(world, event.playerId, event.sellerId);
-        else if (event.kind === 'sellerGone' && event.sellerId) {
-          const offer = offers.get(event.sellerId);
-          if (offer && offers.delete(event.sellerId)) tell(offer.playerId, event.sellerId, { outcome: 'left' });
-        } else if (event.kind === 'shot' && event.playerId && character(event.playerId) === 'rafael' && week!.friends.rafael.anger >= RAPH_ANGER_MAX) friendlyFire(world, event, event.playerId);
-      }
-      for (const [playerId, session] of laptops) {
-        if (inputs.get(playerId)?.use !== true) {
-          laptops.delete(playerId);
-          continue;
-        }
-        session.held += TICK_DT;
-        if (session.held >= VIBECODE_TICK - 1e-6) {
-          session.held -= VIBECODE_TICK;
-          const id = character(playerId);
-          if (id) week = vibecodeTick(week!, id);
-          dirty = true;
-        }
-      }
-      if (ticks % NEEDS_EVERY_TICKS === 0 && away?.kind !== 'golf' && away?.kind !== 'race' && away?.kind !== 'drive') {
-        stepNeedsNow(world, inputs);
-        // A laptop session ends when the friend walks away.
-        for (const [playerId, session] of laptops) {
-          const spot = world.course.spots?.find((entry) => entry.id === session.spotId);
-          const snap = view.find((entry) => entry.playerId === playerId);
-          if (spot && snap && Math.hypot(snap.pos.x - spot.pos.x, snap.pos.z - spot.pos.z) > spot.radius + 1.5) laptops.delete(playerId);
-        }
-      }
-      // A friend who reloads while down is still down, and is timed again.
-      if (away?.kind === 'drive') {
-        // Who got up with the whole group at the checkpoint has no event of it.
-        for (const snap of world.snapshot().players) {
-          if (snap.downed === null) downedAt.delete(snap.playerId);
-          else if (!downedAt.has(snap.playerId)) downedAt.set(snap.playerId, downClock());
-        }
-        if (tuesday.driveStep(world, events)) return endEvening(world);
-      }
-      for (const [playerId, since] of downedAt) {
-        if (tuesday.holdsLoss()) break;
-        if (downClock() - since >= STORY_DOWN_LOSE_SECONDS - 1e-6 && character(playerId)) return dayLost();
-      }
-      if (away?.kind === 'souk' && ticks % NEEDS_EVERY_TICKS === 0 && soukLeaveIn === null) checkSouk(world);
-      if (away?.kind === 'golf') {
-        if (golfLeaveIn !== null) {
-          golfLeaveIn -= TICK_DT;
-          if (golfLeaveIn <= 1e-9) return goToVilla(world);
-        }
-      } else if (away?.kind === 'race') {
-        if (world.status().state === 'won') return raceWon(world);
-      } else if (away?.kind === 'camp') {
-        // Night: the group goes to the villa and an undone lunch counts as missed.
-        if (week!.clock >= STORY_DAY_SECONDS) return goToVilla(world);
-        if (campLeaveIn !== null) {
-          campLeaveIn -= TICK_DT;
-          if (campLeaveIn <= 1e-9) return leaveCamp(world);
-        }
-      } else if (away?.kind === 'souk') {
-        if (week!.clock >= STORY_DAY_SECONDS) return leaveSouk(world);
-        if (soukLeaveIn !== null) {
-          soukLeaveIn -= TICK_DT;
-          if (soukLeaveIn <= 1e-9) return leaveSouk(world);
-        }
-      } else if (away?.kind === 'opening') {
-        // One move per tick: a win and night at once is a single step.
-        if (world.status().state === 'won') return openingDone(world);
-        // Night: the group goes to the villa and the rest of the opening counts as missed.
-        if (week!.clock >= STORY_DAY_SECONDS) return returnToVilla(false, world);
-      } else if (away?.kind === 'drive') {
-        // Stepped above.
-      } else if (away) {
-        if (world.status().state === 'won') return returnToVilla(true, world);
-        if (week!.clock >= STORY_DAY_SECONDS) return returnToVilla(false, world);
-      } else {
-        if (nightSince === null && week!.clock >= STORY_DAY_SECONDS) startNight();
-        if (tuesday.villaStep(world, inputs, nightSince !== null)) return startDrive(world);
-        if (nightSince !== null) {
-          const everyoneInBed = host.connected().length > 0 && host.connected().every((player) => slept.has(player.playerId));
-          if (everyoneInBed || week!.clock - nightSince >= NIGHT_GRACE) return endOfDay();
-        }
-      }
-      if (dirty || ticks % TICK_RATE === 0) sendState();
+      step(world, events, inputs);
+      keep();
     },
 
     // Tests only.

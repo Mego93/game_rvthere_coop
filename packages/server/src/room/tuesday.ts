@@ -268,6 +268,11 @@ export function createTuesday(ctx: TuesdayContext) {
       drive = null;
     },
 
+    // A day reopened after the evening: the gym and the pool are over.
+    eveningOver() {
+      gone = true;
+    },
+
     left(playerId: string) {
       asking.delete(playerId);
       drive?.synced.delete(playerId);
