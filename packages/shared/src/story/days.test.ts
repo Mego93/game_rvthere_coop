@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CHARACTER_IDS, type CharacterId } from '../characters';
-import { STORY_DAYS, goalReady, minigameAtGate, outingAtGate, spotGoalsDone, startGoals, togetherNear, resumeAtGate, resumeGoals, type DayDef } from './days';
+import { STORY_DAYS, goalReady, minigameAtGate, outingAtGate, spotGoalsDone, startGoals, togetherNear, resumeAtGate, resumeGoals, savedBeforeDay, type DayDef } from './days';
 
 const day = STORY_DAYS[0]!;
 const spot = { x: 0, y: 0, z: 0 };
@@ -177,5 +177,40 @@ describe('the birthday night', () => {
     expect(resumeAtGate(tuesday, states([]))).toBeNull();
     expect(resumeAtGate(tuesday, states(['restaurant']))?.venue).toBe('palais');
     expect(resumeAtGate(tuesday, states(['restaurant', 'dinner']))?.venue).toBe('casino');
+  });
+});
+
+describe('day 4, the rainy morning and the way to the riad', () => {
+  const wednesday = STORY_DAYS[4]!;
+  const states = startGoals(wednesday, ['luiz']);
+
+  it('T1: its goals in order', () => {
+    expect(wednesday.goals).toEqual([
+      { id: 'breakfast', label: 'Hangover breakfast together', kind: 'spot', spot: 'kitchen', together: true, meal: 'nutellaCrepe' },
+      { id: 'vibeTogether', label: 'Vibecode together', kind: 'vibeTogether', spot: 'laptop' },
+      { id: 'riad', label: 'Get to the riad', kind: 'jam', spot: 'gate', venue: 'jam' },
+      { id: 'massage', label: 'Massage', kind: 'massage', venue: 'riad', after: 'riad' },
+      { id: 'storm', label: 'Home through the storm', kind: 'storm', venue: 'storm-home', after: 'massage' },
+    ]);
+    expect(wednesday.opening).toBeUndefined();
+  });
+
+  it('T1: the morning and the way are ready from the start; a laptop use alone does none, and the gate has its own rule', () => {
+    for (const goal of wednesday.goals.slice(0, 3)) expect(goalReady(wednesday, states, goal.id)).toBe(true);
+    expect(spotGoalsDone(wednesday, states, 'laptop', { x: 0, y: 0, z: 0 }, {}, ['luiz'])).toEqual([]);
+    expect(resumeAtGate(wednesday, states)).toBeNull();
+    expect(outingAtGate(wednesday, states)).toBeNull();
+    expect(minigameAtGate(wednesday, states)).toBeNull();
+  });
+
+  it('the gate leads on to the massage once the riad is reached, then to the road home', () => {
+    const at = (...done: string[]) => resumeAtGate(wednesday, states.map((state) => (done.includes(state.id) ? { ...state, status: 'done' as const } : state)))?.id;
+    expect([at('riad'), at('riad', 'massage')]).toEqual(['massage', 'storm']);
+  });
+
+  it('T1: a week of day 4 saved before the day existed opens as a morning', () => {
+    expect(savedBeforeDay(wednesday, [{ id: 'vibecode', status: 'done' }, { id: 'outing', status: 'pending' }])).toBe(true);
+    expect(savedBeforeDay(wednesday, [{ id: 'breakfast', status: 'done' }])).toBe(false);
+    expect(savedBeforeDay(wednesday, [])).toBe(false);
   });
 });

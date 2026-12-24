@@ -49,11 +49,10 @@ import {
   type World,
   type WorldEvent,
 } from '@lodgy/shared';
+import { createCrew, type Crew } from './drive';
 import type { StoryHost } from './story';
 
 export const QUARTER_ID = 'quarter';
-// s the whole group lies down before it gets up at the last checkpoint.
-const ALL_DOWN_SECONDS = 5;
 // s between the attendant's waves.
 const WAVE_SECONDS = 1.5;
 
@@ -74,20 +73,10 @@ interface Drive {
   waveIn: number;
   waves: number;
   paid: boolean;
-  allDownFor: number;
   atDoor: CharacterId[];
   // s before the group goes on, null before the goal is done.
   ending: number | null;
-  // Players whose health is in this world, friends who have had their place, and players still to be seated.
-  synced: Set<string>;
-  placed: Set<CharacterId>;
-  kitted: Set<CharacterId>;
-  toSeat: Set<string>;
-  // The seats of friends whose connection dropped in the car, kept for their return.
-  seats: Map<CharacterId, string>;
-  // Players who held a kit a tick ago, and the world's restarts then.
-  holders: Set<string>;
-  restarts: number;
+  crew: Crew;
   shown: string;
 }
 
@@ -181,37 +170,6 @@ export function createTuesday(ctx: TuesdayContext) {
     return { car: { pos: vehicle.pos, rot: vehicle.rot }, speed: Math.hypot(vehicle.linvel.x, vehicle.linvel.y, vehicle.linvel.z), bay: quarter.bay, bayYaw: quarter.bayYaw, wheels: VEHICLES.lodgy };
   };
 
-  const giveKit = (world: World, playerId: string, id: CharacterId) => {
-    if (!drive!.kitted.has(id) && world.giveItem(playerId, 'healthKit')) drive!.kitted.add(id);
-  };
-
-  // A friend who joins or reloads: the week's health, his kit, and a free seat of the car.
-  const welcome = (world: World) => {
-    const d = drive!;
-    for (const playerId of d.toSeat) {
-      const taken = new Set(world.snapshot().players.map((entry) => entry.seat));
-      const id = characterOf(playerId);
-      if (!id) continue;
-      // His own seat, else passenger seats first, the wheel last.
-      const own = VEHICLES.lodgy.seats.find((seat) => seat.id === d.seats.get(id));
-      const free = [...(own ? [own] : []), ...VEHICLES.lodgy.seats.slice(1), VEHICLES.lodgy.seats[0]!].find((seat) => !taken.has(seat.id));
-      if (free) world.debugSeat(playerId, free.id);
-      d.seats.delete(id);
-    }
-    d.toSeat.clear();
-    for (const player of host.connected()) {
-      if (d.synced.has(player.playerId)) continue;
-      d.synced.add(player.playerId);
-      const hurt = world.debugPlayerHealth(player.playerId) - Math.max(1, Math.round(ctx.week().friends[player.characterId].health));
-      if (hurt > 0) world.debugHurt(player.playerId, hurt);
-      giveKit(world, player.playerId, player.characterId);
-      // Seated on the next step, so that the hurt lands first: nobody seated is hurt.
-      if (!d.placed.has(player.characterId)) d.toSeat.add(player.playerId);
-      d.placed.add(player.characterId);
-      ctx.changed();
-    }
-  };
-
   const driverOf = (world: World): CharacterId | null => {
     const snap = world.snapshot().players.find((entry) => entry.seat === 'driver');
     return (snap && characterOf(snap.playerId)) ?? null;
@@ -282,14 +240,7 @@ export function createTuesday(ctx: TuesdayContext) {
 
     left(playerId: string) {
       asking.delete(playerId);
-      const id = characterOf(playerId);
-      const seat = drive && host.world().snapshot().players.find((entry) => entry.playerId === playerId)?.seat;
-      if (id && seat) {
-        drive!.seats.set(id, seat);
-        drive!.placed.delete(id);
-      }
-      drive?.synced.delete(playerId);
-      drive?.toSeat.delete(playerId);
+      drive?.crew.left(host.world(), playerId);
     },
 
     // A use of the villa's gate; false on a day whose gate does something else.
@@ -345,39 +296,20 @@ export function createTuesday(ctx: TuesdayContext) {
     // The quarter is built and every friend is in it: kits, and the record that a restart goes back to.
     arrive(world: World) {
       gone = true;
-      drive = {
-        parking: newParking(), lost: newLost(), lastDriver: null, signal: null, waveIn: 0, waves: 0, paid: false, allDownFor: 0, atDoor: [], ending: null,
-        synced: new Set(), placed: new Set(), kitted: new Set(), toSeat: new Set(), seats: new Map(), holders: new Set(), restarts: world.snapshot().restarts, shown: '',
-      };
-      for (const player of host.connected()) {
-        drive.synced.add(player.playerId);
-        drive.placed.add(player.characterId);
-        giveKit(world, player.playerId, player.characterId);
-      }
-      world.recordStart();
+      drive = { parking: newParking(), lost: newLost(), lastDriver: null, signal: null, waveIn: 0, waves: 0, paid: false, atDoor: [], ending: null, crew: createCrew(ctx, world), shown: '' };
     },
 
     // In the quarter, every tick. True when the evening is over.
     driveStep(world: World, events: readonly WorldEvent[]): boolean {
       const d = drive!;
-      welcome(world);
+      d.crew.welcome(world);
       if (d.ending !== null) {
         d.ending -= TICK_DT;
         return d.ending <= 1e-9;
       }
-      const { players: snaps, restarts } = world.snapshot();
-      // A restart puts back what the last checkpoint recorded, and a friend who joined since is not in it.
-      const holding = snaps.filter((snap) => snap.inventory.includes('healthKit')).map((snap) => snap.playerId);
-      if (restarts !== d.restarts) for (const snap of snaps) if (d.holders.has(snap.playerId) && !holding.includes(snap.playerId) && world.giveItem(snap.playerId, 'healthKit')) holding.push(snap.playerId);
-      d.restarts = restarts;
-      d.holders = new Set(holding);
+      const snaps = d.crew.step(world);
       d.lastDriver = driverOf(world) ?? d.lastDriver;
       for (const event of events) if (event.kind === 'knock') charge(knockParking(d.parking));
-      d.allDownFor = snaps.length > 0 && snaps.every((snap) => snap.downed !== null) ? d.allDownFor + TICK_DT : 0;
-      if (d.allDownFor >= ALL_DOWN_SECONDS - 1e-6) {
-        // Counted on until the restart shows in the next step, so that nobody's 60 s run out in between.
-        world.restartCheckpoint();
-      }
       park(world);
       const vehicle = car(world);
       stepLost(d.lost, roadDistance(vehicle.pos.x, vehicle.pos.z), TICK_DT, present().length);
@@ -400,7 +332,7 @@ export function createTuesday(ctx: TuesdayContext) {
     },
 
     // While true, a friend down too long does not lose the day: nobody is standing to revive him, or the evening is over.
-    holdsLoss: (): boolean => drive !== null && (drive.ending !== null || drive.allDownFor > 0),
+    holdsLoss: (): boolean => drive !== null && (drive.ending !== null || drive.crew.allDown()),
 
     // Tuesday's part of the story state; `home` is at the villa.
     view(home: boolean, night: boolean): Pick<StoryStateMessage, 'gym' | 'pool' | 'sunset' | 'gateOpen' | 'leavingIn' | 'drive'> {

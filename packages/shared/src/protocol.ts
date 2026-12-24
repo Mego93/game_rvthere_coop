@@ -1,5 +1,9 @@
 import { DINNER_PARTS, TIP_GESTURES } from './story/constants';
 import type { DinnerView, TipGesture } from './story/dinner';
+import type { JamView } from './story/jam';
+import type { MassageView } from './story/massage';
+import type { Lane } from './story/massageSong';
+import type { WindscreenView } from './story/windscreen';
 import { isBet, type Bet, type CasinoView } from './story/roulette';
 import { CHAT_MAX_LENGTH, EMOTES, NAME_MAX_LENGTH, PLAYER_COLOUR_PATTERN, SHOP_ITEMS, AMMO_MAX, TREEDENT_SECONDS, KOKE_SECONDS, SHIELD_HP, TIMES_OF_DAY, WEATHERS, WEATHER_SETTINGS, type Emote, type ItemKind, type ShopItem, type TimeOfDay, type Weather, type WeatherSetting } from './constants';
 import { isAppearance, isCharacterId, type Appearance, type CharacterId } from './characters';
@@ -10,7 +14,7 @@ import { cleanPick, isOutfitPick, type OutfitPick } from './story/outfit';
 import { SOUK_KINDS, type SoukKind } from './story/souk';
 import { clamp, deepFreeze, type Quat, type Vec3 } from './math';
 import type { PropSnapshot } from './props';
-import { PHONE_SHOP_PRICES, STORY_FOODS, STORY_PRICES, type PhoneShopItem, type StoryItemKind, type StoryPriced } from './story/constants';
+import { PHONE_SHOP_PRICES, SONG_BEAT_SECONDS, SONG_SECONDS, STORY_FOODS, STORY_PRICES, type PhoneShopItem, type StoryItemKind, type StoryPriced } from './story/constants';
 import type { GoalStatus } from './story/days';
 import type { GolfSnapshot } from './story/primegolf';
 import type { VehicleState } from './vehicle';
@@ -95,6 +99,8 @@ export type ClientMessage =
   // The birthday night: the answer to a dancer, a press on a beat (which one, and by how much off), a gesture at a tip, a bet and its confirmation.
   | { type: 'dinnerAnswer'; accept: boolean }
   | { type: 'dinnerBeat'; beat: number; off: number }
+  // A move of the massage: the lane, the beat of the song and by how much off.
+  | { type: 'massagePress'; lane: Lane; beat: number; off: number }
   | { type: 'gesture'; choice: TipGesture; took: number }
   | { type: 'bet'; bet: Bet | null }
   | { type: 'betReady'; on: boolean }
@@ -232,7 +238,7 @@ export interface PlayerSnapshot {
   slide?: { ticks: number; cooldown: number; air: number; dirX: number; dirZ: number; launch?: number };
 }
 
-export const EVENT_KINDS = ['impact', 'checkpoint', 'vehicleLost', 'pickup', 'use', 'hookAttach', 'hookDetach', 'coin', 'buy', 'hurt', 'downed', 'revive', 'respawn', 'goatHit', 'scooterHit', 'outOfBounds', 'eat', 'shot', 'stab', 'spot', 'golfLand', 'golfEnd', 'sellerOffer', 'sellerGone', 'sellerHostile', 'knock', 'honk', 'invited', 'tipPaid', 'tipDodged', 'laugh', 'flash', 'cake', 'ballDrop', 'win'] as const;
+export const EVENT_KINDS = ['impact', 'checkpoint', 'vehicleLost', 'pickup', 'use', 'hookAttach', 'hookDetach', 'coin', 'buy', 'hurt', 'downed', 'revive', 'respawn', 'goatHit', 'scooterHit', 'outOfBounds', 'eat', 'shot', 'stab', 'spot', 'golfLand', 'golfEnd', 'sellerOffer', 'sellerGone', 'sellerHostile', 'knock', 'honk', 'invited', 'tipPaid', 'tipDodged', 'laugh', 'flash', 'cake', 'ballDrop', 'lightning', 'thunder', 'win'] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 
 export interface EventMessage {
@@ -420,6 +426,11 @@ export interface StoryStateMessage {
   // Seconds until the group leaves by the gate, present only during the notice.
   leavingIn?: number;
   drive?: DriveView;
+  // Wednesday's way to the riad.
+  jam?: JamView;
+  // At the riad, and the windscreen on the way home.
+  massage?: MassageView;
+  storm?: WindscreenView;
   dinner?: DinnerView;
   casino?: CasinoView;
 }
@@ -564,6 +575,7 @@ function parsePhoneAction(value: unknown): PhoneAction | null {
 // Validates one message from a client. Returns null for anything malformed.
 // Far above the beats of any dance.
 const MAX_BEATS = 64;
+const SONG_BEATS = SONG_SECONDS / SONG_BEAT_SECONDS;
 
 export function parseClientMessage(raw: string): ClientMessage | null {
   let data: unknown;
@@ -648,6 +660,12 @@ export function parseClientMessage(raw: string): ClientMessage | null {
     case 'dinnerBeat': {
       const { beat, off } = fields;
       return Number.isInteger(beat) && (beat as number) >= 0 && (beat as number) < MAX_BEATS && finite(off) && Math.abs(off) <= 1 ? { type: 'dinnerBeat', beat: beat as number, off } : null;
+    }
+    case 'massagePress': {
+      const { lane, beat, off } = fields;
+      return Number.isInteger(lane) && (lane as number) >= 0 && (lane as number) <= 3 && Number.isInteger(beat) && (beat as number) >= 0 && (beat as number) < SONG_BEATS && finite(off) && Math.abs(off) <= 1
+        ? { type: 'massagePress', lane: lane as Lane, beat: beat as number, off }
+        : null;
     }
     case 'gesture': {
       const { choice, took } = fields;
@@ -801,6 +819,20 @@ const isDriveView = (value: unknown): boolean =>
   isRecord(value) && ['help', 'parked', 'offer', 'ending'].every((key) => typeof value[key] === 'boolean') &&
   (value.clock === null || finite(value.clock)) && finite(value.knocks) &&
   (value.signal === null || (ATTENDANT_SIGNALS as readonly unknown[]).includes(value.signal)) && isCharacterList(value.atDoor);
+const isJamView = (value: unknown): boolean =>
+  isRecord(value) && finite(value.left) && ['late', 'stopped', 'ending'].every((key) => typeof value[key] === 'boolean') &&
+  Array.isArray(value.open) && value.open.every((entry) => typeof entry === 'boolean') &&
+  Array.isArray(value.reached) && value.reached.every((entry) => entry === null || finite(entry)) &&
+  Array.isArray(value.calm) && value.calm.length === 2 && value.calm.every(finite) && isCharacterList(value.atDoor);
+const isTally = (value: unknown, keys: readonly string[]): boolean => isRecord(value) && keys.every((key) => finite(value[key]));
+const isMassageFriend = (value: unknown): boolean => isTally(value, ['table', 'health', 'from', 'yells']) && typeof (value as Record<string, unknown>).out === 'boolean';
+const isMassageView = (value: unknown): boolean =>
+  isRecord(value) && ['arrival', 'song', 'tea'].includes(value.part as string) && isTally(value, ['left', 'time', 'calms']) && typeof value.late === 'boolean' &&
+  isByCharacter(value.friends, isMassageFriend) &&
+  (value.rescue === undefined || (isTally(value.rescue, ['good', 'asked', 'left']) && isCharacterList((value.rescue as Record<string, unknown>).out))) &&
+  (value.result === undefined || (isRecord(value.result) && finite(value.result.score) && isByCharacter(value.result.friends, (entry) => isTally(entry, ['longest', 'yells', 'faints'])) &&
+    [value.result.relaxed, value.result.loudest].every((id) => id === null || isCharacterId(id))));
+const isWindscreenView = (value: unknown): boolean => isRecord(value) && finite(value.steam) && isCharacterList(value.wiping) && isCharacterList(value.tired);
 const isWave = (value: unknown): boolean => isRecord(value) && isCharacterList(value.invited) && isCharacterList(value.accepted) && finite(value.beatStartIn) && finite(value.period) && finite(value.beats);
 const isByCharacter = (value: unknown, test: (entry: unknown) => boolean): boolean => isRecord(value) && Object.entries(value).every(([id, entry]) => isCharacterId(id) && test(entry));
 const isDinnerFriend = (value: unknown): boolean =>
@@ -834,6 +866,9 @@ const isStoryState = (data: Record<string, unknown>): boolean =>
   (data.gateOpen === undefined || data.gateOpen === true) &&
   (data.leavingIn === undefined || finite(data.leavingIn)) &&
   (data.drive === undefined || isDriveView(data.drive)) &&
+  (data.jam === undefined || isJamView(data.jam)) &&
+  (data.massage === undefined || isMassageView(data.massage)) &&
+  (data.storm === undefined || isWindscreenView(data.storm)) &&
   (data.dinner === undefined || isDinnerView(data.dinner)) &&
   (data.casino === undefined || isCasinoView(data.casino));
 

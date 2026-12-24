@@ -38,6 +38,7 @@ import {
   type ErrorReason,
   type PhoneAction,
   type InputFields,
+  type Lane,
   type ShopItem,
   type EventMessage,
   type LobbyMessage,
@@ -61,6 +62,8 @@ import { createInputQueue, type InputQueue } from './inputQueue';
 import { createSellerFeed } from './sellerFeed';
 import { CASINO_ID } from './casino';
 import { PALAIS_ID } from './dinner';
+import { RIAD_ID } from './massage';
+import { STORM_ID } from './storm';
 import { createStoryDirector, VILLA_ID, type Look } from './story';
 import type { Connection, WeekStore } from './types';
 import { createMemoryWeekStore } from './weekStore';
@@ -140,6 +143,7 @@ export interface Room {
   // The birthday night; only a refused bet is answered.
   dinnerAnswer(player: RoomPlayer, accept: boolean): void;
   dinnerBeat(player: RoomPlayer, beat: number, off: number): void;
+  massagePress(player: RoomPlayer, lane: Lane, beat: number, off: number): void;
   gesture(player: RoomPlayer, choice: TipGesture, took: number): void;
   bet(player: RoomPlayer, bet: Bet | null): ErrorReason | null;
   betReady(player: RoomPlayer, on: boolean): void;
@@ -364,7 +368,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
   // A world for the room's configuration, with every player in it and cp-0 recorded.
   const createRunWorld = (run: number, courseId: string = settings.courseId, story = false, holdDowned = false, vehicleId: string = settings.vehicleId, race = false, weather: RoomSettings['weather'] = settings.weather): World => {
     const course = config.courses?.[courseId] ?? getCourse(courseId);
-    const next = createWorld(rapier, { courseId, vehicleId, weather, ambient: course.ambient !== undefined, itemDrops: course.ambient !== undefined, enemies: !story && !race, itemSeed: mixSeed(hashSeed(course.id), run), ...(story ? { story: true } : {}), ...(holdDowned ? { holdDowned: true } : {}), ...(courseId === PALAIS_ID || courseId === CASINO_ID ? { harmless: true } : {}), ...(race ? { freeFuel: true, startOnMove: true } : {}) }, course);
+    const next = createWorld(rapier, { courseId, vehicleId, weather, ambient: course.ambient !== undefined, itemDrops: course.ambient !== undefined, enemies: !story && !race, itemSeed: mixSeed(hashSeed(course.id), run), ...(story ? { story: true } : {}), ...(holdDowned ? { holdDowned: true } : {}), ...(courseId === PALAIS_ID || courseId === CASINO_ID || courseId === RIAD_ID ? { harmless: true } : {}), ...(courseId === STORM_ID ? { lockedSeats: true } : {}), ...(race ? { freeFuel: true, startOnMove: true } : {}) }, course);
     try {
       // Held slots join the world when they rejoin.
       for (const player of players) if (player.connected) next.addPlayer(player.playerId);
@@ -413,6 +417,11 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       broadcast(stageMessage());
       if (relit) broadcastLobby();
       broadcastSnapshot(next);
+    },
+    relight(look) {
+      if (storyLook?.timeOfDay === look.timeOfDay && storyLook.weather === look.weather) return;
+      storyLook = look;
+      broadcastLobby();
     },
     broadcast,
     send(playerId, message) {
@@ -519,7 +528,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
   };
 
   // The dinner and the casino, whose only checkpoint is the car outside the walls.
-  const seatedPlace = () => storyCourse !== null && (world?.course.id === PALAIS_ID || world?.course.id === CASINO_ID);
+  const seatedPlace = () => storyCourse !== null && (world?.course.id === PALAIS_ID || world?.course.id === CASINO_ID || world?.course.id === RIAD_ID);
 
   const enterLobby = () => {
     clearPause();
@@ -849,6 +858,9 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
     },
     dinnerBeat(player, beat, off) {
       if (inStory(player)) director.dinnerBeat(player.playerId, { beat, off });
+    },
+    massagePress(player, lane, beat, off) {
+      if (inStory(player)) director.massagePress(player.playerId, lane, { beat, off });
     },
     gesture(player, choice, took) {
       if (inStory(player)) director.gesture(player.playerId, choice, took);
