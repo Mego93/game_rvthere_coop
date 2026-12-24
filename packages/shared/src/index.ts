@@ -61,3 +61,7 @@ export * from './story/drive';
 export * from './courses/quarterLayout';
 export * from './courses/quarterLanes';
 export * from './traffic';
+export * from './courses/palaisLayout';
+export * from './courses/casinoLayout';
+export { palais } from './courses/palais';
+export { casino } from './courses/casino';
