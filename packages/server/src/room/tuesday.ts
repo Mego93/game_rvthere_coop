@@ -83,6 +83,8 @@ interface Drive {
   placed: Set<CharacterId>;
   kitted: Set<CharacterId>;
   toSeat: Set<string>;
+  // Players who held a kit when the whole group was restarted.
+  restore: Set<string>;
   shown: string;
 }
 
@@ -327,7 +329,7 @@ export function createTuesday(ctx: TuesdayContext) {
       gone = true;
       drive = {
         parking: newParking(), lost: newLost(), lastDriver: null, signal: null, waveIn: 0, waves: 0, paid: false, allDownFor: 0, atDoor: [], ending: null,
-        synced: new Set(), placed: new Set(), kitted: new Set(), toSeat: new Set(), shown: '',
+        synced: new Set(), placed: new Set(), kitted: new Set(), toSeat: new Set(), restore: new Set(), shown: '',
       };
       for (const player of host.connected()) {
         drive.synced.add(player.playerId);
@@ -346,11 +348,15 @@ export function createTuesday(ctx: TuesdayContext) {
         return d.ending <= 1e-9;
       }
       const snaps = world.snapshot().players;
+      // The restart puts back what the last checkpoint recorded, and a friend who joined since is not in it.
+      for (const snap of snaps) if (d.restore.has(snap.playerId) && !snap.inventory.includes('healthKit')) world.giveItem(snap.playerId, 'healthKit');
+      d.restore.clear();
       d.lastDriver = driverOf(world) ?? d.lastDriver;
       for (const event of events) if (event.kind === 'knock') charge(knockParking(d.parking));
       d.allDownFor = snaps.length > 0 && snaps.every((snap) => snap.downed !== null) ? d.allDownFor + TICK_DT : 0;
       if (d.allDownFor >= ALL_DOWN_SECONDS - 1e-6) {
         d.allDownFor = 0;
+        for (const snap of snaps) if (snap.inventory.includes('healthKit')) d.restore.add(snap.playerId);
         world.restartCheckpoint();
       }
       park(world);

@@ -383,6 +383,23 @@ describe('the drive', () => {
     ctx.room.dispose();
   });
 
+  for (const used of [false, true]) {
+    test(`after everyone was down, a friend who joined ${used ? 'and used his kit gets no other' : 'keeps his kit'}`, async () => {
+      const ctx = await tuesday();
+      ctx.leave();
+      const huu = ctx.join('huu');
+      ctx.seconds(1);
+      for (const player of [ctx.admin, huu]) ctx.press(player, { interact: true });
+      if (used) ctx.world().debugSetInventory(huu.playerId, [null, null, null]);
+      for (const player of [ctx.admin, huu]) ctx.world().debugHurt(player.playerId, 100);
+      ctx.seconds(6);
+      expect(ctx.snapOf(huu).downed).toBeNull();
+      expect(kits(ctx, huu)).toBe(used ? 0 : 1);
+      expect(kits(ctx, ctx.admin)).toBe(1);
+      ctx.room.dispose();
+    });
+  }
+
   test('helps a lone friend at once, and a group after 120 s without progress', async () => {
     const alone = await tuesday();
     alone.leave();
