@@ -1,5 +1,6 @@
 import { routeFrame, type BuiltCourse, TOWN_LENGTH, TOWN_SHELL_AT, TOWN_SHELLS } from '@lodgy/shared';
 import * as THREE from 'three';
+import { standingMaterial, withColours } from './decorRenderer';
 import { instantiateFar } from './models';
 import type { ModelKey } from './modelManifest';
 import { mountainLand, VALLEY_DROP } from './mountainLand';
@@ -14,6 +15,8 @@ import { landHeight, routeDistance, surfaceYAt } from './terrain';
 const FAR_FROM = 112;
 const FAR_TO = 540;
 const CLOUD_FROM = 230;
+// Points of the far land to a side of the blocks it is worked out in.
+const BLOCK = 8;
 
 type Profile = readonly (readonly [distance: number, height: number])[];
 // Heights of the far land over the road, by distance from it: across the valley to the village slope, and up the hills behind.
@@ -59,6 +62,8 @@ interface Ground {
   y: number;
   colour: number;
   kind: 'floor' | 'river' | 'slope' | 'road' | 'wood';
+  // How much of the valley side it is, 0 to 1.
+  valley: number;
 }
 
 export interface MountainScenery {
@@ -108,7 +113,12 @@ export function createMountainScenery(course: BuiltCourse, { lite = false, model
   const total = cum.at(-1)!;
   const at = (along: number) => {
     const a = Math.min(total, Math.max(0, along));
-    const i = Math.max(1, cum.findIndex((c) => c >= a));
+    let i = 1;
+    for (let hi = cum.length - 1; i < hi; ) {
+      const middle = (i + hi) >> 1;
+      if (cum[middle]! < a) i = middle + 1;
+      else hi = middle;
+    }
     const [x0, z0] = route[i - 1]!;
     const [x1, z1] = route[i]!;
     const span = cum[i]! - cum[i - 1]! || 1;
@@ -116,17 +126,19 @@ export function createMountainScenery(course: BuiltCourse, { lite = false, model
     return { x: x0 + (x1 - x0) * t, z: z0 + (z1 - z0) * t, tx: (x1 - x0) / span, tz: (z1 - z0) / span };
   };
   // Road heights every 30 m, for a far land that does not jump where the nearest stretch of road changes.
-  const heights: [number, number, number][] = [];
+  const heights: number[] = [];
   for (let a = 0; a <= total; a += 30) {
     const p = at(a);
-    heights.push([p.x, p.z, routeDistance(course, p.x, p.z).y]);
+    heights.push(p.x, p.z, routeDistance(course, p.x, p.z).y);
   }
   const roadAround = (x: number, z: number): number => {
     let sum = 0;
     let weight = 0;
-    for (const [px, pz, y] of heights) {
-      const w = 1 / ((px - x) ** 2 + (pz - z) ** 2 + 400) ** 2;
-      sum += w * y;
+    for (let i = 0; i < heights.length; i += 3) {
+      const dx = heights[i]! - x;
+      const dz = heights[i + 1]! - z;
+      const w = 1 / (dx * dx + dz * dz + 400) ** 2;
+      sum += w * heights[i + 2]!;
       weight += w;
     }
     return sum / weight;
@@ -143,8 +155,8 @@ export function createMountainScenery(course: BuiltCourse, { lite = false, model
     }
   }
 
-  const ground = (x: number, z: number, d: number): Ground => {
-    const v = land.side(x, z);
+  const ground = (x: number, z: number, d: number, along: number): Ground => {
+    const v = land.side(x, z, along);
     const base = roadAround(x, z);
     const n = noise(x, z);
     const rough = smooth((d - 150) / 60) * (v > 0.5 && d < 310 ? 1.5 : 9);
@@ -173,10 +185,10 @@ export function createMountainScenery(course: BuiltCourse, { lite = false, model
       if (k > 0.2 && k < 0.42) [colour, kind] = k < 0.27 ? [0x8a817a, 'road'] : [mix(0x9a4630, 0xb8603f, rib), 'road'];
     }
     // Terraces in the hills behind the town.
-    if (v < 0.5 && kind === 'slope' && frame.nearest(x, z).along < TOWN_LENGTH + 150) colour = mix(colour, Math.floor(y / 4) % 2 ? 0x8a7a55 : 0x5d5638, 0.6);
+    if (v < 0.5 && kind === 'slope' && along < TOWN_LENGTH + 150) colour = mix(colour, Math.floor(y / 4) % 2 ? 0x8a7a55 : 0x5d5638, 0.6);
     // The cloud takes the summits.
     colour = mix(colour, 0xc3c9ce, smooth((y - base - 48) / 40) * 0.9);
-    return { y, colour, kind, river };
+    return { y, colour, kind, river, valley: v };
   };
 
   // The far land: one grid round the whole climb, without the cells a player could reach.
@@ -187,13 +199,31 @@ export function createMountainScenery(course: BuiltCourse, { lite = false, model
   const z0 = Math.min(...zs) - FAR_TO;
   const cols = Math.ceil((Math.max(...xs) + FAR_TO - x0) / cell);
   const rows = Math.ceil((Math.max(...zs) + FAR_TO - z0) / cell);
-  const vertices: ({ x: number; z: number; d: number; ground: Ground } | null)[] = [];
-  for (let j = 0; j <= rows; j++) {
-    for (let i = 0; i <= cols; i++) {
-      const x = x0 + i * cell;
-      const z = z0 + j * cell;
-      const d = frame.nearest(x, z).d;
-      vertices.push(d >= FAR_FROM && d < FAR_TO ? { x, z, d, ground: ground(x, z, d) } : null);
+  const vertices: ({ x: number; z: number; d: number; ground: Ground } | null)[] = new Array((cols + 1) * (rows + 1)).fill(null);
+  // In blocks, each with the few pieces of road that can be nearest to any of its points; most blocks lie wholly out of reach.
+  const { minX, maxX, minZ, maxZ, count: pieces } = frame.segment;
+  const half = ((BLOCK - 1) * cell * Math.SQRT2) / 2;
+  for (let bj = 0; bj <= rows; bj += BLOCK) {
+    for (let bi = 0; bi <= cols; bi += BLOCK) {
+      const [left, top] = [x0 + bi * cell, z0 + bj * cell];
+      const [right, bottom] = [left + (BLOCK - 1) * cell, top + (BLOCK - 1) * cell];
+      const middle = frame.nearest((left + right) / 2, (top + bottom) / 2).d;
+      if (middle - half > FAR_TO || middle + half < FAR_FROM) continue;
+      const near: number[] = [];
+      const reach = (middle + half + 1e-6) ** 2;
+      for (let s = 0; s < pieces; s++) {
+        const dx = Math.max(minX[s]! - right, left - maxX[s]!, 0);
+        const dz = Math.max(minZ[s]! - bottom, top - maxZ[s]!, 0);
+        if (dx * dx + dz * dz <= reach) near.push(s);
+      }
+      for (let j = bj; j < bj + BLOCK && j <= rows; j++) {
+        for (let i = bi; i < bi + BLOCK && i <= cols; i++) {
+          const x = x0 + i * cell;
+          const z = z0 + j * cell;
+          const { d, along } = frame.nearestIn(x, z, near);
+          if (d >= FAR_FROM && d < FAR_TO) vertices[j * (cols + 1) + i] = { x, z, d, ground: ground(x, z, d, along) };
+        }
+      }
     }
   }
   // Shared vertices, so that colours and light run smoothly across the far land.
@@ -210,34 +240,37 @@ export function createMountainScenery(course: BuiltCourse, { lite = false, model
     farRiver.push(Math.max(-80, Math.min(80, v.ground.river ?? 80)), v.ground.river === undefined ? 0 : 1);
     return farPositions.length / 3 - 1;
   });
-  const olives: V3[] = [];
-  const pines: V3[] = [];
-  const poplars: V3[] = [];
+  // x, y and z of each tree in turn: there are tens of thousands.
+  const olives: number[] = [];
+  const pines: number[] = [];
+  const poplars: number[] = [];
   for (let j = 0; j < rows; j++) {
     for (let i = 0; i < cols; i++) {
-      const ids = [j * (cols + 1) + i, (j + 1) * (cols + 1) + i, (j + 1) * (cols + 1) + i + 1, j * (cols + 1) + i + 1];
-      const corners = ids.map((k) => vertices[k]);
-      if (corners.some((c) => !c)) continue;
-      const [a, b, c, d] = ids.map((k) => slot[k]!);
-      farIndices.push(a!, b!, c!, a!, c!, d!);
-      const spot = corners[0]!;
+      const first = j * (cols + 1) + i;
+      const below = first + cols + 1;
+      const spot = vertices[first];
+      const down = vertices[below];
+      const across = vertices[below + 1];
+      const right = vertices[first + 1];
+      if (!spot || !down || !across || !right) continue;
+      farIndices.push(slot[first]!, slot[below]!, slot[below + 1]!, slot[first]!, slot[below + 1]!, slot[first + 1]!);
       const kind = spot.ground.kind;
       for (let k = 0; k < (kind === 'floor' ? 6 : kind === 'wood' ? 4 : 2); k++) {
         const u = random();
         const w = random();
         const x = spot.x + u * cell;
         const z = spot.z + w * cell;
-        const y = corners[0]!.ground.y * (1 - u) * (1 - w) + corners[3]!.ground.y * u * (1 - w) + corners[1]!.ground.y * (1 - u) * w + corners[2]!.ground.y * u * w;
-        if (kind === 'floor') (noise2(x / 60 + 5, z / 60) > 0.72 ? poplars : olives).push([x, y - 0.3, z]);
-        else if (kind === 'wood') pines.push([x, y - 0.5, z]);
-        else if (kind === 'river' && random() < 0.05) poplars.push([x, y - 0.3, z]);
-        else if (kind === 'slope' && noise2(x / 48, z / 48) > 0.3 && random() < 0.75) pines.push([x, y - 0.4, z]);
+        const y = spot.ground.y * (1 - u) * (1 - w) + right.ground.y * u * (1 - w) + down.ground.y * (1 - u) * w + across.ground.y * u * w;
+        if (kind === 'floor') (noise2(x / 60 + 5, z / 60) > 0.72 ? poplars : olives).push(x, y - 0.3, z);
+        else if (kind === 'wood') pines.push(x, y - 0.5, z);
+        else if (kind === 'river' && random() < 0.05) poplars.push(x, y - 0.3, z);
+        else if (kind === 'slope' && noise2(x / 48, z / 48) > 0.3 && random() < 0.75) pines.push(x, y - 0.4, z);
       }
     }
   }
 
   // Hamlets of flat-roofed houses on the valley floor, and villages with a minaret on the far slope.
-  const inValley = vertices.filter((v): v is NonNullable<typeof v> => v !== null && v.ground.kind !== 'river' && v.ground.kind !== 'road' && land.side(v.x, v.z) > 0.8);
+  const inValley = vertices.filter((v): v is NonNullable<typeof v> => v !== null && v.ground.kind !== 'river' && v.ground.kind !== 'road' && v.ground.valley > 0.8);
   const spread = (from: number, to: number, count: number, apart: number) => {
     const pool = inValley.filter((v) => v.d > from && v.d < to);
     const chosen: typeof pool = [];
@@ -254,9 +287,9 @@ export function createMountainScenery(course: BuiltCourse, { lite = false, model
     for (let k = 0; k < count + (tower ? 1 : 0); k++) {
       const x = centre.x + (random() - 0.5) * radius * 2;
       const z = centre.z + (random() - 0.5) * radius * 2;
-      const d = frame.nearest(x, z).d;
+      const { d, along } = frame.nearest(x, z);
       if (d < FAR_FROM + 14) continue;
-      const y = ground(x, z, d).y;
+      const y = ground(x, z, d, along).y;
       const yaw = random() * 0.6;
       if (tower && k === count) {
         towers.push({ at: [x, y - 1, z], yaw, size: [3.5, 22, 3.5], colour: 0xc9906c });
@@ -285,42 +318,67 @@ export function createMountainScenery(course: BuiltCourse, { lite = false, model
   group.add(farLand);
 
   const disposables: { dispose(): void }[] = [material, farMaterial];
-  const thin = <T>(list: T[], cap: number): T[] => (list.length <= cap ? list : list.filter((_, i) => Math.floor((i * cap) / list.length) !== Math.floor(((i - 1) * cap) / list.length)));
-
-  // One kit model's far version (cards for a tree, a plain block for a house), stood at each place of a list; nothing without the model.
-  const planted = (name: string, key: ModelKey, list: readonly { at: V3; yaw: number; scale: V3; colour?: number }[]) => {
+  // One kit model's far version (cards for a tree, a plain block for a house), stood at each of `matrices`; nothing without the model.
+  const planted = (name: string, key: ModelKey, matrices: Float32Array, colours?: readonly number[]) => {
     const model = farModel(key);
     if (!model) return;
     model.updateMatrixWorld(true);
     model.traverse((node) => {
       const source = node as THREE.Mesh;
       if (!source.isMesh) return;
-      const geometry = source.geometry.clone().applyMatrix4(source.matrixWorld);
+      const geometry = withColours(source.geometry.clone().applyMatrix4(source.matrixWorld));
       geometry.userData = {};
-      const mesh = new THREE.InstancedMesh(geometry, source.material, list.length);
-      const matrix = new THREE.Matrix4();
-      const turn = new THREE.Quaternion();
-      const up = new THREE.Vector3(0, 1, 0);
+      const material = standingMaterial(source.material as THREE.Material, lite);
+      const mesh = new THREE.InstancedMesh(geometry, material, 0);
+      mesh.count = matrices.length / 16;
+      mesh.instanceMatrix = new THREE.InstancedBufferAttribute(matrices, 16);
+      mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(mesh.count * 3).fill(1), 3);
       const tint = new THREE.Color();
-      list.forEach((item, i) => {
-        matrix.compose(new THREE.Vector3(...item.at), turn.setFromAxisAngle(up, item.yaw), new THREE.Vector3(...item.scale));
-        mesh.setMatrixAt(i, matrix);
-        if (item.colour !== undefined) mesh.setColorAt(i, tint.setHex(item.colour));
-      });
+      colours?.forEach((colour, i) => mesh.setColorAt(i, tint.setHex(colour)));
       mesh.name = name;
       mesh.computeBoundingSphere();
       group.add(mesh);
-      disposables.push(mesh);
+      disposables.push(mesh, material);
     });
   };
-  const trees = (list: V3[], cap: number, low: number, high: number) => thin(list, cap).map((p) => {
-    const size = low + random() * (high - low);
-    return { at: p, yaw: random() * 6, scale: [size, size * (0.85 + random() * 0.3), size] as V3 };
-  });
+  // What Matrix4.compose gives for a turn about the vertical.
+  const stand = (matrices: Float32Array, i: number, x: number, y: number, z: number, yaw: number, wide: number, high: number, deep: number) => {
+    const sin = Math.sin(yaw / 2);
+    const turned = Math.cos(yaw / 2) * (sin + sin);
+    const straight = 1 - sin * (sin + sin);
+    const m = i * 16;
+    matrices[m] = straight * wide;
+    matrices[m + 2] = -turned * wide;
+    matrices[m + 5] = high;
+    matrices[m + 8] = turned * deep;
+    matrices[m + 10] = straight * deep;
+    matrices[m + 12] = x;
+    matrices[m + 13] = y;
+    matrices[m + 14] = z;
+    matrices[m + 15] = 1;
+  };
+  // At most `cap` of the places in the list, evenly thinned.
+  const trees = (list: readonly number[], cap: number, low: number, high: number): Float32Array => {
+    const all = list.length / 3;
+    const matrices = new Float32Array(Math.min(all, cap) * 16);
+    let n = 0;
+    for (let i = 0; i < all; i++) {
+      if (all > cap && Math.floor((i * cap) / all) === Math.floor(((i - 1) * cap) / all)) continue;
+      const size = low + random() * (high - low);
+      const yaw = random() * 6;
+      stand(matrices, n++, list[i * 3]!, list[i * 3 + 1]!, list[i * 3 + 2]!, yaw, size, size * (0.85 + random() * 0.3), size);
+    }
+    return matrices;
+  };
   planted('olives', 'decor.tree.olive', trees(olives, lite ? 8000 : 22000, 1.8, 2.8));
   planted('poplars', 'decor.tree.poplarA', trees(poplars, lite ? 500 : 1400, 0.8, 1.3));
   planted('pines', 'decor.pine', trees(pines, lite ? 3000 : 9000, 0.45, 0.95));
-  for (const [k, key] of (['decor.house.mountainA', 'decor.house.mountainC', 'decor.house.mountainB'] as const).entries()) planted('houses', key, houses.filter((_, i) => i % 3 === k));
+  for (const [k, key] of (['decor.house.mountainA', 'decor.house.mountainC', 'decor.house.mountainB'] as const).entries()) {
+    const own = houses.filter((_, i) => i % 3 === k);
+    const matrices = new Float32Array(own.length * 16);
+    own.forEach(({ at: [x, y, z], yaw, scale }, i) => stand(matrices, i, x, y, z, yaw, ...scale));
+    planted('houses', key, matrices, own.map((house) => house.colour));
+  }
 
   const minarets = new Shapes();
   for (const t of towers) {
@@ -338,13 +396,13 @@ export function createMountainScenery(course: BuiltCourse, { lite = false, model
     const p = at(along);
     const x = p.x - p.tz * lateral;
     const z = p.z + p.tx * lateral;
-    return { x, z, y: heightAt(x, z), yaw: Math.atan2(p.tx, p.tz), d: frame.nearest(x, z).d };
+    return { x, z, y: heightAt(x, z), yaw: Math.atan2(p.tx, p.tz) };
   };
   const place = (along: number, lateral: number, clear: number): boolean => {
     const p = roadside(along, lateral);
     town.at(p.x, p.y, p.z, p.yaw);
     // The road winds: nothing may land on another part of it.
-    return p.d >= clear;
+    return frame.nearest(p.x, p.z).d >= clear;
   };
   // A flat strip that follows the ground, between two laterals.
   const strip = (from: number, to: number, a: number, b: number, lift: number, colour: number) => {
@@ -417,7 +475,7 @@ export function createMountainScenery(course: BuiltCourse, { lite = false, model
   cloudMap.magFilter = THREE.LinearFilter;
   cloudMap.minFilter = THREE.LinearFilter;
   cloudMap.needsUpdate = true;
-  const cloudMaterial = new THREE.MeshBasicMaterial({ color: 0xbcc5cd, map: cloudMap, transparent: true, depthWrite: false, opacity: 0.8, side: THREE.DoubleSide });
+  const cloudMaterial = new THREE.MeshBasicMaterial({ color: 0xbcc5cd, map: cloudMap, transparent: true, depthWrite: false, opacity: 0.8, side: THREE.DoubleSide, forceSinglePass: true });
   const sheets: { at: V3; yaw: number; scale: V3 }[] = [];
   const clearOfRoad = vertices.filter((v): v is NonNullable<typeof v> => v !== null && v.d > CLOUD_FROM + 40);
   for (let tries = 0; sheets.length < (lite ? 80 : 170) && tries < 6000 && clearOfRoad.length > 0; tries++) {

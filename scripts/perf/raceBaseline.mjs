@@ -52,7 +52,7 @@ try {
   for (const course of chosen.length ? chosen : COURSES) {
     for (const profile of ['desktop', 'phone']) {
       const r = await run(course, profile);
-      console.log(`| ${course} | ${profile} | ${r.points.map((p) => p.calls).join(' / ')} | ${r.points.map((p) => Math.round(p.triangles / 1000)).join(' / ')} | ${(r.loadMs / 1000).toFixed(1)} | ${mb(r.bytes.models)} | ${mb(r.bytes.textures)} |`);
+      console.log(`| ${course} | ${profile} | ${r.points.map((p) => p.calls).join(' / ')} | ${r.points.map((p) => Math.round(p.triangles / 1000)).join(' / ')} | ${(r.loadMs / 1000).toFixed(2)} | ${mb(r.bytes.models)} | ${mb(r.bytes.textures)} |`);
     }
   }
 } finally {
