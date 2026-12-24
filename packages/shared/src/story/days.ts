@@ -11,8 +11,8 @@ export interface GoalDef {
   label: string;
   // 'opening' goals are done by finishing their world in the day's opening, never at a spot.
   // 'tailor' and 'souk' are done by what happens in their venue; 'gym', 'pool' and 'drive' by what the friends do there, 'dinner' and 'casino' by their evening running out.
-  // 'vibeTogether' is done by everyone at a laptop at once, 'jam' by the way to the riad.
-  kind: 'spot' | 'outing' | 'minigame' | 'opening' | 'tailor' | 'souk' | 'gym' | 'pool' | 'drive' | 'dinner' | 'casino' | 'vibeTogether' | 'jam';
+  // 'vibeTogether' is done by everyone at a laptop at once, 'jam' by the way to the riad, 'massage' by the song and 'storm' by the way home.
+  kind: 'spot' | 'outing' | 'minigame' | 'opening' | 'tailor' | 'souk' | 'gym' | 'pool' | 'drive' | 'dinner' | 'casino' | 'vibeTogether' | 'jam' | 'massage' | 'storm';
   spot?: SpotKind;
   courseId?: string;
   minigame?: 'primegolf' | 'buggyRace' | 'quarter';
@@ -84,6 +84,8 @@ export const STORY_DAYS: Record<number, DayDef> = {
       { id: 'breakfast', label: 'Hangover breakfast together', kind: 'spot', spot: 'kitchen', together: true, meal: 'nutellaCrepe' },
       { id: 'vibeTogether', label: 'Vibecode together', kind: 'vibeTogether', spot: 'laptop' },
       { id: 'riad', label: 'Get to the riad', kind: 'jam', spot: 'gate', venue: 'jam' },
+      { id: 'massage', label: 'Massage', kind: 'massage', venue: 'riad', after: 'riad' },
+      { id: 'storm', label: 'Home through the storm', kind: 'storm', venue: 'storm-home', after: 'massage' },
     ],
   },
 };

@@ -3,11 +3,13 @@ import {
   AXIS_Y,
   CHARACTER_IDS,
   NEUTRAL_INPUT,
+  SONG_BEAT_SECONDS,
   STORY_DAY_SECONDS,
   TICK_DT,
   VEHICLES,
   defaultAppearance,
   getCourse,
+  massageSong,
   newWeek,
   parseWeek,
   quarterHeight,
@@ -16,14 +18,18 @@ import {
   type BuiltCourse,
   type CharacterId,
   type InputFields,
+  type Lane,
   type ServerMessage,
   type Week,
   type World,
   type WorldEvent,
 } from '@lodgy/shared';
-import { beforeAll, describe, expect, test } from 'vitest';
+import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { createRoom, type RoomPlayer } from './room';
 import { createMemoryWeekStore } from './weekStore';
+
+// A whole riad is five minutes of play.
+vi.setConfig({ testTimeout: 60_000 });
 
 beforeAll(async () => {
   await RAPIER.init();
@@ -56,6 +62,21 @@ const jamCourse = (): BuiltCourse => {
   };
 };
 
+// A bare room for the riad, with six places in a row for the tables and six for the tea.
+const riadCourse = (): BuiltCourse => {
+  const palais = getCourse('palais');
+  const at = palais.checkpoints[0]!.spawn.pos;
+  const row = (z: number) => Array.from({ length: 6 }, (_, i) => ({ x: at.x - 5 + i * 2, y: at.y, z: at.z + z, yaw: 0 }));
+  return { ...palais, id: 'riad', riad: { tables: row(-3), tea: row(-5) } };
+};
+// The test ground as the road home, with one puddle.
+const PUDDLE_Z = -40;
+const stormCourse = (): BuiltCourse => {
+  const ground_ = getCourse('test');
+  const at = ground_.checkpoints[0]!.spawn.pos;
+  return { ...ground_, id: 'storm-home', puddles: [{ center: vec3(at.x, at.y, at.z + PUDDLE_Z), halfExtents: vec3(6, 3, 3), rot: still }] };
+};
+
 const villa = () => getCourse('villa');
 const spots = (kind: string) => villa().spots!.filter((spot) => spot.kind === kind);
 const flush = async () => {
@@ -75,7 +96,7 @@ async function wednesday(options: Options = {}) {
   options.week?.(week);
   week.morning = JSON.parse(JSON.stringify({ ...week, clock: 0, goals: [], morning: null })) as Week;
   await store.save('riad', options.saved ?? JSON.stringify(week));
-  const room = createRoom(RAPIER, { noun: 'riad', weekStore: store, random: () => 0, log: () => {}, courses: { jam: jamCourse() } }, 0);
+  const room = createRoom(RAPIER, { noun: 'riad', weekStore: store, random: () => 0, log: () => {}, courses: { jam: jamCourse(), riad: riadCourse(), 'storm-home': stormCourse() } }, 0);
   let time = 0;
   const messages: ServerMessage[] = [];
   const players: RoomPlayer[] = [];
@@ -199,7 +220,46 @@ async function wednesday(options: Options = {}) {
     for (const player of players.filter((entry) => entry.connected)) toDoor(player);
     run(2);
   };
-  return { record, room, store, players, admin, join, run, seconds, ofType, lastOf, world, snapOf, week: week_, friend, status, state, jam, toasts, useSpot, gate, atKitchen, breakfast, sit, stand, vibe, leave, press, getOut, putCar, stopThere, toDoor, arrive, holding, street };
+  // The massage, with `good` hitting every move as the server tells the song's time.
+  const massage = () => state().massage!;
+  const song = (from: number, to: number) => massageSong(massage().late).filter((move) => move.beat * SONG_BEAT_SECONDS > from && move.beat * SONG_BEAT_SECONDS <= to);
+  let told: { message: unknown; at: number } | null = null;
+  let ticked = 0;
+  const songNow = () => {
+    const message = state();
+    if (message.massage?.part !== 'song') return null;
+    if (told?.message !== message) told = { message, at: ticked };
+    return message.massage.time + (ticked - told.at) * TICK_DT;
+  };
+  const play = (s: number, good: RoomPlayer[] = players) => {
+    for (let i = 0; i < Math.round(s / TICK_DT); i += 1) {
+      const before = songNow();
+      run(1);
+      ticked += 1;
+      const now = songNow();
+      if (before === null || now === null) continue;
+      for (const move of song(before, now)) for (const player of good) if (player.connected) room.massagePress(player, move.lane, move.beat, 0);
+    }
+  };
+  const toRiad = () => {
+    leave();
+    arrive();
+    seconds(6.2);
+    expect(world().course.id).toBe('riad');
+    run(2);
+  };
+  const toStorm = () => {
+    toRiad();
+    play(292);
+    expect(world().course.id).toBe('storm-home');
+    run(3);
+  };
+  const driveHome = () => {
+    const { finish } = world().course;
+    world().parkVehicle({ pos: vec3(finish.center.x, finish.center.y - finish.halfExtents.y, finish.center.z), rot: still });
+    run(3);
+  };
+  return { massage, songNow, play, toRiad, toStorm, driveHome, record, room, store, players, admin, join, run, seconds, ofType, lastOf, world, snapOf, week: week_, friend, status, state, jam, toasts, useSpot, gate, atKitchen, breakfast, sit, stand, vibe, leave, press, getOut, putCar, stopThere, toDoor, arrive, holding, street };
 }
 
 type Ctx = Awaited<ReturnType<typeof wednesday>>;
@@ -217,7 +277,7 @@ describe('T1: the day', () => {
     old.goals = [{ id: 'vibecode', status: 'done' }, { id: 'eat', status: 'pending' }];
     old.morning = JSON.parse(JSON.stringify({ ...old, clock: 0, goals: [], morning: null })) as Week;
     const ctx = await wednesday({ saved: JSON.stringify(old) });
-    expect(ctx.state().goals.map((goal) => [goal.id, goal.status])).toEqual([['breakfast', 'pending'], ['vibeTogether', 'pending'], ['riad', 'pending']]);
+    expect(ctx.state().goals.map((goal) => [goal.id, goal.status])).toEqual([['breakfast', 'pending'], ['vibeTogether', 'pending'], ['riad', 'pending'], ['massage', 'pending'], ['storm', 'pending']]);
     expect(ctx.state().clock).toBeLessThan(2);
     ctx.room.dispose();
   });
@@ -360,6 +420,11 @@ describe('T5: the look', () => {
     expect(out.lastOf('stage')).toMatchObject({ courseId: 'jam', timeOfDay: 'midday', weather: 'rain' });
     out.arrive();
     out.seconds(6.2);
+    expect(out.lastOf('stage')).toMatchObject({ courseId: 'riad', timeOfDay: 'midday', weather: 'rain' });
+    out.play(292);
+    expect(out.lastOf('stage')).toMatchObject({ courseId: 'storm-home', timeOfDay: 'night', weather: 'rain' });
+    out.run(3);
+    out.driveHome();
     expect(out.lastOf('stage')).toMatchObject({ courseId: 'villa', timeOfDay: 'night', weather: 'rain' });
     out.room.dispose();
   });
@@ -514,7 +579,7 @@ describe('T7: the blockages', () => {
 });
 
 describe('T8: the end', () => {
-  test('nobody is there while one friend is missing, down or seated; then the car is taken and the group goes home', async () => {
+  test('nobody is there while one friend is missing, down or seated; then the car is taken and the group goes in', async () => {
     const ctx = await wednesday(two);
     ctx.leave();
     const [luiz, huu] = ctx.players as [RoomPlayer, RoomPlayer];
@@ -544,11 +609,11 @@ describe('T8: the end', () => {
     ctx.seconds(5.5);
     expect(ctx.world().course.id).toBe('jam');
     ctx.seconds(1);
-    expect(ctx.world().course.id).toBe('villa');
-    expect(ctx.state().night).toBe(true);
-    expect(ctx.state().clock).toBeGreaterThanOrEqual(STORY_DAY_SECONDS);
+    expect(ctx.world().course.id).toBe('riad');
+    expect(ctx.state().night).toBe(false);
     expect(ctx.state().jam).toBeUndefined();
-    expect(ctx.friend('luiz').bank).toBe(bank);
+    // Nothing for the car; 300 dh for the massage.
+    expect(ctx.friend('luiz').bank).toBe(bank - 300);
     ctx.room.dispose();
   });
 });
@@ -561,10 +626,15 @@ describe('T9: a whole day', () => {
     ctx.leave();
     ctx.arrive();
     ctx.seconds(6.5);
+    expect(ctx.world().course.id).toBe('riad');
+    ctx.play(292);
+    expect(ctx.world().course.id).toBe('storm-home');
+    ctx.run(3);
+    ctx.driveHome();
     expect(ctx.world().course.id).toBe('villa');
     for (const player of ctx.players) ctx.useSpot(player, spots('bed')[0]!.id);
     ctx.seconds(1);
-    expect(ctx.lastOf('daySummary')).toMatchObject({ day: 4, done: ['breakfast', 'vibeTogether', 'riad'], missed: [] });
+    expect(ctx.lastOf('daySummary')).toMatchObject({ day: 4, done: ['breakfast', 'vibeTogether', 'riad', 'massage', 'storm'], missed: [] });
     ctx.room.dispose();
   });
 });
@@ -643,7 +713,7 @@ describe('T11: what is saved', () => {
   test('each goal is saved as it is done, and a reopened evening is a night at home in the rain', async () => {
     const ctx = await wednesday();
     ctx.breakfast();
-    expect(parseWeek(await saved(ctx))!.goals.map((goal) => goal.status)).toEqual(['done', 'pending', 'pending']);
+    expect(parseWeek(await saved(ctx))!.goals.map((goal) => goal.status)).toEqual(['done', 'pending', 'pending', 'pending', 'pending']);
     const morning = await reopen(ctx);
     expect(morning.status('breakfast')).toBe('done');
     morning.vibe();
@@ -653,8 +723,22 @@ describe('T11: what is saved', () => {
     expect(noon.state().gateOpen).toBe(true);
     noon.leave();
     noon.arrive();
-    expect(parseWeek(await saved(noon))!).toMatchObject({ clock: STORY_DAY_SECONDS });
-    const night = await reopen(noon);
+    const riad = await reopen(noon);
+    expect(riad.world().course.id).toBe('villa');
+    expect(riad.state().gateOpen).toBe(true);
+    riad.gate();
+    riad.run(5);
+    expect(riad.world().course.id).toBe('riad');
+    riad.play(292);
+    const storm = await reopen(riad);
+    expect(storm.world().course.id).toBe('villa');
+    expect(storm.status('massage')).toBe('done');
+    storm.gate();
+    storm.run(8);
+    expect(storm.world().course.id).toBe('storm-home');
+    storm.driveHome();
+    expect(parseWeek(await saved(storm))!).toMatchObject({ clock: STORY_DAY_SECONDS });
+    const night = await reopen(storm);
     night.run(5);
     expect(night.world().course.id).toBe('villa');
     expect(night.state().night).toBe(true);
@@ -663,5 +747,235 @@ describe('T11: what is saved', () => {
     night.seconds(6);
     expect(night.world().course.id).toBe('villa');
     night.room.dispose();
+  });
+});
+
+const six = { characters: [...CHARACTER_IDS] };
+
+describe('the riad', () => {
+  test.each([1, 6])('seats %i at the tea, takes 300 dh each and lays them on the tables for the song', async (count) => {
+    const ctx = await wednesday({ characters: CHARACTER_IDS.slice(0, count), week: (w) => { w.friends.sounile.health = 20; } });
+    ctx.toRiad();
+    const { tables, tea } = ctx.world().course.riad!;
+    expect(ctx.massage()).toMatchObject({ part: 'arrival', late: false });
+    for (const [i, player] of ctx.players.entries()) expect(ctx.snapOf(player).pos.x).toBeCloseTo(tea[i]!.x, 1);
+    expect(ctx.players.map((player) => ctx.friend(player.appearance.characterId).bank)).toEqual(ctx.players.map(() => 1700));
+    expect(ctx.friend('sounile').health).toBe(50);
+    expect(ctx.snapOf(ctx.players[0]!).health).toBe(50);
+    ctx.play(21);
+    expect(ctx.massage().part).toBe('song');
+    expect(ctx.snapOf(ctx.players[0]!).pos.z).toBeCloseTo(tables[0]!.z, 1);
+    ctx.room.dispose();
+  });
+
+  test('a press is heard only at the riad, in the song, and not in a pause', async () => {
+    const ctx = await wednesday();
+    ctx.room.massagePress(ctx.admin, 0, 4, 0);
+    ctx.toRiad();
+    ctx.play(50);
+    const health = ctx.friend('luiz').health;
+    ctx.room.pause(ctx.admin, true);
+    for (const lane of [0, 1, 2, 3] as Lane[]) ctx.room.massagePress(ctx.admin, lane, Math.floor(ctx.songNow()! / SONG_BEAT_SECONDS), 0);
+    ctx.run(2);
+    expect(ctx.friend('luiz').health).toBe(health);
+    ctx.room.dispose();
+  });
+
+  test('a pause in the middle of a move stops the song, which goes on where it stopped', async () => {
+    const ctx = await wednesday();
+    ctx.toRiad();
+    ctx.play(50);
+    const at = ctx.songNow()!;
+    ctx.room.pause(ctx.admin, true);
+    ctx.seconds(30);
+    ctx.room.pause(ctx.admin, false);
+    ctx.seconds(4);
+    expect(ctx.massage().time - at).toBeLessThan(2.5);
+    ctx.room.dispose();
+  });
+
+  test('misses take health from the week and the world', async () => {
+    const ctx = await wednesday({ characters: ['luiz', 'huu'] });
+    ctx.toRiad();
+    const [luiz, huu] = ctx.players as [RoomPlayer, RoomPlayer];
+    ctx.play(60, [luiz]);
+    expect(ctx.friend('huu').health).toBeLessThan(90);
+    expect(ctx.snapOf(huu).health).toBe(ctx.friend('huu').health);
+    expect(ctx.snapOf(huu).downed).toBeNull();
+    expect(ctx.massage().friends.huu!.yells).toBeGreaterThan(0);
+    ctx.room.dispose();
+  });
+
+  test('the end of the song gives the score’s happiness and rest to all, then the board and the road', async () => {
+    const ctx = await wednesday({ characters: ['luiz', 'rafael'], week: (w) => { w.friends.luiz.happiness = 50; w.friends.luiz.tiredness = 60; } });
+    ctx.toRiad();
+    const before = { ...ctx.friend('luiz') };
+    ctx.play(261);
+    expect(ctx.massage().part).toBe('tea');
+    expect(ctx.status('massage')).toBe('done');
+    expect(ctx.massage().result!.score).toBeGreaterThan(0.95);
+    // 5 for the goal and 10 for the score.
+    expect(ctx.friend('luiz').happiness - before.happiness).toBeCloseTo(15, 0);
+    expect(ctx.friend('luiz').tiredness - before.tiredness).toBeCloseTo(-30, 0);
+    ctx.play(31);
+    expect(ctx.world().course.id).toBe('storm-home');
+    ctx.room.dispose();
+  });
+
+  test('everyone out loses the day', async () => {
+    const ctx = await wednesday(six);
+    ctx.toRiad();
+    ctx.play(230, []);
+    expect(ctx.toasts()).toContain('Day lost');
+    expect(ctx.world().course.id).toBe('villa');
+    expect(ctx.state().massage).toBeUndefined();
+    ctx.room.dispose();
+  });
+
+  test('a friend who reloads has his table and health, and one who joins gets a free one', async () => {
+    const ctx = await wednesday({ characters: ['luiz', 'huu'] });
+    ctx.toRiad();
+    const [luiz, huu] = ctx.players as [RoomPlayer, RoomPlayer];
+    ctx.play(60, [luiz]);
+    const health = ctx.friend('huu').health;
+    ctx.room.hold(huu, 100);
+    ctx.play(10, [luiz]);
+    ctx.room.rejoin(huu, { send: () => {}, close: () => {} }, 101);
+    ctx.run(2);
+    expect(ctx.friend('huu').health).toBe(health);
+    ctx.play(1);
+    expect(ctx.massage().friends.huu!.table).toBe(1);
+    const late = ctx.join('rafael');
+    ctx.play(1);
+    expect(ctx.massage().friends.rafael!.table).toBe(2);
+    expect(ctx.snapOf(late).pos.z).toBeCloseTo(ctx.world().course.riad!.tables[2]!.z, 1);
+    expect(ctx.friend('rafael').bank).toBe(1700);
+    ctx.room.dispose();
+  });
+});
+
+describe('the riad: every part', () => {
+  test.each([['arrival', 0], ['song', 40], ['tea', 262]] as const)('a friend leaving, coming back and another joining in the %s', async (part, at) => {
+    const ctx = await wednesday({ characters: ['luiz', 'huu'] });
+    ctx.toRiad();
+    const [luiz, huu] = ctx.players as [RoomPlayer, RoomPlayer];
+    ctx.play(at);
+    expect(ctx.massage().part).toBe(part);
+    ctx.room.hold(huu, 100);
+    ctx.play(2, [luiz]);
+    ctx.room.rejoin(huu, { send: () => {}, close: () => {} }, 101);
+    const late = ctx.join('rafael');
+    ctx.play(2);
+    const places = part === 'song' ? ctx.world().course.riad!.tables : ctx.world().course.riad!.tea;
+    expect(ctx.snapOf(huu).pos.x).toBeCloseTo(places[1]!.x, 1);
+    expect(ctx.snapOf(late).pos.x).toBeCloseTo(places[2]!.x, 1);
+    expect(ctx.friend('huu').bank).toBe(1700);
+    expect(ctx.toasts()).not.toContain('Day lost');
+    ctx.room.dispose();
+  });
+
+  test('Huu’s yell says his phrase', async () => {
+    const ctx = await wednesday({ characters: ['luiz', 'huu'] });
+    ctx.toRiad();
+    ctx.play(40, [ctx.admin]);
+    expect(ctx.ofType('chat').map((line) => line.text)).toContain('Le mal est fait');
+    ctx.room.dispose();
+  });
+});
+
+describe('the storm', () => {
+  const seats = (ctx: Ctx) => ctx.players.map((player) => ctx.snapOf(player)?.seat);
+  const home = () => getCourse('test').checkpoints[0]!.spawn.pos;
+
+  test.each([1, 6])('has %i in the car, in the seats they came in, and nobody gets out', async (count) => {
+    const ctx = await wednesday({ characters: CHARACTER_IDS.slice(0, count) });
+    ctx.toStorm();
+    expect(seats(ctx)).toEqual(['driver', 'seat1', 'seat2', 'seat3', 'seat4', 'seat5'].slice(0, count));
+    for (const player of ctx.players) ctx.press(player, { interact: true });
+    expect(seats(ctx)[0]).toBe('driver');
+    expect(ctx.state().storm).toMatchObject({ wiping: [], tired: [] });
+    ctx.room.dispose();
+  });
+
+  test('when the driver leaves the car stops and the first passenger takes the wheel', async () => {
+    const ctx = await wednesday({ characters: ['luiz', 'huu', 'rafael'] });
+    ctx.toStorm();
+    const [luiz, huu] = ctx.players as [RoomPlayer, RoomPlayer];
+    ctx.holding.set(luiz.playerId, { moveY: 1 });
+    ctx.seconds(2);
+    ctx.holding.delete(luiz.playerId);
+    ctx.room.hold(luiz, 100);
+    ctx.run(3);
+    expect(ctx.snapOf(huu).seat).toBe('driver');
+    const car = ctx.world().snapshot().vehicle.linvel;
+    expect(Math.hypot(car.x, car.z)).toBeLessThan(0.5);
+    ctx.room.rejoin(luiz, ctx.record, 101);
+    ctx.run(5);
+    expect(ctx.snapOf(luiz).seat).not.toBeNull();
+    expect(ctx.snapOf(huu).seat).toBe('driver');
+    ctx.room.dispose();
+  });
+
+  test('the glass steams, a passenger wipes it and a puddle throws water over it', async () => {
+    const ctx = await wednesday({ characters: ['luiz', 'huu'] });
+    ctx.toStorm();
+    const huu = ctx.players[1]!;
+    ctx.seconds(10);
+    const steam = ctx.state().storm!.steam;
+    expect(steam).toBeGreaterThan(22);
+    ctx.holding.set(huu.playerId, { use: true });
+    ctx.seconds(2);
+    expect(ctx.state().storm).toMatchObject({ wiping: ['huu'] });
+    expect(ctx.state().storm!.steam).toBeLessThan(steam - 15);
+    ctx.holding.set(huu.playerId, {});
+    ctx.seconds(1);
+    const dry = ctx.state().storm!.steam;
+    ctx.putCar(home().x, home().z + PUDDLE_Z + 9);
+    ctx.run(2);
+    ctx.world().debugBody('vehicle')!.setLinvel({ x: 0, y: 0, z: -20 }, true);
+    ctx.seconds(1);
+    expect(ctx.state().storm!.steam).toBeGreaterThan(dry + 45);
+    ctx.room.dispose();
+  });
+
+  test('lightning is for everyone at once, its thunder after it', async () => {
+    const ctx = await wednesday();
+    ctx.toStorm();
+    ctx.seconds(36);
+    const kinds = ctx.ofType('event').map((message) => message.kind).filter((kind) => kind === 'lightning' || kind === 'thunder');
+    expect(kinds.slice(0, 2)).toEqual(['lightning', 'thunder']);
+    ctx.room.dispose();
+  });
+
+  test.each([[false, 10], [true, 5]])('at the gate, after a restart %s, the goal is done for %i happiness and it is 23:00', async (restart, happiness) => {
+    const ctx = await wednesday({ week: (w) => { w.friends.luiz.happiness = 20; } });
+    ctx.toStorm();
+    if (restart) {
+      ctx.world().restartCheckpoint();
+      ctx.run(3);
+    }
+    const before = ctx.friend('luiz').happiness;
+    ctx.driveHome();
+    expect(ctx.status('storm')).toBe('done');
+    expect(ctx.friend('luiz').happiness - before).toBe(happiness);
+    expect(ctx.state().night).toBe(true);
+    expect(ctx.state().storm).toBeUndefined();
+    ctx.room.dispose();
+  });
+
+  test('a friend who joins or reloads is put in a seat with the week’s health', async () => {
+    const ctx = await wednesday({ characters: ['luiz', 'huu'] });
+    ctx.toStorm();
+    const huu = ctx.players[1]!;
+    const health = ctx.snapOf(huu).health;
+    ctx.room.hold(huu, 100);
+    ctx.seconds(1);
+    ctx.room.rejoin(huu, { send: () => {}, close: () => {} }, 101);
+    ctx.join('rafael');
+    ctx.run(5);
+    expect(ctx.snapOf(huu).seat).toBe('seat1');
+    expect(ctx.snapOf(huu).health).toBe(health);
+    expect(ctx.snapOf(ctx.players[2]!).seat).toBe('seat2');
+    ctx.room.dispose();
   });
 });

@@ -52,6 +52,9 @@ export function createWednesday(ctx: WednesdayContext) {
   // Ticks of vibecoding together each friend has had the bonus of today.
   const bonuses = new Map<CharacterId, number>();
   let trip: Trip | null = null;
+  // The seat each friend last had on the way, and whether they were late: what the rest of the day takes from it.
+  const seats = new Map<CharacterId, string>();
+  let late = false;
 
   const present = () => host.connected().map((player) => player.characterId);
   const goal = (kind: GoalDef['kind']) => ctx.day().goals.find((entry) => entry.kind === kind);
@@ -66,7 +69,8 @@ export function createWednesday(ctx: WednesdayContext) {
   const skipToMidday = () => {
     const def = pending('jam');
     const week = ctx.week();
-    if (!def || week.clock >= MIDDAY_CLOCK || week.goals.some((entry) => entry.id !== def.id && entry.status === 'pending')) return;
+    const morning = ctx.day().goals.filter((entry) => entry.kind === 'spot' || entry.kind === 'vibeTogether');
+    if (!def || week.clock >= MIDDAY_CLOCK || week.goals.some((entry) => entry.status === 'pending' && morning.some((goal) => goal.id === entry.id))) return;
     week.clock = MIDDAY_CLOCK;
     ctx.changed();
   };
@@ -74,6 +78,8 @@ export function createWednesday(ctx: WednesdayContext) {
   return {
     newDay() {
       bonuses.clear();
+      seats.clear();
+      late = false;
     },
 
     // Whatever belonged to the world left behind.
@@ -149,6 +155,12 @@ export function createWednesday(ctx: WednesdayContext) {
         return t.ending <= 1e-9;
       }
       const snaps = t.crew.step(world);
+      for (const player of host.connected()) {
+        const seat = snaps.find((entry) => entry.playerId === player.playerId)?.seat;
+        if (!seat) continue;
+        for (const [id, taken] of seats) if (taken === seat) seats.delete(id);
+        seats.set(player.characterId, seat);
+      }
       const friends = host.connected().flatMap((player) => {
         const snap = snaps.find((entry) => entry.playerId === player.playerId);
         return snap ? [{ id: player.characterId, pos: snap.pos, seat: snap.seat, downed: snap.downed, using: inputs.get(player.playerId)?.use === true }] : [];
@@ -170,6 +182,7 @@ export function createWednesday(ctx: WednesdayContext) {
         if (def) ctx.setWeek(goalDone(ctx.week(), def.id, present()));
         if (!effect.late) for (const id of present()) ctx.week().friends[id].happiness = clamp(ctx.week().friends[id].happiness + ON_TIME_HAPPINESS);
         world.holdVehicle?.();
+        late = effect.late;
         t.ending = RIAD_ENDING_SECONDS;
       }
       const shown = JSON.stringify(jamView(t.jam));
@@ -179,6 +192,9 @@ export function createWednesday(ctx: WednesdayContext) {
       }
       return false;
     },
+
+    seats: (): ReadonlyMap<CharacterId, string> => seats,
+    late: (): boolean => late,
 
     // While true, a friend down too long does not lose the day.
     holdsLoss: (): boolean => trip !== null && (trip.ending !== null || trip.crew.allDown()),

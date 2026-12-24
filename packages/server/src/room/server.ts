@@ -257,6 +257,11 @@ export function createRoomServer(deps: RoomDeps, options: RoomServerOptions = {}
           room.dinnerBeat(player, message.beat, message.off);
           return null;
         });
+      case 'massagePress':
+        return command(session, (room, player) => {
+          room.massagePress(player, message.lane, message.beat, message.off);
+          return null;
+        });
       case 'gesture':
         return command(session, (room, player) => {
           room.gesture(player, message.choice, message.took);
