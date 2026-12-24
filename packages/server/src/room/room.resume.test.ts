@@ -199,12 +199,23 @@ const PLAY: Record<string, (ctx: Ctx) => void> = {
     ctx.seconds(0.5);
     expect(ctx.status('restaurant')).toBe('done');
   },
+  // The evening runs by itself; a reopened day reaches it by the gate.
+  dinner: (ctx) => {
+    if (ctx.course() === 'villa') ctx.use(ctx.admin, 'gate');
+    expect(ctx.course()).toBe('palais');
+    for (let i = 0; i < 400 && ctx.status('dinner') !== 'done'; i++) ctx.seconds(1);
+  },
+  casino: (ctx) => {
+    if (ctx.course() === 'villa') ctx.use(ctx.admin, 'gate');
+    expect(ctx.course()).toBe('casino');
+    for (let i = 0; i < 400 && ctx.status('casino') !== 'done'; i++) ctx.seconds(1);
+  },
 };
 
 const ORDER: Record<number, string[]> = {
   1: ['arrive', 'driveHome', 'tajine', 'primegolf'],
   2: ['buggy', 'lunch', 'tailor', 'souk'],
-  3: ['workout', 'pool', 'restaurant'],
+  3: ['workout', 'pool', 'restaurant', 'dinner', 'casino'],
 };
 
 const doneIn = (week: Week) => week.goals.filter((g) => g.status === 'done').map((g) => g.id);
@@ -360,7 +371,7 @@ describe('opening a saved day', () => {
     const ctx = await begun(midday(3, SUNSET_CLOCK, ['pool']));
     ctx.seconds(1.1);
     expect(ctx.lastOf('storyState')).toMatchObject({ sunset: true, gateOpen: true });
-    const after = await begun(midday(3, STORY_DAY_SECONDS, ['restaurant']));
+    const after = await begun(midday(3, STORY_DAY_SECONDS, ['restaurant', 'dinner', 'casino']));
     expect(after.lastOf('stage')).toMatchObject({ courseId: 'villa', timeOfDay: 'night', weather: 'clear' });
     expect(after.lastOf('lobby')).toMatchObject({ timeOfDay: 'night' });
     expect(after.lastOf('storyState').gym).toBeUndefined();

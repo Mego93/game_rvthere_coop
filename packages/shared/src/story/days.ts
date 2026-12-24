@@ -10,8 +10,8 @@ export interface GoalDef {
   id: string;
   label: string;
   // 'opening' goals are done by finishing their world in the day's opening, never at a spot.
-  // 'tailor' and 'souk' are done by what happens in their venue; 'gym', 'pool' and 'drive' by what the friends do there.
-  kind: 'spot' | 'outing' | 'minigame' | 'opening' | 'tailor' | 'souk' | 'gym' | 'pool' | 'drive';
+  // 'tailor' and 'souk' are done by what happens in their venue; 'gym', 'pool' and 'drive' by what the friends do there, 'dinner' and 'casino' by their evening running out.
+  kind: 'spot' | 'outing' | 'minigame' | 'opening' | 'tailor' | 'souk' | 'gym' | 'pool' | 'drive' | 'dinner' | 'casino';
   spot?: SpotKind;
   courseId?: string;
   minigame?: 'primegolf' | 'buggyRace' | 'quarter';
@@ -73,6 +73,8 @@ export const STORY_DAYS: Record<number, DayDef> = {
       { id: 'workout', label: 'Work out together', kind: 'gym', spot: 'gym' },
       { id: 'pool', label: 'Pool until sunset', kind: 'pool', spot: 'pool' },
       { id: 'restaurant', label: 'Find the restaurant', kind: 'drive', spot: 'gate', venue: 'quarter', minigame: 'quarter' },
+      { id: 'dinner', label: "Luiz's birthday dinner", kind: 'dinner', venue: 'palais', after: 'restaurant' },
+      { id: 'casino', label: 'Casino night', kind: 'casino', venue: 'casino', after: 'dinner' },
     ],
   },
 };

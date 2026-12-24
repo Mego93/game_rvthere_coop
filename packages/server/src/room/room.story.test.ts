@@ -179,7 +179,7 @@ test('S1: race stays the default; story start loads the week, builds the villa a
   expect(ofType('stage')).toEqual([{ type: 'stage', courseId: 'villa', index: 0, of: 1 }]);
   expect(lastOf('lobby').story).toEqual({ day: 3, finishedDays: [1, 2] });
   expect(lastOf('storyState').day).toBe(3);
-  expect(room.debugWeek()!.goals.map((goal) => goal.status)).toEqual(['pending', 'pending', 'pending']);
+  expect(room.debugWeek()!.goals.map((goal) => goal.status)).toEqual(['pending', 'pending', 'pending', 'pending', 'pending']);
   room.toLobby(admin);
   room.dispose();
 });

@@ -13,7 +13,7 @@ export interface GameAudio {
   unlock(): void;
   play(name: SoundName, opts?: { at?: Vec3; volume?: number }): void;
   // Idempotent; called every frame.
-  setLoop(name: LoopName, on: boolean, params?: { rate?: number; volume?: number; at?: Vec3 }): void;
+  setLoop(name: LoopName, on: boolean, params?: { rate?: number; volume?: number; at?: Vec3; offset?: number }): void;
   setListener(pos: Vec3, forward: Vec3): void;
   setMuted(muted: boolean): void;
   dispose(): void;
@@ -163,7 +163,7 @@ export function createAudio(deps: AudioDeps): GameAudio {
       if (!loop) {
         loop = connect(context, buffer, params.volume ?? 1, params.at);
         loop.source.loop = true;
-        loop.source.start(0);
+        loop.source.start(0, params.offset ?? 0);
         loops.set(name, loop);
       }
       loop.source.playbackRate.value = params.rate ?? 1;

@@ -1,3 +1,6 @@
+import { DINNER_PARTS, TIP_GESTURES } from './story/constants';
+import type { DinnerView, TipGesture } from './story/dinner';
+import { isBet, type Bet, type CasinoView } from './story/roulette';
 import { CHAT_MAX_LENGTH, EMOTES, NAME_MAX_LENGTH, PLAYER_COLOUR_PATTERN, SHOP_ITEMS, AMMO_MAX, TREEDENT_SECONDS, KOKE_SECONDS, SHIELD_HP, TIMES_OF_DAY, WEATHERS, WEATHER_SETTINGS, type Emote, type ItemKind, type ShopItem, type TimeOfDay, type Weather, type WeatherSetting } from './constants';
 import { isAppearance, isCharacterId, type Appearance, type CharacterId } from './characters';
 import { courseIds } from './courses/index';
@@ -89,6 +92,12 @@ export type ClientMessage =
   | { type: 'beat'; place: string }
   | { type: 'float'; on: boolean }
   | { type: 'attendantParks' }
+  // The birthday night: the answer to a dancer, a press on a beat (which one, and by how much off), a gesture at a tip, a bet and its confirmation.
+  | { type: 'dinnerAnswer'; accept: boolean }
+  | { type: 'dinnerBeat'; beat: number; off: number }
+  | { type: 'gesture'; choice: TipGesture; took: number }
+  | { type: 'bet'; bet: Bet | null }
+  | { type: 'betReady'; on: boolean }
   // PrimeGolf: yaw in radians, power in [0, 1] and curve in [-1, 1]; accepted from the player on turn only.
   | { type: 'golfShot'; yaw: number; power: number; curve: number }
   | { type: 'resetWeek' }
@@ -215,13 +224,15 @@ export interface PlayerSnapshot {
   koke?: number;
   // The admin's fly toggle is on; absent otherwise.
   flying?: true;
+  // Held in a place (the dinner's chairs and dances): no walking; absent otherwise.
+  pinned?: true;
   // Absent means standing; a stance this version does not know is read as standing.
   stance?: 'crouch' | 'slide';
   // Present only while a slide or its cooldown runs; timers are whole ticks.
   slide?: { ticks: number; cooldown: number; air: number; dirX: number; dirZ: number; launch?: number };
 }
 
-export const EVENT_KINDS = ['impact', 'checkpoint', 'vehicleLost', 'pickup', 'use', 'hookAttach', 'hookDetach', 'coin', 'buy', 'hurt', 'downed', 'revive', 'respawn', 'goatHit', 'scooterHit', 'outOfBounds', 'eat', 'shot', 'stab', 'spot', 'golfLand', 'golfEnd', 'sellerOffer', 'sellerGone', 'sellerHostile', 'knock', 'honk'] as const;
+export const EVENT_KINDS = ['impact', 'checkpoint', 'vehicleLost', 'pickup', 'use', 'hookAttach', 'hookDetach', 'coin', 'buy', 'hurt', 'downed', 'revive', 'respawn', 'goatHit', 'scooterHit', 'outOfBounds', 'eat', 'shot', 'stab', 'spot', 'golfLand', 'golfEnd', 'sellerOffer', 'sellerGone', 'sellerHostile', 'knock', 'honk', 'invited', 'tipPaid', 'tipDodged', 'laugh', 'flash', 'cake', 'ballDrop', 'win'] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 
 export interface EventMessage {
@@ -409,6 +420,8 @@ export interface StoryStateMessage {
   // Seconds until the group leaves by the gate, present only during the notice.
   leavingIn?: number;
   drive?: DriveView;
+  dinner?: DinnerView;
+  casino?: CasinoView;
 }
 
 export interface ToastMessage {
@@ -549,6 +562,9 @@ function parsePhoneAction(value: unknown): PhoneAction | null {
 }
 
 // Validates one message from a client. Returns null for anything malformed.
+// Far above the beats of any dance.
+const MAX_BEATS = 64;
+
 export function parseClientMessage(raw: string): ClientMessage | null {
   let data: unknown;
   try {
@@ -627,6 +643,23 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return typeof fields.on === 'boolean' ? { type: 'float', on: fields.on } : null;
     case 'attendantParks':
       return { type: 'attendantParks' };
+    case 'dinnerAnswer':
+      return typeof fields.accept === 'boolean' ? { type: 'dinnerAnswer', accept: fields.accept } : null;
+    case 'dinnerBeat': {
+      const { beat, off } = fields;
+      return Number.isInteger(beat) && (beat as number) >= 0 && (beat as number) < MAX_BEATS && finite(off) && Math.abs(off) <= 1 ? { type: 'dinnerBeat', beat: beat as number, off } : null;
+    }
+    case 'gesture': {
+      const { choice, took } = fields;
+      return (TIP_GESTURES as readonly unknown[]).includes(choice) && finite(took) && took >= 0 ? { type: 'gesture', choice: choice as TipGesture, took } : null;
+    }
+    case 'bet': {
+      const bet = fields.bet;
+      if (bet === null) return { type: 'bet', bet: null };
+      return isBet(bet) ? { type: 'bet', bet: { kind: bet.kind, ...(bet.number !== undefined ? { number: bet.number } : {}), amount: bet.amount } } : null;
+    }
+    case 'betReady':
+      return typeof fields.on === 'boolean' ? { type: 'betReady', on: fields.on } : null;
     case 'pause':
       return typeof fields.on === 'boolean' ? { type: 'pause', on: fields.on } : null;
     case 'golfShot': {
@@ -688,6 +721,7 @@ const isPlayerSnapshot = (value: unknown): value is PlayerSnapshot =>
   (value.gun === undefined || value.gun === true) &&
   (value.ammo === undefined || (isCount(value.ammo) && value.ammo <= AMMO_MAX)) &&
   (value.flying === undefined || value.flying === true) &&
+  (value.pinned === undefined || value.pinned === true) &&
   (value.stance === undefined || isText(value.stance)) &&
   (value.slide === undefined ||
     (isRecord(value.slide) &&
@@ -767,6 +801,23 @@ const isDriveView = (value: unknown): boolean =>
   isRecord(value) && ['help', 'parked', 'offer', 'ending'].every((key) => typeof value[key] === 'boolean') &&
   (value.clock === null || finite(value.clock)) && finite(value.knocks) &&
   (value.signal === null || (ATTENDANT_SIGNALS as readonly unknown[]).includes(value.signal)) && isCharacterList(value.atDoor);
+const isWave = (value: unknown): boolean => isRecord(value) && isCharacterList(value.invited) && isCharacterList(value.accepted) && finite(value.beatStartIn) && finite(value.period) && finite(value.beats);
+const isByCharacter = (value: unknown, test: (entry: unknown) => boolean): boolean => isRecord(value) && Object.entries(value).every(([id, entry]) => isCharacterId(id) && test(entry));
+const isDinnerFriend = (value: unknown): boolean =>
+  isRecord(value) && finite(value.dances) && finite(value.good) && finite(value.paid) && finite(value.dodged) && (value.gesture === undefined || (TIP_GESTURES as readonly unknown[]).includes(value.gesture));
+const isDinnerView = (value: unknown): boolean =>
+  isRecord(value) && (DINNER_PARTS as readonly unknown[]).includes(value.part) && finite(value.left) && typeof value.luizGuest === 'boolean' &&
+  isByCharacter(value.friends, isDinnerFriend) &&
+  (value.wave === undefined || isWave(value.wave)) &&
+  (value.tip === undefined || (isRecord(value.tip) && isCharacterList(value.tip.asked) && (TIP_GESTURES as readonly unknown[]).includes(value.tip.gesture) && finite(value.tip.left))) &&
+  (value.finale === undefined || (isRecord(value.finale) && finite(value.finale.beatStartIn) && finite(value.finale.period) && finite(value.finale.beats) && finite(value.finale.level))) &&
+  (value.score === undefined || (isRecord(value.score) && finite(value.score.party) && finite(value.score.purse) && finite(value.score.bonus)));
+const isCasinoView = (value: unknown): boolean =>
+  isRecord(value) && finite(value.spin) && ['bets', 'wheel', 'result', 'board'].includes(value.phase as string) && finite(value.left) && finite(value.table) &&
+  (value.drawn === undefined || (Number.isInteger(value.drawn) && (value.drawn as number) >= 0 && (value.drawn as number) <= 36)) &&
+  isByCharacter(value.bets, isBet) && isCharacterList(value.ready) && isByCharacter(value.chips, finite) &&
+  isByCharacter(value.results, (entry) => isRecord(entry) && finite(entry.net) && (entry.capped === undefined || entry.capped === true));
+
 const isStoryState = (data: Record<string, unknown>): boolean =>
   (data.areas === undefined || (Array.isArray(data.areas) && data.areas.every(isText))) &&
   Number.isSafeInteger(data.day) &&
@@ -782,7 +833,9 @@ const isStoryState = (data: Record<string, unknown>): boolean =>
   (data.sunset === undefined || data.sunset === true) &&
   (data.gateOpen === undefined || data.gateOpen === true) &&
   (data.leavingIn === undefined || finite(data.leavingIn)) &&
-  (data.drive === undefined || isDriveView(data.drive));
+  (data.drive === undefined || isDriveView(data.drive)) &&
+  (data.dinner === undefined || isDinnerView(data.dinner)) &&
+  (data.casino === undefined || isCasinoView(data.casino));
 
 // Checks one message from the server. Returns null for anything the page cannot use.
 // The server is trusted, but the page may be older than it, and one snapshot without finite numbers would spoil the interpolation for good.

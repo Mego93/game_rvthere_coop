@@ -69,6 +69,8 @@ export interface WorldOptions {
   enemyPacing?: boolean;
   // The story villa: no race win, no fuel use, no coins, and `use` at a course spot emits a spot event.
   story?: boolean;
+  // Nobody has a gun and nobody can be hurt.
+  harmless?: boolean;
   // A downed player is not auto-respawned: he stays down until revived (story worlds and outings).
   holdDowned?: boolean;
   // The vehicle burns no fuel without the world being a story world (the story's buggy race).
@@ -194,6 +196,8 @@ export interface World {
   // Ends fly and infinite for everyone but `keepId` (null: everyone); the room calls it when the admin changes.
   clearAdminModes(keepId: string | null): void;
   teleportPlayer(id: string, pos: Vec3): void;
+  // Holds a player in a place (a chair, a dance): no walking, the look and emotes stay; null lets go.
+  pin(playerId: string, place: { x: number; y: number; z: number; yaw: number } | null): void;
   // Whether an emote may play: on foot, not downed, not respawning, nothing in the hands.
   canEmote(playerId: string): boolean;
   // Sets the vehicle down at rest on the ground pose, its fuel and health as they are.
@@ -441,6 +445,11 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
         // Rule H5: a downed player's input is neutral; previous still records the raw one.
         const { yaw, pitch, slot: held } = players.get(id)!;
         result.set(id, { fields: { ...NEUTRAL_INPUT, yaw, pitch, slot: held }, pressed: { jump: false, interact: false, drop: false, crouch: false } });
+        continue;
+      }
+      if (players.get(id)!.pinned) {
+        const { slot: held } = players.get(id)!;
+        result.set(id, { fields: { ...NEUTRAL_INPUT, yaw: finite(raw.yaw), pitch: finite(raw.pitch), slot: held }, pressed: { jump: false, interact: false, drop: false, crouch: false } });
         continue;
       }
       // Golf: the player on turn stands at the tee and only aims.
@@ -756,7 +765,7 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
 
   // Rule H2.
   const hurt = (player: PlayerState, amount: number, events: WorldEvent[], justDowned: Set<string>) => {
-    if (!(amount > 0) || player.seat !== null || player.downed !== null || player.respawnIn !== null) return;
+    if (options.harmless === true || !(amount > 0) || player.seat !== null || player.downed !== null || player.respawnIn !== null) return;
     // The fromage blanc shield takes damage before health.
     const absorbed = Math.min(player.shield, amount);
     player.shield -= absorbed;
@@ -1230,6 +1239,7 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
         health: Math.floor(player.health),
         downed: player.downed,
         ...(player.flying ? { flying: true as const } : {}),
+        ...(player.pinned ? { pinned: true as const } : {}),
         ...(player.gun ? { gun: true as const, ammo: player.ammo } : {}),
         ...(player.treedent > 1e-9 ? { treedent: Math.min(TREEDENT_SECONDS, Math.ceil(player.treedent * 10 - 1e-9) / 10) } : {}),
         ...(player.koke > 1e-9 ? { koke: Math.min(KOKE_SECONDS, Math.ceil(player.koke * 10 - 1e-9) / 10) } : {}),
@@ -1323,6 +1333,7 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
       const entry = held.get(id);
       held.delete(id);
       const state = players.add(id);
+      if (options.harmless === true) state.gun = false;
       if (!entry) return;
       players.restoreInventory(id, entry.inventory);
       state.ammo = entry.ammo;
@@ -1424,6 +1435,11 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
       if (!player || free < 0 || !Object.hasOwn(ITEM_KINDS, kind)) return false;
       player.inventory[free] = kind;
       return true;
+    },
+    pin(playerId, place) {
+      players.pin(playerId, place);
+      const player = players.get(playerId);
+      if (player && place) player.yaw = place.yaw;
     },
     canEmote(id) {
       const player = players.get(id);

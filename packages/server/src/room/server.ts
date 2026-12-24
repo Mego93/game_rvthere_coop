@@ -247,6 +247,28 @@ export function createRoomServer(deps: RoomDeps, options: RoomServerOptions = {}
         });
       case 'pause':
         return command(session, (room, player) => room.pause(player, message.on));
+      case 'dinnerAnswer':
+        return command(session, (room, player) => {
+          room.dinnerAnswer(player, message.accept);
+          return null;
+        });
+      case 'dinnerBeat':
+        return command(session, (room, player) => {
+          room.dinnerBeat(player, message.beat, message.off);
+          return null;
+        });
+      case 'gesture':
+        return command(session, (room, player) => {
+          room.gesture(player, message.choice, message.took);
+          return null;
+        });
+      case 'bet':
+        return command(session, (room, player) => room.bet(player, message.bet));
+      case 'betReady':
+        return command(session, (room, player) => {
+          room.betReady(player, message.on);
+          return null;
+        });
       case 'golfShot':
         return command(session, (room, player) => {
           room.golfShot(player, { yaw: message.yaw, power: message.power, curve: message.curve });

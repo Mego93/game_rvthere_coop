@@ -640,3 +640,11 @@ test('step 47: after a pause the clock is set afresh, so the world moves on with
   for (const tick of [12, 15, 18]) buffer.push(traffic(tick, [car('a', tick)]), 60 + tick * TICK_DT);
   expect(buffer.sample(60 + at(13.5))!.traffic[0]!.x).toBeCloseTo(13.5, 6);
 });
+
+test('a player held in a place stays held in what is sampled', () => {
+  const buffer = createSnapshotBuffer();
+  buffer.push(snapshot(1, [{ ...player('p1', 0, 0), pinned: true }]), 0);
+  expect(buffer.sample(0)!.players[0]!.pinned).toBe(true);
+  buffer.push(snapshot(3, [{ ...player('p1', 1, 0), pinned: true }]), 0.1);
+  expect(buffer.sample(0.1)!.players[0]!.pinned).toBe(true);
+});

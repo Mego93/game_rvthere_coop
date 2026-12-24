@@ -1,12 +1,15 @@
-import { PALAIS_ASK, PALAIS_DANCES, PALAIS_PEOPLE, PALAIS_ROUND, PALAIS_SERVICE, PALAIS_SOLIDS, palaisFloorAt, type PalaisRole, type RoomPerson, type RoomSolid } from '@lodgy/shared';
+import { PALAIS_ASK, PALAIS_DANCES, PALAIS_LUIZ, PALAIS_PEOPLE, PALAIS_ROUND, PALAIS_SERVICE, PALAIS_SOLIDS, palaisFloorAt, type DinnerView, type PalaisRole, type RoomPerson, type RoomSolid } from '@lodgy/shared';
 import * as THREE from 'three';
 import { CrowdExtras, Walker, Wardrobe, costumeLook, seatedAt, walkRate, type ArmPose, type Costume, type Figure, type FigureState, type Held } from './palaisFigures';
 import type { Glow } from './palaisGlow';
-import type { RoomMaterials } from './palaisMaterials';
+import type { FollowSpot, RoomMaterials } from './palaisMaterials';
+import { createFireTongue } from './palaisFire';
+import { actOfPart, cakeShown, dancerGoal, way, type ActFriend, type DancerGoal } from './palaisActing';
+import { CAKE_HIGH, cakeGeometry, painted } from './palaisProps';
 import { PALAIS_MODELS, roomModel, type RoomModelEntry } from './palaisModels';
 
 // The performers, the staff and the guests of the restaurant, and what each does in every part of the evening.
-export const PALAIS_ACTS = ['evening', 'dances', 'fire', 'candles', 'finale'] as const;
+export const PALAIS_ACTS = ['evening', 'dances', 'fire', 'photo', 'candles', 'waiter', 'finale'] as const;
 export type PalaisAct = (typeof PALAIS_ACTS)[number];
 
 const PALE_GOLD = 0xf0dfae;
@@ -57,6 +60,8 @@ export const POSES = {
   drum: (t: number): ArmPose => arms([[0.4, -0.85, 0.3], [-0.3, 0.2 + 0.12 * Math.max(0, wave(t, 11)), 0.9]], [[0.35, -0.85, 0.35], [-0.75, 0.12 + 0.12 * Math.max(0, wave(t, 11, 3.14)), 0.9]]),
   tambourine: (t: number): ArmPose => arms([[0.4, -0.7, 0.5], [-0.35, 0.65, 0.6 + 0.12 * wave(t, 9)]], [[0.55, -0.35, 0.65], [-0.05 + 0.1 * wave(t, 9), 0.85, 0.35]]),
   tray: (): ArmPose => arms([[0.3, -0.92, 0.12], [0.15, 0.25, 0.92]], undefined),
+  // Both arms out before the chest under something broad.
+  carry: (): ArmPose => arms([[0.25, -0.85, 0.45], [-0.15, 0.05, 1]], [[0.25, -0.85, 0.45], [-0.15, 0.05, 1]]),
   camera: (): ArmPose => arms([[0.42, -0.62, 0.62], [-0.42, 0.72, 0.5]], [[0.42, -0.62, 0.62], [-0.42, 0.72, 0.5]]),
   torch: (t: number): ArmPose => arms([[0.5, -0.8, 0.15], [0.4, -0.5, 0.5]], [[0.65, -0.5, 0.45], [0.35 + 0.15 * wave(t, 1.2), 0.75, 0.45]]),
   // The torch before the lips, the other arm flung back.
@@ -87,24 +92,7 @@ export function trayGeometry(): THREE.BufferGeometry {
     parts.push([new THREE.CylinderGeometry(0.024, 0.017, 0.075, 8).translate(x, 0.046, z), i % 2 ? 0x4f9a4a : 0xb8323c]);
     parts.push([new THREE.TorusGeometry(0.024, 0.003, 4, 10).rotateX(Math.PI / 2).translate(x, 0.084, z), 0xffd070]);
   }
-  const at: number[] = [];
-  const normal: number[] = [];
-  const rgb: number[] = [];
-  const colour = new THREE.Color();
-  for (const [geometry, tone] of parts) {
-    const g = geometry.toNonIndexed();
-    colour.setHex(tone);
-    at.push(...g.getAttribute('position').array);
-    normal.push(...g.getAttribute('normal').array);
-    for (let i = 0; i < g.getAttribute('position').count; i++) rgb.push(colour.r, colour.g, colour.b);
-    geometry.dispose();
-    g.dispose();
-  }
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
-  out.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
-  out.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 3));
-  return out;
+  return painted(parts);
 }
 export const heldTray = (geometry: THREE.BufferGeometry): Held => ({ name: 'tray', geometry, at: [0, 0.05, 0.03], turn: [0, 0, 0], hand: 'left' });
 
@@ -142,7 +130,12 @@ const through = (from: { z: number }, to: { z: number }): (readonly [number, num
 };
 
 export interface RoomPeople<Act> {
-  update(view: { seconds: number; viewer: { x: number; z: number }; act: Act }): void;
+  update(view: { seconds: number; viewer: { x: number; z: number }; act: Act; dinner?: DinnerView | null; friends?: readonly ActFriend[] }): void;
+  // The photographer's flash goes off now.
+  flash?(): void;
+  // Who the follow spots are on, and where the breath of fire throws its light.
+  lit?(): readonly FollowSpot[];
+  glare?(): { x: number; y: number; z: number; strength: number };
   // Where everything burns that someone carries.
   flames(): THREE.Vector3[];
   dispose(): void;
@@ -159,6 +152,8 @@ interface Member {
   wait: number;
   owed: number;
   leg: number;
+  // A dancer's errand during a wave of invitations.
+  goal: DancerGoal | null;
 }
 
 export function createPalaisPeople(group: THREE.Group, material: THREE.Material, { lite, model }: { lite: boolean; model?: RoomMaterials['model'] }): RoomPeople<PalaisAct> {
@@ -202,11 +197,33 @@ export function createPalaisPeople(group: THREE.Group, material: THREE.Material,
     const figure = wardrobe.figure(person.id, costume(person.role, nth), person.seated, thing ? { held: thing, material: materialOf(thing.entry) } : undefined);
     if (!figure) continue;
     group.add(figure.root);
-    members.push({ person, nth, figure, walker: new Walker(person.at, person.role === 'candle' ? 0.62 : 0.95), act: null, time: nth * 1.7, wait: 0, owed: 0, leg: 0 });
+    members.push({ person, nth, figure, walker: new Walker(person.at, person.role === 'candle' ? 0.62 : 0.95), act: null, time: nth * 1.7, wait: 0, owed: 0, leg: 0, goal: null });
   }
-  const extras = new CrowdExtras(group, members.length, 64);
+  const extras = new CrowdExtras(group, members.length, 112);
   let clock = 0;
   let flash = 0;
+  // When the last flash went off.
+  let flashAt = -1;
+  const FLASH = 0.14;
+  let follow: FollowSpot[] = [];
+  const glare = { x: 0, y: 0, z: 0, strength: 0 };
+  const fire = createFireTongue();
+  group.add(fire.mesh);
+  let dinner: DinnerView | null = null;
+  let friends: readonly ActFriend[] = [];
+  const cake = new THREE.Mesh(cakeGeometry(), material);
+  cake.name = 'cake';
+  cake.visible = false;
+  group.add(cake);
+  // Where the waiter comes in from with the cake.
+  const DOOR = { x: 0, z: -4.4 };
+
+  // Through the arch and round the table.
+  const errand = (from: { x: number; z: number }, to: { x: number; z: number }): (readonly [number, number])[] => {
+    const arch = through(from, to);
+    const last = arch[arch.length - 1];
+    return [...arch, ...way(last ? { x: last[0], z: last[1] } : from, to)];
+  };
 
   const send = (m: Member, x: number, z: number) => m.walker.go([...through(m.walker, { z }), [x, z]]);
 
@@ -229,6 +246,15 @@ export function createPalaisPeople(group: THREE.Group, material: THREE.Material,
         const rest = [...PALAIS_ROUND, ...PALAIS_ROUND].slice(next, (next <= 1 ? 1 : 1 + PALAIS_ROUND.length) + 1);
         walker.go([...rest, ...through({ z: 0 }, person.at), [person.at.x, person.at.z]]);
       } else home();
+    } else if (person.role === 'waiter') {
+      if (act === 'waiter') walker.go(errand(walker, PALAIS_ASK.waiter));
+      else if (act === 'finale') {
+        [walker.x, walker.z] = [DOOR.x, DOOR.z];
+        walker.go(errand(DOOR, PALAIS_LUIZ.cake));
+      }
+    } else if (person.role === 'photographer') {
+      if (act === 'photo') walker.go(errand(walker, PALAIS_ASK.photographer));
+      else home();
     } else if (person.role === 'fire') {
       if (act === 'fire') send(m, PALAIS_ASK.fire.x, PALAIS_ASK.fire.z);
       else home();
@@ -243,7 +269,7 @@ export function createPalaisPeople(group: THREE.Group, material: THREE.Material,
       walker.go([PALAIS_ROUND[(m.leg + 1) % PALAIS_ROUND.length]!]);
     }
     if (person.role === 'candle' && walker.z < -5.3 && m.time < nth * 2.6 + 0.1) walker.moving = false;
-    else if (person.role === 'waiter' && walker.arrived) {
+    else if (person.role === 'waiter' && walker.arrived && act !== 'waiter' && act !== 'finale') {
       m.wait += seconds;
       if (m.wait > WAIT) {
         m.wait = 0;
@@ -258,8 +284,18 @@ export function createPalaisPeople(group: THREE.Group, material: THREE.Material,
     switch (person.role) {
       case 'dancer': {
         const pair = PALAIS_DANCES[nth];
+        const goal = m.goal;
         if (walker.moving) state.arms = POSES.open(t);
-        else if (pair && (act === 'dances' || act === 'finale')) {
+        else if (goal && goal.kind === 'invite') {
+          walker.turn(goal.yaw, seconds * 4);
+          state.arms = { right: [[0.25, -0.55, 0.8], [0, 0.1 + 0.05 * wave(t, 2), 1]] };
+        } else if (goal && goal.kind === 'dance') {
+          walker.turn(goal.yaw + Math.sin(t * 2.6) * 0.35, seconds * 4);
+          state.x += Math.sin(t * 2.6) * 0.08;
+          state.arms = POSES.hands(t);
+          state.clip = 'dance';
+          state.rate = 0.7;
+        } else if (pair && (act === 'dances' || act === 'finale')) {
           walker.turn(angleTo(pair.dancer, pair.friend) + Math.sin(t * 1.2) * 0.22, seconds * 3);
           state.x += Math.sin(t * 1.2) * 0.05;
           state.arms = act === 'dances' ? POSES.hands(t) : POSES.grace(t);
@@ -292,11 +328,18 @@ export function createPalaisPeople(group: THREE.Group, material: THREE.Material,
         break;
       }
       case 'waiter':
-        state.arms = POSES.tray();
-        if (!walker.moving && m.leg === 2) walker.turn(Math.PI, seconds * 4);
+        state.arms = act === 'finale' ? POSES.carry() : POSES.tray();
+        state.level = act === 'finale';
+        if (walker.moving) break;
+        if (act === 'waiter') walker.turn(PALAIS_ASK.waiter.yaw, seconds * 4);
+        else if (act === 'finale') walker.turn(PALAIS_LUIZ.cake.yaw, seconds * 4);
+        else if (m.leg === 2) walker.turn(Math.PI, seconds * 4);
         break;
       case 'photographer':
-        rest();
+        if (!walker.moving) {
+          if (act === 'photo') walker.turn(PALAIS_ASK.photographer.yaw, seconds * 4);
+          else rest();
+        }
         state.arms = POSES.camera();
         break;
       case 'host':
@@ -337,9 +380,50 @@ export function createPalaisPeople(group: THREE.Group, material: THREE.Material,
   };
 
   const spot = new THREE.Vector3();
+  const followed = (act: PalaisAct): FollowSpot[] => {
+    const at = (x: number, z: number, radius: number, strength: number, pool = false): FollowSpot => ({ x, z, radius, strength, pool });
+    const out: FollowSpot[] = [];
+    if (act === 'finale') {
+      out.push(at(PALAIS_LUIZ.finale.x, PALAIS_LUIZ.finale.z, 1.4, 1.35, true));
+      if (cake.visible) out.push(at(cake.position.x, cake.position.z, 1.1, 0.8));
+    }
+    const wave = dinner?.wave;
+    // One pool for each pair, wide enough for both.
+    const paired = new Set<Member>();
+    for (const m of members) {
+      if (m.goal?.kind !== 'dance' || !wave) continue;
+      const pair = PALAIS_DANCES.find((d) => Math.hypot(d.dancer.x - m.goal!.x, d.dancer.z - m.goal!.z) < 0.1);
+      if (!pair) continue;
+      paired.add(m);
+      out.push(at((pair.friend.x + pair.dancer.x) / 2, (pair.friend.z + pair.dancer.z) / 2, 1.7, 0.8, true));
+    }
+    if (act === 'finale' || act === 'candles') {
+      for (const m of members) {
+        const { role } = m.person;
+        if (paired.has(m) || (role !== 'candle' && !(role === 'dancer' && act === 'finale'))) continue;
+        out.push(at(m.figure.root.position.x, m.figure.root.position.z, 0.95, 0.5));
+      }
+    }
+    if (act === 'finale') {
+      // The fire-eater, and one broad pool over the band.
+      const band = members.filter((m) => m.person.role === 'oud' || m.person.role === 'violin' || m.person.role === 'drum' || m.person.role === 'tambourine');
+      for (const m of members) if (m.person.role === 'fire') out.push(at(m.figure.root.position.x, m.figure.root.position.z, 1, 0.5));
+      if (band.length > 0) out.push(at(band.reduce((sum, m) => sum + m.person.at.x, 0) / band.length, band.reduce((sum, m) => sum + m.person.at.z, 0) / band.length, 2.6, 0.35));
+    }
+    return out;
+  };
   const burning = () => members.flatMap((m) => m.figure.flames());
   return {
-    update({ seconds, viewer, act }) {
+    flash() {
+      flashAt = clock;
+    },
+    lit: () => follow,
+    glare: () => glare,
+    update(view) {
+      const { seconds, viewer } = view;
+      dinner = view.dinner ?? null;
+      friends = view.friends ?? [];
+      const act = dinner ? actOfPart(dinner.part) : view.act;
       clock += seconds;
       const glows: Glow[] = [];
       const add = (kind: Glow['kind'], p: { x: number; y: number; z: number }, size: number, colour: number, strength: number) => glows.push({ kind, x: p.x, y: p.y, z: p.z, size, colour, strength });
@@ -353,6 +437,16 @@ export function createPalaisPeople(group: THREE.Group, material: THREE.Material,
         }
         m.time += seconds;
         m.owed += seconds;
+        if (m.person.role === 'dancer' && m.nth < PALAIS_DANCES.length) {
+          const goal = dinner?.wave ? dancerGoal(m.nth, dinner, friends) : null;
+          const to = goal ?? m.person.at;
+          // Sets out again only when the errand changes.
+          if (goal?.kind !== m.goal?.kind || (goal && m.goal && Math.hypot(goal.x - m.goal.x, goal.z - m.goal.z) > 0.05)) {
+            m.goal = goal;
+            if (goal) m.walker.go(errand(m.walker, to));
+            else begin(m, act);
+          }
+        }
         const far = Math.hypot(m.figure.root.position.x - viewer.x, m.figure.root.position.z - viewer.z);
         const every = far < near ? 1 : lite ? 4 : 2;
         if (every > 1 && m.owed > 0 && m.figure.root.position.lengthSq() > 0 && (Math.floor(clock * 60) + i) % every !== 0 && m.owed < 0.12) return;
@@ -372,29 +466,68 @@ export function createPalaisPeople(group: THREE.Group, material: THREE.Material,
           const p = m.figure.headAt(spot);
           add('halo', { x: p.x, y: p.y + 0.25, z: p.z }, 1.2, 0xffa84a, 0.24);
         }
-        if (role === 'fire' && !m.walker.moving && (act === 'fire' || act === 'finale')) {
+        if (role === 'fire') {
           const beat = (m.time % BREATH.every) - 0.35;
-          if (beat > 0 && beat < BREATH.lasts) {
-            // A cloud of flame from the torch, forward and up.
-            const torch = m.figure.flames()[0]!;
+          const breathing = !m.walker.moving && (act === 'fire' || act === 'finale') && beat > 0 && beat < BREATH.lasts;
+          const torch = m.figure.flames()[0];
+          if (breathing && torch) {
             const [dx, dz] = [-Math.sin(m.walker.yaw), -Math.cos(m.walker.yaw)];
-            const blow = Math.sin((beat / BREATH.lasts) * Math.PI);
-            for (let i = 0; i < 16; i++) {
-              const share = i / 15;
-              const reach = share * 1.35 * blow;
-              const jitter = Math.sin(clock * 23 + i * 5) * 0.05 * (0.4 + share);
-              const spot = { x: torch.x + dx * reach + jitter, y: torch.y + reach * 0.4 + jitter, z: torch.z + dz * reach + jitter };
-              add('halo', spot, (0.3 + share * 0.95) * blow, share < 0.35 ? 0xffc860 : share < 0.7 ? 0xff8a28 : 0xe8420c, 0.62);
-              if (i % 3 === 1) add('flame', { ...spot, y: spot.y - 0.2 * share }, (0.4 + share * 0.7) * blow, 0xff7a22, 0.8);
+            // Out fast, held, then drawn in.
+            const blow = Math.min(1, beat / 0.2) * Math.min(1, (BREATH.lasts - beat) / 0.45);
+            const reach = 0.5 + 1.15 * Math.min(1, beat / 0.35);
+            fire.set(torch, { x: dx * reach, y: reach * 0.28, z: dz * reach }, blow, seconds);
+            for (let i = 0; i < 9; i++) {
+              const age = (clock * 1.9 + i / 9) % 1;
+              const along = reach * (0.55 + age * 0.75);
+              const off = Math.sin(i * 7.3) * age * 0.34;
+              add('point', { x: torch.x + dx * along - dz * off, y: torch.y + along * 0.3 + Math.sin(i * 3.1) * age * 0.3, z: torch.z + dz * along + dx * off }, 0.05 * (1 - age) + 0.015, 0xffb040, 2 * blow);
             }
-            add('halo', { x: torch.x + dx * 0.7, y: torch.y + 0.35, z: torch.z + dz * 0.7 }, 4.2 * blow, 0xff7a2a, 0.55);
+            const flicker = 0.75 + 0.15 * Math.sin(clock * 27) + 0.1 * Math.sin(clock * 43);
+            add('halo', { x: torch.x + dx * reach * 0.55, y: torch.y + reach * 0.16, z: torch.z + dz * reach * 0.55 }, 1.1, 0xff7a20, 0.12 * blow * flicker);
+            Object.assign(glare, { x: torch.x + dx * reach * 0.6, y: torch.y + 0.3, z: torch.z + dz * reach * 0.6, strength: blow * flicker * 0.85 });
+          } else {
+            fire.set(glare, glare, 0, seconds);
+            glare.strength = 0;
           }
         }
-        if (role === 'photographer' && act !== 'evening') {
-          flash = (flash + seconds) % 7.3;
-          if (flash < 0.12) add('halo', m.figure.held?.getWorldPosition(spot) ?? m.figure.root.position, 2.2, 0xe8f0ff, 2.2);
+        if (role === 'photographer') {
+          if ((act === 'photo' && !m.walker.moving) || act === 'finale') {
+            const next = flash + seconds;
+            const every = act === 'photo' ? 3.7 : 7.3;
+            if (next >= every) flashAt = clock;
+            flash = next % every;
+          }
+          const age = clock - flashAt;
+          if (flashAt >= 0 && age < FLASH) {
+            // Before the lens, where the camera itself does not hide it; it fades as soon as it is out.
+            const at = (m.figure.held ?? m.figure.root).getWorldPosition(spot);
+            add('halo', { x: at.x - Math.sin(m.walker.yaw) * 0.3, y: at.y + 0.05, z: at.z - Math.cos(m.walker.yaw) * 0.3 }, 1.7, 0xe8f0ff, 1.15 * (1 - age / FLASH));
+          }
+        }
+        if (role === 'waiter') {
+          const carried = dinner ? cakeShown(dinner.part) : act === 'finale';
+          cake.visible = carried;
+          if (m.figure.held) m.figure.held.visible = !carried;
+          if (carried) {
+            const { x, z, yaw } = m.walker;
+            const [fx, fz] = [-Math.sin(yaw), -Math.cos(yaw)];
+            cake.position.set(x + fx * 0.42, (palaisFloorAt(x, z) ?? 0) + 0.92, z + fz * 0.42);
+            const top = cake.position.y + CAKE_HIGH;
+            for (let i = 0; i < 3; i++) {
+              const [sx, sz] = [cake.position.x + Math.sin(i * 2.1) * 0.05, cake.position.z + Math.cos(i * 2.1) * 0.05];
+              add('flame', { x: sx, y: top + 0.04, z: sz }, 0.1, 0xfff0b0, 2);
+              // Sparks that fly and die.
+              for (let k = 0; k < 7; k++) {
+                const age = (clock * 2.3 + k / 7 + i * 0.31) % 1;
+                const a = k * 2.39 + i * 2 + Math.floor(clock * 2.3 + k / 7) * 1.7;
+                add('halo', { x: sx + Math.sin(a) * age * 0.17, y: top + 0.08 + age * 0.22 - age * age * 0.16, z: sz + Math.cos(a) * age * 0.17 }, 0.07 * (1 - age) + 0.02, 0xffe08a, 2.2);
+              }
+            }
+            add('halo', { x: cake.position.x, y: top + 0.1, z: cake.position.z }, 1.6, 0xffc060, 0.5);
+          }
         }
       }
+      follow = followed(act);
       extras.update(members.filter((m) => !m.person.seated).map((m) => m.figure.root.position), glows, seconds);
     },
     flames: burning,
@@ -403,6 +536,9 @@ export function createPalaisPeople(group: THREE.Group, material: THREE.Material,
       members.length = 0;
       wardrobe.dispose();
       tray.dispose();
+      cake.geometry.dispose();
+      cake.removeFromParent();
+      fire.dispose();
       extras.dispose();
     },
   };

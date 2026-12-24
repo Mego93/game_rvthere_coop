@@ -15,6 +15,8 @@ import {
   PLAYER_COLOURS,
   SERVER_MAX_CATCHUP_STEPS,
   PROP_MOVED_EPSILON,
+  type Bet,
+  type TipGesture,
   RESUME_SECONDS,
   SNAPSHOT_EVERY_TICKS,
   TICK_DT,
@@ -57,6 +59,8 @@ import {
 } from '@lodgy/shared';
 import { createInputQueue, type InputQueue } from './inputQueue';
 import { createSellerFeed } from './sellerFeed';
+import { CASINO_ID } from './casino';
+import { PALAIS_ID } from './dinner';
 import { createStoryDirector, VILLA_ID, type Look } from './story';
 import type { Connection, WeekStore } from './types';
 import { createMemoryWeekStore } from './weekStore';
@@ -133,6 +137,12 @@ export interface Room {
   beat(player: RoomPlayer, place: string): void;
   float(player: RoomPlayer, on: boolean): void;
   attendantParks(player: RoomPlayer): void;
+  // The birthday night; only a refused bet is answered.
+  dinnerAnswer(player: RoomPlayer, accept: boolean): void;
+  dinnerBeat(player: RoomPlayer, beat: number, off: number): void;
+  gesture(player: RoomPlayer, choice: TipGesture, took: number): void;
+  bet(player: RoomPlayer, bet: Bet | null): ErrorReason | null;
+  betReady(player: RoomPlayer, on: boolean): void;
   // Story mode, while playing: Luiz's complaint; ignored silently when refused.
   complain(player: RoomPlayer): void;
   // Story mode, in PrimeGolf: a shot from the player on turn; ignored silently when refused.
@@ -262,6 +272,8 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
   let paused = false;
   // Room-clock time at which a paused world moves again, null while nobody has resumed.
   let resumeAt: number | null = null;
+  // A story command is heard while the world runs.
+  const inStory = (player: RoomPlayer) => phase === 'playing' && !paused && storyCourse !== null && player.connected;
   const clearPause = () => {
     paused = false;
     resumeAt = null;
@@ -352,7 +364,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
   // A world for the room's configuration, with every player in it and cp-0 recorded.
   const createRunWorld = (run: number, courseId: string = settings.courseId, story = false, holdDowned = false, vehicleId: string = settings.vehicleId, race = false, weather: RoomSettings['weather'] = settings.weather): World => {
     const course = config.courses?.[courseId] ?? getCourse(courseId);
-    const next = createWorld(rapier, { courseId, vehicleId, weather, ambient: course.ambient !== undefined, itemDrops: course.ambient !== undefined, enemies: !story && !race, itemSeed: mixSeed(hashSeed(course.id), run), ...(story ? { story: true } : {}), ...(holdDowned ? { holdDowned: true } : {}), ...(race ? { freeFuel: true, startOnMove: true } : {}) }, course);
+    const next = createWorld(rapier, { courseId, vehicleId, weather, ambient: course.ambient !== undefined, itemDrops: course.ambient !== undefined, enemies: !story && !race, itemSeed: mixSeed(hashSeed(course.id), run), ...(story ? { story: true } : {}), ...(holdDowned ? { holdDowned: true } : {}), ...(courseId === PALAIS_ID || courseId === CASINO_ID ? { harmless: true } : {}), ...(race ? { freeFuel: true, startOnMove: true } : {}) }, course);
     try {
       // Held slots join the world when they rejoin.
       for (const player of players) if (player.connected) next.addPlayer(player.playerId);
@@ -367,6 +379,13 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
 
   const stageMessage = (): StageMessage =>
     storyCourse !== null ? { type: 'stage', courseId: storyCourse, index: 0, of: 1, ...storyLook } : { type: 'stage', courseId: campaign[chainIndex!]!, index: chainIndex!, of: campaign.length };
+
+  const say = (player: RoomPlayer, text: string, now: number) => {
+    const line: ChatMessage = { type: 'chat', id: chatId, playerId: player.playerId, name: player.name, text, at: Math.floor(now) };
+    chatHistory.push(line);
+    if (chatHistory.length > CHAT_HISTORY) chatHistory.shift();
+    broadcast(line);
+  };
 
   const random = config.random ?? Math.random;
   const weekStore = config.weekStore ?? createMemoryWeekStore();
@@ -403,6 +422,11 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
     toLobby: () => enterLobby(),
     dayRestarted: () => resetTallies(),
     changed: broadcastLobby,
+    event: (kind, playerId) => broadcast({ type: 'event', kind, tick: world!.snapshot().tick + tickOffset, ...(playerId ? { playerId } : {}) } satisfies EventMessage),
+    say: (playerId, text) => {
+      const player = players.find((entry) => entry.playerId === playerId);
+      if (player) say(player, text, lastNow);
+    },
   });
 
   const enterResults = (current: World) => {
@@ -493,6 +517,9 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
     if (by.playerId !== adminId) return 'not_admin';
     return allowed.includes(phase) ? null : 'bad_phase';
   };
+
+  // The dinner and the casino, whose only checkpoint is the car outside the walls.
+  const seatedPlace = () => storyCourse !== null && (world?.course.id === PALAIS_ID || world?.course.id === CASINO_ID);
 
   const enterLobby = () => {
     clearPause();
@@ -735,6 +762,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
     restartCheckpoint(by) {
       const refused = refusal(by, 'playing');
       if (refused) return refused;
+      if (seatedPlace()) return 'bad_phase';
       world?.restartCheckpoint();
       if (paused) {
         clearPause();
@@ -759,6 +787,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
     adminTool(by, tool) {
       const refused = refusal(by, 'playing');
       if (refused) return refused;
+      if (tool === 'skipCheckpoint' && seatedPlace()) return 'bad_phase';
       // A skip moves the whole crew, so the next snapshot is full for everyone.
       if (world?.adminTool(tool, by.playerId) && tool === 'skipCheckpoint') restarted = true;
       return null;
@@ -787,10 +816,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       if (player.chatTokens < 1 - 1e-6) return;
       player.chatTokens = Math.max(0, player.chatTokens - 1);
       chatId += 1;
-      const line: ChatMessage = { type: 'chat', id: chatId, playerId: player.playerId, name: player.name, text, at: Math.floor(now) };
-      chatHistory.push(line);
-      if (chatHistory.length > CHAT_HISTORY) chatHistory.shift();
-      broadcast(line);
+      say(player, text, now);
       // The quick phrase "Le mal est fait" is Huu's.
       if (storyCourse !== null && phase === 'playing' && !paused && text === CHAT_PHRASES[CHAT_PHRASES.length - 1]) director.say(player.playerId);
     },
@@ -817,6 +843,23 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
     },
     attendantParks(player) {
       if (phase === 'playing' && !paused && storyCourse !== null && player.connected) director.attendantParks(player.playerId);
+    },
+    dinnerAnswer(player, accept) {
+      if (inStory(player)) director.dinnerAnswer(player.playerId, accept);
+    },
+    dinnerBeat(player, beat, off) {
+      if (inStory(player)) director.dinnerBeat(player.playerId, { beat, off });
+    },
+    gesture(player, choice, took) {
+      if (inStory(player)) director.gesture(player.playerId, choice, took);
+    },
+    betReady(player, on) {
+      if (inStory(player)) director.betReady(player.playerId, on);
+    },
+    bet(player, bet) {
+      if (phase !== 'playing' || storyCourse === null) return 'bad_phase';
+      if (paused) return null;
+      return director.bet(player.playerId, bet) ? null : 'cannot_buy';
     },
     golfShot(player, shot) {
       if (phase === 'playing' && !paused && storyCourse !== null && player.connected) director.golfShot(player.playerId, shot);
@@ -858,6 +901,8 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
           clearPause();
           for (const player of players) player.queue.clear();
           broadcastLobby();
+          // The countdowns in the story state start again from here.
+          if (storyCourse !== null) broadcast(director.state());
         }
         // As for an empty room, no time is owed for the pause.
         startTime = now - tick * TICK_DT;

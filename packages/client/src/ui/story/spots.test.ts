@@ -57,6 +57,13 @@ it('says how the gym and the pool are worked', () => {
   expect(SPOT_LABELS.pool).toBe('POOL');
 });
 
+it('names the place a reopened evening’s gate leads to', () => {
+  const done = (ids: string[]) => ['restaurant', 'dinner', 'casino'].map((id) => ({ id, status: ids.includes(id) ? ('done' as const) : ('pending' as const) }));
+  expect(gateGoalLabel(3, done(['restaurant']))).toBe('Go to the Palais Jade Mahalle');
+  expect(gateGoalLabel(3, done(['restaurant', 'dinner']))).toBe('Go to the casino');
+  expect(gateGoalLabel(3, done(['restaurant', 'dinner', 'casino']))).toBeNull();
+});
+
 it("step 41e: Tuesday's gate offers the drive to dinner", () => {
   const goals = [{ id: 'restaurant', label: 'Find the restaurant', status: 'pending' as const }];
   expect(gateGoalLabel(3, goals)).toBe('Find the restaurant');

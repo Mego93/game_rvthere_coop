@@ -25,7 +25,6 @@ const STYLE = `
 #quarter-ui.touch #quarter-buttons { right: calc(12px + var(--safe-right)); top: 60px; transform: none; }
 #quarter-ui.mapped { z-index: 11; }
 /* The courtyard view is only looked at. */
-body.day-over #touch-actions, body.day-over #touch-slots, body.day-over #touch-view { display: none !important; }
 #quarter-park { position: absolute; left: 50%; top: calc(var(--v) * 15 + var(--safe-top)); transform: translateX(-50%); padding: 6px 16px; text-align: center; white-space: nowrap; background: var(--hud-box); border: solid var(--hud); border-width: 0 2px; }
 #quarter-park b { display: block; font: 700 18px/1.2 var(--font-display); color: var(--hud); }
 #quarter-park span:not(#quarter-wheels) { display: block; }
@@ -82,9 +81,6 @@ body.day-over #touch-actions, body.day-over #touch-slots, body.day-over #touch-v
 #quarter-map text.note { font-weight: 700; }
 #quarter-fade { position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity 0.5s; }
 #quarter-fade.dark { opacity: 1; }
-#quarter-end { position: absolute; left: 50%; bottom: calc(10% + var(--safe-bottom)); transform: translateX(-50%); padding: 12px 28px; text-align: center; white-space: nowrap; background: var(--hud-box); border: solid var(--hud); border-width: 2px 0; }
-#quarter-end b { display: block; font: 700 24px/1.3 var(--font-display); color: var(--hud); }
-#quarter-ui.touch #quarter-end b { font-size: 17px; }
 `;
 
 export function createQuarterUi(doc: Document, opts: { touch: boolean; onView(): void; onAccept(): void }): QuarterUi {
@@ -161,10 +157,7 @@ export function createQuarterUi(doc: Document, opts: { touch: boolean; onView():
     show(zoomAt(paper, w, h, view, Math.exp(-event.deltaY * 0.0015), event.clientX, event.clientY));
   });
   const fade = el('div', 'quarter-fade');
-  const end = el('div', 'quarter-end');
-  el('b', '', end).textContent = 'The dinner is coming soon';
-  el('span', '', end).textContent = 'Tuesday is over. Well driven.';
-  park.hidden = map.hidden = end.hidden = buttons.hidden = true;
+  park.hidden = map.hidden = buttons.hidden = true;
   doc.body.append(root);
 
   let allowed = false;
@@ -200,8 +193,6 @@ export function createQuarterUi(doc: Document, opts: { touch: boolean; onView():
       accept.hidden = !view.card?.offer;
       wheels.hidden = view.wheels === null;
       view.wheels?.forEach((inside, i) => dots[i]!.classList.toggle('in', inside));
-      end.hidden = !view.ending;
-      doc.body.classList.toggle('day-over', view.ending);
     },
     key(event) {
       if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return false;
@@ -224,7 +215,6 @@ export function createQuarterUi(doc: Document, opts: { touch: boolean; onView():
     dispose() {
       if (timer !== null) clearTimeout(timer);
       root.remove();
-      doc.body.classList.remove('day-over');
     },
   };
 }

@@ -74,6 +74,8 @@ export interface PlayerState {
   launch: number;
   // The admin's fly toggle; cleared while seated.
   flying: boolean;
+  // Held in a place: no walking, no falling, nothing pushes; only the look follows the input.
+  pinned: boolean;
   // Set when flight ends so the fall that follows costs nothing; cleared on landing.
   noFall: boolean;
   ground: GroundRef | null;
@@ -141,6 +143,8 @@ export interface Players {
   stepOnFoot(inputs: ReadonlyMap<string, StepInputs>): void;
   // Seating puts the player at the seat (`pos` is ignored); leaving puts them at `pos`, grounded, at rest.
   setSeat(id: string, seatId: string | null, pos?: Vec3): void;
+  // Holds the player at `pos`, at rest; null lets go.
+  pin(id: string, pos: Vec3 | null): void;
   // Clears velocity, seat, ground, hold and respawnIn; grounded false.
   teleport(id: string, pos: Vec3): void;
   // Knocked off the ground with this velocity; nothing for a seated or flying player.
@@ -618,6 +622,7 @@ export function createPlayers(rapier: Rapier, physics: RapierWorld, vehicle: Veh
         slideDir: { x: 0, z: 0 },
         launch: 0,
         flying: false,
+        pinned: false,
         noFall: false,
         ground: null,
         seat: null,
@@ -672,6 +677,7 @@ export function createPlayers(rapier: Rapier, physics: RapierWorld, vehicle: Veh
           placeSeated(state);
           continue;
         }
+        if (state.pinned) continue;
         if (state.ground && groundLost(state.ground)) state.ground = null;
         const startGround = state.ground?.bodyId ?? null;
         let shoved: { bodyId: string; n: Vec3 } | null = null;
@@ -713,6 +719,19 @@ export function createPlayers(rapier: Rapier, physics: RapierWorld, vehicle: Veh
       state.seat = seatId;
       state.respawnIn = null;
       placeSeated(state);
+    },
+    pin(id, pos) {
+      const state = entries.get(id)?.state;
+      if (!state) return;
+      state.pinned = pos !== null;
+      if (pos === null) return;
+      state.hold = null;
+      resetStance(state);
+      state.flying = false;
+      state.seat = null;
+      restAt(state, pos);
+      state.grounded = true;
+      placeCollider(id);
     },
     teleport(id, pos) {
       const state = entries.get(id)?.state;

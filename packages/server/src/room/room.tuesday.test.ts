@@ -3,6 +3,7 @@ import {
   CHARACTER_IDS,
   NEUTRAL_INPUT,
   STORY_DAY_SECONDS,
+  STORY_DAYS,
   SUNSET_CLOCK,
   TICK_DT,
   VEHICLES,
@@ -49,7 +50,9 @@ async function tuesday(options: Options = {}) {
   options.week?.(week);
   week.morning = JSON.parse(JSON.stringify({ ...week, morning: null })) as Week;
   await store.save('quarter', JSON.stringify(week));
-  const room = createRoom(RAPIER, { noun: 'quarter', weekStore: store, random: () => 0, log: () => {} }, 0);
+  // The day and the drive on their own, as before the birthday night was added: the evening ends at the villa.
+  const days = { 3: { goals: STORY_DAYS[3]!.goals.slice(0, 3) } };
+  const room = createRoom(RAPIER, { noun: 'quarter', weekStore: store, random: () => 0, log: () => {}, days }, 0);
   let time = 0;
   const messages: ServerMessage[] = [];
   const players: RoomPlayer[] = [];

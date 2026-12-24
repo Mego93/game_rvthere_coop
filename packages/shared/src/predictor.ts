@@ -28,6 +28,7 @@ export interface PredictedState {
   carrying: boolean;
   holdsProp: boolean;
   flying?: boolean;
+  pinned?: boolean;
 }
 
 export interface Predictor {
@@ -56,6 +57,7 @@ export const copyState = (state: PredictedState): PredictedState => ({
   carrying: state.carrying,
   holdsProp: state.holdsProp,
   ...(state.flying ? { flying: true } : {}),
+  ...(state.pinned ? { pinned: true } : {}),
 });
 
 export const predictedFrom = (player: PlayerSnapshot): PredictedState =>
@@ -75,6 +77,7 @@ export const predictedFrom = (player: PlayerSnapshot): PredictedState =>
     carrying: player.hands !== null,
     holdsProp: player.hands !== null && player.hands !== 'hook',
     ...(player.flying ? { flying: true } : {}),
+    ...(player.pinned ? { pinned: true } : {}),
   });
 
 export function createPredictor(rapier: Rapier, course: BuiltCourse, vehicle: VehicleConfig): Predictor {
@@ -166,6 +169,7 @@ export function createPredictor(rapier: Rapier, course: BuiltCourse, vehicle: Ve
         alive();
         const fields = sanitiseInput(input);
         const next: PredictedState = copyState(state);
+        if (next.pinned) return next;
         stepWalk(env, next, {
           jumpPressed: fields.jump && !previous.jump,
           crouchPressed: fields.crouch === true && !previous.crouch,

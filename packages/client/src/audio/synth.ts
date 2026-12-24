@@ -1,15 +1,20 @@
+import { eveningSamples, isEvening, LOOP_SECONDS } from './music';
+
+export { LOOP_SECONDS };
+
 // Tuesday's sounds are made here: no recording is shipped, so there is nothing to credit.
-export const SYNTHESISED = ['beat', 'honk', 'splash', 'alarm'] as const;
+export const SYNTHESISED = ['beat', 'honk', 'splash', 'alarm', 'chime', 'whoosh', 'laugh', 'shutter', 'fanfare', 'ballDrop', 'wheel', 'dinnerMusic', 'finaleMusic', 'casinoMusic'] as const;
 export type SynthName = (typeof SYNTHESISED)[number];
 
 const TAU = Math.PI * 2;
 const PEAK = 0.7;
 
-const SECONDS: Record<SynthName, number> = { beat: 0.12, honk: 0.45, splash: 1.1, alarm: 1.4 };
+const SECONDS = { beat: 0.12, honk: 0.45, splash: 1.1, alarm: 1.4 };
 
 const square = (phase: number) => Math.tanh(4 * Math.sin(TAU * phase));
 
 export function synthSamples(name: SynthName, rate: number, rand: () => number = Math.random): Float32Array {
+  if (isEvening(name)) return eveningSamples(name, rate, rand);
   const count = Math.round(rate * SECONDS[name]);
   const out = new Float32Array(count);
   let low = 0;
