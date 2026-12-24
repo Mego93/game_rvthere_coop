@@ -97,6 +97,9 @@ import { VILLA_CAMERA_BOXES, VILLA_WATER_Y } from './render/villaLayout';
 import { createVillaSplash } from './render/villaSplash';
 import { createBeatRing } from './ui/story/beatRing';
 import { createDayHud } from './ui/story/dayHud';
+import { attendantMoved, parkingCard, parkingTop, quarterHud, wheelsInBay, type ParkingTop, type TrackedPos } from './ui/story/driveView';
+import { createQuarterUi } from './ui/story/quarterUi';
+import { mapAllowed } from './ui/story/touristMap';
 import { floatStep, gymView, inPool, poolLine, sunsetBlend, wetBy } from './ui/story/dayView';
 import { GYM_PLACES, createRepTracker, exercisePose, gymPlaceAt } from './ui/story/exercise';
 import { createArrivalScene } from './render/arrivalScene';
@@ -241,6 +244,8 @@ export interface Game {
   onComplain(message: { playerId: string; line: number }): void;
   // A friend jumped into the villa's pool.
   onSplash(message: SplashMessage): void;
+  // Whether M opens the quarter's map here instead of muting.
+  mapKeyTaken(): boolean;
   // The emote wheel opened or closed: the game stands still while it is open.
   setEmoteOpen(open: boolean): void;
   // Opens the emote wheel through the page when nothing blocks it; the touch Emote button uses it like B does.
@@ -549,7 +554,7 @@ export function createGame(
   runMenu.setSway(sway);
   const hudRoot = document.createElement('div');
   document.body.append(hudRoot);
-  const hud = createHud(hudRoot, { touch: view.touchUi !== null, route: course.route, finish: { x: course.finish.center.x, z: course.finish.center.z }, portrait: facePortrait, onFaces: () => (boardTapped = !boardTapped) });
+  const hud = createHud(hudRoot, { touch: view.touchUi !== null, route: isQuarter ? [] : course.route, finish: { x: course.finish.center.x, z: course.finish.center.z }, portrait: facePortrait, onFaces: () => (boardTapped = !boardTapped) });
   // The scoreboard is held with Tab, or opened and closed by a tap on the faces.
   let boardHeld = false;
   let boardTapped = false;
@@ -643,6 +648,42 @@ export function createGame(
     if (!place || since === null) return null;
     const { base, lie, arms, spine } = exercisePose(place.kind, since);
     return { x: place.x, y: place.y, z: place.z, yaw: place.yaw, base, lie, arms, spine };
+  };
+  // Tuesday's drive: the map, the parking view and card, and the end at the restaurant's door.
+  const quarterData = story && isQuarter ? course.quarter : undefined;
+  let topView: ParkingTop = { top: false, near: false };
+  let viewToggle = false;
+  let ownDriver = false;
+  let driveEnded = false;
+  let offeredAt = -Infinity;
+  const carTrack: TrackedPos[] = [];
+  const acceptOffer = () => {
+    send({ type: 'attendantParks' });
+    quarterUi?.fade();
+  };
+  const quarterUi = quarterData
+    ? createQuarterUi(document, { touch: view.touchUi !== null, bay: { x: quarterData.bay.center.x, z: quarterData.bay.center.z }, onView: () => (viewToggle = true), onAccept: acceptOffer })
+    : null;
+  // The views from above and from the restaurant's door take the camera over.
+  const quarterCamera = (vehiclePos: Vec3 | null) => {
+    camera.up.set(0, 1, 0);
+    if (!quarterData) return;
+    const { bay, door } = quarterData;
+    if (driveEnded) {
+      const dx = door.x - bay.center.x;
+      const dz = door.z - bay.center.z;
+      const long = Math.hypot(dx, dz) || 1;
+      camera.position.set(door.x, door.y + 1.7, door.z);
+      camera.lookAt(door.x + (dx / long) * 10, door.y + 1.3, door.z + (dz / long) * 10);
+    } else if (topView.top && vehiclePos) {
+      const x = (vehiclePos.x + bay.center.x) / 2;
+      const z = (vehiclePos.z + bay.center.z) / 2;
+      // North up, high enough that the car and the space are both in the picture.
+      const height = 16 + 0.9 * Math.hypot(vehiclePos.x - bay.center.x, vehiclePos.z - bay.center.z);
+      camera.up.set(0, 0, -1);
+      camera.position.set(x, bay.center.y + height, z);
+      camera.lookAt(x, bay.center.y - 1, z);
+    }
   };
   const menusBlock = () => menuState.open || runState.open || chatOpen || emoteOpen || (controlsOpen && !story?.isOpen());
   const storyHud = story
@@ -793,6 +834,13 @@ export function createGame(
     if (beatRing?.visible() && event.code === 'KeyF' && !event.ctrlKey && !event.metaKey && !event.altKey && !anyOpen()) {
       if (!event.repeat) beatRing.press();
       return;
+    }
+    if (quarterUi && !anyOpen()) {
+      if (quarterUi.key(event)) return;
+      if (event.code === 'KeyF' && !event.repeat && ownDriver && story?.state()?.drive?.offer) {
+        acceptOffer();
+        return;
+      }
     }
     if (event.code === 'F3') {
       event.preventDefault();
@@ -1131,6 +1179,43 @@ export function createGame(
         const shown = view.touchUi ? touchWording(line) : line;
         hudModel = { ...hudModel, prompt: hudModel.prompt ? `${hudModel.prompt}   ${shown}` : shown };
       }
+      if (quarterData) {
+        const drive = state?.drive;
+        const seconds = now / 1000;
+        ownDriver = local?.seat === 'driver';
+        driveEnded = drive?.ending === true;
+        const bay = quarterData.bay.center;
+        const distance = vehicle ? Math.hypot(vehicle.pos.x - bay.x, vehicle.pos.z - bay.z) : Infinity;
+        topView = parkingTop(topView, { distance, toggle: viewToggle, driver: ownDriver, parked: drive?.parked === true });
+        viewToggle = false;
+        if (drive?.offer) offeredAt = seconds;
+        if (vehicle) {
+          const here = { x: vehicle.pos.x, z: vehicle.pos.z, time: seconds };
+          while (carTrack.length > 0 && seconds - carTrack[0]!.time > 1) carTrack.shift();
+          // The car was taken to the space for the driver: the picture hides the jump.
+          if (seconds - offeredAt < 4 && attendantMoved(carTrack, here)) {
+            quarterUi!.fade();
+            offeredAt = -Infinity;
+          }
+          carTrack.push(here);
+        }
+        const card = drive && local?.seat !== null ? parkingCard(drive, ownDriver, distance) : null;
+        const playing = lobby.phase === 'playing' && !anyOpen();
+        quarterUi!.update({
+          map: playing && !driveEnded && mapAllowed(true, local?.seat ?? null),
+          card,
+          wheels: card && vehicle && !drive?.parked ? wheelsInBay(vehicle, vehicleConfig, quarterData.bay) : null,
+          viewButton: playing && topView.near ? (topView.top ? 'car' : 'top') : null,
+          ending: driveEnded,
+        });
+        quarterUi!.setVisible(playing);
+        const nearest = (sampled?.traffic ?? []).reduce<{ at: Vec3; distance: number; speed: number } | null>((found, other) => {
+          const away = Math.hypot(other.x - camera.position.x, other.z - camera.position.z);
+          return other.speed > 0.5 && (!found || away < found.distance) ? { at: vec3(other.x, camera.position.y, other.z), distance: away, speed: other.speed } : found;
+        }, null);
+        if (nearest && nearest.distance < 40 && lobby.phase === 'playing') audio.setLoop('traffic', true, { at: nearest.at, rate: 0.8 + nearest.speed / 25, volume: 0.18 });
+        else audio.setLoop('traffic', false);
+      }
       for (const entry of playerMeshes.values()) tickBubble(entry.mesh, now / 1000);
       if (atVilla && state) {
         if (state.sunset && sunsetComes && sunsetSince === null) sunsetSince = now / 1000;
@@ -1149,6 +1234,7 @@ export function createGame(
         villaSplash?.update(now / 1000);
       }
     }
+    if (quarterData) hudModel = quarterHud(hudModel, { help: story?.state()?.drive?.help === true, bay: { x: quarterData.bay.center.x, z: quarterData.bay.center.z }, from: vehicle ? vehicle.pos : null, traffic: sampled?.traffic ?? [] });
     const announced = seatAnnouncer.update(hudModel.ownSeat, now / 1000);
     placeSeatRing(seatRing, vehicleMesh, vehicleConfig, hudModel.ownSeat?.id ?? null, ownColour, announced.ringAge);
     camera.updateMatrixWorld();
@@ -1185,7 +1271,7 @@ export function createGame(
       },
       board: boardData(board.open, seconds),
     });
-    hud.setVisible(lobby.phase === 'playing' && !anyOpen());
+    hud.setVisible(lobby.phase === 'playing' && !anyOpen() && !driveEnded);
     if (isSouk) {
       const feet = local?.pos ?? null;
       const people = sampled?.sellers ?? [];
@@ -1193,7 +1279,7 @@ export function createGame(
       const around = feet ? people.filter((s) => Math.hypot(s.x - feet.x, s.z - feet.z) <= CROWD_RADIUS).length : 0;
       audio.setLoop('crowd', around > 0 && lobby.phase === 'playing', { volume: Math.min(1, around / CROWD_FULL) * 0.3 });
     }
-    storyHud?.setVisible(lobby.phase === 'playing' && !anyOpen() && golfScene === null);
+    storyHud?.setVisible(lobby.phase === 'playing' && !anyOpen() && golfScene === null && !driveEnded);
     if (raceHud) {
       raceHud.update(raceHudView(buffer.latestStatus()?.elapsed ?? 0, course.targetTime));
       raceHud.setVisible(lobby.phase === 'playing' && !anyOpen());
@@ -1205,6 +1291,7 @@ export function createGame(
       view.touchUi.update(
         golfScene
           ? { ...touch, useVisible: false, reelVisible: false, resetVisible: false, sprintVisible: false, fireVisible: golfAimNow, slots: [null, null, null] }
+          : driveEnded ? { ...touch, useVisible: false, reelVisible: false, resetVisible: false, sprintVisible: false, fireVisible: false, slots: [null, null, null] }
           : beatRing?.visible() ? { ...touch, useVisible: false }
           : spotAt && spotPrompt(spotAt.kind, story?.state()?.night === true, gateLabel) !== null ? { ...touch, useVisible: true } : touch,
       );
@@ -1222,6 +1309,7 @@ export function createGame(
     audio.setLoop('rain', rainOn(weatherTracker.weather()), { volume: 0.3 });
     decor?.update(camera.position, now / 1000);
     desert?.update(camera.position, now / 1000, frameSeconds, vehicle ? vehicleMesh : null, vehicle);
+    quarterCamera(vehicle?.pos ?? null);
     arrivalScene?.update(camera.position, local?.pos);
     const shownLook = conditions.setLook(lookNow(weatherTracker.weather(), now / 1000), sunsetSince === null ? weatherTracker.blend(now / 1000) : 1);
     renderer.toneMappingExposure = shownLook.exposure;
@@ -1332,6 +1420,7 @@ export function createGame(
       const entry = playerMeshes.get(message.playerId);
       if (entry) showBubble(entry.mesh, complaintText(message.line), performance.now() / 1000);
     },
+    mapKeyTaken: () => quarterUi?.mapKeyTaken() === true && !anyOpen(),
     onSplash(message) {
       villaSplash?.splash(message.pos, performance.now() / 1000);
       audio.play('splash', message.playerId === playerId ? {} : { at: message.pos });
@@ -1389,6 +1478,7 @@ export function createGame(
       beatRing?.dispose();
       dayHud?.dispose();
       villaSplash?.dispose();
+      quarterUi?.dispose();
       disposeSeatRing(seatRing);
       coinMeshes.dispose();
       animalMeshes.dispose();

@@ -84,7 +84,7 @@ function toggleMute() {
   game?.setMuted(muted);
 }
 window.addEventListener('keydown', (event) => {
-  if (isMuteKey(event, event.target instanceof Element ? event.target.tagName : null)) toggleMute();
+  if (isMuteKey(event, event.target instanceof Element ? event.target.tagName : null) && !game?.mapKeyTaken()) toggleMute();
 });
 
 // The physics module loads once; creating or joining a room waits for it.
