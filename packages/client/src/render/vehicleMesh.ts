@@ -53,7 +53,7 @@ interface WheelSpin {
 
 // The buggy's steering wheel turns about its column, which points up and back to the driver.
 const COLUMN = new THREE.Vector3(0, 0.53, 0.85).normalize();
-const STEERING_WHEEL_TURN = 1.8;
+export const STEERING_WHEEL_TURN = 1.8;
 const turn = new THREE.Quaternion();
 
 const spins = new WeakMap<THREE.Object3D, WheelSpin>();

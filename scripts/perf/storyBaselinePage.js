@@ -1,6 +1,7 @@
 // Builds one story map's world as game.ts does and reports what a frame costs at five fixed views.
 import { getCourse, getVehicleConfig, vec3 } from '@lodgy/shared';
 import * as THREE from 'three';
+import { campLook } from '../../packages/client/src/render/campLook.ts';
 import { createCampScene } from '../../packages/client/src/render/campScene.ts';
 import { applyConditions, conditionsLook, configureRenderer } from '../../packages/client/src/render/conditions.ts';
 import { courseModelKeys, forDevice } from '../../packages/client/src/render/courseModels.ts';
@@ -29,11 +30,12 @@ async function build(courseId, touch) {
   // As game.ts: a map that draws its own ground and walls hands the plain scene none.
   const bare = { primegolf: { ground: [], walls: [], terrain: [] }, camp: { walls: [] }, villa: { ground: [], walls: [], terrain: [] } }[courseId];
   const scene = createScene({ ...course, ...bare }, options);
-  const map = { villa: createVillaScene, camp: createCampScene, primegolf: createGolfScene }[courseId](course, courseId === 'primegolf' ? { ...options, night: query.get('time') === 'night' } : options);
+  const map = { villa: createVillaScene, camp: createCampScene, primegolf: createGolfScene }[courseId](course, courseId !== 'villa' ? { ...options, night: query.get('time') === 'night' } : options);
   map.furnish?.();
   scene.add(map.group);
   const vehicle = getVehicleConfig(worldVehicleId(courseId, 'lodgy', false));
-  const look = conditionsLook(query.get('time') ?? 'midday', 'clear');
+  const plain = conditionsLook(query.get('time') ?? 'midday', 'clear');
+  const look = courseId === 'camp' ? campLook(plain, query.get('time') ?? 'midday') : plain;
   const conditions = applyConditions(scene, look, touch, vehicle.halfExtents, false, !touch);
   configureRenderer(renderer, look, !touch);
   const spawn = course.checkpoints[0].spawn;
