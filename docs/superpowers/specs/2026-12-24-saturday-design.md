@@ -1,6 +1,6 @@
 # Story mode: Saturday, the way home
 
-Status: every part was agreed with the owner in conversation on 2026-12-24; this document awaits the owner's review. It builds on `2026-11-18-story-mode-design.md` (characters, traits, days), `2026-11-21-story-mode-framework-design.md` (the framework), `2026-12-23-tuesday-design.md` (Tuesday) and `2026-12-24-wednesday-design.md` (Wednesday), and does not repeat them. It is built in two parts. Its roadmap name is given when it starts.
+Status: approved by the owner on 2026-12-24. It builds on `2026-11-18-story-mode-design.md` (characters, traits, days), `2026-11-21-story-mode-framework-design.md` (the framework), `2026-12-23-tuesday-design.md` (Tuesday) and `2026-12-24-wednesday-design.md` (Wednesday), and does not repeat them. It is built in two parts. Its roadmap name is given when it starts.
 
 Friday is designed separately. Nothing here depends on it, except that Saturday starts in the morning at the villa.
 
