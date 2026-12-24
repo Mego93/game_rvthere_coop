@@ -140,7 +140,7 @@ const walls: RoomSolid[] = [
 
 // The birthday table and its six chairs: four along the south side and one at each end, so that everyone sees the curtains.
 export const PALAIS_TABLE = deepFreeze(solid('palais.table', 0, 3, 4.2, 1.1, 0.62));
-const CHAIR = { side: 0.5, high: 1.02 };
+const CHAIR = { side: 0.5, high: 1.2 };
 const seatOf = (id: string, x: number, z: number, yaw: number, sx: number, sz: number): RoomSeat => ({ id, seat: place(x, z, yaw), stand: place(sx, sz, yaw) });
 export const PALAIS_SEATS: readonly RoomSeat[] = deepFreeze([
   seatOf('seat-0', -1.5, 3.86, NORTH, -1.5, 4.5),

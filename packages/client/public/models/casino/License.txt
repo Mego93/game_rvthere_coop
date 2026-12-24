@@ -1,0 +1,23 @@
+Slot_machine by morrrtu1o
+https://sketchfab.com/3d-models/d58181162e154af2ab73e8667db2e81d
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: slot-red.glb (near/ and phone/)
+Modified: the lettering on its glass replaced by our own; merged into one mesh and one texture, simplified; textures resized.
+
+Vintage Slot Machine by doomsentinel
+https://sketchfab.com/3d-models/d8b3751f503d4b70ac7dc4a3e4b55bb2
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: slot-old.glb (near/ and phone/)
+Modified: merged into one mesh and one texture, simplified; textures resized.
+
+Velvet Rope Low Poly Barrier by jeffkolada
+https://sketchfab.com/3d-models/cd909e07eca342d3a730db751372ef1a
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: rope.glb (near/ and phone/)
+Modified: merged into one mesh and one texture, simplified; textures resized.
+
+Retro bar stool by jafar200620
+https://sketchfab.com/3d-models/bdf0efe2af1a42dcb08b81634831578c
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: bar-stool.glb (near/ and phone/)
+Modified: merged into one mesh and one texture, simplified; textures resized.
