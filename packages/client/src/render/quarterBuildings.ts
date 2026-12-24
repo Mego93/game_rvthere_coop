@@ -295,7 +295,7 @@ function wallStretch(build: QuarterBuild, block: QuarterBlock, face: Face, u0: n
       const a = u0 + i * bay;
       const u = a + bay / 2;
       const door = (i + seed) % 7 === 3 && bay > 3;
-      const o: Opening = { u, w: door ? 1.8 : Math.max(0.8, bay - 1.7), sill: block.floor + (door ? 0 : 0.75), spring: block.floor + (door ? 1.9 : 1.95), style: door ? 'horseshoe' : 'pointed' };
+      const o: Opening = { u, w: door ? 1.8 : Math.min(1.9, Math.max(0.8, bay - 1.7)), sill: block.floor + (door ? 0 : 0.75), spring: block.floor + (door ? 1.6 : 1.95), style: door ? 'horseshoe' : 'pointed' };
       wallAround(face, 'render', tint, a, a + bay, block.floor, top - 0.3, o, 0.09, shade(tint, 0.8));
       if (door) {
         face.shape('wood', [[u - 0.9, block.floor], [u + 0.9, block.floor], [u + 0.9, o.spring], [u, o.spring + 1.05], [u - 0.9, o.spring]], -0.09, [0x2d5f7a, 0x6e4426, 0x2f6b52][i % 3]!);
@@ -306,8 +306,8 @@ function wallStretch(build: QuarterBuild, block: QuarterBlock, face: Face, u0: n
         face.shape((i + seed) % 3 === 0 ? 'tile' : 'render', [[u - o.w / 2, o.sill], [u + o.w / 2, o.sill], [u + o.w / 2, o.spring], [u, o.spring + archRise(o.w, 'pointed')], [u - o.w / 2, o.spring]], -0.09, (i + seed) % 3 === 0 ? 0xffffff : shade(tint, 0.86));
         archBand(face, 'render', o, 0.12, 0.04, shade(tint, 1.18));
       }
-      if (random() < 0.45) bougainvillea(build, face, a + random() * bay * 0.6 + bay * 0.2, block.floor + 0.8 + random() * 1.4, top + 0.05, 1.6 + random() * 2, random);
-      face.slab('render', a - 0.2, a + 0.2, foot, top, 0, 0.08, shade(tint, 1.08));
+      if (random() < 0.45) bougainvillea(build, face, a + random() * bay * 0.6 + bay * 0.2, block.floor + 0.8 + random() * 1.4, top - 0.62, 1.6 + random() * 2, random);
+      face.slab('render', Math.max(u0, a - 0.2), a + 0.2, foot, top, 0, 0.08, shade(tint, 1.08));
       if (i % 2 === 0) lantern(build, face, a, top - 0.85);
     }
     face.panel('render', u0, u1, top - 0.3, top, 0, tint);
@@ -432,7 +432,7 @@ function casinoFront(build: QuarterBuild, block: QuarterBlock, face: Face, u0: n
     pane(face, o, -0.09, i % 2 ? 0 : 1, i === 2 ? 0xfff0c8 : [0xff8a7a, 0x8affc0][i % 2]!);
     for (let k = -2; k <= 2; k++) face.slab('metal', c + (k * o.w) / 5 - 0.025, c + (k * o.w) / 5 + 0.025, o.sill, o.spring + 0.6, -0.06, -0.01, 0xd8b25a);
     archBand(face, 'tile', o, 0.35, 0.05, 0xffffff);
-    face.slab('stone', a - 0.3, a + 0.3, foot, top - 3.3, 0, 0.09, 0xf0d9a8);
+    face.slab('stone', Math.max(u0, a - 0.3), a + 0.3, foot, top - 3.3, 0, 0.09, 0xf0d9a8);
     for (let y = block.floor + 0.6; y < top - 3.5; y += 0.5) face.slab('glow', a - 0.06, a + 0.06, y, y + 0.14, 0.085, 0.1, i % 2 ? 0x4cffa0 : 0xff4a5c);
   }
   face.panel('render', u0, u1, top - 3.3, top, 0, wall);

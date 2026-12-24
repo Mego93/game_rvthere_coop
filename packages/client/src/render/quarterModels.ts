@@ -5,7 +5,7 @@ export const QUARTER_SIZES = {
   coupe: 4.3,
   limousine: 5.3,
   carriage: 5.6,
-  tower: 62,
+  tower: 30,
   'car-compact': 3.7,
   'car-sedan': 4.5,
   'car-hatch': 4.1,

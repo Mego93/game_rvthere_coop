@@ -270,7 +270,7 @@ export function foliage(kit: QuarterKit, x: number, y: number, z: number, rx: nu
     const b = Math.acos(2 * random() - 1);
     const d = 0.35 + random() * 0.65;
     const c = v(x + Math.cos(a) * Math.sin(b) * rx * d, y + Math.cos(b) * ry * d, z + Math.sin(a) * Math.sin(b) * rx * d);
-    const size = rx * (0.34 + random() * 0.2);
+    const size = rx * (0.2 + random() * 0.1);
     const u = v(random() - 0.5, random() - 0.5, random() - 0.5).normalize().multiplyScalar(size);
     const w = v(random() - 0.5, random() + 0.3, random() - 0.5).cross(u).normalize().multiplyScalar(size);
     kit.polygon('leaf', [c.clone().sub(u).sub(w), c.clone().add(u).sub(w), c.clone().add(u).add(w), c.clone().sub(u).add(w)], tints[Math.floor(random() * tints.length)]!, [[0, 0], [1, 0], [1, 1], [0, 1]]);
@@ -302,9 +302,9 @@ function tree(build: QuarterBuild, s: QuarterSolid, i: number): void {
   });
   kit.tagged('over', `tree-${i}`, () => {
     trunk(2.4, 3.6, 0.3, 0.2, i + 2);
-    const crown = s.floor + 4.1;
-    kit.detail(NEAR, () => foliage(kit, s.x, crown, s.z, 2.3, 1.5, 70, LEAF, random));
-    kit.detail(FAR, () => foliage(kit, s.x, crown, s.z, 2.3, 1.5, 12, LEAF, random));
+    const crown = s.floor + 4.55;
+    kit.detail(NEAR, () => foliage(kit, s.x, crown, s.z, 2.3, 1.3, 130, LEAF, random));
+    kit.detail(FAR, () => foliage(kit, s.x, crown, s.z, 2.3, 1.3, 24, LEAF, random));
   });
 }
 

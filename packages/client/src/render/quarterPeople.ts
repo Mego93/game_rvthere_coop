@@ -1,4 +1,4 @@
-import { QUARTER_BAY, QUARTER_KERB, QUARTER_PAVEMENTS, QUARTER_ROADS, quarterHeight, quarterInside, type AttendantSignal } from '@lodgy/shared';
+import { QUARTER_BAY, QUARTER_KERB, QUARTER_PAVEMENTS, QUARTER_ROADS, QUARTER_SOLIDS, quarterHeight, quarterInside, type AttendantSignal } from '@lodgy/shared';
 import * as THREE from 'three';
 import { createAnimator, type Animator } from './humanAnimator';
 import { HUMAN_SCALE, STRIDE_SPEEDS } from './humanMotion';
@@ -25,7 +25,9 @@ export interface Beat {
 
 const paved = (x: number, z: number): boolean => QUARTER_PAVEMENTS.some((r) => quarterInside(r, x, z));
 
-// The stretches of pavement along the roads that are wholly paved.
+const inTheWay = (x: number, z: number): boolean => QUARTER_SOLIDS.some((s) => Math.abs(x - s.x) < s.w / 2 + 0.25 && Math.abs(z - s.z) < s.d / 2 + 0.25);
+
+// The stretches of pavement along the roads that are wholly paved and free of posts.
 export function beats(): Beat[] {
   const out: Beat[] = [];
   for (const e of QUARTER_ROADS.edges) {
@@ -36,16 +38,29 @@ export function beats(): Beat[] {
     const [tx, tz] = [(bx - ax) / length, (bz - az) / length];
     for (const side of [-1, 1]) {
       const [ox, oz] = [-tz * side, tx * side];
-      const off = e.width / 2 + 1.5;
-      let from: number | null = null;
-      for (let s = 0; s <= length; s += 2) {
-        const on = paved(ax + tx * s + ox * off, az + tz * s + oz * off) && s + 2 <= length;
-        if (on) from ??= s;
-        else if (from !== null) {
-          if (s - from >= 14) out.push({ ax: ax + tx * from + ox * off, az: az + tz * from + oz * off, bx: ax + tx * s + ox * off, bz: az + tz * s + oz * off, ox, oz });
-          from = null;
+      // Whichever line along this side has the most of it to walk.
+      let best: Beat[] = [];
+      let covered = 0;
+      for (const inset of [0.7, 1.3, 1.9, 2.5, 3.1]) {
+        const off = e.width / 2 + inset;
+        const found: Beat[] = [];
+        let total = 0;
+        let from: number | null = null;
+        for (let s = 0; s <= length + 0.5; s += 0.5) {
+          const [x, z] = [ax + tx * s + ox * off, az + tz * s + oz * off];
+          if (s <= length && paved(x, z) && !inTheWay(x, z)) from ??= s;
+          else if (from !== null) {
+            const to = s - 0.5;
+            if (to - from >= 10) {
+              found.push({ ax: ax + tx * from + ox * off, az: az + tz * from + oz * off, bx: ax + tx * to + ox * off, bz: az + tz * to + oz * off, ox, oz });
+              total += to - from;
+            }
+            from = null;
+          }
         }
+        if (total > covered) [best, covered] = [found, total];
       }
+      out.push(...best);
     }
   }
   return out;
