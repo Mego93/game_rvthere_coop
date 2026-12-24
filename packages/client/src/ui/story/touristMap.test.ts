@@ -10,7 +10,7 @@ const roads = {
   ],
 };
 const bay = { x: 0, z: 0 };
-const model = mapModel(roads, bay, [{ name: 'Tower', x: 100, z: -100 }], 400);
+const model = mapModel(roads, bay, [{ label: 'Tower', kind: 'tower', x: 100, z: -100 }, { label: 'Roadworks', kind: 'roadworks', x: 50, z: 0 }], [{ x: -100, z: 0, island: 5, half: 14 }], 400);
 
 describe('mapModel', () => {
   it('keeps the shape, north up, inside the square', () => {
@@ -37,11 +37,17 @@ describe('mapModel', () => {
 
   it('circles the restaurant and marks the landmarks', () => {
     expect(model.restaurant.x).toBeCloseTo((model.lines[0]!.x1 + model.lines[0]!.x2) / 2, 6);
-    expect(model.landmarks).toEqual([{ name: 'Tower', x: model.lines[2]!.x2, y: model.lines[2]!.y2 }]);
+    expect(model.landmarks).toEqual([{ name: 'Tower', kind: 'tower', x: model.lines[2]!.x2, y: model.lines[2]!.y2 }]);
+    expect(model.rounds).toHaveLength(1);
+    expect(model.rounds[0]!.x).toBeCloseTo(model.lines[0]!.x1, 6);
+  });
+
+  it('does not show the roadworks', () => {
+    expect(model.landmarks.map((l) => l.name)).not.toContain('Roadworks');
   });
 
   it('has no car on it', () => {
-    expect(Object.keys(model).sort()).toEqual(['landmarks', 'lines', 'restaurant', 'streets']);
+    expect(Object.keys(model).sort()).toEqual(['landmarks', 'lines', 'restaurant', 'rounds', 'streets']);
   });
 });
 
