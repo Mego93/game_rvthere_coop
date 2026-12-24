@@ -43,13 +43,15 @@ export interface StormUi {
 const STYLE = `
 #storm-ui { position: fixed; inset: 0; z-index: 9; pointer-events: none; user-select: none; -webkit-user-select: none; color: var(--on-glass); text-shadow: var(--glass-text-shadow); font: 600 14px/1.3 var(--font-text); font-variant-numeric: tabular-nums; }
 #storm-ui[hidden], #storm-ui [hidden] { display: none !important; }
-#storm-card { position: absolute; left: 50%; bottom: calc(14px + var(--safe-bottom)); transform: translateX(-50%); min-width: 200px; padding: 6px 16px; display: grid; gap: 4px; justify-items: center; text-align: center; white-space: nowrap; background: var(--glass-strong); border: solid var(--hud); border-width: 2px 0; border-radius: 8px; }
+#storm-card { position: absolute; left: 50%; top: calc(var(--v) * 15 + var(--safe-top)); transform: translateX(-50%); min-width: 200px; padding: 6px 16px; display: grid; gap: 4px; justify-items: center; text-align: center; white-space: nowrap; background: var(--glass-strong); border: solid var(--hud); border-width: 2px 0; border-radius: 8px; }
 #storm-card b { font: 700 17px/1.2 var(--font-display); color: var(--hud); }
 #storm-bar { width: 100%; height: 5px; border-radius: 3px; overflow: hidden; background: var(--glass-track); }
 #storm-bar i { display: block; height: 100%; background: var(--hud); transform-origin: left; }
 #storm-ui.touch { font-size: 12px; }
-#storm-ui.touch #storm-card { bottom: calc(6px + var(--safe-bottom)); padding: 3px 10px; min-width: 150px; }
+#storm-ui.touch #storm-card { top: calc(96px + var(--safe-top)); padding: 3px 10px; min-width: 150px; }
 #storm-ui.touch #storm-card b { font-size: 14px; }
+/* The car carries nothing on the way home. */
+body.storm-road #hud-slots, body.storm-road #touch-slots { display: none !important; }
 `;
 
 export function createStormUi(doc: Document, opts: { touch: boolean }): StormUi {
@@ -71,6 +73,7 @@ export function createStormUi(doc: Document, opts: { touch: boolean }): StormUi 
   const hint = el('b', card);
   card.hidden = true;
   doc.body.append(root);
+  doc.body.classList.add('storm-road');
   let shown = '';
   return {
     update(model) {
@@ -87,6 +90,9 @@ export function createStormUi(doc: Document, opts: { touch: boolean }): StormUi 
       hint.textContent = model.hint ?? '';
     },
     setVisible: (visible) => void (root.hidden = !visible),
-    dispose: () => root.remove(),
+    dispose() {
+      doc.body.classList.remove('storm-road');
+      root.remove();
+    },
   };
 }

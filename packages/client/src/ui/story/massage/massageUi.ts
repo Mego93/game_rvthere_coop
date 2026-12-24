@@ -86,8 +86,8 @@ const STYLE = `
 #massage-ui.touch #massage-board h2 { font-size: 17px; }
 
 /* Indoors, lying down: no road gauges and nothing to walk with. */
-body.massage-room #hud-minimap, body.massage-room #hud-goal-notch, body.massage-room #hud-vehicle, body.massage-room #hud-dashboard, body.massage-room #hud-place, body.massage-room #hud-emblem, body.massage-room #story-buttons, body.massage-room #story-needs, body.massage-room #hud-health, body.massage-room #hud-cash, body.massage-room #hud-team, body.massage-room #hud-slots, body.massage-room #touch-actions, body.massage-room #touch-slots, body.massage-room #touch-view, body.massage-room #touch-joystick { display: none !important; }
-body.massage-touch #hud-clock, body.massage-touch #hud-message { display: none !important; }
+body.massage-room #hud-minimap, body.massage-room #hud-goal-notch, body.massage-room #hud-vehicle, body.massage-room #hud-dashboard, body.massage-room #hud-place, body.massage-room #hud-emblem, body.massage-room #story-buttons, body.massage-room #story-needs, body.massage-room #hud-health, body.massage-room #hud-cash, body.massage-room #hud-message, body.massage-room #hud-team, body.massage-room #hud-slots, body.massage-room #touch-actions, body.massage-room #touch-slots, body.massage-room #touch-view, body.massage-room #touch-joystick { display: none !important; }
+body.massage-touch #hud-clock { display: none !important; }
 @media (prefers-reduced-motion: reduce) {
   #massage-lanes.shake { animation: none; }
   #massage-lanes.shake .massage-track { box-shadow: inset 0 0 0 3px var(--glass-bad); }
@@ -143,6 +143,7 @@ export function createMassageUi(doc: Document, opts: { touch: boolean }, handler
   const notes = new Map<string, HTMLElement>();
   const timers: (ReturnType<typeof setTimeout> | null)[] = [null, null, null, null];
   let shown = '';
+  let shaking: ReturnType<typeof setTimeout> | null = null;
   const light = (lane: Lane, good: boolean) => {
     const track = tracks[lane]!;
     track.classList.toggle('good', good);
@@ -214,10 +215,13 @@ export function createMassageUi(doc: Document, opts: { touch: boolean }, handler
       lanes.classList.remove('shake');
       void lanes.offsetWidth;
       lanes.classList.add('shake');
+      // Taken off after its second: with reduced motion it is a red edge, which would otherwise stay.
+      if (shaking) clearTimeout(shaking);
+      shaking = setTimeout(() => lanes.classList.remove('shake'), 1000);
     },
     setVisible: (visible) => void (root.hidden = !visible),
     dispose() {
-      for (const timer of timers) if (timer) clearTimeout(timer);
+      for (const timer of [...timers, shaking]) if (timer) clearTimeout(timer);
       root.remove();
     },
   };

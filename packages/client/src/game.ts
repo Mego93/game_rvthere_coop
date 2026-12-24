@@ -704,6 +704,7 @@ export function createGame(
   // Both place their furniture once, so they wait for the course's models.
   let massage: MassageRoom | null = null;
   let storm: StormRide | null = null;
+  let insideGiven = false;
   if (isRiad) withScenery(() => (massage = createMassageRoom({ doc: document, course, scene, lite: view.touchUi !== null, touch: view.touchUi !== null, playerId, send, audio: view.audio })));
   if (isStorm) withScenery(() => (storm = createStormRide({ doc: document, course, scene, lite: view.touchUi !== null, touch: view.touchUi !== null, playerId, audio: view.audio })));
   const night = story && isNight
@@ -1193,6 +1194,8 @@ export function createGame(
     const goalCourse = isSouk && overlayData.vehicle ? { checkpoints: [], finish: { ...course.finish, center: overlayData.vehicle.pos } } : course;
     let hudModel = buildHudModel(overlayData, { checkpoints: goalCourse.checkpoints, finish: goalCourse.finish }, sampled?.enemies ?? []);
     if (raceHud || night || isRiad) hudModel = { ...hudModel, timerHidden: true };
+    // Nobody gets out in the storm.
+    if (isStorm && hudModel.prompt) hudModel = { ...hudModel, prompt: hudModel.prompt.split('   ').filter((part) => !part.endsWith('leave the seat')).join('   ') || null };
     let spotAt: ReturnType<typeof usableSpot> = null;
     let gateLabel: string | null = null;
     souk?.update({ feet: local ? local.pos : null, night: firstLobby.timeOfDay === 'night' || story?.state()?.night === true, now: now / 1000, eye: camera.position });
@@ -1368,8 +1371,12 @@ export function createGame(
     if (view.touchUi) {
       const touch = touchView({ config: vehicleConfig, vehicle, players, localId: playerId, aim, cable: latestCable });
       // Near a spot the Use button is shown, since a use press is how a spot is worked.
+      const driverAlone = local?.seat === 'driver' && !players.some((player) => player.playerId !== playerId && player.seat !== null);
       view.touchUi.update(
-        golfScene
+        isStorm
+          // Use wipes: for a passenger, and for a driver who is alone.
+          ? { ...touch, useVisible: local !== undefined && local.seat !== null && (local.seat !== 'driver' || driverAlone), slots: [null, null, null] }
+          : golfScene
           ? { ...touch, useVisible: false, reelVisible: false, resetVisible: false, sprintVisible: false, fireVisible: golfAimNow, slots: [null, null, null] }
           : driveEnded || jamArrived ? { ...touch, useVisible: false, reelVisible: false, resetVisible: false, sprintVisible: false, fireVisible: false, slots: [null, null, null] }
           : beatRing?.visible() ? { ...touch, useVisible: false }
@@ -1396,6 +1403,15 @@ export function createGame(
     if (night?.cameraTaken() && viewHands) viewHands.group.visible = false;
     massage?.frame({ now: now / 1000, seconds: frameSeconds, state: story?.state() ?? null, lobby, players, camera, playing: lobby.phase === 'playing' && !anyOpen(), halted: halted() });
     if (isRiad && viewHands) viewHands.group.visible = false;
+    // The driver starts with the view from inside; the saved choice of view is left as it was.
+    if (isStorm && !insideGiven && local?.seat === 'driver') {
+      insideGiven = true;
+      if (!firstPerson) {
+        firstPerson = true;
+        camera.fov = FIRST_PERSON_FOV;
+        camera.updateProjectionMatrix();
+      }
+    }
     storm?.frame({ now: now / 1000, state: story?.state() ?? null, lobby, players, vehicle: vehicle ?? null, camera, playing: lobby.phase === 'playing' && !anyOpen(), halted: halted() });
     arrivalScene?.update(camera.position, local?.pos);
     const shownLook = conditions.setLook(lookNow(weatherTracker.weather(), now / 1000), sunsetSince === null ? weatherTracker.blend(now / 1000) : 1);

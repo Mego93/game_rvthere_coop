@@ -1,6 +1,7 @@
 import { massageSong, riadFloorAt, type BuiltCourse, type CharacterId, type ClientMessage, type Lane, type LobbyMessage, type MassageView, type PlayerSnapshot, type SongMove, type StoryStateMessage } from '@lodgy/shared';
 import * as THREE from 'three';
 import type { GameAudio } from '../../../audio/audio';
+import { MASSAGE_LOOP_SECONDS } from '../../../audio/music';
 import { createRiadScene, massageCamera, type RiadFriend, type RiadScene } from '../../../render/riadScene';
 import { createViewAge } from '../night/dinnerModel';
 import { createLanePlay, laneOfKey } from './lanes';
@@ -83,7 +84,7 @@ export function createMassageRoom(deps: MassageRoomDeps): MassageRoom {
       return;
     }
     const start = now() - wanted.offset;
-    const off = music?.name === wanted.name ? Math.abs((((start - music.start) % 10) + 15) % 10 - 5) : Infinity;
+    const off = music?.name === wanted.name ? Math.abs((((start - music.start) % MASSAGE_LOOP_SECONDS) + 1.5 * MASSAGE_LOOP_SECONDS) % MASSAGE_LOOP_SECONDS - MASSAGE_LOOP_SECONDS / 2) : Infinity;
     if (off > DRIFT) {
       audio.setLoop(wanted.name, false);
       music = { name: wanted.name, start };

@@ -45,7 +45,8 @@ export function createStormRide(deps: { doc: Document; course: BuiltCourse; scen
       const me: CharacterId | null = frame.lobby.players.find((entry) => entry.playerId === deps.playerId)?.appearance.characterId ?? null;
       const seat = frame.players.find((player) => player.playerId === deps.playerId)?.seat ?? null;
       const open = frame.playing && !frame.halted && view !== null && seat !== null;
-      glass.element.style.visibility = open ? '' : 'hidden';
+      // A menu or the chat over it leaves the glass as it is: opening one must not clear the view.
+      glass.element.style.visibility = frame.lobby.phase === 'playing' && !frame.halted && view !== null && seat !== null ? '' : 'hidden';
       ui.setVisible(open);
       if (!view || !me) return;
       if (splashed(steam, view.steam)) {
