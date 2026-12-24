@@ -108,7 +108,9 @@ Changed while building (the real geometry):
 - The collider of a shut way runs from wall to wall (to the divider on the boulevard), pavements included.
 - A queue honks only when a friend or the Lodgy keeps it from moving.
 - `World` also has `jamClear()`, `openBlockage(index, by)` and `holdVehicle()` for the room.
-- The friends' way leaves the props where they pushed them; only the drivers set them at the kerb (and again after a restart).
+- When a way opens, by friends or drivers, what lies in the car's path up to 10 m past it is set at the kerb (and again after a restart).
+- No way round a queue: bollards (`jam.bollard`, 1.5 m apart) along both kerbs from the start to x -22 on Rue du Safran. Walkers pass between them, the Lodgy does not.
+- The two 9 m streets are narrowed to 5.85 m along the driver's left kerb by stalls (`jam.stall`) and badly parked cars (`jam.parked`). So the middle of the way, the cart and the argument are at x 41.575 and z -31.575, not x 40 and z -30.
 
 ## Task 3: the look
 

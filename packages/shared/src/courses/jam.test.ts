@@ -7,7 +7,7 @@ import { TRAFFIC_HALF, type TrafficKind } from '../traffic';
 import { courseIds, getCourse } from './index';
 import { footOfBox, footOfRect, overlap, type Foot } from './footprint';
 import { jam } from './jam';
-import { JAM_BARRIERS, JAM_BLOCKS, JAM_DIVIDER, JAM_DOOR, JAM_PAVEMENTS, JAM_RIAD, JAM_SITES, JAM_STOP_RECT } from './jamLayout';
+import { JAM_BARRIERS, JAM_BLOCKS, JAM_DIVIDER, JAM_DOOR, JAM_KERB_LINES, JAM_PAVEMENTS, JAM_RIAD, JAM_SITES, JAM_STOP_RECT, JAM_STREET_SOLIDS } from './jamLayout';
 import { quarter } from './quarter';
 
 const pin = (value: unknown): number => hashSeed(JSON.stringify(value, (_, v: unknown) => (typeof v === 'number' ? Math.round(v * 1e6) / 1e6 : v)));
@@ -116,5 +116,41 @@ describe('the gaps (T2)', () => {
         expect(ahead.along - TRAFFIC_HALF[ahead.kind].z - (behind.along + TRAFFIC_HALF[behind.kind].z)).toBeGreaterThanOrEqual(9);
       }
     }
+  });
+});
+
+describe('the way past the queues is closed to the car', () => {
+  test('its own solids have keys, and narrow the two 9 m streets to about 5.85 m', () => {
+    expect([...new Set(JAM_STREET_SOLIDS.map((s) => s.key))].sort()).toEqual(['jam.bollard', 'jam.parked', 'jam.stall']);
+    for (const key of ['jam.stall', 'jam.parked']) expect(JAM_STREET_SOLIDS.filter((s) => s.key === key).length, key).toBeGreaterThan(3);
+    const narrowing = JAM_STREET_SOLIDS.filter((s) => s.key !== 'jam.bollard').map((s) => footOfBox(s.key, { center: { x: s.x, y: 0, z: s.z }, halfExtents: { x: s.w / 2, y: 1, z: s.d / 2 }, rot: { x: 0, y: Math.sin((s.yaw ?? 0) / 2), z: 0, w: Math.cos((s.yaw ?? 0) / 2) } }));
+    const across = (f: Foot, a: number) => Math.abs(f.hx * Math.cos(f.yaw + a)) + Math.abs(f.hz * Math.sin(f.yaw + a));
+    // Out from the west kerb of the old works (x 35.5) and from the south kerb of the Safran (z -25.5).
+    const west = narrowing.filter((f) => f.x < 40 && f.z > -23).map((f) => f.x + across(f, 0));
+    const south = narrowing.filter((f) => f.z < -25).map((f) => f.z - across(f, Math.PI / 2));
+    for (const x of west) expect(44.5 - x).toBeCloseTo(5.85, 0);
+    for (const z of south) expect(z - -34.5).toBeCloseTo(5.85, 0);
+  });
+
+  test('along both kerbs nothing is as wide as the Lodgy open: bollards or what stands there', () => {
+    const solids = [...jam.walls.filter((w) => w.halfExtents.x < 200 && w.halfExtents.z < 200).map((w, i) => footOfBox(`wall-${i}`, w)), ...flankerFeet()];
+    const covered = (x: number, z: number) => solids.some((s) => Math.abs(s.x - x) < 8 && Math.abs(s.z - z) < 8 && overlap(s, { id: 'p', x, z, hx: 0.06, hz: 0.06, yaw: 0 }, 0));
+    const open: string[] = [];
+    for (const line of JAM_KERB_LINES) {
+      let free = 0;
+      for (let i = 1; i < line.length; i++) {
+        const [[ax, az], [bx, bz]] = [line[i - 1]!, line[i]!];
+        const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.05);
+        for (let k = 0; k <= n; k++) {
+          const [x, z] = [ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n];
+          free = covered(x, z) ? 0 : free + Math.hypot(bx - ax, bz - az) / n;
+          if (free >= 1.7) {
+            open.push(`${x.toFixed(2)},${z.toFixed(2)}`);
+            free = 0;
+          }
+        }
+      }
+    }
+    expect(open).toEqual([]);
   });
 });
