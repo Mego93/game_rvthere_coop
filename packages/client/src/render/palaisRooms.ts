@@ -165,7 +165,7 @@ function laidTable(kit: RoomKit): void {
   for (const [cx, scale] of [[-1.05, 1], [1.05, 1]] as const) {
     kit.prop('candelabra', M.candelabra, x + cx, top, z, 0, { scale });
     for (const [a, up] of [[-0.123, 0.36], [0, 0.42], [0.123, 0.36]] as const) kit.glow('flame', 0.12, TONE.candle, 1.6, x + cx + a * scale, top + up * scale - 0.02, z);
-    kit.glow('halo', 1.3, TONE.candle, 0.35, x + cx, top + 0.42, z);
+    kit.glow('halo', 0.8, TONE.candle, 0.18, x + cx, top + 0.42, z);
     kit.lamp(TONE.candle, 4.6, 0.95, x + cx, top + 0.55, z);
   }
   kit.prop('roses', M.roses, x, top, z, 0.4, { scale: 0.8 });

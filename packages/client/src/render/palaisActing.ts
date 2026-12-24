@@ -13,7 +13,9 @@ const ACTS: Readonly<Record<DinnerPart, PalaisAct>> = {
 };
 export const actOfPart = (part: DinnerPart): PalaisAct => ACTS[part];
 // The share of the room's lamps that stays on.
-export const lightOfPart = (part: DinnerPart): number => (part === 'finale' ? 0.4 : 1);
+export const lightOfPart = (part: DinnerPart): number => (part === 'finale' ? 0.5 : part.startsWith('dances') ? 1.25 : 1);
+// A soft light everywhere, so that a face far from any lamp still reads.
+export const fillOfPart = (part: DinnerPart | undefined): number => (part === 'finale' ? 0.04 : part?.startsWith('dances') ? 0.26 : 0.14);
 export const cakeShown = (part: DinnerPart): boolean => part === 'finale';
 
 export interface DancerGoal {
