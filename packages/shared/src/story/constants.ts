@@ -151,3 +151,61 @@ export const CLEAN_PARK_HAPPINESS = 5;
 export const DOOR_RADIUS = 15;
 // s of the "coming soon" view before the villa.
 export const EVENING_END_SECONDS = 8;
+
+// The birthday dinner (41e-2). Lengths are in s.
+export const DINNER_PARTS = Object.freeze(['arrival', 'meal', 'dances1', 'fire', 'photo', 'dances2', 'candles', 'waiter', 'finale', 'board'] as const);
+export const DINNER_PART_SECONDS = Object.freeze({ arrival: 20, meal: 20, fire: 25, photo: 15, candles: 25, waiter: 15, finale: 40, board: 12 });
+// One wave of a dances part: the invitation, the dance and the tip.
+export const INVITE_SECONDS = 5;
+export const DANCE_SECONDS = 12;
+export const WAVE_TIP_SECONDS = 3;
+export const WAVES_MAX = 3;
+export const DANCE_BEATS = 12;
+export const DANCE_PERIOD = 1;
+// s from the start of the dance to its first beat.
+export const DANCE_LEAD = 0.5;
+export const DANCE_GOOD = 9;
+export const DANCE_FAIR = 5;
+export const DANCE_HAPPINESS = Object.freeze({ good: 8, fair: 4, poor: 1 });
+export const CLAP_NEEDED = 8;
+export const CLAP_BONUS_MAX = 3;
+export const BEAT_WINDOW = 0.2;
+// A beat's message is heard from this long before it to this long after.
+export const BEAT_EARLY_SECONDS = 0.3;
+export const BEAT_LATE_SECONDS = 1;
+export const TIP_PRICE = 50;
+export const TIP_DODGE_SECONDS = 1.5;
+export const TIP_ARRIVAL_SECONDS = 2.5;
+export const TIP_GESTURES = Object.freeze(['menu', 'phone', 'ceiling'] as const);
+export const FINALE_BEATS = 20;
+export const FINALE_PERIOD = 1;
+// s of the finale before its first beat: the lights drop and the cake comes in.
+export const FINALE_LEAD = 10;
+export const FINALE_RUN = 4;
+export const FINALE_LEVEL_MAX = 5;
+export const FINALE_HAPPINESS = 5;
+export const FINALE_LUIZ_HAPPINESS = 15;
+export const SCORE_GOOD = 0.8;
+export const SCORE_FAIR = 0.5;
+export const SCORE_BONUS = Object.freeze({ good: 10, fair: 5 });
+
+// The casino.
+export const BET_KINDS = Object.freeze(['red', 'black', 'odd', 'even', 'dozen1', 'dozen2', 'dozen3', 'number'] as const);
+export const BET_STEP = 10;
+export const BET_MIN = 10;
+export const BET_MAX = 100;
+export const BET_NUMBER_MAX = 20;
+export const CASINO_CHIPS = 200;
+export const CASINO_SPINS = 8;
+export const CASINO_BET_SECONDS = 15;
+export const CASINO_WHEEL_SECONDS = 6;
+export const CASINO_RESULT_SECONDS = 4;
+export const CASINO_BOARD_SECONDS = 12;
+export const CASINO_WIN_CAP = 1000;
+export const CASINO_UP_HAPPINESS = 5;
+export const CASINO_DOWN_HAPPINESS = -3;
+export const CASINO_TABLE_HAPPINESS = 5;
+// m from the table within which a friend on foot can bet.
+export const CASINO_REACH = 3;
+// s from the restaurant found to the dinner.
+export const DINNER_ENTER_SECONDS = 3;
