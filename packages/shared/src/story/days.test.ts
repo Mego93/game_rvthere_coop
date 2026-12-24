@@ -126,7 +126,7 @@ describe('days', () => {
 describe('Tuesday', () => {
   const tuesday = STORY_DAYS[3]!;
   it('is the workout, the pool and the restaurant, with nothing gating the restaurant', () => {
-    expect(tuesday.goals).toEqual([
+    expect(tuesday.goals.slice(0, 3)).toEqual([
       { id: 'workout', label: 'Work out together', kind: 'gym', spot: 'gym' },
       { id: 'pool', label: 'Pool until sunset', kind: 'pool', spot: 'pool' },
       { id: 'restaurant', label: 'Find the restaurant', kind: 'drive', spot: 'gate', venue: 'quarter', minigame: 'quarter' },
@@ -159,5 +159,23 @@ describe('resuming a day', () => {
     expect(resumeAtGate(monday, done(states, 'buggy', 'lunch', 'tailor', 'souk'))).toBeNull();
     const tuesday = STORY_DAYS[3]!;
     expect(resumeAtGate(tuesday, startGoals(tuesday, CHARACTER_IDS))).toBeNull();
+  });
+});
+
+describe('the birthday night', () => {
+  const tuesday = STORY_DAYS[3]!;
+
+  it('adds the dinner after the restaurant and the casino after the dinner', () => {
+    expect(tuesday.goals.slice(3)).toEqual([
+      { id: 'dinner', label: "Luiz's birthday dinner", kind: 'dinner', venue: 'palais', after: 'restaurant' },
+      { id: 'casino', label: 'Casino night', kind: 'casino', venue: 'casino', after: 'dinner' },
+    ]);
+  });
+
+  it('leads from the gate to the one that is pending', () => {
+    const states = (done: string[]) => startGoals(tuesday, CHARACTER_IDS).map((s) => (done.includes(s.id) ? { ...s, status: 'done' as const } : s));
+    expect(resumeAtGate(tuesday, states([]))).toBeNull();
+    expect(resumeAtGate(tuesday, states(['restaurant']))?.venue).toBe('palais');
+    expect(resumeAtGate(tuesday, states(['restaurant', 'dinner']))?.venue).toBe('casino');
   });
 });
