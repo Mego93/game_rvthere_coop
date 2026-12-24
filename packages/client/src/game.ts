@@ -88,6 +88,7 @@ import { createWinchMesh, disposeWinchMesh, placeWinchMesh } from './render/winc
 import { createSeatRing, createVehicleMesh, disposeSeatRing, placeSeatRing, placeVehicleMesh, seatedFigureAt, seatsShown, winchPoint } from './render/vehicleMesh';
 import { worldVehicleId } from './render/worldVehicle';
 import { createAgafayScene } from './render/agafayScene';
+import { campLook } from './render/campLook';
 import { createCampScene, type CampScene } from './render/campScene';
 import { soukLook } from './render/soukLook';
 import { createSoukScene, stripPlainGround, type SoukScene } from './render/soukScene';
@@ -341,6 +342,7 @@ export function createGame(
     if (!found) {
       found = conditionsLook(firstLobby.timeOfDay, weather);
       if (arrivalStory) found = arrivalLook(found, firstLobby.timeOfDay);
+      if (isCamp) found = campLook(found, firstLobby.timeOfDay);
       if (isSouk) found = soukLook(found, firstLobby.timeOfDay);
       if (isNight) found = nightLook(course.id, found);
       looks.set(weather, found);
@@ -651,7 +653,7 @@ export function createGame(
   let camp: CampScene | null = null;
   if (story && isCamp) {
     withScenery(() => {
-      camp = createCampScene(course, { lite: view.touchUi !== null, flat: view.softwareGl === true });
+      camp = createCampScene(course, { lite: view.touchUi !== null, flat: view.softwareGl === true, night: firstLobby.timeOfDay === 'night' });
       scene.add(camp.group);
     });
   }

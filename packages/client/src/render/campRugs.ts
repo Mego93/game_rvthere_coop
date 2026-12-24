@@ -126,8 +126,8 @@ export function drawRugSheet(g: CanvasRenderingContext2D): void {
   });
 }
 
-// One flat quad a piece, each a hair over the one before, on the ground below it.
-export function rugGeometry(pieces: readonly Rug[]): THREE.BufferGeometry {
+// One flat quad a piece, each a hair over the one before, on the ground below it; with `grid`, cut into squares of at most that many metres, for light in the vertices.
+export function rugGeometry(pieces: readonly Rug[], grid = Infinity): THREE.BufferGeometry {
   const positions: number[] = [];
   const uvs: number[] = [];
   const index: number[] = [];
@@ -135,15 +135,25 @@ export function rugGeometry(pieces: readonly Rug[]): THREE.BufferGeometry {
     const cell = CELLS.indexOf(piece.kind);
     const c = Math.cos(piece.yaw);
     const s = Math.sin(piece.yaw);
-    for (const [u, v] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) {
+    const cols = Math.max(1, Math.ceil(piece.w / grid));
+    const rows = Math.max(1, Math.ceil(piece.d / grid));
+    const a = positions.length / 3;
+    for (let k = 0; k < (cols + 1) * (rows + 1); k++) {
+      const u = (k % (cols + 1)) / cols;
+      const v = Math.floor(k / (cols + 1)) / rows;
       const lx = (u - 0.5) * piece.w;
       const lz = (v - 0.5) * piece.d;
       positions.push(piece.x + lx * c + lz * s, 0.022 + i * 0.0025, piece.z - lx * s + lz * c);
       // The canvas's top is the picture's v = 1.
       uvs.push((cell + 0.004 + u * 0.992) / CELLS.length, v);
     }
-    const a = i * 4;
-    index.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+    for (let j = 0; j < rows; j++) {
+      for (let k = 0; k < cols; k++) {
+        const b = a + j * (cols + 1) + k;
+        const under = b + cols + 1;
+        index.push(b, under, b + 1, b + 1, under, under + 1);
+      }
+    }
   });
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
