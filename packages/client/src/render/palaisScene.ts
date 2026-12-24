@@ -2,11 +2,12 @@ import { PALAIS_BOUNDS, PALAIS_LUIZ, PALAIS_SEATS, PALAIS_TABLE, palaisFloorAt, 
 import * as THREE from 'three';
 import type { Look } from './conditions';
 import { RoomKit } from './palaisKit';
-import { foodAt, lightOfPart, type ActFriend } from './palaisActing';
+import { fillOfPart, foodAt, lightOfPart, type ActFriend } from './palaisActing';
 import { createDinnerFriends, createLuizGuest } from './palaisFriends';
-import { createRoomMaterials } from './palaisMaterials';
+import { createRoomMaterials, type FollowSpot } from './palaisMaterials';
 import { createPalaisPeople, type PalaisAct } from './palaisPeople';
 import { BALL, buildPalais, palaisAmbient } from './palaisRooms';
+import { createPools } from './palaisPools';
 import { pizzaGeometry, tajineGeometry } from './palaisProps';
 import { PALAIS_LAYERS } from './palaisSheet';
 
@@ -21,6 +22,8 @@ export interface RoomScene {
   update(view: RoomView & { act?: PalaisAct; dinner?: DinnerView | null; friends?: readonly ActFriend[] }): void;
   // The photographer's flash.
   flash?(): void;
+  // Where the follow spots are.
+  lit?(): readonly FollowSpot[];
   // Lights a figure of the game (a friend, Luiz) by the room's lamps, as its own people are.
   light(figure: THREE.Object3D): void;
   dispose(): void;
@@ -69,6 +72,11 @@ export function createPalaisScene(_course: BuiltCourse, { lite }: { lite: boolea
   const people = createPalaisPeople(group, materials.figure, { lite, model: materials.model });
   let act: PalaisAct = 'evening';
   let light = 1;
+  let fill = fillOfPart(undefined);
+  // The spots come up and go down instead of jumping.
+  let shown: FollowSpot[] = [];
+  const pools = createPools();
+  group.add(pools.mesh);
   // One dish for every chair, made once and shown when its friend is served.
   const dishes = { tajine: tajineGeometry(), pizza: pizzaGeometry() };
   for (const geometry of Object.values(dishes)) geometry.userData.shared = true;
@@ -96,8 +104,12 @@ export function createPalaisScene(_course: BuiltCourse, { lite }: { lite: boolea
       materials.update(seconds);
       const { dinner } = view;
       luiz.dinner(dinner, luizActing, seconds, clock);
-      light += ((dinner ? lightOfPart(dinner.part) : act === 'finale' ? lightOfPart('finale') : 1) - light) * Math.min(1, seconds * 2.5);
+      const part = dinner?.part ?? (act === 'finale' ? 'finale' : undefined);
+      const quick = Math.min(1, seconds * 2.5);
+      light += ((part ? lightOfPart(part) : 1) - light) * quick;
+      fill += (fillOfPart(part) - fill) * quick;
       materials.dim(light);
+      materials.fill(fill);
       const served = dinner ? foodAt(dinner.part, view.friends ?? [], dinner.luizGuest) : [];
       for (const [id, mesh] of places) {
         const dish = served.find((entry) => entry.seat === id);
@@ -107,11 +119,22 @@ export function createPalaisScene(_course: BuiltCourse, { lite }: { lite: boolea
       for (const glow of built.glows) glow.update(seconds);
       ball.rotation.y -= seconds * 0.12;
       people.update({ seconds, viewer: view.viewer, act, dinner, friends: view.friends });
+      const wanted = people.lit!();
+      shown = wanted.map((s, i) => {
+        const was = shown[i]?.strength ?? 0;
+        return { ...s, strength: was + (s.strength - was) * Math.min(1, seconds * 4) };
+      });
+      materials.spots(shown);
+      pools.set(shown);
+      const glare = people.glare!();
+      materials.flare(glare.x, glare.y, glare.z, glare.strength);
     },
     flash: () => people.flash!(),
+    lit: () => shown,
     light: relight,
     dispose() {
       luiz.dispose();
+      pools.dispose();
       people.dispose();
       built.dispose();
       facets.dispose();

@@ -2,7 +2,8 @@ import { PALAIS_ASK, PALAIS_DANCES, PALAIS_LUIZ, PALAIS_PEOPLE, PALAIS_ROUND, PA
 import * as THREE from 'three';
 import { CrowdExtras, Walker, Wardrobe, costumeLook, seatedAt, walkRate, type ArmPose, type Costume, type Figure, type FigureState, type Held } from './palaisFigures';
 import type { Glow } from './palaisGlow';
-import type { RoomMaterials } from './palaisMaterials';
+import type { FollowSpot, RoomMaterials } from './palaisMaterials';
+import { createFireTongue } from './palaisFire';
 import { actOfPart, cakeShown, dancerGoal, way, type ActFriend, type DancerGoal } from './palaisActing';
 import { CAKE_HIGH, cakeGeometry, painted } from './palaisProps';
 import { PALAIS_MODELS, roomModel, type RoomModelEntry } from './palaisModels';
@@ -132,6 +133,9 @@ export interface RoomPeople<Act> {
   update(view: { seconds: number; viewer: { x: number; z: number }; act: Act; dinner?: DinnerView | null; friends?: readonly ActFriend[] }): void;
   // The photographer's flash goes off now.
   flash?(): void;
+  // Who the follow spots are on, and where the breath of fire throws its light.
+  lit?(): readonly FollowSpot[];
+  glare?(): { x: number; y: number; z: number; strength: number };
   // Where everything burns that someone carries.
   flames(): THREE.Vector3[];
   dispose(): void;
@@ -198,7 +202,13 @@ export function createPalaisPeople(group: THREE.Group, material: THREE.Material,
   const extras = new CrowdExtras(group, members.length, 112);
   let clock = 0;
   let flash = 0;
-  let flashUntil = 0;
+  // When the last flash went off.
+  let flashAt = -1;
+  const FLASH = 0.14;
+  let follow: FollowSpot[] = [];
+  const glare = { x: 0, y: 0, z: 0, strength: 0 };
+  const fire = createFireTongue();
+  group.add(fire.mesh);
   let dinner: DinnerView | null = null;
   let friends: readonly ActFriend[] = [];
   const cake = new THREE.Mesh(cakeGeometry(), material);
@@ -370,11 +380,45 @@ export function createPalaisPeople(group: THREE.Group, material: THREE.Material,
   };
 
   const spot = new THREE.Vector3();
+  const followed = (act: PalaisAct): FollowSpot[] => {
+    const at = (x: number, z: number, radius: number, strength: number, pool = false): FollowSpot => ({ x, z, radius, strength, pool });
+    const out: FollowSpot[] = [];
+    if (act === 'finale') {
+      out.push(at(PALAIS_LUIZ.finale.x, PALAIS_LUIZ.finale.z, 1.4, 1.35, true));
+      if (cake.visible) out.push(at(cake.position.x, cake.position.z, 1.1, 0.8));
+    }
+    const wave = dinner?.wave;
+    // One pool for each pair, wide enough for both.
+    const paired = new Set<Member>();
+    for (const m of members) {
+      if (m.goal?.kind !== 'dance' || !wave) continue;
+      const pair = PALAIS_DANCES.find((d) => Math.hypot(d.dancer.x - m.goal!.x, d.dancer.z - m.goal!.z) < 0.1);
+      if (!pair) continue;
+      paired.add(m);
+      out.push(at((pair.friend.x + pair.dancer.x) / 2, (pair.friend.z + pair.dancer.z) / 2, 1.7, 0.8, true));
+    }
+    if (act === 'finale' || act === 'candles') {
+      for (const m of members) {
+        const { role } = m.person;
+        if (paired.has(m) || (role !== 'candle' && !(role === 'dancer' && act === 'finale'))) continue;
+        out.push(at(m.figure.root.position.x, m.figure.root.position.z, 0.95, 0.5));
+      }
+    }
+    if (act === 'finale') {
+      // The fire-eater, and one broad pool over the band.
+      const band = members.filter((m) => m.person.role === 'oud' || m.person.role === 'violin' || m.person.role === 'drum' || m.person.role === 'tambourine');
+      for (const m of members) if (m.person.role === 'fire') out.push(at(m.figure.root.position.x, m.figure.root.position.z, 1, 0.5));
+      if (band.length > 0) out.push(at(band.reduce((sum, m) => sum + m.person.at.x, 0) / band.length, band.reduce((sum, m) => sum + m.person.at.z, 0) / band.length, 2.6, 0.35));
+    }
+    return out;
+  };
   const burning = () => members.flatMap((m) => m.figure.flames());
   return {
     flash() {
-      flashUntil = clock + 0.15;
+      flashAt = clock;
     },
+    lit: () => follow,
+    glare: () => glare,
     update(view) {
       const { seconds, viewer } = view;
       dinner = view.dinner ?? null;
@@ -422,30 +466,42 @@ export function createPalaisPeople(group: THREE.Group, material: THREE.Material,
           const p = m.figure.headAt(spot);
           add('halo', { x: p.x, y: p.y + 0.25, z: p.z }, 1.2, 0xffa84a, 0.24);
         }
-        if (role === 'fire' && !m.walker.moving && (act === 'fire' || act === 'finale')) {
+        if (role === 'fire') {
           const beat = (m.time % BREATH.every) - 0.35;
-          if (beat > 0 && beat < BREATH.lasts) {
-            // A cloud of flame from the torch, forward and up.
-            const torch = m.figure.flames()[0]!;
+          const breathing = !m.walker.moving && (act === 'fire' || act === 'finale') && beat > 0 && beat < BREATH.lasts;
+          const torch = m.figure.flames()[0];
+          if (breathing && torch) {
             const [dx, dz] = [-Math.sin(m.walker.yaw), -Math.cos(m.walker.yaw)];
-            const blow = Math.sin((beat / BREATH.lasts) * Math.PI);
-            for (let i = 0; i < 16; i++) {
-              const share = i / 15;
-              const reach = share * 1.35 * blow;
-              const jitter = Math.sin(clock * 23 + i * 5) * 0.05 * (0.4 + share);
-              const spot = { x: torch.x + dx * reach + jitter, y: torch.y + reach * 0.4 + jitter, z: torch.z + dz * reach + jitter };
-              add('halo', spot, (0.3 + share * 0.95) * blow, share < 0.35 ? 0xffc860 : share < 0.7 ? 0xff8a28 : 0xe8420c, 0.62);
-              if (i % 3 === 1) add('flame', { ...spot, y: spot.y - 0.2 * share }, (0.4 + share * 0.7) * blow, 0xff7a22, 0.8);
+            // Out fast, held, then drawn in.
+            const blow = Math.min(1, beat / 0.2) * Math.min(1, (BREATH.lasts - beat) / 0.45);
+            const reach = 0.5 + 1.15 * Math.min(1, beat / 0.35);
+            fire.set(torch, { x: dx * reach, y: reach * 0.28, z: dz * reach }, blow, seconds);
+            for (let i = 0; i < 9; i++) {
+              const age = (clock * 1.9 + i / 9) % 1;
+              const along = reach * (0.55 + age * 0.75);
+              const off = Math.sin(i * 7.3) * age * 0.34;
+              add('point', { x: torch.x + dx * along - dz * off, y: torch.y + along * 0.3 + Math.sin(i * 3.1) * age * 0.3, z: torch.z + dz * along + dx * off }, 0.05 * (1 - age) + 0.015, 0xffb040, 2 * blow);
             }
-            add('halo', { x: torch.x + dx * 0.7, y: torch.y + 0.35, z: torch.z + dz * 0.7 }, 4.2 * blow, 0xff7a2a, 0.55);
+            const flicker = 0.75 + 0.15 * Math.sin(clock * 27) + 0.1 * Math.sin(clock * 43);
+            add('halo', { x: torch.x + dx * reach * 0.55, y: torch.y + reach * 0.16, z: torch.z + dz * reach * 0.55 }, 1.1, 0xff7a20, 0.12 * blow * flicker);
+            Object.assign(glare, { x: torch.x + dx * reach * 0.6, y: torch.y + 0.3, z: torch.z + dz * reach * 0.6, strength: blow * flicker * 0.85 });
+          } else {
+            fire.set(glare, glare, 0, seconds);
+            glare.strength = 0;
           }
         }
         if (role === 'photographer') {
-          if ((act === 'photo' && !m.walker.moving) || act === 'finale') flash = (flash + seconds) % (act === 'photo' ? 3.7 : 7.3);
-          if (flash > 0.2 && flash < 0.32 || clock < flashUntil) {
-            // Before the lens, where the camera itself does not hide it.
+          if ((act === 'photo' && !m.walker.moving) || act === 'finale') {
+            const next = flash + seconds;
+            const every = act === 'photo' ? 3.7 : 7.3;
+            if (next >= every) flashAt = clock;
+            flash = next % every;
+          }
+          const age = clock - flashAt;
+          if (flashAt >= 0 && age < FLASH) {
+            // Before the lens, where the camera itself does not hide it; it fades as soon as it is out.
             const at = (m.figure.held ?? m.figure.root).getWorldPosition(spot);
-            add('halo', { x: at.x - Math.sin(m.walker.yaw) * 0.3, y: at.y + 0.05, z: at.z - Math.cos(m.walker.yaw) * 0.3 }, 2.6, 0xe8f0ff, 2.4);
+            add('halo', { x: at.x - Math.sin(m.walker.yaw) * 0.3, y: at.y + 0.05, z: at.z - Math.cos(m.walker.yaw) * 0.3 }, 1.7, 0xe8f0ff, 1.15 * (1 - age / FLASH));
           }
         }
         if (role === 'waiter') {
@@ -471,6 +527,7 @@ export function createPalaisPeople(group: THREE.Group, material: THREE.Material,
           }
         }
       }
+      follow = followed(act);
       extras.update(members.filter((m) => !m.person.seated).map((m) => m.figure.root.position), glows, seconds);
     },
     flames: burning,
@@ -481,6 +538,7 @@ export function createPalaisPeople(group: THREE.Group, material: THREE.Material,
       tray.dispose();
       cake.geometry.dispose();
       cake.removeFromParent();
+      fire.dispose();
       extras.dispose();
     },
   };

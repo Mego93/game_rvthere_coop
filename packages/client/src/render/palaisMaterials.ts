@@ -44,6 +44,10 @@ uniform vec3 uStage;
 uniform vec4 uBall;
 uniform float uTime;
 uniform vec4 uFinish;
+// Follow spots (x, z, radius, strength), the fire's flash (place, strength) and a light that fills the dark places.
+uniform vec4 uSpot[ROOM_SPOTS];
+uniform vec4 uFlare;
+uniform float uFill;
 varying vec3 vAt;
 varying vec3 vOut;
 #ifdef ROOM_SHEET
@@ -134,6 +138,25 @@ const FRAGMENT_END = /* glsl */ `
     vec3 tone = pick > 0.82 ? vec3(1.0, 0.35, 0.4) : pick > 0.65 ? vec3(0.35, 0.55, 1.0) : vec3(1.0, 0.93, 0.8);
     diffuse += tone * spot * 1.1;
   }
+  diffuse += vec3(1.0, 0.82, 0.66) * uFill;
+  #ifdef ROOM_FIGURE
+  // A figure beside a candle keeps its own colour: its light is held down and drawn towards white.
+  diffuse = mix(vec3(dot(diffuse, vec3(0.3, 0.55, 0.15))), diffuse, 0.5);
+  diffuse *= min(1.0, ROOM_FIGURE_MOST / max(max(diffuse.r, max(diffuse.g, diffuse.b)), 0.001));
+  shine = min(shine, vec3(0.06));
+  #endif
+  float follow = 0.0;
+  for (int i = 0; i < ROOM_SPOTS; i++) {
+    float far = distance(P.xz, uSpot[i].xy);
+    follow = max(follow, smoothstep(uSpot[i].z, uSpot[i].z * 0.35, far) * uSpot[i].w);
+  }
+  follow *= 1.0 - smoothstep(2.2, 3.2, P.y);
+  diffuse += vec3(1.0, 0.84, 0.62) * follow * (0.75 + 0.25 * max(N.y, 0.0));
+  if (uFlare.w > 0.0) {
+    vec3 to = uFlare.xyz - P;
+    float away = length(to);
+    diffuse += vec3(1.0, 0.45, 0.12) * uFlare.w * (0.35 + 0.65 * max(dot(N, to / away), 0.0)) / (1.0 + away * away * 0.12);
+  }
   float mirror = mix(0.05 + 0.5 * rim, 1.0, metal);
   vec3 body = albedo * diffuse * (1.0 - metal * 0.75) + mix(vec3(1.0), albedo * 1.3, metal) * shine * mirror;
   #ifdef ROOM_CLEAR
@@ -172,6 +195,16 @@ const FRAGMENT_END = /* glsl */ `
 
 type Kind = 'solid' | 'clear' | 'model' | 'figure';
 
+export interface FollowSpot {
+  x: number;
+  z: number;
+  radius: number;
+  strength: number;
+  // Drawn on the floor as well.
+  pool?: boolean;
+}
+export const SPOTS = 12;
+
 export interface RoomMaterials {
   layers: readonly Layer[];
   lite: boolean;
@@ -183,6 +216,9 @@ export interface RoomMaterials {
   ball(x: number, y: number, z: number, reach: number): void;
   // The share of the lamps that is on.
   dim(share: number): void;
+  fill(amount: number): void;
+  spots(list: readonly FollowSpot[]): void;
+  flare(x: number, y: number, z: number, strength: number): void;
   update(seconds: number): void;
   dispose(): void;
 }
@@ -198,6 +234,9 @@ export function createRoomMaterials(layers: readonly Layer[], stage: { z0: numbe
     uStage: { value: new THREE.Vector3(stage.z0, stage.z1, stage.y) },
     uBall: { value: new THREE.Vector4() },
     uTime: { value: 0 },
+    uSpot: { value: Array.from({ length: SPOTS }, () => new THREE.Vector4(0, 0, 1, 0)) },
+    uFlare: { value: new THREE.Vector4() },
+    uFill: { value: 0 },
     uSheet: { value: paintSheet(layers, lite) },
   };
   const made: THREE.Material[] = [];
@@ -207,7 +246,7 @@ export function createRoomMaterials(layers: readonly Layer[], stage: { z0: numbe
     const material = new THREE.MeshBasicMaterial({ fog: false, ...parameters });
     material.name = `room-${kind}`;
     const sheet = kind === 'solid' || kind === 'clear';
-    material.defines = { ...(sheet ? { ROOM_SHEET: '' } : {}), ...(kind === 'clear' ? { ROOM_CLEAR: '' } : {}), ...(lite ? {} : { ROOM_BUMP: '' }), ROOM_VELVET: `${layers.indexOf('velvet')}.0` };
+    material.defines = { ...(sheet ? { ROOM_SHEET: '' } : {}), ...(kind === 'clear' ? { ROOM_CLEAR: '' } : {}), ...(lite ? {} : { ROOM_BUMP: '' }), ROOM_VELVET: `${layers.indexOf('velvet')}.0`, ROOM_SPOTS: SPOTS, ...(kind === 'figure' ? { ROOM_FIGURE: '', ROOM_FIGURE_MOST: '0.7' } : {}) };
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, shared, { uFinish: { value: finish } });
       shader.vertexShader = shader.vertexShader
@@ -246,6 +285,15 @@ export function createRoomMaterials(layers: readonly Layer[], stage: { z0: numbe
       share = to;
       shared.uMost.value = most * share;
     },
+    fill: (amount) => void (shared.uFill.value = amount),
+    spots(list) {
+      shared.uSpot.value.forEach((spot, i) => {
+        const s = list[i];
+        if (s) spot.set(s.x, s.z, s.radius, s.strength);
+        else spot.w = 0;
+      });
+    },
+    flare: (x, y, z, strength) => void shared.uFlare.value.set(x, y, z, strength),
     update: (seconds) => void (shared.uTime.value = (shared.uTime.value + seconds) % 3600),
     dispose() {
       for (const material of made) material.dispose();

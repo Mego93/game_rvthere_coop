@@ -19,7 +19,7 @@ export interface Wheel {
   rest(pocket: number): void;
 }
 
-export interface CasinoScene extends Omit<RoomScene, 'update' | 'flash'> {
+export interface CasinoScene extends Omit<RoomScene, 'update' | 'flash' | 'lit'> {
   // With `casino` the wheel and the chips follow the game; `luizGuest` when nobody plays Luiz.
   update(view: RoomView & { casino?: CasinoView | null; luizGuest?: boolean }): void;
   wheel: Wheel;
