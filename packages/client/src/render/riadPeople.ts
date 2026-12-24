@@ -163,7 +163,7 @@ export function createRiadPeople(): RiadPeople {
   const DROPS = 90;
   water.setAttribute('position', new THREE.BufferAttribute(new Float32Array(DROPS * 3), 3));
   const drop = painted(32, 3, glowSpot, false);
-  const waterMaterial = new THREE.PointsMaterial({ ...(drop ? { map: drop } : {}), color: 0xbfe6ff, size: 0.11, transparent: true, depthWrite: false });
+  const waterMaterial = new THREE.PointsMaterial({ ...(drop ? { map: drop } : {}), color: 0xbfe6ff, size: 0.11, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
   const splash = new THREE.Points(water, waterMaterial);
   splash.name = 'cold-water';
   splash.visible = false;
