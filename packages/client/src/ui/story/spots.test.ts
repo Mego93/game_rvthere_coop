@@ -42,7 +42,7 @@ describe('spots', () => {
 
   it('names the goal the gate would start, from the goal label', () => {
     expect(gateGoalLabel(2, [{ id: 'buggy', status: 'pending' }, { id: 'lunch', status: 'pending' }])).toBe('Buggy race in Agafay');
-    expect(gateGoalLabel(2, [{ id: 'buggy', status: 'done' }, { id: 'lunch', status: 'pending' }])).toBeNull();
+    expect(gateGoalLabel(2, [{ id: 'buggy', status: 'done' }, { id: 'lunch', status: 'pending' }])).toBe('Go to the camp');
     expect(gateGoalLabel(1, [{ id: 'tajine', status: 'done' }, { id: 'primegolf', status: 'pending' }])).toBe('Play PrimeGolf');
     expect(gateGoalLabel(99, [])).toBeNull();
     expect(spotPrompt('gate', false, 'Buggy race in Agafay')).toBe('F: Buggy race in Agafay');
@@ -61,4 +61,16 @@ it("step 41e: Tuesday's gate offers the drive to dinner", () => {
   const goals = [{ id: 'restaurant', label: 'Find the restaurant', status: 'pending' as const }];
   expect(gateGoalLabel(3, goals)).toBe('Find the restaurant');
   expect(gateGoalLabel(3, [{ ...goals[0]!, status: 'done' }])).toBeNull();
+});
+
+it("step 47: a day resumed at the villa's gate names where it leads, but not at night", () => {
+  const goals = [
+    { id: 'buggy', label: 'Buggy race in Agafay', status: 'done' as const },
+    { id: 'lunch', label: 'Lunch at the desert camp', status: 'pending' as const },
+    { id: 'tailor', label: 'See the tailor', status: 'pending' as const },
+    { id: 'souk', label: 'Explore the souk', status: 'pending' as const },
+  ];
+  expect(gateGoalLabel(2, goals)).toBe('Go to the camp');
+  expect(gateGoalLabel(2, goals.map((goal) => (goal.id === 'lunch' ? { ...goal, status: 'done' as const } : goal)))).toBe('Go to the souk');
+  expect(gateGoalLabel(2, goals, true)).toBeNull();
 });

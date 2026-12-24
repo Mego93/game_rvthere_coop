@@ -741,3 +741,6 @@ export const DIRT_RUN_MAX = 600;
 export const GROUND_PATCH_MAX_CELL = 2;
 // Degrees: the steepest slope a ground patch may have; steeper ground is built from boxes.
 export const GROUND_PATCH_MAX_SLOPE_DEG = 25;
+
+// s of countdown everyone sees before a paused world moves again.
+export const RESUME_SECONDS = 3;

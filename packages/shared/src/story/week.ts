@@ -229,6 +229,9 @@ export function payCashThenBank(week: Week, id: CharacterId, amount: number): We
   return next;
 }
 
+// The week to save once a goal is done, the morning a lost day goes back to still in it.
+export const storyCheckpoint = (week: Week): Week => copy(week);
+
 // A goal done gives happiness to every present friend (default all).
 export function goalDone(week: Week, goalId: string, present: readonly CharacterId[] = CHARACTER_IDS): Week {
   const next = copy(week);

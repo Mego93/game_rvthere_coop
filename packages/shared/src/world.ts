@@ -385,7 +385,8 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
   let assisted = false;
   // Players whose item uses are free (the admin's infinite toggle).
   const infinite = new Set<string>();
-  const held = new Map<string, { health: number; downed: boolean; inventory: (ItemKind | null)[]; ammo: number }>();
+  // `pos` and `yaw` are where a downed friend lies.
+  const held = new Map<string, { health: number; downed: number | null; pos: Vec3; yaw: number; inventory: (ItemKind | null)[]; ammo: number }>();
   let debugDamage: PendingDamage[] = [];
   // Each player's reset hold, private to the world; `spent` waits for a release before it can count again.
   const resetHolds = new Map<string, { ticks: number; spent: boolean }>();
@@ -1022,7 +1023,7 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
       const saved = record.players.get(id);
       entry.inventory = saved ? [...saved.inventory] : [null, null, null];
       entry.health = saved ? Math.max(saved.health, PLAYER_RESTART_FLOOR) : PLAYER_MAX_HEALTH;
-      entry.downed = false;
+      entry.downed = null;
     }
     let level = 1;
     for (const [id, saved] of record.players) {
@@ -1325,8 +1326,16 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
       if (!entry) return;
       players.restoreInventory(id, entry.inventory);
       state.ammo = entry.ammo;
-      if (!entry.downed) {
+      if (entry.downed === null) {
         state.health = entry.health;
+        return;
+      }
+      // Where a downed player waits to be revived, reloading the page does not stand him up.
+      if (holdDowned) {
+        players.teleport(id, entry.pos);
+        players.setDowned(id);
+        state.yaw = entry.yaw;
+        state.health = 0;
         return;
       }
       state.health = PLAYER_REVIVE_HEALTH;
@@ -1339,7 +1348,7 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
       // A held id has no character; leaving it for good frees what it held.
       if (!leaving && mode === 'leave') forgetHeld(id);
       if (leaving) {
-        if (mode === 'hold') held.set(id, { health: leaving.health, downed: leaving.downed !== null, inventory: [...leaving.inventory], ammo: leaving.ammo });
+        if (mode === 'hold') held.set(id, { health: leaving.health, downed: leaving.downed, pos: { ...leaving.pos }, yaw: leaving.yaw, inventory: [...leaving.inventory], ammo: leaving.ammo });
         else dropInventory(id, leaving.inventory);
       }
       players.remove(id);

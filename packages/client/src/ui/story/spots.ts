@@ -1,4 +1,4 @@
-import { minigameAtGate, outingAtGate, STORY_DAYS, type GoalState, type Spot, type SpotKind, type Vec3 } from '@lodgy/shared';
+import { minigameAtGate, outingAtGate, resumeAtGate, STORY_DAYS, type GoalState, type Spot, type SpotKind, type Vec3 } from '@lodgy/shared';
 
 // Metres within which a spot's marker and prompt show.
 export const SPOT_MARKER_RANGE = 6;
@@ -19,12 +19,15 @@ const PROMPTS: Record<SpotKind, string> = {
 };
 
 // The goal the gate would start today, by its label; null when it starts nothing.
-export function gateGoalLabel(day: number, goals: readonly GoalState[]): string | null {
+export function gateGoalLabel(day: number, goals: readonly GoalState[], night = false): string | null {
   const def = STORY_DAYS[day];
   if (!def) return null;
   const drive = def.goals.find((goal) => goal.kind === 'drive' && goals.some((state) => state.id === goal.id && state.status === 'pending'));
   const goal = outingAtGate(def, goals) ?? minigameAtGate(def, goals) ?? drive;
-  return goal?.label ?? null;
+  if (goal) return goal.label;
+  // A resumed day: a goal behind a place the gate does not start by itself names the place.
+  const venue = night ? undefined : resumeAtGate(def, goals)?.venue;
+  return venue ? `Go to the ${venue}` : null;
 }
 
 // The marker's short label above a spot.

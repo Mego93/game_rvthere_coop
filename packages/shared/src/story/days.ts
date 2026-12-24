@@ -116,3 +116,13 @@ export function outingAtGate(day: DayDef, states: readonly GoalState[]): GoalDef
 export function minigameAtGate(day: DayDef, states: readonly GoalState[]): GoalDef | null {
   return day.goals.find((goal) => goal.kind === 'minigame' && goalReady(day, states, goal.id)) ?? null;
 }
+
+// A day reopened in its middle: done goals stay done, the others are worked out again from who is present.
+export function resumeGoals(day: DayDef, saved: readonly GoalState[], present: readonly CharacterId[]): GoalState[] {
+  return startGoals(day, present).map((state) => (saved.some((s) => s.id === state.id && s.status === 'done') ? { id: state.id, status: 'done' } : state));
+}
+
+// The goal at a place only reached through another one, which the villa's gate leads to; its `venue` is that place. The evening has its own gate rule.
+export function resumeAtGate(day: DayDef, states: readonly GoalState[]): GoalDef | null {
+  return day.goals.find((goal) => goal.venue !== undefined && goal.kind !== 'drive' && goalReady(day, states, goal.id)) ?? null;
+}

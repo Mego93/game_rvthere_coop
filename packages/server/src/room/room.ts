@@ -15,6 +15,7 @@ import {
   PLAYER_COLOURS,
   SERVER_MAX_CATCHUP_STEPS,
   PROP_MOVED_EPSILON,
+  RESUME_SECONDS,
   SNAPSHOT_EVERY_TICKS,
   TICK_DT,
   TICK_RATE,
@@ -120,6 +121,8 @@ export interface Room {
   start(by: RoomPlayer): ErrorReason | null;
   restartCheckpoint(by: RoomPlayer): ErrorReason | null;
   restartCourse(by: RoomPlayer): ErrorReason | null;
+  // While playing: stops the world, or starts the countdown that moves it again.
+  pause(by: RoomPlayer, on: boolean): ErrorReason | null;
   adminTool(by: RoomPlayer, tool: AdminTool): ErrorReason | null;
   // Story mode, while playing: the phone and shop menu; a refused action answers cannot_buy.
   phone(player: RoomPlayer, action: PhoneAction): ErrorReason | null;
@@ -256,6 +259,14 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
     broadcast(tallyMessage());
   };
 
+  let paused = false;
+  // Room-clock time at which a paused world moves again, null while nobody has resumed.
+  let resumeAt: number | null = null;
+  const clearPause = () => {
+    paused = false;
+    resumeAt = null;
+  };
+
   // The course the story's world is on (the villa or an outing's stage), or null outside a story run.
   let storyCourse: string | null = null;
   // The story world's own time of day and weather, or null where the lobby's hold.
@@ -273,6 +284,8 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       adminId,
       ...settings,
       ...storyLook,
+      ...(paused ? { paused: true as const } : {}),
+      ...(resumeAt !== null ? { resumeIn: Math.max(0, resumeAt - lastNow) } : {}),
       courseId: chainIndex === null ? settings.courseId : campaign[chainIndex]!,
       ...(settings.mode === 'story' && director.lobbyInfo() ? { story: director.lobbyInfo()! } : {}),
     } satisfies LobbyMessage);
@@ -322,6 +335,17 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       };
       player.sentFull = true;
       player.connection.send(JSON.stringify(message));
+    }
+  };
+
+  // While paused no snapshot goes out, so a page that has none (it joined, or built its stage again) is sent the world as it stands.
+  const sendPausedSnapshots = (current: World) => {
+    const waiting = players.filter((player) => player.connected && !player.sentFull && lastNow >= player.loadingUntil);
+    if (waiting.length === 0) return;
+    const taken = current.snapshot();
+    for (const player of waiting) {
+      player.sentFull = true;
+      player.connection.send(JSON.stringify({ type: 'snapshot', ...taken, tick: taken.tick + tickOffset, ackSeq: player.queue.ackSeq(), full: true, ...(storyCourse !== null ? { absent: director.absent() } : {}) } satisfies SnapshotMessage));
     }
   };
 
@@ -471,6 +495,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
   };
 
   const enterLobby = () => {
+    clearPause();
     if (director.active()) director.abandon();
     storyCourse = null;
     storyLook = null;
@@ -553,7 +578,10 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       player.queue = createInputQueue();
       player.sentFull = false;
       player.loadingUntil = Number.NEGATIVE_INFINITY;
-      if (wasHeld && phase === 'playing') world?.addPlayer(player.playerId);
+      if (wasHeld && phase === 'playing') {
+        world?.addPlayer(player.playerId);
+        if (storyCourse !== null) director.returned(player.playerId);
+      }
       adminId ??= player.playerId;
       emptySince = null;
       return old;
@@ -565,6 +593,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       player.heldSince = now;
       world?.removePlayer(player.playerId, 'hold');
       if (connectedCount() === 0) {
+        clearPause();
         emptySince = now;
         director.save();
       }
@@ -596,6 +625,8 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       if (phase === 'playing' && (chainIndex !== null || storyCourse !== null)) player.connection.send(JSON.stringify(stageMessage()));
       if (phase === 'results' && lastResults) player.connection.send(JSON.stringify(lastResults));
       if (phase === 'playing') player.connection.send(JSON.stringify(tallyMessage()));
+      // A paused story sends no state of its own.
+      if (phase === 'playing' && paused && storyCourse !== null) player.connection.send(JSON.stringify(director.state()));
       for (const line of chatHistory) player.connection.send(JSON.stringify({ ...line, replay: true }));
     },
     setReady(player, ready) {
@@ -641,11 +672,11 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       // Built first: if it throws, the room is still in the lobby, untouched.
       const first = settings.chain ? campaign[0]! : settings.courseId;
       const stage = story ? director.firstStage() : null;
-      const fresh = stage ? director.buildWorld(stage.courseId, stage.story) : createRunWorld(runNumber + 1, first);
+      const fresh = stage ? director.buildWorld(stage.courseId, stage.story, stage.look) : createRunWorld(runNumber + 1, first);
       runNumber += 1;
       chainIndex = settings.chain && !story ? 0 : null;
       storyCourse = stage ? stage.courseId : null;
-      storyLook = null;
+      storyLook = stage?.look ?? null;
       stageCarry = null;
       for (const player of players) {
         player.queue = createInputQueue();
@@ -660,6 +691,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       lastResults = null;
       world = fresh;
       phase = 'playing';
+      clearPause();
       resetTallies();
       tallyAt = Number.NEGATIVE_INFINITY;
       if (story) director.begin();
@@ -687,6 +719,8 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
         stageCarry = carry;
       }
       const old = world;
+      const wasPaused = paused;
+      clearPause();
       world = fresh;
       tickOffset += worldTicks;
       worldTicks = 0;
@@ -695,12 +729,31 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       old?.dispose();
       // A stage of a chain is restarted within the same run.
       if (chainIndex === null) resetTallies();
+      if (wasPaused) broadcastLobby();
       return null;
     },
     restartCheckpoint(by) {
       const refused = refusal(by, 'playing');
       if (refused) return refused;
       world?.restartCheckpoint();
+      if (paused) {
+        clearPause();
+        broadcastLobby();
+      }
+      return null;
+    },
+    pause(by, on) {
+      const refused = refusal(by, 'playing');
+      if (refused) return refused;
+      if (on) {
+        if (paused && resumeAt === null) return null;
+        paused = true;
+        resumeAt = null;
+      } else {
+        if (!paused || resumeAt !== null) return null;
+        resumeAt = lastNow + RESUME_SECONDS;
+      }
+      broadcastLobby();
       return null;
     },
     adminTool(by, tool) {
@@ -739,34 +792,37 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       if (chatHistory.length > CHAT_HISTORY) chatHistory.shift();
       broadcast(line);
       // The quick phrase "Le mal est fait" is Huu's.
-      if (storyCourse !== null && phase === 'playing' && text === CHAT_PHRASES[CHAT_PHRASES.length - 1]) director.say(player.playerId);
+      if (storyCourse !== null && phase === 'playing' && !paused && text === CHAT_PHRASES[CHAT_PHRASES.length - 1]) director.say(player.playerId);
     },
     phone(player, action) {
       if (phase !== 'playing' || storyCourse === null) return 'bad_phase';
+      if (paused) return null;
       return director.phone(player.playerId, action) ? null : 'cannot_buy';
     },
     haggle(player, sellerId, action, amount) {
       if (phase !== 'playing' || storyCourse === null) return 'bad_phase';
+      if (paused) return null;
       return player.connected && director.haggle(player.playerId, sellerId, action, amount) ? null : 'cannot_buy';
     },
     outfit(player, pick) {
       if (phase !== 'playing' || storyCourse === null) return 'bad_phase';
+      if (paused) return null;
       return player.connected && director.outfit(player.playerId, pick) ? null : 'cannot_buy';
     },
     beat(player, place) {
-      if (phase === 'playing' && storyCourse !== null && player.connected) director.beat(player.playerId, place);
+      if (phase === 'playing' && !paused && storyCourse !== null && player.connected) director.beat(player.playerId, place);
     },
     float(player, on) {
       if (phase === 'playing' && storyCourse !== null && player.connected) director.float(player.playerId, on);
     },
     attendantParks(player) {
-      if (phase === 'playing' && storyCourse !== null && player.connected) director.attendantParks(player.playerId);
+      if (phase === 'playing' && !paused && storyCourse !== null && player.connected) director.attendantParks(player.playerId);
     },
     golfShot(player, shot) {
-      if (phase === 'playing' && storyCourse !== null && player.connected) director.golfShot(player.playerId, shot);
+      if (phase === 'playing' && !paused && storyCourse !== null && player.connected) director.golfShot(player.playerId, shot);
     },
     complain(player) {
-      if (phase === 'playing' && storyCourse !== null && player.connected) director.complain(player.playerId);
+      if (phase === 'playing' && !paused && storyCourse !== null && player.connected) director.complain(player.playerId);
     },
     resetWeek(by) {
       const refused = refusal(by, 'lobby');
@@ -775,7 +831,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       return null;
     },
     emote(player, emote, now) {
-      if (phase !== 'playing' || !world || !player.connected || !players.includes(player)) return;
+      if (phase !== 'playing' || paused || !world || !player.connected || !players.includes(player)) return;
       if (!world.canEmote(player.playerId)) return;
       // The same 1e-6 allowance as the chat bucket.
       if (now - player.emoteAt < EMOTE_COOLDOWN - 1e-6) return;
@@ -786,15 +842,27 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       player.loadingUntil = until;
     },
     pushInput(player, input) {
-      if (phase === 'playing') player.queue.push(input);
+      if (phase === 'playing' && !paused) player.queue.push(input);
     },
-    buy: (player, item) => (phase === 'playing' && world ? world.buy(player.playerId, item) : 'cannot_buy'),
+    buy: (player, item) => (phase === 'playing' && world ? (paused ? 'ok' : world.buy(player.playerId, item)) : 'cannot_buy'),
     update(now) {
       lastNow = now;
       if (phase !== 'playing' || !world) return;
       if (connectedCount() === 0) {
         // An empty room is paused: the world keeps its state and no time is owed when someone returns.
         startTime = now - tick * TICK_DT;
+        return;
+      }
+      if (paused) {
+        if (resumeAt !== null && now >= resumeAt - 1e-6) {
+          clearPause();
+          for (const player of players) player.queue.clear();
+          broadcastLobby();
+        }
+        // As for an empty room, no time is owed for the pause.
+        startTime = now - tick * TICK_DT;
+        if (paused) sendPausedSnapshots(world);
+        sendTally(now);
         return;
       }
       // The small allowance stops a tick being missed when floating-point error leaves the product just short.

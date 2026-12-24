@@ -256,7 +256,7 @@ export function startHudTest(mode: HudTestMode, parts: HudTestParts): void {
   parts.chatPanel.setToasts(SAMPLE_CHAT);
 
   if (mode === 'menu') {
-    const menu = createRunMenu(doc, { onResume() {}, onRestartCheckpoint() {}, onRestartCourse() {}, onToLobby() {}, onSkip() {}, onRefill() {}, onFly() {}, onInfinite() {}, onKick() {}, onMute() {}, onSway() {}, onHelp() {}, onTutorial() {} });
+    const menu = createRunMenu(doc, { onResume() {}, onPause() {}, onRestartCheckpoint() {}, onRestartCourse() {}, onToLobby() {}, onSkip() {}, onRefill() {}, onFly() {}, onInfinite() {}, onKick() {}, onMute() {}, onSway() {}, onHelp() {}, onTutorial() {} });
     menu.update(true, [{ playerId: 'p2', name: 'Badr' }]);
     menu.setOpen(true);
   } else if (mode === 'shop') {
