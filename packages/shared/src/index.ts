@@ -65,6 +65,7 @@ export * from './courses/quarterLayout';
 export * from './courses/quarterLanes';
 export * from './courses/jamLayout';
 export * from './traffic';
+export * from './jamQueue';
 export * from './courses/palaisLayout';
 export * from './courses/casinoLayout';
 export { palais } from './courses/palais';

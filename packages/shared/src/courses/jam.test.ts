@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { hashSeed } from '../ambient';
 import { PROP_KINDS, type PropKind } from '../constants';
 import type { Box } from '../course';
+import { JAM_CREEP_ROOM, JAM_MOVE_UP, jamPose } from '../jamQueue';
 import { rotate, vec3, yawOf } from '../math';
 import { TRAFFIC_HALF, type TrafficKind } from '../traffic';
 import { courseIds, getCourse } from './index';
@@ -87,5 +88,61 @@ describe('the course of the jam (T1)', () => {
     const [a, b] = jam.jam!.blockages[2]!.men!;
     expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeCloseTo(1.6);
     expect(jam.checkpoints).toHaveLength(4);
+  });
+});
+
+describe('the gaps (T2)', () => {
+  const GAP = 2.36;
+  const queues = jam.jam!.queues;
+  const vehicleFoot = (q: number, i: number, advance: number): Foot => {
+    const half = TRAFFIC_HALF[queues[q]!.vehicles[i]!.kind];
+    return { id: `queue-${q}-${i}`, ...jamPose(queues[q]!, i, advance), hx: half.x, hz: half.z };
+  };
+  // Everything solid that stands higher than the pavement.
+  const solids = () => [...jam.walls.filter((w) => w.halfExtents.x < 200 && w.halfExtents.z < 200).map((w, i) => footOfBox(`wall-${i}`, w)), ...flankerFeet()];
+  const ADVANCES = Array.from({ length: (JAM_CREEP_ROOM + JAM_MOVE_UP) * 2 + 1 }, (_, i) => i / 2);
+
+  test('no vehicle stands in anything, at any place its queue can stand', () => {
+    const fixed = [...solids(), footOfRect(JAM_DIVIDER)];
+    const clashes = new Set<string>();
+    queues.forEach((queue, q) => queue.vehicles.forEach((_, i) => ADVANCES.forEach((advance) => {
+      const own = vehicleFoot(q, i, advance);
+      for (const other of fixed) if (overlap(own, other)) clashes.add(`${own.id} ${other.id} at ${advance}`);
+    })));
+    expect([...clashes].slice(0, 10)).toEqual([]);
+  });
+
+  test('no queue reaches the next, however far either has moved', () => {
+    const far = JAM_CREEP_ROOM + JAM_MOVE_UP;
+    for (let q = 0; q + 1 < queues.length; q++) {
+      queues[q]!.vehicles.forEach((_, i) => queues[q + 1]!.vehicles.forEach((_, k) => {
+        for (const [a, b] of [[0, far], [far, 0], [0, 0], [far, far]] as const) expect(overlap(vehicleFoot(q, i, a), vehicleFoot(q + 1, k, b))).toBe(false);
+      }));
+    }
+  });
+
+  test('beside every vehicle 2.36 m stay free on one side, over all it creeps through', () => {
+    const fixed = [...solids(), footOfRect(JAM_DIVIDER)];
+    const narrow: string[] = [];
+    queues.forEach((queue, q) => queue.vehicles.forEach((_, i) => ADVANCES.forEach((advance) => {
+      const own = vehicleFoot(q, i, advance);
+      const others = queue.vehicles.flatMap((_, k) => (k === i ? [] : [vehicleFoot(q, k, advance)]));
+      const free = [-1, 1].some((side) => {
+        const out = own.hx + GAP / 2;
+        const strip: Foot = { ...own, id: 'strip', x: own.x + Math.cos(own.yaw) * side * out, z: own.z - Math.sin(own.yaw) * side * out, hx: GAP / 2 };
+        return ![...fixed, ...others].some((other) => overlap(strip, other));
+      });
+      if (!free) narrow.push(`${own.id} at ${advance}`);
+    })));
+    expect(narrow.slice(0, 10)).toEqual([]);
+  });
+
+  test('at least 9 m are free between a group on one side and the next on the other', () => {
+    for (const queue of queues) {
+      for (let i = 3; i < queue.vehicles.length; i += 3) {
+        const [ahead, behind] = [queue.vehicles[i - 1]!, queue.vehicles[i]!];
+        expect(ahead.along - TRAFFIC_HALF[ahead.kind].z - (behind.along + TRAFFIC_HALF[behind.kind].z)).toBeGreaterThanOrEqual(9);
+      }
+    }
   });
 });
