@@ -107,6 +107,7 @@ export function createNightRoom(deps: NightRoomDeps): NightRoom {
   // The casino follows the dinner without a pause.
   if (dining) void loadCasinoModels(lite);
   doc.body.classList.add('night-room');
+  doc.body.classList.toggle('night-touch', deps.touch);
   const acting = createDinnerFriends();
   const lit = new WeakSet<THREE.Group>();
   const tagged = new WeakSet<THREE.Object3D>();
@@ -121,6 +122,7 @@ export function createNightRoom(deps: NightRoomDeps): NightRoom {
   const anchor = createBeatAnchor();
   const gestures = createGestureClock();
   let answered = '';
+  let declined = false;
   let waveKey = '';
   let plan: (BeatPlan & { key: string }) | null = null;
   let hits = { key: '', beats: new Set<number>() };
@@ -158,6 +160,7 @@ export function createNightRoom(deps: NightRoomDeps): NightRoom {
   const answer = (accept: boolean) => {
     if (halted || !inviteKey || answered === inviteKey) return;
     answered = inviteKey;
+    declined = !accept;
     send({ type: 'dinnerAnswer', accept });
   };
   const gesture = (choice: TipGesture) => {
@@ -288,8 +291,8 @@ export function createNightRoom(deps: NightRoomDeps): NightRoom {
     else if (model.beat?.role === 'clap') line = `Clap along: ${count} / ${model.beat.beats} (8 helps the dancers)`;
     else if (model.countdown !== null) line = `Clap for Luiz in ${model.countdown}…`;
     else if (model.beat?.role === 'finale') line = `${me === 'luiz' ? 'Dance' : 'Clap'} on the beat: ${count} / ${model.beat.beats}`;
-    else if (wave && wave.accepted.includes(me) && wave.beatStartIn - since > -wave.beats) line = 'Get ready to dance…';
-    else if (wave && wave.invited.includes(me) && answered === waveKey && !wave.accepted.includes(me) && wave.beatStartIn - since > DANCE_LEAD) line = 'No dance this time';
+    else if (wave && wave.accepted.includes(me) && wave.beatStartIn - since > 0) line = 'Get ready to dance…';
+    else if (wave && declined && answered === waveKey && wave.beatStartIn - since > DANCE_LEAD) line = 'No dance this time';
     const complaint = dinner.finale && dinner.finale.level > 0 ? complaintText(dinner.finale.level - 1) : null;
     ui.dinner(model, dinner, { line, complaint, inviteOf });
     music(dinner.part, plan?.start ?? null, frame.playing);
@@ -334,7 +337,7 @@ export function createNightRoom(deps: NightRoomDeps): NightRoom {
     );
     ui.casinoBoard(game?.phase === 'board' ? game : null);
     ui.hint(game && game.phase === 'bets' && !near ? 'Walk up to the table to bet' : null);
-    doc.body.classList.toggle('night-busy', showing || game?.phase === 'board');
+    doc.body.classList.toggle('night-busy', showing || shot !== null || game?.phase === 'board');
   };
 
   return {
@@ -401,7 +404,7 @@ export function createNightRoom(deps: NightRoomDeps): NightRoom {
     dispose() {
       disposed = true;
       for (const name of MUSIC) audio.setLoop(name, false);
-      doc.body.classList.remove('night-room', 'night-busy');
+      doc.body.classList.remove('night-room', 'night-busy', 'night-touch');
       beatRing.dispose();
       ui.dispose();
       palais?.dispose();

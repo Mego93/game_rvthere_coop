@@ -92,13 +92,13 @@ export const NIGHT_STYLE = `
 .night-note-line { min-height: 16px; text-align: center; font-size: 12px; color: var(--hud); }
 .night-note-line.bad { color: var(--glass-bad); }
 #night-ui.touch #night-table { padding: 5px 8px; gap: 4px; bottom: calc(4px + var(--safe-bottom)); }
-#night-ui.touch #night-cloth { grid-template-rows: repeat(5, 33px); }
+#night-ui.touch #night-cloth { grid-template-rows: repeat(5, 29px); }
 #night-ui.touch .night-title { font-size: 14px; }
 #night-ui.touch .night-money, #night-ui.touch .night-bets { font-size: 11px; }
 #night-ui.touch .night-bets { min-height: 14px; gap: 0 10px; }
 #night-ui.touch .night-note-line { font-size: 11px; min-height: 0; }
 
-#night-spin { position: absolute; left: 50%; top: calc(8px + var(--safe-top)); transform: translateX(-50%); width: max-content; max-width: min(560px, calc(100vw - 32px)); padding: 5px 16px; display: grid; gap: 3px; justify-items: center; text-align: center; }
+#night-spin { position: absolute; left: 50%; top: calc(var(--hud-face) + 26px + var(--safe-top)); transform: translateX(-50%); width: max-content; max-width: min(560px, calc(100vw - 32px)); padding: 5px 16px; display: grid; gap: 3px; justify-items: center; text-align: center; }
 .night-drawn { display: inline-grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; border: 3px solid var(--on-glass); font: 700 26px/1 var(--font-display); }
 .night-drawn.red { background: var(--felt-red); }
 .night-drawn.black { background: var(--felt-black); }
@@ -114,8 +114,11 @@ export const NIGHT_STYLE = `
 #beat-ring.night.touch { right: calc(28px + var(--safe-right)); bottom: calc(24px + var(--safe-bottom)); width: 100px; height: 100px; }
 
 /* Indoors there is no road to read: no radar, compass or gauges. */
-body.night-room #hud-minimap, body.night-room #hud-goal-notch, body.night-room #hud-vehicle, body.night-room #hud-dashboard, body.night-room #hud-place, body.night-room #story-buttons { display: none !important; }
+body.night-room #hud-minimap, body.night-room #hud-goal-notch, body.night-room #hud-vehicle, body.night-room #hud-dashboard, body.night-room #hud-place, body.night-room #hud-emblem, body.night-room #story-buttons { display: none !important; }
 body.night-busy #touch-actions, body.night-busy #touch-slots, body.night-busy #touch-view, body.night-busy #touch-joystick { display: none !important; }
+/* A phone has no room for both the cloth and the team and the clock. */
+body.night-touch.night-busy #hud-team, body.night-touch.night-busy #hud-clock, body.night-touch.night-busy #hud-message { display: none !important; }
+body.night-room #touch-slots { display: none !important; }
 body.night-busy #story-needs, body.night-busy #hud-cash, body.night-busy #hud-health { display: none !important; }
 @media (prefers-reduced-motion: reduce) { #night-flash.on { animation-duration: 0.2s; } }
 `;

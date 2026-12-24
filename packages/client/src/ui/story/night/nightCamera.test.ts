@@ -1,4 +1,4 @@
-import { CASINO_WHEEL, PALAIS_DANCES, PALAIS_LUIZ, PALAIS_SEATS, PALAIS_TABLE, casinoFloorAt, palaisFloorAt } from '@lodgy/shared';
+import { CASINO_WHEEL, PALAIS_DANCES, PALAIS_LUIZ, PALAIS_SEATS, PALAIS_TABLE, palaisFloorAt } from '@lodgy/shared';
 import { describe, expect, test } from 'vitest';
 import { LOOK_MOST, nightShot, turned } from './nightCamera';
 
@@ -29,8 +29,9 @@ describe('the evening’s camera', () => {
   test('hangs over the wheel, with the cloth once the ball rests', () => {
     const wheel = nightShot({ kind: 'wheel' }, 0);
     expect(Math.hypot(wheel.position.x - CASINO_WHEEL.x, wheel.position.z - CASINO_WHEEL.z)).toBeLessThan(1);
-    expect(wheel.position.y).toBeGreaterThan(2.2 + (casinoFloorAt(wheel.position.x, wheel.position.z) ?? 0));
-    expect(wheel.position.z).toBeLessThan(0.3);
+    // Under the green lamps that hang over the cloth, from 1.87 m.
+    for (const shot of [wheel, nightShot({ kind: 'cloth' }, 0)]) expect(shot.position.y).toBeLessThan(1.87);
+    expect(wheel.position.y).toBeGreaterThan(1.5);
     expect(nightShot({ kind: 'cloth' }, 0).target.x).toBeGreaterThan(wheel.target.x);
   });
   test('turns about what it looks at with the player’s look, only so far', () => {

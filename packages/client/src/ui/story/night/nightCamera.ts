@@ -15,8 +15,8 @@ const FLOOR = PALAIS_FLOOR.dining;
 function base(shot: ShotKind): Shot {
   if (shot.kind === 'table') return { position: { x: 1.7, y: FLOOR + 2.9, z: -3.9 }, target: { x: -0.2, y: FLOOR + 0.55, z: PALAIS_TABLE.z - 0.9 } };
   if (shot.kind === 'finale') return { position: { x: -0.9, y: FLOOR + 2.55, z: PALAIS_TABLE.z + 2.6 }, target: { x: 0, y: FLOOR + 0.9, z: PALAIS_LUIZ.finale.z } };
-  if (shot.kind === 'wheel') return { position: { x: CASINO_WHEEL.x, y: 2.5, z: CASINO_WHEEL.z + 0.6 }, target: { x: CASINO_WHEEL.x, y: CASINO_WHEEL.y, z: CASINO_WHEEL.z + 0.05 } };
-  if (shot.kind === 'cloth') return { position: { x: 0.6, y: 3, z: 0.55 }, target: { x: 0.65, y: CASINO_WHEEL.y, z: -0.45 } };
+  if (shot.kind === 'wheel') return { position: { x: CASINO_WHEEL.x, y: 1.8, z: CASINO_WHEEL.z + 0.65 }, target: { x: CASINO_WHEEL.x, y: CASINO_WHEEL.y, z: CASINO_WHEEL.z + 0.05 } };
+  if (shot.kind === 'cloth') return { position: { x: 0.6, y: 1.85, z: 0.9 }, target: { x: 0.65, y: CASINO_WHEEL.y, z: -0.45 } };
   const { friend, dancer } = PALAIS_DANCES[(shot as { place: number }).place % PALAIS_DANCES.length]!;
   const x = (friend.x + dancer.x) / 2;
   // From the table's side, leaning toward the room's middle so that no column is in the way.
