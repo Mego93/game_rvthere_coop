@@ -55,7 +55,7 @@ import { createPropMesh, disposePropMesh, placePropMesh } from './render/propMes
 import { applyConditions, conditionsLook, configureRenderer, toneMappedColour, type Look } from './render/conditions';
 import { createWeatherTracker } from './render/weatherTracker';
 import { applySky, hasSky, prewarmEnvironment } from './render/environment';
-import { createCorridorTerrain } from './render/corridorMesh';
+import { createCorridorTerrain, OPENING_RADIUS } from './render/corridorMesh';
 import { createGroundLook, STONY_PALETTE } from './render/groundBlend';
 import { createStonyDesert } from './render/stonyDesert';
 import { createRoadDecals } from './render/roadDecals';
@@ -64,6 +64,7 @@ import { courseModelKeys, forDevice } from './render/courseModels';
 import { createAirportSights } from './render/airportSights';
 import { createStageBackdrop } from './render/backdrop';
 import { createFlags } from './render/flags';
+import { createMountainScenery, type MountainScenery } from './render/mountainScenery';
 import { createDecorRenderer, type DecorRenderer } from './render/decorRenderer';
 import { withModels } from './render/models';
 import { decorFor } from './render/warm';
@@ -265,6 +266,13 @@ export function createGame(
   scene.add(flags.group);
   // The stony desert has its own hills and balloons on the horizon, not the painted snowy range and palm grove.
   const backdrop = theme && !isArrival && !isRace ? createStageBackdrop(theme) : null;
+  let scenery: MountainScenery | null = null;
+  if (theme === 'mountain') {
+    withScenery(() => {
+      scenery = createMountainScenery(course, { lite: view.touchUi !== null || view.softwareGl === true });
+      scene.add(scenery.group);
+    });
+  }
   const sights = course.id === 'airport-road' ? createAirportSights(course) : null;
   for (const extra of [backdrop, sights]) if (extra) scene.add(extra.group);
   const desert = isRace ? createStonyDesert(course, { lite: view.touchUi !== null, flat: view.softwareGl === true }) : null;
@@ -279,7 +287,7 @@ export function createGame(
   if (corridorTerrain) {
     scene.add(corridorTerrain.group);
     const start = course.route[0]!;
-    corridorTerrain.update({ x: start[0], z: start[1] }, 0, true);
+    corridorTerrain.update({ x: start[0], z: start[1] }, 0, true, getCourseDef(course.id)?.theme === 'mountain' ? OPENING_RADIUS : undefined);
   }
   // The story's race and camp are the buggy's, whatever vehicle the lobby holds.
   const vehicleConfig = getVehicleConfig(worldVehicleId(course.id, lobby.vehicleId, lobby.mode === 'story'));
@@ -995,6 +1003,7 @@ export function createGame(
     const shownLook = conditions.setLook(lookFor(weatherTracker.weather()), weatherTracker.blend(now / 1000));
     renderer.toneMappingExposure = shownLook.exposure;
     backdrop?.update(shownLook, frameSeconds);
+    scenery?.update(shownLook.rain, frameSeconds);
     const newSky = weatherTracker.takeSky(now / 1000);
     if (newSky) {
       const lighting = imageLight && hasSky(skyTime, newSky) && hasSky(firstLobby.timeOfDay, newSky);
@@ -1160,6 +1169,7 @@ export function createGame(
       decals?.dispose();
       flags.dispose();
       backdrop?.dispose();
+      scenery?.dispose();
       sights?.dispose();
       corridorTerrain?.dispose();
       arrivalScene?.dispose();

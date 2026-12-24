@@ -38,7 +38,8 @@ interface Entry {
 
 const halfOf = (kind: AnimalKind): Vec3 => (kind === 'goat' ? ANIMAL_HALF_GOAT : ANIMAL_HALF_SCOOTER);
 
-export function createAnimals(rapier: Rapier, physics: RapierWorld, route: readonly (readonly [number, number])[], plan: readonly AmbientEvent[]): Animals {
+// `roadHeight` is the road's own height at a route distance: a climb can rise past a ray cast from the vehicle's height.
+export function createAnimals(rapier: Rapier, physics: RapierWorld, route: readonly (readonly [number, number])[], plan: readonly AmbientEvent[], roadHeight?: (along: number) => number): Animals {
   const index: RouteIndex = createRouteIndex(route);
   const director: DirectorState = createDirector(plan);
   const entries = new Map<number, Entry>();
@@ -73,7 +74,7 @@ export function createAnimals(rapier: Rapier, physics: RapierWorld, route: reado
       const fx = a.dir * rx;
       const fz = a.dir * rz;
       const yaw = Math.atan2(-fx, -fz);
-      const y = groundAt(x, z, vehicleY, vehicleY - 1) + half.y;
+      const y = groundAt(x, z, Math.max(vehicleY, roadHeight?.(a.along) ?? vehicleY), vehicleY - 1) + half.y;
       const body = physics.createRigidBody(rapier.RigidBodyDesc.kinematicPositionBased().setTranslation(x, y, z).setRotation(quatFromAxisAngle(AXIS_Y, yaw)));
       const collider = physics.createCollider(rapier.ColliderDesc.cuboid(half.x, half.y, half.z).setCollisionGroups(groups(GROUP_ANIMAL, GROUP_WORLD)), body);
       e = { body, colliderHandle: collider.handle, x, y, z, yaw, vx: 0, vz: 0 };

@@ -4,12 +4,12 @@ import type { Look } from './conditions';
 import { canvasTexture } from './signTexture';
 
 type Theme = NonNullable<CourseDef['theme']>;
-type Layer = 'atlas' | 'grove' | 'town';
+type Layer = 'atlas' | 'grove' | 'town' | 'clouded';
 
 export const BACKDROP_LAYERS: Record<Theme, readonly Layer[]> = {
   desert: ['atlas', 'grove'],
   valley: ['atlas', 'grove'],
-  mountain: ['atlas'],
+  mountain: ['clouded'],
   city: ['atlas', 'town'],
   airport: ['atlas', 'town', 'grove'],
 };
@@ -82,6 +82,49 @@ function paint(context: CanvasRenderingContext2D, layers: readonly Layer[], tall
     context.globalCompositeOperation = 'source-atop';
     context.fillStyle = haze;
     context.fillRect(0, 0, WIDTH, HEIGHT);
+    context.restore();
+  }
+  if (layers.includes('clouded')) {
+    // Wooded hills whose summits are lost in low cloud.
+    for (const [base, swing, colour, phase] of [[0.56, 0.16, 'rgba(142,146,152,0.9)', 2], [0.36, 0.14, 'rgba(104,108,100,0.95)', 5]] as const) {
+      const ridge = (x: number) => {
+        const a = (x / WIDTH) * Math.PI * 2;
+        return HEIGHT - tall * (base + swing * Math.sin(a * 4 + phase) + swing * 0.5 * Math.sin(a * 9 + phase * 3) + 0.02 * Math.sin(a * 41));
+      };
+      context.fillStyle = colour;
+      context.beginPath();
+      context.moveTo(0, HEIGHT);
+      for (let x = 0; x <= WIDTH; x += 4) context.lineTo(x, ridge(x));
+      context.lineTo(WIDTH, HEIGHT);
+      context.fill();
+      context.fillStyle = 'rgba(70,84,68,0.45)';
+      for (let k = 0; k < 2600; k++) {
+        const x = random() * WIDTH;
+        const y = ridge(x) + random() ** 1.5 * (HEIGHT - ridge(x));
+        context.fillRect(x, y, 2 + random() * 2, 2 + random() * 3);
+      }
+    }
+    // Soft puffs, many and faint, lying over the tops; drawn on both ends so the strip meets itself.
+    for (let k = 0; k < 420; k++) {
+      const x = random() * WIDTH;
+      const y = HEIGHT - tall * (0.5 + random() * 0.34);
+      const r = 26 + random() * 46;
+      for (const at of [x - WIDTH, x, x + WIDTH]) {
+        const puff = context.createRadialGradient(at, y, 0, at, y, r);
+        puff.addColorStop(0, `rgba(208,213,219,${0.2 + random() * 0.14})`);
+        puff.addColorStop(1, 'rgba(208,213,219,0)');
+        context.fillStyle = puff;
+        context.fillRect(at - r, y - r, r * 2, r * 2);
+      }
+    }
+    // The foot of the hills melts away: seen from high up, a straight lower edge would show.
+    context.save();
+    context.globalCompositeOperation = 'destination-out';
+    const foot = context.createLinearGradient(0, HEIGHT - tall * 0.3, 0, HEIGHT);
+    foot.addColorStop(0, 'rgba(0,0,0,0)');
+    foot.addColorStop(1, 'rgba(0,0,0,1)');
+    context.fillStyle = foot;
+    context.fillRect(0, HEIGHT - tall * 0.3, WIDTH, tall * 0.3);
     context.restore();
   }
   if (layers.includes('town')) {

@@ -1,4 +1,4 @@
-import { ANCHOR_HEIGHT, ROCK_HALF, SHOP_COUNTER_HALF, STOP_POST_HEIGHT, type Box, type BuiltCourse, type ServiceStop, type Surface, surfaceYAt } from '@lodgy/shared';
+import { ANCHOR_HEIGHT, ROCK_HALF, SHOP_COUNTER_HALF, STOP_POST_HEIGHT, type Box, type BuiltCourse, type ServiceStop, type Surface, surfaceYAt, getCourseDef } from '@lodgy/shared';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { fitted, hasModel, instantiate, shadowed, type FitSize } from './models';
@@ -52,8 +52,16 @@ export function groundMaterial(surface: Surface, { lite = false, flat = false, t
   return new THREE.MeshStandardMaterial({ color: surface === 'mud' ? MUD_TINT : tinted(0xffffff, land), map, normalMap: lite ? null : groundTexture(set, 'normal'), roughness: 1, metalness: 0, ...offset });
 }
 
-function mergedMesh(boxes: readonly Box[], material: THREE.Material, bottom: boolean, part: 'all' | 'top' | 'sides' = 'all'): THREE.Mesh | null {
-  const merged = mergeBoxes(boxes, undefined, bottom, part);
+// Rammed earth, or the flat colour when its texture did not load.
+export function wallMaterial({ lite = false, flat = false }: SceneOptions): THREE.MeshStandardMaterial {
+  const map = flat ? null : groundTexture('red-earth', 'diffuse');
+  if (!map) return solid(0xc98a5a);
+  // The texture is dark: a tint above 1 brings it back to the ochre of a plastered wall.
+  return new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(2.4, 2.7, 3.2), map, normalMap: lite ? null : groundTexture('red-earth', 'normal'), normalScale: new THREE.Vector2(0.3, 0.3), roughness: 1, metalness: 0 });
+}
+
+function mergedMesh(boxes: readonly Box[], material: THREE.Material, bottom: boolean, part: 'all' | 'top' | 'sides' = 'all', ramps = false): THREE.Mesh | null {
+  const merged = mergeBoxes(boxes, undefined, bottom, part, ramps);
   if (!merged) return null;
   const mesh = new THREE.Mesh(toGeometry(merged), material);
   mesh.receiveShadow = true;
@@ -131,7 +139,7 @@ function groundPad(course: BuiltCourse, zone: Box, colour: number, floor: number
 
 // The walls to draw: the walls beside obstacles on a corridor course (they start at `corridor.wallsFrom`) are invisible, the berms show them; a rock is drawn as its boulder.
 export function visibleWalls(course: BuiltCourse): readonly Box[] {
-  return (course.corridor ? course.walls.slice(0, course.corridor.wallsFrom) : course.walls).filter((box) => !box.rock);
+  return (course.corridor ? course.walls.slice(0, course.corridor.wallsFrom) : course.walls).filter((box) => !box.rock && !box.unseen);
 }
 
 export function createScene(course: BuiltCourse, options: SceneOptions = {}): THREE.Scene {
@@ -140,10 +148,12 @@ export function createScene(course: BuiltCourse, options: SceneOptions = {}): TH
   const bridges = bridgeParts(course, drawn);
   const deck = new Set<unknown>(bridges.deck);
   const rails = new Set<unknown>(bridges.rails);
+  // The mountain road climbs through its bends in small pitched pieces.
+  const ramps = getCourseDef(course.id)?.theme === 'mountain';
   const drawnGround = deck.size > 0 ? course.ground.filter((box) => !deck.has(box)) : course.ground;
   const groups = groupBySurface(options.looseRoad ? drawnGround.map((box) => (box.surface === 'road' ? { ...box, surface: 'gravel' as const } : box)) : drawnGround);
   for (const surface of Object.keys(groups) as Surface[]) {
-    const mesh = mergedMesh(groups[surface]!, groundMaterial(surface, options), false, options.kerb === undefined ? 'all' : 'top');
+    const mesh = mergedMesh(groups[surface]!, groundMaterial(surface, options), false, options.kerb === undefined ? 'all' : 'top', ramps);
     if (mesh) scene.add(mesh);
   }
   if (options.kerb !== undefined) {
@@ -151,7 +161,7 @@ export function createScene(course: BuiltCourse, options: SceneOptions = {}): TH
     if (kerb) scene.add(kerb);
   }
   for (const mesh of createGroundPatchMeshes(course, (surface) => groundMaterial(surface, options))) scene.add(mesh);
-  const walls = mergedMesh(rails.size > 0 ? drawn.filter((box) => !rails.has(box)) : drawn, solid(0xc98a5a), true);
+  const walls = mergedMesh(rails.size > 0 ? drawn.filter((box) => !rails.has(box)) : drawn, wallMaterial(options), true);
   if (walls) scene.add(walls);
   if (deck.size > 0 || rails.size > 0) scene.add(createBridgeMeshes(bridges));
   scene.add(createWaterMeshes(course, options));

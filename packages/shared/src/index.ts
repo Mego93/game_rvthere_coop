@@ -17,6 +17,7 @@ export { ARRIVAL_BUILDINGS, ARRIVAL_ROUTES } from './courses/arrival';
 export { ARRIVAL_STREET, PARKING, ROAD_SIGN_AT, ROAD_SIGN_WIDTH, type StreetItem, type StreetKind } from './courses/arrivalStreet';
 export * from './courses/terminalLayout';
 export * from './courses/villaSolids';
+export * from './courses/mountainTownLayout';
 export * from './courses/campProps';
 export * from './groups';
 export * from './health';

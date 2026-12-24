@@ -39,6 +39,23 @@ describe('mergeBoxes', () => {
     expect(mergeBoxes([ramp], TEXTURE_METRES_PER_REPEAT, false, 'top')!.positions.length / 3).toBe(4);
   });
 
+  test('a ramped box has no end faces to stripe the road at every joint, and its sides reach down to the land', () => {
+    const pitch = 0.1;
+    const ramp: Box = { center: { x: 0, y: 0, z: 0 }, halfExtents: { x: 5, y: 0.5, z: 2 }, rot: { x: Math.sin(pitch / 2), y: 0, z: 0, w: Math.cos(pitch / 2) } };
+    const merged = mergeBoxes([ramp], 4, false, 'all', true)!;
+    expect(merged.positions.length).toBe(3 * 12);
+    expect(merged.indices.length).toBe(3 * 6);
+    const ys = Array.from({ length: merged.positions.length / 3 }, (_, i) => merged.positions[i * 3 + 1]!);
+    // The top stays where it was; the underside of the sides is 1.5 m below the box's own.
+    expect(Math.max(...ys)).toBeCloseTo(0.5 * Math.cos(pitch) + 2 * Math.sin(pitch), 5);
+    expect(Math.min(...ys)).toBeCloseTo(-2 * Math.cos(pitch) - 2 * Math.sin(pitch), 5);
+  });
+
+  test('without being asked, a ramped box keeps all its faces', () => {
+    const ramp: Box = { center: { x: 0, y: 0, z: 0 }, halfExtents: { x: 1, y: 1, z: 1 }, rot: { x: Math.sin(0.05), y: 0, z: 0, w: Math.cos(0.05) } };
+    expect(mergeBoxes([ramp])!.positions.length).toBe(5 * 12);
+  });
+
   test('no boxes give no geometry', () => {
     expect(mergeBoxes([])).toBeNull();
   });

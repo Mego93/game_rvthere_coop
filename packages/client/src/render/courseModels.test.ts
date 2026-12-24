@@ -2,7 +2,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { getCourse, getCourseDef } from '@lodgy/shared';
 import { describe, expect, it } from 'vitest';
-import { courseModelKeys, forDevice, isCourseModel } from './courseModels';
+import { courseModelKeys, forDevice, isCourseModel, SCENERY_MODELS } from './courseModels';
 import { scatterDecor, seedFromId } from './decorScatter';
 import { MODEL_KEYS, MODEL_MANIFEST, modelFile, type ModelEntry, type ModelKey } from './modelManifest';
 import { modelFiles } from './models';
@@ -16,7 +16,8 @@ describe('a course loads only its own models (43c rule 1)', () => {
     for (const id of RACE) {
       const keys = courseModelKeys(id, placed.get(id)!);
       expect(new Set(keys).size, id).toBe(keys.length);
-      expect([...keys].sort(), id).toEqual([...new Set(placed.get(id)!.map((p) => p.model))].sort());
+      const scenery = id === 'mountain' ? SCENERY_MODELS : [];
+      expect([...keys].sort(), id).toEqual([...new Set([...placed.get(id)!.map((p) => p.model), ...scenery])].sort());
       for (const key of keys) expect(isCourseModel(key), `${id} ${key}`).toBe(true);
     }
   });

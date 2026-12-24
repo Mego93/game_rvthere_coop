@@ -1,5 +1,5 @@
 import { DIRT_RUN_MAX, DIRT_RUN_MIN, DIRT_SHARE, GATES_SPACING, HAZARD_END_CLEARANCE, MUD_MAX_LENGTH, MUD_MIN_LENGTH, PROP_KINDS, ROADBLOCK_FENCE_HALF, ROCK_CLEAR, ROCK_HALF, ROCK_LATERALS, ROCK_SPACING, SEGMENT_SPAWN_INSET, STOP_HAZARD_CLEAR, STOP_PAD } from '../constants';
-import { buildSegment, hazardSpan, type Hazard, type Placement, type SegmentDef } from '../segments';
+import { buildSegment, hazardSpan, type Hazard, type Placement, type SegmentDef, segmentAlongLength } from '../segments';
 import { VEHICLES } from '../vehicles';
 
 type RoadDef = Extract<SegmentDef, { type: 'road' }>;
@@ -69,6 +69,12 @@ export interface ExtrasOptions {
   seed?: string;
   // Pickups and coins may also sit on curved and sloped roads (the mountain, whose straights are few).
   onBends?: boolean;
+  // Mud, rocks and dirt may also lie on a slope under this many degrees (the mountain, which has few flat roads).
+  slopesBelow?: number;
+  // m the fuel chain aims to keep between stops, m of road per pickup of a kind, and coins in all, where not the usual.
+  fuelGap?: number;
+  pickupEvery?: number;
+  coins?: number;
 }
 
 export interface ExtrasReport {
@@ -217,7 +223,7 @@ export function planExtras(input: readonly SegmentDef[], inserted: readonly numb
 
   // Fuel stops: the chain of stop segments whose gaps stay nearest the target and never pass the maximum.
   const best = new Map<number, { cost: number; prev: number }>();
-  const gapCost = (g: number): number => (g - FUEL_TARGET_GAP) ** 2;
+  const gapCost = (g: number): number => (g - (options.fuelGap ?? FUEL_TARGET_GAP)) ** 2;
   for (const i of stopCandidates) {
     if (mid(i) <= FUEL_MAX_GAP) best.set(i, { cost: gapCost(mid(i)), prev: -1 });
     for (const j of stopCandidates) {
@@ -292,7 +298,8 @@ export function planExtras(input: readonly SegmentDef[], inserted: readonly numb
   const pickupAt = (i: number): number => start[i]! + advance[i]! / 4;
   // Each kind steps about 1.5 km from its last pickup (never more than 1.8 km), the kinds starting 250 to 500 m apart.
   const lastAt: Record<string, number> = { jerrycan: 35, toolbox: -500, healthKit: -250 };
-  const queue = PICKUP_KINDS.map((kind) => ({ kind, next: lastAt[kind]! + PICKUP_EVERY }));
+  const pickupGap = options.pickupEvery ?? PICKUP_EVERY;
+  const queue = PICKUP_KINDS.map((kind) => ({ kind, next: lastAt[kind]! + pickupGap }));
   for (;;) {
     queue.sort((x, y) => x.next - y.next);
     const entry = queue[0]!;
@@ -310,14 +317,14 @@ export function planExtras(input: readonly SegmentDef[], inserted: readonly numb
     def.pickups = [{ kind: entry.kind, along: round1(def.length / 4), lateral: pickupSegments.size % 2 === 0 ? -3 : 3 }];
     report.pickups.push({ kind: entry.kind, index: pick, at: pickupAt(pick) });
     lastAt[entry.kind] = pickupAt(pick);
-    entry.next = lastAt[entry.kind]! + PICKUP_EVERY;
+    entry.next = lastAt[entry.kind]! + pickupGap;
   }
   for (const kind of PICKUP_KINDS) report.pickups.unshift({ kind, index: 0, at: kind === 'healthKit' ? 40 : 30 });
 
   // Coins: on straights of 30 m or more (not on hazard segments), about one per 250 m of course; the villa lane gets two.
   first.coins = coinsAlong(2, first.length, { next: 1 });
   const coinPool = segments.map((_, i) => i).filter((i) => i > 0 && (options.onBends ? roadAt(i) !== null : straight(i)) && !hazardSegments.has(i) && roadAt(i)!.length >= COIN_MIN_SEGMENT);
-  const wanted = Math.round(total / COIN_EVERY) - 2;
+  const wanted = (options.coins ?? Math.round(total / COIN_EVERY)) - 2;
   const counts = spreadCount(coinPool.map((i) => roadAt(i)!.length), wanted);
   const side = { next: -1 as -1 | 1 };
   coinPool.forEach((i, n) => {
@@ -327,11 +334,12 @@ export function planExtras(input: readonly SegmentDef[], inserted: readonly numb
 
   // Mud patches, then rock groups: after everything else so nothing above moves. Straights only, never on another hazard or debris; a pickup must be PICKUP_HAZARD_CLEAR m from the span and a stop segment (150 m or longer) STOP_HAZARD_CLEAR m from the pad; rocks also keep clear of coins and mud.
   // Mud may share a segment with coins (a coin over mud is harmless).
+  const level = (def: RoadDef): boolean => !def.slope || Math.abs(def.slope) < (options.slopesBelow ?? 0);
   const used = new Set<number>();
   const mudSpans: { from: number; to: number }[] = [];
   const plainStraight = (i: number): RoadDef | null => {
     const def = roadAt(i);
-    if (!def || !inner(i) || !straight(i) || used.has(i) || def.hazards || def.debris) return null;
+    if (!def || !inner(i) || def.curve || !level(def) || skip.has(i) || used.has(i) || def.hazards || def.debris) return null;
     if (def.stop && def.length < STOP_SEGMENT_MIN_LENGTH) return null;
     return nearTerrain(i, (span) => (span.deep ? TERRAIN_DEEP_CLEAR : TERRAIN_HAZARD_CLEAR)) ? null : def;
   };
@@ -354,6 +362,8 @@ export function planExtras(input: readonly SegmentDef[], inserted: readonly numb
         if (!(def.pickups ?? []).every((p) => p.along < a - PICKUP_HAZARD_CLEAR || p.along > b + PICKUP_HAZARD_CLEAR)) continue;
         if (def.stop && a < def.stop.along + STOP_PAD.z + STOP_HAZARD_CLEAR && b > def.stop.along - STOP_PAD.z - STOP_HAZARD_CLEAR) continue;
         if (kind === 'rocks') {
+          // The mountain is also driven the other way, where the group must still clear the spawn.
+          if (options.slopesBelow !== undefined && segmentAlongLength(def) - at - (ROCK_LATERALS.length - 1) * ROCK_SPACING < range.lo - 0.5) continue;
           if (!(def.coins ?? []).every((c) => c.along < a - ROCK_COIN_CLEAR || c.along > b + ROCK_COIN_CLEAR)) continue;
           if (!mudSpans.every((m) => Math.max(m.from - (start[i]! + b), start[i]! + a - m.to, 0) >= ROCK_CLEAR)) continue;
         }
@@ -387,8 +397,8 @@ export function planExtras(input: readonly SegmentDef[], inserted: readonly numb
     const roadIdx = segments.map((_, i) => i).filter((i) => roadAt(i));
     const roadTotal = roadIdx.reduce((sum, i) => sum + roadAt(i)!.length, 0);
     const lengths = segments.map((def) => (def.type === 'road' ? def.length : 0));
-    // Not the spawn lane or the last segment, not an inserted segment, never on a slope.
-    const eligible = segments.map((_, i) => inner(i) && !skip.has(i) && roadAt(i) !== null && !roadAt(i)!.slope);
+    // Not the spawn lane or the last segment, not an inserted segment, never on a slope (see slopesBelow).
+    const eligible = segments.map((_, i) => inner(i) && !skip.has(i) && roadAt(i) !== null && level(roadAt(i)!));
     // The first gap scale whose runs land the share within 0.30 to 0.40 of the road length (the lowest share a spread of scales can miss on short runs).
     let runs: number[][] = [];
     for (const scale of [1, 0.9, 1.1, 0.8, 1.2, 0.7, 1.3, 0.6, 1.4, 0.5, 1.5]) {

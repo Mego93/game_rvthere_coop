@@ -1,6 +1,7 @@
 import { STAGE_IDS, getCourse, getCourseDef } from '@lodgy/shared';
 import { describe, expect, it } from 'vitest';
 import { SHOP_APART, scatterDecor, seedFromId } from './decorScatter';
+import { mountainTown } from './mountainTown';
 import { PALM_ROW, SOFT_FROM, SOFT_HEIGHT, SOFT_MAX_HEIGHT, SOLID_FROM, STAGE_LOOKS } from './dressing';
 import { MODEL_MANIFEST } from './modelManifest';
 import { routeDistance } from './terrain';
@@ -27,6 +28,10 @@ function alongOf(route: readonly (readonly [number, number])[], x: number, z: nu
   }
   return along;
 }
+
+const key = (p: { model: string; x: number; z: number }) => `${p.model} ${p.x.toFixed(2)} ${p.z.toFixed(2)}`;
+// What the mountain's town lays out itself; no other course has any of it.
+const town = new Set(mountainTown(getCourse('mountain')).map(key));
 
 describe('dressing (43c Task 3)', () => {
   it('gives every stage its own look, with three to five landmarks', () => {
@@ -55,6 +60,8 @@ describe('dressing (43c Task 3)', () => {
     const course = getCourse(id);
     for (const p of placed.get(id)!) {
       const { distance } = routeDistance(course, p.x, p.z);
+      // The mountain's town at the foot stands close to the pavement, as the real one does.
+      if (town.has(key(p))) continue;
       if (distance >= SOLID_FROM - 0.5 || NEAR_KINDS.test(p.model) && SOFT_HEIGHT[p.model] === undefined) continue;
       if (p.model.startsWith('decor.palm') && Math.abs(distance - PALM_ROW) <= 0.7 && (id === 'city' || id === 'airport-road')) continue;
       const size = MODEL_MANIFEST[p.model].targetSize as number;

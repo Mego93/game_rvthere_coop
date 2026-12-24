@@ -9,6 +9,8 @@ export interface Box {
   rot: Quat;
   // A rock of a rocks hazard: a wall box the client draws as its boulder, not as a wall.
   rock?: true;
+  // Never drawn: what is there is drawn by the client from its own list.
+  unseen?: true;
   // A road bump: ground that sits on top of the road surface.
   bump?: true;
 }
