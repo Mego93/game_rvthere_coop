@@ -65,7 +65,7 @@ const flat: BuiltCourse = {
   decor: [],
   ravines: [],
   checkpoints,
-  route: [[43, 290], [43, 60], [40, 44], [40, -30], [-60, -30], [-60, -94]],
+  route: [[43, 290], [43, 60], [41.575, 44], [41.575, -31.575], [-22, -31.575], [-60, -30], [-60, -94]],
   // Out of reach, under the kill plane: a story world is never won.
   finish: { center: vec3(0, -50, 0), halfExtents: vec3(1, 1, 1), rot: IDENTITY },
   killPlaneY: -20,
