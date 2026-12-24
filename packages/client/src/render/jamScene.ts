@@ -1,11 +1,14 @@
-import { JAM_BARRIERS, JAM_DIVIDER, JAM_SITES, PROP_KINDS, QUARTER_SOLIDS, jamFloor, type AttendantSignal, type BuiltCourse, type TrafficSnapshot } from '@lodgy/shared';
+import { JAM_BARRIERS, JAM_DIVIDER, JAM_PAVEMENTS, JAM_SITES, PROP_KINDS, QUARTER_KERB, QUARTER_SOLIDS, jamFloor, quarterInside, type AttendantSignal, type BuiltCourse, type TrafficSnapshot } from '@lodgy/shared';
 import * as THREE from 'three';
+import { createJamCrowd } from './jamCrowd';
 import { createJamPeople } from './jamPeople';
 import { mergeStatic } from './mergeStatic';
 import { fitted, hasModel, instantiate, shadowed, type FitSize } from './models';
 import { fitToHalf } from './propMesh';
 import type { PlayerCar } from './quarterPeople';
+import { quarterRainTime } from './quarterMaterials';
 import { createQuarterScene } from './quarterScene';
+import { createRainFall } from './rainFall';
 import { createRiadFront } from './riadFront';
 import { Kit, painted, seeded } from './villaKit';
 
@@ -98,7 +101,11 @@ export function createJamScene(course: BuiltCourse, opts: { lite: boolean; flat:
   const quarter = createQuarterScene(course, { ...opts, jam: true });
   const riad = createRiadFront(opts);
   const people = createJamPeople(course);
-  group.add(quarter.group, riad.group, people.group);
+  const crowd = createJamCrowd({ lite });
+  // Rings stand on the pavement's kerb or on the road below it.
+  const landing = (x: number, z: number) => jamFloor(x, z) + (JAM_PAVEMENTS.some((r) => quarterInside(r, x, z)) ? QUARTER_KERB : 0);
+  const rain = createRainFall({ lite, sky: true, ground: landing });
+  group.add(quarter.group, riad.group, people.group, crowd.group, rain.group);
   const owned: (THREE.Material | THREE.Texture | THREE.BufferGeometry)[] = [];
   const material = (name: string, colour: number, more: THREE.MeshStandardMaterialParameters = {}) => {
     const made = new THREE.MeshStandardMaterial({ color: colour, roughness: 0.5, ...more });
@@ -328,13 +335,19 @@ export function createJamScene(course: BuiltCourse, opts: { lite: boolean; flat:
       last = now;
       quarter.update({ camera, now, parked, signal }, car);
       riad.group.visible = Math.hypot(camera.position.x - riad.group.position.x, camera.position.z - riad.group.position.z) < 100;
+      if (riad.group.visible) riad.update(now);
       people.update({ camera, now, parked, settled: open[2] === true, car });
       oranges.visible = Math.hypot(camera.position.x - site.pos.x, camera.position.z - site.pos.z) < 70;
       if (oranges.visible) roll(seconds, open[1] === true, car);
       mirror(camera.position, traffic);
+      crowd.update(camera, now);
+      rain.update(camera, now);
+      quarterRainTime.value = now;
     },
     dispose() {
       people.dispose();
+      crowd.dispose();
+      rain.dispose();
       riad.dispose();
       quarter.dispose();
       group.traverse((object) => {

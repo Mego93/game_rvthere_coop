@@ -2,7 +2,7 @@ import { JAM_RIAD, JAM_STREET, getCourse, jamFloor, quarterInside } from '@lodgy
 import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { courseModelKeys } from './courseModels';
-import { ARGUMENT, JAM_ATTENDANT, createJamPeople } from './jamPeople';
+import { ARGUMENT, JAM_ATTENDANT, bubbleHeight, createJamPeople } from './jamPeople';
 import { ORANGES, createJamScene, jamPropMesh, withFlankers } from './jamScene';
 import { SCREEN_NAMES } from './laptopScreens';
 import { buildQuarter } from './quarterScene';
@@ -74,6 +74,19 @@ describe('the street by day', () => {
 });
 
 describe('the riad and the people', () => {
+  test('light off the pool moves on the courtyard walls', () => {
+    const riad = createRiadFront({ lite: true });
+    const light = riad.group.getObjectByName('pool-light') as THREE.Group;
+    expect(light.children.length).toBeGreaterThan(0);
+    const offset = () => ((light.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial).map?.offset.toArray();
+    riad.update(1);
+    const before = offset();
+    riad.update(2);
+    if (before) expect(offset()).not.toEqual(before);
+    expect(riad.group.getObjectByName('court-lantern')).toBeDefined();
+    riad.dispose();
+  });
+
   test('the front stays on its plot and the pavement before it, with its doorway clear', () => {
     const riad = createRiadFront({ lite: true });
     const box = new THREE.Box3().setFromObject(riad.group);
@@ -103,6 +116,13 @@ describe('the riad and the people', () => {
     const attendant = people.group.getObjectByName('attendant')!;
     expect([attendant.position.x, attendant.position.z]).toEqual([JAM_ATTENDANT.x, JAM_ATTENDANT.z]);
     people.dispose();
+  });
+
+  test('a driver\'s words stand tall enough to be read from the distance they are seen at', () => {
+    // The bubble's height as an angle of sight: its two rows of words are then 12 pixels or more on a phone at 15 m.
+    for (const away of [5, 10, 15, 20]) expect(bubbleHeight(away) / away).toBeGreaterThanOrEqual(0.12);
+    expect(bubbleHeight(2)).toBeLessThanOrEqual(0.6);
+    expect(bubbleHeight(60)).toBeLessThanOrEqual(2.6);
   });
 
   test('no brand is named in any of the words', () => {

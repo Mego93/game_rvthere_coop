@@ -19,4 +19,4 @@ export const WEDNESDAY_MODELS = Object.fromEntries(
   WEDNESDAY_MODEL_NAMES.map((name) => [`wed.${name}`, { file: `wednesday/near/${name}.glb`, phone: `wednesday/phone/${name}.glb`, targetSize: WEDNESDAY_SIZES[name], pack: 'wednesday' }]),
 ) as Record<`wed.${WednesdayModel}`, ModelEntry>;
 
-export const VILLA_MORNING_KEYS = ['wed.teapot', 'wed.tea-tray', 'wed.pizza'] as const;
+export const VILLA_MORNING_KEYS = ['wed.teapot', 'wed.tea-tray', 'wed.pizza', 'wed.umbrella'] as const;

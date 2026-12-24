@@ -124,8 +124,8 @@ function perimeter(kit: Kit, m: VillaMaterials, lite: boolean): void {
       kit.box(m.get('plinth'), length, 0.4, VILLA_WALL_HALF * 2 + 0.06, 0, 0, 0);
       // The ivy that tops the garden wall, hanging a little down both faces.
       for (let x = -length / 2 + 0.2; x < length / 2; x += lite ? 0.95 : 0.55) {
-        leaves(kit, m.get('leaf'), x, height + 0.04, 0, 0.45, lite ? 18 : 36, lite ? 0.21 : 0.17, random, 0.6);
-        leaves(kit, m.get('leaf'), x + 0.2, height - 0.25 - random() * 0.3, random() < 0.5 ? -0.2 : 0.2, 0.26, lite ? 6 : 10, 0.11, random);
+        leaves(kit, m.get('leaf'), x, height + 0.04, 0, 0.45, lite ? 12 : 36, lite ? 0.27 : 0.17, random, 0.6);
+        leaves(kit, m.get('leaf'), x + 0.2, height - 0.25 - random() * 0.3, random() < 0.5 ? -0.2 : 0.2, 0.26, lite ? 4 : 10, lite ? 0.14 : 0.11, random);
       }
       // Creepers climbing the plaster.
       for (let x = -length / 2 + 1.5; x < length / 2 - 1; x += lite ? 5 : 2.6) {

@@ -10,7 +10,7 @@ import { SOUK_PEOPLE_LOOKS } from './soukPeople';
 
 export const STROLLERS = { full: { count: 16, range: 55 }, lite: { count: 7, range: 36 } } as const;
 // Fewer go out in the rain, and each holds an umbrella.
-const IN_THE_RAIN = { full: { count: 8, range: 45 }, lite: { count: 3, range: 30 } } as const;
+const IN_THE_RAIN = { full: { count: 9, range: 40 }, lite: { count: 3, range: 30 } } as const;
 // Where the attendant stands: behind the parked car's place, on the pavement.
 export const ATTENDANT = { x: QUARTER_BAY.x + 5.6, z: -38.5 };
 const STEP_ASIDE = 2.6;
