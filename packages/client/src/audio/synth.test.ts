@@ -22,7 +22,7 @@ describe('synthSamples', () => {
   });
 
   it('covers Tuesday: the drive, the table and the casino', () => {
-    expect([...SYNTHESISED].sort()).toEqual(['alarm', 'ballDrop', 'beat', 'casinoMusic', 'chime', 'dinnerMusic', 'fanfare', 'finaleMusic', 'honk', 'laugh', 'shutter', 'splash', 'wheel', 'whoosh']);
+    expect([...SYNTHESISED].sort()).toEqual(['alarm', 'ballDrop', 'beat', 'casinoMusic', 'chime', 'dinnerMusic', 'fanfare', 'finaleMusic', 'honk', 'laugh', 'shutter', 'splash', 'wheel', 'whoosh', 'roofRain', 'mumble', 'oranges', 'door'].sort());
   });
 
   const RATE = 8000;
@@ -48,4 +48,17 @@ describe('synthSamples', () => {
     expect(peak(casino!)).toBeLessThan(peak(dinner!));
     expect(peak(casino!)).toBeLessThan(peak(finale!));
   });
+});
+
+it('Wednesday’s noises: rain on the roof goes on evenly, the two men never say a word but rise and fall', () => {
+  let seed = 1;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const parts = (name: 'roofRain' | 'mumble') => {
+    const samples = synthSamples(name, 8000, rand);
+    return Array.from({ length: 8 }, (_, i) => Math.sqrt(samples.slice(i * 2000, (i + 1) * 2000).reduce((sum, v) => sum + v * v, 0) / 2000));
+  };
+  const rain = parts('roofRain');
+  expect(Math.min(...rain)).toBeGreaterThan(Math.max(...rain) * 0.6);
+  const talk = parts('mumble');
+  expect(Math.min(...talk)).toBeLessThan(Math.max(...talk) * 0.7);
 });
