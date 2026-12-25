@@ -151,7 +151,6 @@ export function createAlbum({ fetch: send, store, timeout = TIMEOUT, now = Date.
     const tried = typed?.trim() ? typed : (word ?? stored());
     if (!tried?.trim()) return Promise.resolve((status = 'closed'));
     if (pending?.word === tried) return pending.result;
-    if (loading && loading.word !== null && loading.word !== tried) dropLoading();
     const result = ask(tried, ++ticket);
     pending = { word: tried, result };
     return result;

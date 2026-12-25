@@ -308,6 +308,21 @@ describe('loading', () => {
     expect(names(calls)).toHaveLength(1);
   });
 
+  it('goes on when a wrong word is typed meanwhile', async () => {
+    const photo = deferred();
+    const { fetch } = fake((call) => (call.body.name === 'group.jpg' ? photo.promise : server()(call)));
+    const album = createAlbum({ fetch, store: null });
+    await album.check(GOOD);
+    const loading = album.load();
+    await settle();
+    expect(await album.check(BAD)).toBe('wrong');
+    photo.resolve(jpeg());
+    await loading;
+    expect(album.status()).toBe('open');
+    expect(album.group()).not.toBeNull();
+    expect(album.photos().every((p) => p !== null)).toBe(true);
+  });
+
   it('drops the photos of the old word when a new word opens the album', async () => {
     const { fetch } = fake(server());
     const album = createAlbum({ fetch, store: null });
