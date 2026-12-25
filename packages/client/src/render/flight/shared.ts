@@ -3,3 +3,7 @@ export { BASKET_SPOTS, FLIGHT_STOPS, GROUP_PROFILE, HIGH_PROFILE, LOW_PROFILE, P
 export { journeyAt } from '../../../../shared/src/courses/balloonMotion';
 export { vec3, type Vec3 } from '../../../../shared/src/math';
 export { BASKET, DECK_HALF, TOP_RADIUS, TOUCHDOWN_AT, type FlightPart } from '../../../../shared/src/story/flightConstants';
+export { landingSpot, placeOf, placePos, touristSpots, type FlightStop } from '../../../../shared/src/courses/balloonLayout';
+export { liftOffset, parachuteAt, strangersOffset, tipAt } from '../../../../shared/src/courses/balloonMotion';
+export { CHUTE_SECONDS, GARMENTS, LIFT_DELAY, RIDE_SECONDS, TAKEOFF_SECONDS, type Garment } from '../../../../shared/src/story/flightConstants';
+export type { FlightFriendView, FlightView, MissingThing } from '../../../../shared/src/story/flight';
