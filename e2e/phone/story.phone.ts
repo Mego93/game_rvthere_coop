@@ -43,12 +43,10 @@ test('Tuesday: Act leaves the seat as soon as the quarter is on the screen', asy
   await phone.context.close();
 });
 
-// The tests below hold faults this check found. Each fails today; when one passes, its test.fail line goes.
 test('the casino table keeps its Hide button clear', async ({ browser }) => {
   const phone = await startStory(browser, 'iphone14', 3, 450, ['workout', 'pool', 'restaurant', 'dinner']);
   await takeGate(phone, 'casino');
   await phone.page.locator('#night-hide').waitFor();
-  test.fail(true, 'Chat lies over Hide');
   expect((await audit(phone)).filter((f) => f.kind === 'covered' && f.what.startsWith('#night-hide'))).toEqual([]);
 });
 
@@ -57,6 +55,5 @@ test('the gate prompt names the button on the screen, not a key', async ({ brows
   await standAt(phone, 'gate');
   const prompt = phone.page.locator('#hud-prompt-text');
   await phone.page.getByText('Find the restaurant').first().waitFor();
-  test.fail(true, 'touchWording has no rule for F');
   expect(await prompt.innerText()).not.toContain('F:');
 });
