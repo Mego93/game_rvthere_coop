@@ -6,6 +6,7 @@ const REPLACEMENTS: [string, string][] = [
   ['F to ', 'Use to '],
   ['F on the beat ', 'Tap LIFT on the beat '],
   ['Hold F in ', 'Hold Use in '],
+  ['F: ', 'Use: '],
 ];
 
 export function touchWording(hint: string): string {

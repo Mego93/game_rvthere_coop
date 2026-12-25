@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { splitPrompt } from './splitPrompt';
 import { touchWording } from './touchWording';
 
 describe('touchWording (T8, K1)', () => {
@@ -31,4 +32,11 @@ describe('touchWording (T8, K1)', () => {
 test("step 41e: the gym's and the pool's lines name the phone's buttons", () => {
   expect(touchWording('F on the beat to train')).toBe('Tap LIFT on the beat to train');
   expect(touchWording('Hold F in the water to float')).toBe('Hold Use in the water to float');
+});
+
+test("the gate's line shows the hand on a phone, as the other prompts do", () => {
+  expect(touchWording('F: Find the restaurant')).toBe('Use: Find the restaurant');
+  expect(splitPrompt('Use: Find the restaurant')).toEqual([{ key: 'Use', hold: false, text: 'Find the restaurant' }]);
+  // A keyboard's line is left as it was.
+  expect(splitPrompt('F: Find the restaurant')).toEqual([{ key: null, hold: false, text: 'F: Find the restaurant' }]);
 });
