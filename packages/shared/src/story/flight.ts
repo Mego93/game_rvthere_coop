@@ -473,11 +473,16 @@ function stepPart(f: Flight, dt: number, out: FlightEffect[]) {
 function downed(f: Flight, someoneLeft: boolean, out: FlightEffect[]) {
   if (isCalm(f) || f.present.length === 0) return;
   const friends = f.present.map((id) => f.friends[id]!);
-  if (!friends.every((friend) => friend.state === 'down')) return;
-  if (someoneLeft) {
-    for (const id of f.present) getUp(f, id, out);
+  // Who falls with no health left is as good as down for those who stay.
+  if (someoneLeft && friends.every((friend) => friend.state === 'down' || friend.doomed)) {
+    f.present.forEach((id, i) => {
+      if (friends[i]!.state === 'down') return getUp(f, id, out);
+      friends[i]!.doomed = false;
+      setHealth(f, id, UP_HEALTH, out);
+    });
     return;
   }
+  if (!friends.every((friend) => friend.state === 'down')) return;
   if (friends.length === 1) {
     if (friends[0]!.solo !== null) return;
     if (!f.soloUsed) {

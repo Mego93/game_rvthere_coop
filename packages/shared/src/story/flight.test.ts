@@ -479,6 +479,17 @@ describe('the rules', () => {
     expect(p.of('up')).toHaveLength(2);
   });
 
+  it('F14: nor is the day lost when the last one standing leaves while another falls to 0', () => {
+    const p = weak(['rafael', 'huu', 'luiz']);
+    downed(p, 'huu');
+    p.fall('rafael');
+    p.leave('luiz');
+    p.run(CHUTE_SECONDS + 1);
+    expect(p.of('lost')).toEqual([]);
+    expect([p.state('huu').state, p.state('rafael').state]).toEqual(['up', 'up']);
+    expect([p.state('huu').health, p.state('rafael').health]).toEqual([30, 30]);
+  });
+
   it('F15: a ride gives 10 health back, but not to the downed', () => {
     const p = weak(['rafael', 'huu', 'luiz']);
     downed(p, 'huu');
