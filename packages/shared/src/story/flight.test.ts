@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { CHARACTER_IDS, type CharacterId } from '../characters';
 import { BASKET_SPOTS, FLIGHT_STOPS, levelY, liftSpots, placeOf, placePos } from '../courses/balloonLayout';
-import { liftOffset, parachuteAt } from '../courses/balloonMotion';
+import { liftOffset, parachuteAt, tipAt } from '../courses/balloonMotion';
 import { vec3, type Vec3 } from '../math';
 import {
   basketY, burn, flightBoard, flightPose, flightView, grab, help, leaveBurner, newFlight, stepFlight, takeBurner,
   type Flight, type FlightEffect, type FlightPart, type MissingThing,
 } from './flight';
-import { CHUTE_SECONDS, GARMENTS, LIFT_DELAY, RIDE_SECONDS } from './flightConstants';
+import { CHUTE_SECONDS, GARMENTS, LIFT_DELAY, RIDE_SECONDS, TIP_AT } from './flightConstants';
 
 const DT = 1 / 60;
 const rand = () => 0.3;
@@ -544,12 +544,35 @@ describe('the rules', () => {
     p.run(18);
     expect(p.of('touchdown')).toHaveLength(1);
     const placed = p.of('place').length;
-    p.toPart('board');
+    p.until(() => p.f.t > TIP_AT - 0.1);
+    expect(p.of('place')).toHaveLength(placed);
+    // Nobody stands in the basket once it starts to tip.
+    expect(tipAt(TIP_AT)).toBe(0);
+    p.until(() => p.f.t > TIP_AT);
     const sand = p.of('place').slice(placed);
     expect(sand).toHaveLength(3);
     for (const e of sand) {
       expect(Math.abs(e.pos.x)).toBeGreaterThan(2);
       expect(e.pos.y).toBeCloseTo(-0.2);
+    }
+    p.toPart('board');
+    expect(p.of('place').slice(placed)).toHaveLength(3);
+  });
+
+  it.each(['sunrise', 'board'] as const)('F17: who joins after the basket has tipped (%s) stands on the sand, on nobody', (part) => {
+    const p = play(['rafael', 'huu']);
+    p.toPart('sunrise');
+    p.run(TIP_AT + 1);
+    if (part === 'board') p.toPart('board');
+    p.join('luiz');
+    p.tick();
+    const at = p.of('place').at(-1)!;
+    expect(at.id).toBe('luiz');
+    expect(at.pos.x).toBeGreaterThan(2);
+    expect(at.pos.y).toBeCloseTo(-0.2);
+    for (const id of ['rafael', 'huu'] as const) {
+      const other = p.of('place').filter((e) => e.id === id).at(-1)!;
+      expect(Math.hypot(other.pos.x - at.pos.x, other.pos.z - at.pos.z)).toBeGreaterThan(0.6);
     }
   });
 

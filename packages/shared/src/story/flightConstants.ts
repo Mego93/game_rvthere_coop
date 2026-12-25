@@ -19,6 +19,7 @@ export const BOARD_SECONDS = 12;
 export const PHOTO_AT = 20;
 export const PHOTO_SECONDS = 5;
 export const TOUCHDOWN_AT = 38;
+export const TIP_AT = 41;
 
 export const LATE_PENALTY = 15;
 export const GAS_SECONDS = 20;

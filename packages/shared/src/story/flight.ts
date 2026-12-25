@@ -6,7 +6,7 @@ import { vec3, type Vec3 } from '../math';
 import {
   BAG_SIZE, BASKET, BOARD_SECONDS, BURN_MOVE, BURN_WARN, BURNER_RANGE, CHUTE_SECONDS, FALL_HEALTH, FALL_LINE, GARMENTS, GAS_SECONDS, GRAB_RANGE,
   HELP_RANGE, HELP_SECONDS, HOME_HAPPINESS, HORN_AT, LATE_PENALTY, LIFT_DELAY, PHOTO_AT, PILOT_WAIT, REWARD_ALL, REWARD_HALF, RIDE_HEALTH, RIDE_SECONDS,
-  SEE_RANGE, SOLO_UP_SECONDS, STOP_SECONDS, STOP_SECONDS_FEW, SUNRISE_SECONDS, TAKEOFF_SECONDS, TEA_HEALTH, TOUCHDOWN_AT, UP_HEALTH, type FlightPart, type Garment,
+  SEE_RANGE, SOLO_UP_SECONDS, STOP_SECONDS, STOP_SECONDS_FEW, SUNRISE_SECONDS, TAKEOFF_SECONDS, TEA_HEALTH, TIP_AT, TOUCHDOWN_AT, UP_HEALTH, type FlightPart, type Garment,
 } from './flightConstants';
 
 export type { FlightPart };
@@ -173,6 +173,11 @@ const spotOf = (f: Flight, id: CharacterId): Vec3 => {
   return vec3(spot.x, basketY(f), spot.z);
 };
 
+// On the sand beside the tipped basket, whose floor lay 0.2 m above it.
+const sandSpot = (f: Flight, id: CharacterId): Vec3 =>
+  vec3(BASKET.halfX + 1.5, basketY(f) - 0.2, (CHARACTER_IDS.indexOf(id) - (CHARACTER_IDS.length - 1) / 2) * 0.9);
+const isTipped = (f: Flight): boolean => f.part === 'board' || (f.part === 'sunrise' && f.t >= TIP_AT - EPS);
+
 const liftStop = (f: Flight): FlightStop => FLIGHT_STOPS[f.part.startsWith('ride') ? f.stop + 1 : f.stop]!;
 const liftSpot = (f: Flight, slot: number): Vec3 => liftSpots(placeOf(liftStop(f), liftStop(f).arrival))[slot]!;
 
@@ -308,7 +313,7 @@ function presence(f: Flight, friends: readonly FlightFriend[], out: FlightEffect
     if (!friend) {
       friend = f.friends[id] = { pos, grounded, health, state: 'up', t: 0, doomed: false, bag: [], slot: 0, helping: null, help: 0, solo: null, out: 0, falls: 0, fetched: 0 };
       if (health < TEA_HEALTH) setHealth(f, id, TEA_HEALTH, out);
-      place(f, id, spotOf(f, id), out);
+      place(f, id, isTipped(f) ? sandSpot(f, id) : spotOf(f, id), out);
     } else {
       friend.grounded = grounded;
       friend.pos = flightPose(f, id)?.pos ?? pos;
@@ -452,19 +457,19 @@ function stepPart(f: Flight, dt: number, out: FlightEffect[]) {
   } else if (f.part === 'sunrise') {
     if (passed(PHOTO_AT)) out.push({ kind: 'photo' });
     if (passed(TOUCHDOWN_AT)) out.push({ kind: 'touchdown' });
+    // Out before the basket tips over.
+    if (passed(TIP_AT)) {
+      for (const id of f.present) {
+        f.friends[id]!.state = 'up';
+        place(f, id, sandSpot(f, id), out);
+      }
+    }
   }
   if (f.t < f.length - EPS) return;
   if (f.part === 'board') {
     f.over = true;
     out.push({ kind: 'done' });
     return;
-  }
-  // On the sand beside the tipped basket, whose floor lay 0.2 m above it.
-  if (f.part === 'sunrise') {
-    f.present.forEach((id, i) => {
-      f.friends[id]!.state = 'up';
-      place(f, id, vec3(BASKET.halfX + 1.5, basketY(f) - 0.2, (i - (f.present.length - 1) / 2) * 0.9), out);
-    });
   }
   enter(f, PARTS[PARTS.indexOf(f.part) + 1]!, out);
 }
