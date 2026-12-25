@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { vec3, type Vec3 } from '../math';
 import { CHUTE_SECONDS, LIFT_DELAY, RIDE_SECONDS, SUNRISE_SECONDS, TAKEOFF_SECONDS, TOUCHDOWN_AT, type FlightPart } from '../story/flightConstants';
 import { BASKET_SPOTS, FLIGHT_STOPS, GROUP_PROFILE, HIGH_PROFILE, LOW_PROFILE, levelY, placeOf, radiusAt, type FlightPlace } from './balloonLayout';
-import { journeyAt, liftOffset, parachuteAt, strangersOffset, tipAt } from './balloonMotion';
+import { journeyAt, liftOffset, parachuteAt, strangersOffset, takeoffOffset, tipAt } from './balloonMotion';
 
 const PARTS: FlightPart[] = ['takeoff', 'stop1', 'ride1', 'stop2', 'ride2', 'stop3', 'ride3', 'stop4', 'sunrise', 'board'];
 const LENGTHS: Record<FlightPart, number> = { takeoff: TAKEOFF_SECONDS, stop1: 70, ride1: RIDE_SECONDS, stop2: 70, ride2: RIDE_SECONDS, stop3: 70, ride3: RIDE_SECONDS, stop4: 70, sunrise: SUNRISE_SECONDS, board: 12 };
@@ -30,6 +30,33 @@ describe('journeyAt', () => {
       }
     }
     for (const part of ['ride1', 'ride2', 'ride3'] as const) expect(journeyAt(part, RIDE_SECONDS).travel - journeyAt(part, 0).travel).toBe(170);
+  });
+});
+
+describe('the take-off', () => {
+  test('stop 1’s balloons come from ahead under the basket and rise, clear of the group’s balloon and of the ground', () => {
+    expect(takeoffOffset(0).z).toBe(-220);
+    expect(takeoffOffset(25)).toEqual(vec3(0, -22, 0));
+    expect(takeoffOffset(TAKEOFF_SECONDS)).toEqual(vec3(0, 0, 0));
+    for (const t of steps(TAKEOFF_SECONDS)) {
+      // One offset moves them all, so among themselves they keep the distances of their places.
+      const off = takeoffOffset(t);
+      const ground = -0.2 - journeyAt('takeoff', t).climb;
+      for (const place of FLIGHT_STOPS[0]!.places) {
+        const profile = place.kind === 'low' ? LOW_PROFILE : HIGH_PROFILE;
+        const base = levelY(place.level) + off.y;
+        expect(base + profile[0]![1], `${place.id} above the ground at ${t}`).toBeGreaterThan(ground - 0.05);
+        const x = place.x + off.x;
+        const z = place.z + off.z;
+        for (let y = -0.3; y <= 22; y += 0.25) {
+          const theirs = radiusAt(profile, y - base);
+          if (theirs === 0) continue;
+          // The group's: its basket as a rectangle, its envelope round above.
+          const gap = y < 1 ? Math.hypot(Math.max(0, Math.abs(x) - 1.5), Math.max(0, Math.abs(z) - 2)) - theirs : Math.hypot(x, z) - theirs - radiusAt(GROUP_PROFILE, y);
+          expect(gap, `${place.id} clear of the group at ${t}, y ${y}`).toBeGreaterThan(0.45);
+        }
+      }
+    }
   });
 });
 

@@ -51,6 +51,14 @@ export function strangersOffset(part: FlightPart, t: number, coming: boolean): V
   return vec3(0, 0 - BELOW * (1 - ease((t - 9) / (RIDE_SECONDS - 9))), 0 - AHEAD * (1 - ease(t / 9)));
 }
 
+const UNDER = 22;
+
+// The first stop's balloons wait far ahead on the ground until there is room under us, come in there, then rise.
+export function takeoffOffset(t: number): Vec3 {
+  const under = Math.max(-UNDER, 16 - journeyAt('takeoff', t).climb);
+  return vec3(0, 0 + under * (1 - ease((t - 25) / (TAKEOFF_SECONDS - 25))), 0 - AHEAD * (1 - ease((t - 12) / 13)));
+}
+
 export const liftOffset = (sinceRide: number): Vec3 => strangersOffset('ride1', (sinceRide * RIDE_SECONDS) / (RIDE_SECONDS + LIFT_DELAY), true);
 
 const TIPPED = 1.35;
