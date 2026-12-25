@@ -3,7 +3,7 @@ import type { Vec3 } from '../math';
 import { TOGETHER_RADIUS, type StoryItemKind } from './constants';
 import { OUTFIT_BUYERS } from './outfit';
 
-export const SPOT_KINDS = Object.freeze(['kitchen', 'chef', 'laptop', 'bed', 'couch', 'board', 'atm', 'shop', 'gate', 'tailor', 'gym', 'pool'] as const);
+export const SPOT_KINDS = Object.freeze(['kitchen', 'chef', 'laptop', 'bed', 'couch', 'board', 'atm', 'shop', 'gate', 'tailor', 'gym', 'pool', 'lounger'] as const);
 export type SpotKind = (typeof SPOT_KINDS)[number];
 
 export interface GoalDef {
@@ -12,7 +12,8 @@ export interface GoalDef {
   // 'opening' goals are done by finishing their world in the day's opening, never at a spot.
   // 'tailor' and 'souk' are done by what happens in their venue; 'gym', 'pool' and 'drive' by what the friends do there, 'dinner' and 'casino' by their evening running out.
   // 'vibeTogether' is done by everyone at a laptop at once, 'jam' by the way to the riad, 'massage' by the song and 'storm' by the way home.
-  kind: 'spot' | 'outing' | 'minigame' | 'opening' | 'tailor' | 'souk' | 'gym' | 'pool' | 'drive' | 'dinner' | 'casino' | 'vibeTogether' | 'jam' | 'massage' | 'storm';
+  // Friday: 'shuttle' by everyone at the right one, 'nap' and 'ownGame' by each friend's own, 'demo' by the vote.
+  kind: 'spot' | 'outing' | 'minigame' | 'opening' | 'tailor' | 'souk' | 'gym' | 'pool' | 'drive' | 'dinner' | 'casino' | 'vibeTogether' | 'jam' | 'massage' | 'storm' | 'shuttle' | 'nap' | 'ownGame' | 'demo';
   spot?: SpotKind;
   courseId?: string;
   minigame?: 'primegolf' | 'buggyRace' | 'quarter';

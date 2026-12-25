@@ -55,6 +55,13 @@ const SOUND_OF_EVENT: Record<EventMessage['kind'], SoundName | null> = {
   // Seen, not heard: its thunder follows.
   lightning: null,
   thunder: 'thunder',
+  // Friday's sounds come with its interface.
+  bread: null,
+  chickens: null,
+  tourists: null,
+  taxi: null,
+  clap: null,
+  boo: null,
   impact: 'impact',
   checkpoint: 'checkpoint',
   vehicleLost: 'vehicleLost',
