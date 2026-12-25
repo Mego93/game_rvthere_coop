@@ -4,7 +4,7 @@ import { hash, merged, noise, type Part } from '../campGeometry';
 import { balloonMaterial, farBalloon } from './balloonShapes';
 import { CLOTH_DESIGNS, clothAtlas } from './cloth';
 import { SUN_AZIMUTH } from './dawnSky';
-import { fastNoise, FIELDS_Z, fieldDistance, GROUND_Y, GROVES, heightAt, LAND, PLOTS, riverAt, smooth, trackAt, VILLAGES } from './landShape';
+import { fastNoise, FIELDS_Z, fieldDistance, GROUND_Y, GROVES, heightAt, LAND, plotAt, riverAt, smooth, trackAt, VILLAGES } from './landShape';
 
 // The Agafay under the flight: stony hills, dry beds, tracks, groves, plots and earth villages, the Atlas under the sun, and far balloons.
 
@@ -18,7 +18,7 @@ const GREY = rgb(0x978070);
 const RUST = rgb(0x9c6244);
 const BED = rgb(0xdcc6a2);
 const BANK = rgb(0x7d5a42);
-const SCRUB = rgb(0x65683a);
+const SCRUB = rgb(0x7a7650);
 const TRACK = rgb(0xe6cfa8);
 const SAND = rgb(0xdcb98a);
 const GROVE = rgb(0x776340);
@@ -41,7 +41,6 @@ function paintLand(lite: boolean): THREE.DataTexture {
   const crease = (x: number, z: number) => Math.abs(fastNoise(x + fastNoise(x, z, 27) * 16, z + fastNoise(z, x, 31) * 16, 19) - 0.5) * 2;
   for (let j = 0; j < height; j++) {
     const z = LAND.from + (j + 0.5) * dz;
-    const plots = PLOTS.filter((p) => Math.abs(p.z - z) < 30);
     const groves = GROVES.filter((g) => Math.abs(g.z - z) < g.rz * 1.3);
     const villages = VILLAGES.filter((v) => Math.abs(v.z - z) < 40);
     for (let i = 0; i < width; i++) {
@@ -50,7 +49,7 @@ function paintLand(lite: boolean): THREE.DataTexture {
       blend(colour, PALE, smooth(0.45, 0.72, fastNoise(x, z, 63)));
       blend(colour, GREY, smooth(0.5, 0.75, fastNoise(x + 400, z, 44)));
       blend(colour, RUST, smooth(0.6, 0.8, fastNoise(x - 300, z + 90, 71)) * 0.75);
-      blend(colour, BANK, smooth(0.18, 0, crease(x, z)) * 0.45);
+      blend(colour, BANK, smooth(0.34, 0, crease(x, z)) * 0.24 * smooth(0.35, 0.65, fastNoise(x, z + 70, 29)));
       blend(colour, PALE, smooth(0.55, 0.9, crease(x + 4 * sunX, z + 4 * sunZ)) * 0.25);
 
       const river = riverAt(x, z) + (fastNoise(x, z, 9) - 0.5) * 7;
@@ -58,30 +57,28 @@ function paintLand(lite: boolean): THREE.DataTexture {
         blend(colour, BANK, smooth(17, 9, river) * 0.75);
         blend(colour, BED, smooth(9, 5.5, river));
         blend(colour, PALE, smooth(5.5, 0, river) * smooth(0.55, 0.3, fastNoise(x, z, 6)) * 0.6);
-        // Oleander and tamarisk along the banks.
-        blend(colour, SCRUB, smooth(17, 11, river) * smooth(4, 9, river) * smooth(0.58, 0.68, fastNoise(x, z, 4.3)));
       }
-      // Tufts of scrub everywhere else.
-      blend(colour, SCRUB, smooth(0.7, 0.86, fastNoise(x, z, 3.7)) * smooth(0.35, 0.6, fastNoise(x + 90, z, 37)) * 0.6);
+      // How thick the scrub grows, for the shader's bushes: clumps along the beds, a few in the open.
+      let scrub = smooth(0.5, 0.75, fastNoise(x + 90, z, 33)) * 0.14 + 0.02;
+      scrub += smooth(21, 13, river) * smooth(3, 8, river) * smooth(0.32, 0.6, fastNoise(x, z, 17)) * 0.85;
+      blend(colour, SCRUB, smooth(0.3, 0.9, scrub) * 0.28);
 
       for (const g of groves) {
         const d = Math.hypot((x - g.x) / g.rx, (z - g.z) / g.rz) + (fastNoise(x, z, 13) - 0.5) * 0.7;
         blend(colour, GROVE, smooth(1.15, 0.75, d) * 0.85);
-        blend(colour, SCRUB, smooth(1.0, 0.7, d) * smooth(0.55, 0.75, fastNoise(x, z, 5.2)));
+        scrub += smooth(1.2, 0.7, d) * 0.45;
       }
-      for (const p of plots) {
-        const cos = Math.cos(p.turn);
-        const sin = Math.sin(p.turn);
-        const wobble = (fastNoise(x, z, 14) - 0.5) * 2;
-        const u = Math.abs((x - p.x) * cos + (z - p.z) * sin) + wobble;
-        const v = Math.abs(-(x - p.x) * sin + (z - p.z) * cos) - wobble;
-        const edge = Math.max(u - p.rx, v - p.rz);
-        if (edge > 1.6) continue;
-        const furrow = 0.5 + 0.5 * Math.sin((-(x - p.x) * sin + (z - p.z) * cos) * 1.9);
-        const crop: Rgb = [...CROPS[p.kind]!];
-        blend(crop, EARTH, furrow * 0.35);
-        blend(colour, PALE, smooth(1.6, 0.4, edge) * 0.55);
-        blend(colour, crop, smooth(0.9, -1.1, edge) * 0.9);
+      const plot = plotAt(x, z);
+      if (plot) {
+        // Some lie fallow.
+        if (plot.kind > 0.2) {
+          const crop: Rgb = [...CROPS[Math.floor(plot.kind * 97) % CROPS.length]!];
+          blend(crop, EARTH, 0.15 + 0.3 * fastNoise(x, z, 4));
+          blend(colour, crop, smooth(0.3, 1.1, plot.bank));
+        }
+        // A thin bank of earth round each.
+        blend(colour, BANK, smooth(1.2, 0.4, plot.bank) * 0.8);
+        scrub = Math.min(scrub, 0.02) + smooth(1, 0.2, plot.bank) * 0.12;
       }
       for (const v of villages) blend(colour, TRACK, smooth(34, 16, Math.hypot(x - v.x, z - v.z) + (fastNoise(x, z, 8) - 0.5) * 14) * 0.7);
 
@@ -96,11 +93,12 @@ function paintLand(lite: boolean): THREE.DataTexture {
         blend(sand, PALE, smooth(0.4, 0.75, fastNoise(x, z, 6)));
         blend(colour, sand, smooth(34, 20, field) * 0.92);
       }
+      scrub *= smooth(2, 4, track) * smooth(26, 40, field) * smooth(3, 7, river);
       const o = (j * width + i) * 4;
       data[o] = colour[0];
       data[o + 1] = colour[1];
       data[o + 2] = colour[2];
-      data[o + 3] = 255;
+      data[o + 3] = Math.min(1, scrub) * 255;
     }
   }
   const texture = new THREE.DataTexture(data, width, height, THREE.RGBAFormat);
@@ -114,6 +112,31 @@ function paintLand(lite: boolean): THREE.DataTexture {
   texture.needsUpdate = true;
   return texture;
 }
+
+// Round bushes of two sizes, each with its shadow, where the land's alpha says scrub grows: crisp from the ground or the air.
+const BUSHES = /* glsl */ `
+vec3 bushHash(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.103, 0.0973));
+  q += dot(q, q.yxz + 33.33);
+  return fract((q.xxy + q.yzz) * q.zyx);
+}
+vec3 bushes(vec3 ground, vec2 at, float cell, float density) {
+  vec2 id = floor(at / cell);
+  vec3 h = bushHash(id);
+  vec2 p = at - (id + 0.32 + 0.36 * h.yz) * cell;
+  float blur = max(length(fwidth(at)) * 0.7, 0.05);
+  float r = cell * (0.1 + 0.2 * fract(h.x * 13.7));
+  float here = step(h.x, density);
+  // The shadow lies away from the low sun.
+  float shade = here * smoothstep(r + blur, r - blur, length((p + vec2(0.57, -0.82) * r * 0.8) * vec2(1.0, 1.25)));
+  float leaf = here * smoothstep(r + blur, r - blur, length(p) * (1.0 + 0.16 * sin(atan(p.y, p.x) * 5.0 + h.y * 30.0)));
+  vec3 green = fract(h.x * 29.0) < 0.4 ? vec3(0.085, 0.11, 0.045) : fract(h.x * 29.0) < 0.75 ? vec3(0.17, 0.17, 0.11) : vec3(0.13, 0.12, 0.05);
+  green *= 1.0 + 0.55 * dot(p / r, vec2(0.57, -0.82)) * step(length(p), r);
+  vec3 near = mix(mix(ground, ground * 0.55, shade), green, leaf);
+  // Too small to draw: their share of the colour.
+  return mix(near, mix(ground, vec3(0.12, 0.13, 0.07), density * 0.13), smoothstep(cell * 0.18, cell * 0.55, blur));
+}
+`;
 
 // Grain and small stones, tiling; 0.5 is no change.
 function paintGrain(): THREE.DataTexture {
@@ -238,13 +261,16 @@ function groundMaterial(map: THREE.Texture, grain: THREE.Texture, uniforms: { tr
         vLand = vec2(at.x, at.z - travel);`,
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D landMap;\nuniform sampler2D grainMap;\nvarying vec2 vLand;')
+      .replace('#include <common>', '#include <common>\nuniform sampler2D landMap;\nuniform sampler2D grainMap;\nvarying vec2 vLand;' + BUSHES)
       .replace(
         '#include <map_fragment>',
-        `vec3 land = texture2D(landMap, (vLand - vec2(${-LAND.halfX}.0, ${LAND.from}.0)) / vec2(${LAND.halfX * 2}.0, ${LAND.to - LAND.from}.0)).rgb;
+        `vec4 painted = texture2D(landMap, (vLand - vec2(${-LAND.halfX}.0, ${LAND.from}.0)) / vec2(${LAND.halfX * 2}.0, ${LAND.to - LAND.from}.0));
+        vec3 land = painted.rgb;
         float fine = texture2D(grainMap, vLand / 6.5).r - 0.5;
         float broad = texture2D(grainMap, vLand / 41.0).r - 0.5;
-        diffuseColor.rgb = land * (1.0 + fine * 0.9 + broad * 0.55);`,
+        land *= 1.0 + fine * 0.9 + broad * 0.55;
+        land = bushes(land, vLand, 4.3, painted.a * 0.8);
+        diffuseColor.rgb = bushes(land, mat2(0.8, 0.6, -0.6, 0.8) * vLand, 2.3, painted.a * 0.7);`,
       );
   });
 }

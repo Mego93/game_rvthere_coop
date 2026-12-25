@@ -63,14 +63,36 @@ export const GROVES: readonly { x: number; z: number; rx: number; rz: number; sh
   { x: -84, z: -968, rx: 60, rz: 34, share: 0.18 },
 ];
 
-// Cultivated plots, turned rectangles with uneven edges.
-export const PLOTS: readonly { x: number; z: number; rx: number; rz: number; turn: number; kind: number }[] = VILLAGES.flatMap((v, i) =>
-  Array.from({ length: 9 }, (_, k) => {
-    const a = v.turn + (k * Math.PI * 2) / 9 + hash(i, k) * 0.5;
-    const out = 34 + 26 * hash(k, i + 11);
-    return { x: v.x + Math.cos(a) * out, z: v.z + Math.sin(a) * out, rx: 8 + 9 * hash(i + 3, k), rz: 6 + 7 * hash(i + 5, k), turn: v.turn + (k % 3) * 0.14, kind: (i + k) % 4 };
-  }),
-);
+// Cultivated ground lies in a patchwork beside each village: irregular plots, each with its earth bank.
+const PLOT = 15;
+const FARMS = VILLAGES.map((v) => ({ x: v.x + Math.cos(v.turn) * 30, z: v.z + Math.sin(v.turn) * 30, cos: Math.cos(v.turn), sin: Math.sin(v.turn), village: v }));
+
+// Null off the farms; else how far to the plot's bank (m) and a number of its own.
+export function plotAt(x: number, z: number): { bank: number; kind: number } | null {
+  const farm = FARMS.find((f) => Math.abs(f.x - x) < 75 && Math.abs(f.z - z) < 75);
+  if (!farm) return null;
+  const spread = Math.hypot(x - farm.x, z - farm.z) + (fastNoise(x, z, 23) - 0.5) * 38;
+  if (spread > 48 || Math.hypot(x - farm.village.x, z - farm.village.z) < 17) return null;
+  // Longer one way than the other, and a little bent.
+  const bent = (fastNoise(x + 50, z, 19) - 0.5) * 5;
+  const u = ((x - farm.x) * farm.cos + (z - farm.z) * farm.sin + bent) / (PLOT * 1.25);
+  const v = (-(x - farm.x) * farm.sin + (z - farm.z) * farm.cos - bent) / (PLOT * 0.8);
+  let first = 9;
+  let second = 9;
+  let kind = 0;
+  for (let i = Math.floor(u) - 1; i <= Math.floor(u) + 1; i++) {
+    for (let j = Math.floor(v) - 1; j <= Math.floor(v) + 1; j++) {
+      // City blocks' distance gives straight-sided plots.
+      const d = Math.max(Math.abs(u - i - 0.15 - 0.7 * hash(i + 7, j)), Math.abs(v - j - 0.15 - 0.7 * hash(i, j + 13)));
+      if (d < first) {
+        second = first;
+        first = d;
+        kind = hash(i + 29, j + 31);
+      } else if (d < second) second = d;
+    }
+  }
+  return { bank: ((second - first) / 2) * PLOT, kind };
+}
 
 export const fieldDistance = (x: number, z: number): number => Math.min(...FIELDS_Z.map((at) => Math.hypot(x, z - at)));
 

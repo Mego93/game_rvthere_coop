@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { CLOTH_COLOURS, clothCell, PLANK_CELL, WHITE_CELL, WICKER_CELL } from './cloth';
+import { CLOTH_COLOURS, CLOTH_GLSL, clothCell, PLANK_CELL, WHITE_CELL, WICKER_CELL } from './cloth';
 import { BASKET, DECK_HALF, GROUP_PROFILE, HIGH_PROFILE, LOW_PROFILE, TOP_RADIUS, type Profile } from './shared';
 
 // The flight's balloons, one geometry each: y 0 where feet stand.
@@ -13,7 +13,8 @@ export const BURNERS = { group: { y: 2.82 }, high: { y: 2.86 }, low: { y: -12.55
 const WICKER = 0xe0b888;
 const LEATHER = 0x6b3b22;
 const ROPE = 0x4a3a2c;
-const STEEL = 0xaab2bd;
+const STEEL = 0xa8957d;
+const TRIM = 0xd99a48;
 const BOTTLE = 0x3f6f86;
 const BRASS = 0xc99a4a;
 const PALE_WOOD = 0xf0d9b4;
@@ -140,7 +141,8 @@ function envelope(build: Build, profile: Profile, design: number, gores: number,
     for (let i = 0; i < normal.count; i++) if (Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i)) < 0.5) normal.setXYZ(i, 0, 1, 0);
     const uv = geometry.getAttribute('uv');
     for (let i = 0; i < uv.count; i++) uv.setXY(i, (gore + uv.getX(i)) / gores, uv.getY(i));
-    build.add(geometry, 0xffffff, design);
+    // A little shade drawn into each seam.
+    build.add(geometry, (x, _, z) => (Math.abs(Math.sin((Math.atan2(z, x) * gores) / 2)) < 0.2 ? 0xd0d0d0 : 0xffffff), design);
     // Stitched load tape along each seam.
     build.add(
       grid(1, rings, (s, t) => {
@@ -269,7 +271,7 @@ export function groupBalloon(lite: boolean): THREE.BufferGeometry {
     (y) => (y > mouthY - 0.8 ? 0.15 + 0.85 * Math.exp(-(y - mouthY) / 7) : 0.3 * clamp01(y / 2.6)),
   );
   envelope(build, GROUP_PROFILE.slice(2), 0, 24, lite ? 3 : 4, lite ? 24 : 28);
-  skirt(build, mouthR, mouthY, 0.9, CLOTH_COLOURS[0]![1], CLOTH_COLOURS[0]![2], lite ? 24 : 40);
+  skirt(build, mouthR, mouthY, 0.9, CLOTH_COLOURS[0]![1], TRIM, lite ? 24 : 40);
   groupBasket(build, lite);
   const top = BURNERS.group.y - 0.32;
   burner(build, top, 0.46, lite);
@@ -317,7 +319,7 @@ function lowBalloon(design: number, lite: boolean): THREE.BufferGeometry {
   for (const [r, thick] of [[TOP_RADIUS, 0.07], [1.18, 0.018], [0.5, 0.03]] as const) {
     build.add(new THREE.TorusGeometry(r, thick, r === TOP_RADIUS ? 4 : 3, segments).rotateX(Math.PI / 2).translate(0, r === TOP_RADIUS ? 0 : -thick * 0.5, 0), r === TOP_RADIUS ? PALE_WOOD : LEATHER);
   }
-  skirt(build, mouthR, mouthY, 0.45, colours[1], colours[2], lite ? 16 : 28);
+  skirt(build, mouthR, mouthY, 0.45, colours[1], TRIM, lite ? 16 : 28);
   turned(build, [[0, -15], [0.82, -15], [0.93, -14.88], [1, -14.4], [0.97, -13.92], [0.7, -13.9], [0.68, -14.6]], lite ? 6 : 8, WICKER, WICKER_CELL);
   build.add(new THREE.TorusGeometry(0.92, 0.075, 6, lite ? 24 : 32).rotateX(Math.PI / 2).translate(0, -13.9, 0), LEATHER);
   burner(build, BURNERS.low.y - 0.3, 0.3, lite);
@@ -337,7 +339,7 @@ function highBalloon(design: number, lite: boolean): THREE.BufferGeometry {
     (y) => (y > mouthY - 1 ? 0.12 + 0.88 * Math.exp(-(y - mouthY) / 5) : 0.3 * clamp01(y / 2.6)),
   );
   envelope(build, HIGH_PROFILE.slice(2), design, lite ? 14 : 16, lite ? 3 : 4, lite ? 17 : 23);
-  skirt(build, mouthR, mouthY, 0.45, colours[1], colours[2], lite ? 16 : 28);
+  skirt(build, mouthR, mouthY, 0.45, colours[1], TRIM, lite ? 16 : 28);
   floor(build, DECK_HALF, DECK_HALF, 0.16, 0);
   wall(build, outline(DECK_HALF - 0.02, DECK_HALF - 0.02, 0.16, 3), -0.24, -0.02, 0.02, 0.015, true);
   build.add(tube(outline(DECK_HALF, DECK_HALF, 0.17, 4).map((p) => p.setY(-0.05)), 0.048, lite ? 36 : 56, lite ? 4 : 6, true), PALE_WOOD);
@@ -411,7 +413,9 @@ export function balloonMaterial(atlas: THREE.Texture): BalloonMaterial {
         }`,
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vHeat;\nuniform float glow;')
+      .replace('#include <common>', `#include <common>\nvarying float vHeat;\nuniform float glow;\n${CLOTH_GLSL}`)
+      // Past the atlas's own u, the shader draws the design.
+      .replace('#include <map_fragment>', 'diffuseColor.rgb *= vMapUv.x > 2.0 ? clothColour(vMapUv) : texture2D(map, vMapUv).rgb;')
       .replace(
         '#include <opaque_fragment>',
         `{

@@ -1,39 +1,39 @@
 import { describe, expect, it } from 'vitest';
-import { CLOTH_DESIGNS, clothAtlas, clothCell, PLANK_CELL, WHITE_CELL, WICKER_CELL } from './cloth';
+import { CLOTH_DESIGNS, CLOTH_GLSL, clothAtlas, clothCell, PLANK_CELL, WHITE_CELL, WICKER_CELL } from './cloth';
 
-const read = (lite: boolean, index: number) => {
-  const texture = clothAtlas(lite);
-  const { data, width, height } = texture.image as { data: Uint8Array; width: number; height: number };
+const read = (index: number) => {
+  const { data, width, height } = clothAtlas(true).image as { data: Uint8Array; width: number; height: number };
   const cell = clothCell(index);
-  const colours: string[] = [];
+  const colours = new Set<string>();
   for (let j = 0; j < 16; j++) {
     for (let i = 0; i < 16; i++) {
       const x = Math.floor((cell.u0 + (cell.du * (i + 0.5)) / 16) * width);
       const y = Math.floor((cell.v0 + (cell.dv * (j + 0.5)) / 16) * height);
-      colours.push(Array.from(data.slice((y * width + x) * 4, (y * width + x) * 4 + 3), (v) => v >> 5).join(','));
+      colours.add(Array.from(data.slice((y * width + x) * 4, (y * width + x) * 4 + 3), (v) => v >> 5).join(','));
     }
   }
-  return new Set(colours);
+  return colours;
 };
 
-describe('the cloth atlas', () => {
-  it('holds eight different designs, painted without a canvas', () => {
+describe('the cloth', () => {
+  it('has eight designs drawn by the shader, each told apart by where its u lies', () => {
     expect(CLOTH_DESIGNS).toBe(8);
-    const seen = Array.from({ length: CLOTH_DESIGNS }, (_, i) => [...read(true, i)].sort().join(' '));
-    expect(new Set(seen).size).toBe(8);
-    for (let i = 0; i < CLOTH_DESIGNS; i++) expect(read(true, i).size).toBeGreaterThan(2);
+    for (let i = 0; i < CLOTH_DESIGNS - 1; i++) expect(CLOTH_GLSL).toContain(`design == ${i}`);
+    for (let i = 0; i < CLOTH_DESIGNS; i++) {
+      const cell = clothCell(i);
+      for (const u of [0, 0.5, 1]) expect(Math.floor((cell.u0 + u * cell.du + 1) / 4) - 1).toBe(i);
+      // Past the atlas, so no design reads a painted cell.
+      expect(cell.u0).toBeGreaterThan(2);
+    }
   });
 
-  it('keeps one cell plain white, and cells for wicker and planks', () => {
-    expect([...read(true, WHITE_CELL)]).toEqual(['7,7,7']);
-    expect(read(true, WICKER_CELL).size).toBeGreaterThan(1);
-    expect(read(true, PLANK_CELL).size).toBeGreaterThan(1);
-  });
-
-  it('gives each cell its own part of the picture, inside it', () => {
-    const cells = Array.from({ length: 12 }, (_, i) => clothCell(i));
+  it('keeps a plain white cell, and cells for wicker and planks, painted without a canvas', () => {
+    expect([...read(WHITE_CELL)]).toEqual(['7,7,7']);
+    expect(read(WICKER_CELL).size).toBeGreaterThan(1);
+    expect(read(PLANK_CELL).size).toBeGreaterThan(1);
+    const cells = [WHITE_CELL, WICKER_CELL, PLANK_CELL].map((i) => clothCell(i));
     for (const c of cells) expect(c.u0 >= 0 && c.v0 >= 0 && c.u0 + c.du <= 1 && c.v0 + c.dv <= 1).toBe(true);
-    expect(new Set(cells.map((c) => `${c.u0},${c.v0}`)).size).toBe(12);
+    expect(new Set(cells.map((c) => c.u0)).size).toBe(3);
   });
 
   it('is smaller on phones', () => {
