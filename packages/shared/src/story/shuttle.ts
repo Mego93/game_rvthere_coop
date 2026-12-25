@@ -1,4 +1,5 @@
 import type { CharacterId } from '../characters';
+import type { ThingKind } from './dressing';
 import type { Vec3 } from '../math';
 import { SEARCH_SECONDS, SEARCH_SMALL_SECONDS, SEARCH_WARN_SECONDS, SHUTTLE_RADIUS } from './constants';
 
@@ -90,4 +91,11 @@ export function searchView(s: Search): SearchView {
     ...(left <= SEARCH_WARN_SECONDS + EPSILON ? { left: Math.max(0, Math.ceil(left - EPSILON)) } : {}),
     ...(s.late ? { late: true as const } : {}),
   };
+}
+
+// What Friday's morning leaves for the flight.
+export interface FridayMorning {
+  // What each friend present at the alarm is still missing.
+  missing: Partial<Record<CharacterId, ThingKind[]>>;
+  late: boolean;
 }

@@ -40,6 +40,9 @@ export interface GoalState {
   status: GoalStatus;
 }
 
+// The days nobody plays, with what is said instead.
+export const SKIPPED_DAYS: Record<number, string> = { 5: 'Thursday: the Ourika road is in the races' };
+
 // Day 0 is the test day (tests and ?storytest); day 1 is Sunday; sleeping is implicit and not a goal.
 export const STORY_DAYS: Record<number, DayDef> = {
   0: {
@@ -87,6 +90,15 @@ export const STORY_DAYS: Record<number, DayDef> = {
       { id: 'riad', label: 'Get to the riad', kind: 'jam', spot: 'gate', venue: 'jam' },
       { id: 'massage', label: 'Massage', kind: 'massage', venue: 'riad', after: 'riad' },
       { id: 'storm', label: 'Home through the storm', kind: 'storm', venue: 'storm-home', after: 'massage' },
+    ],
+  },
+  // Friday. Day 5 is not played. The morning is one chain from the alarm; demo night has its own hour.
+  6: {
+    goals: [
+      { id: 'shuttle', label: 'Catch the balloon shuttle', kind: 'shuttle', venue: 'lanes' },
+      { id: 'nap', label: 'Take a nap', kind: 'nap' },
+      { id: 'ownGame', label: 'Vibecode your own game', kind: 'ownGame' },
+      { id: 'demo', label: 'Demo night', kind: 'demo' },
     ],
   },
 };
