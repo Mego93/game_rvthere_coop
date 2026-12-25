@@ -356,6 +356,8 @@ export function createNightRoom(deps: NightRoomDeps): NightRoom {
       const time = now();
       receivedAt = viewAge(state, time, frame.halted);
       if (halted) gestures.hold(time - lastTime);
+      // With the view's own age, so that the beats do not run ahead after a short pause.
+      if (frame.halted) anchor.hold(time - lastTime);
       halted = frame.halted;
       lastTime = time;
       if (halted) frame = { ...frame, seconds: 0, playing: false };

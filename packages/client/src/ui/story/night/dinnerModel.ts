@@ -83,13 +83,19 @@ export function beatPress(plan: Pick<BeatPlan, 'start' | 'period' | 'beats'>, at
 // Messages arrive unevenly: the beats keep the earliest word of them, unless it moved too far to be the network.
 const JITTER = 0.3;
 
-export function createBeatAnchor(): (key: string, beatStartIn: number, receivedAt: number) => number {
+export function createBeatAnchor() {
   let held: { key: string; start: number } | null = null;
-  return (key, beatStartIn, receivedAt) => {
+  const anchor = (key: string, beatStartIn: number, receivedAt: number): number => {
     const start = receivedAt + beatStartIn;
     if (!held || held.key !== key || Math.abs(start - held.start) > JITTER || start < held.start) held = { key, start };
     return held.start;
   };
+  return Object.assign(anchor, {
+    // The game stood still for this long: a short pause would otherwise pass for jitter.
+    hold(seconds: number): void {
+      if (held) held = { ...held, start: held.start + seconds };
+    },
+  });
 }
 
 // Page time the view counts from: it does not age while the game is paused.

@@ -1,4 +1,6 @@
+import { SONG_BEAT_SECONDS } from '@lodgy/shared';
 import { describe, expect, it } from 'vitest';
+import { MASSAGE_LOOP_SECONDS } from './music';
 import { LOOP_SECONDS, SYNTHESISED, synthSamples, type SynthName } from './synth';
 
 const rand = () => {
@@ -14,7 +16,7 @@ describe('synthSamples', () => {
     for (const name of SYNTHESISED) {
       const samples = synthSamples(name, 8000, rand());
       expect(samples.length, name).toBeGreaterThan(400);
-      expect(samples.length, name).toBeLessThanOrEqual(8000 * (music.includes(name) ? LOOP_SECONDS : name === 'wheel' ? 6 : 2));
+      expect(samples.length, name).toBeLessThanOrEqual(8000 * (name.startsWith('massage') ? MASSAGE_LOOP_SECONDS : music.includes(name) ? LOOP_SECONDS : name === 'wheel' ? 6 : name === 'thunder' ? 3 : 2));
       expect(peak(samples), name).toBeGreaterThan(0.1);
       expect(peak(samples), name).toBeLessThanOrEqual(0.8);
       expect(Math.abs(samples[samples.length - 1]!), name).toBeLessThan(0.02);
@@ -22,7 +24,7 @@ describe('synthSamples', () => {
   });
 
   it('covers Tuesday: the drive, the table and the casino', () => {
-    expect([...SYNTHESISED].sort()).toEqual(['alarm', 'ballDrop', 'beat', 'casinoMusic', 'chime', 'dinnerMusic', 'fanfare', 'finaleMusic', 'honk', 'laugh', 'shutter', 'splash', 'wheel', 'whoosh', 'roofRain', 'mumble', 'oranges', 'door'].sort());
+    expect([...SYNTHESISED].sort()).toEqual(['alarm', 'ballDrop', 'beat', 'casinoMusic', 'chime', 'dinnerMusic', 'fanfare', 'finaleMusic', 'honk', 'laugh', 'shutter', 'splash', 'wheel', 'whoosh', 'roofRain', 'mumble', 'oranges', 'door', 'massageSoft', 'massageDrums', 'crack', 'aie', 'thunder'].sort());
   });
 
   const RATE = 8000;
@@ -61,4 +63,14 @@ it('Wednesday’s noises: rain on the roof goes on evenly, the two men never say
   expect(Math.min(...rain)).toBeGreaterThan(Math.max(...rain) * 0.6);
   const talk = parts('mumble');
   expect(Math.min(...talk)).toBeLessThan(Math.max(...talk) * 0.7);
+});
+
+it('the massage’s music: sixteen beats to a loop, soft without the drum, then a stroke on every beat', () => {
+  const RATE = 8000;
+  const [soft, drums] = (['massageSoft', 'massageDrums'] as const).map((name) => synthSamples(name, RATE, rand()));
+  expect([soft!.length, drums!.length]).toEqual([RATE * MASSAGE_LOOP_SECONDS, RATE * MASSAGE_LOOP_SECONDS]);
+  expect(MASSAGE_LOOP_SECONDS / SONG_BEAT_SECONDS).toBe(16);
+  const loudness = (samples: Float32Array, from: number) => Math.sqrt(samples.slice(Math.round(from * RATE), Math.round((from + 0.05) * RATE)).reduce((sum, v) => sum + v * v, 0) / (0.05 * RATE));
+  for (let beat = 1; beat < 16; beat++) expect(loudness(drums!, beat * SONG_BEAT_SECONDS), `beat ${beat}`).toBeGreaterThan(1.3 * loudness(drums!, beat * SONG_BEAT_SECONDS - 0.05));
+  expect(peak(soft!)).toBeLessThan(peak(drums!));
 });

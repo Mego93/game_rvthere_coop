@@ -157,3 +157,7 @@ test('step 46: a course with loose road draws its asphalt stretches as gravel, a
   expect(colours(true).has(0x8a7f72)).toBe(false);
   expect(desert.ground.map((box) => box.surface)).toEqual(surfaces);
 });
+
+test('Sunday’s road has no finish marker: the villa’s gate is its end', () => {
+  expect(createScene(getCourse('storm-home'), { flat: true }).getObjectByName('finish-ring')).toBeUndefined();
+});

@@ -1,13 +1,20 @@
+import { SONG_BEAT_SECONDS } from '@lodgy/shared';
 // The evening's own music and noises, original and made here: one beat of the game is one second of every loop.
 export const LOOP_SECONDS = 8;
+// Sixteen beats of the massage's song.
+export const MASSAGE_LOOP_SECONDS = 10;
 
-const EVENING = ['chime', 'whoosh', 'laugh', 'shutter', 'fanfare', 'ballDrop', 'wheel', 'dinnerMusic', 'finaleMusic', 'casinoMusic'] as const;
+const EVENING = ['chime', 'whoosh', 'laugh', 'shutter', 'fanfare', 'ballDrop', 'wheel', 'dinnerMusic', 'finaleMusic', 'casinoMusic', 'massageSoft', 'massageDrums', 'crack', 'aie', 'thunder'] as const;
 export type EveningSound = (typeof EVENING)[number];
 export const isEvening = (name: string): name is EveningSound => (EVENING as readonly string[]).includes(name);
 
 const TAU = Math.PI * 2;
-const PEAKS: Record<EveningSound, number> = { chime: 0.5, whoosh: 0.5, laugh: 0.6, shutter: 0.6, fanfare: 0.6, ballDrop: 0.6, wheel: 0.45, dinnerMusic: 0.6, finaleMusic: 0.75, casinoMusic: 0.35 };
-const SECONDS = { chime: 0.7, whoosh: 0.4, laugh: 1.2, shutter: 0.25, fanfare: 1.6, ballDrop: 0.9, wheel: 6 };
+const PEAKS: Record<EveningSound, number> = { chime: 0.5, whoosh: 0.5, laugh: 0.6, shutter: 0.6, fanfare: 0.6, ballDrop: 0.6, wheel: 0.45, dinnerMusic: 0.6, finaleMusic: 0.75, casinoMusic: 0.35, massageSoft: 0.4, massageDrums: 0.65, crack: 0.6, aie: 0.5, thunder: 0.7 };
+const SECONDS = { chime: 0.7, whoosh: 0.4, laugh: 1.2, shutter: 0.25, fanfare: 1.6, ballDrop: 0.9, wheel: 6, crack: 0.12, aie: 0.45, thunder: 3 };
+
+// The riad: a lute's figure and a flute over it, two beats to a note.
+const LUTE = [0, 7, 12, 7, 3, 10, 15, 10, 5, 12, 17, 12, -2, 5, 10, 7] as const;
+const FLUTE = [24, 22, 19, 15, 17, 19, 22, 19] as const;
 
 // A plucked bass and lead in a minor pentatonic, in semitones from A2; each line is one beat, in thirds.
 const GNAWA_BASS = [[0, null, 0], [7, 5, null], [3, null, 5], [0, null, null], [0, null, 0], [10, 7, null], [5, 3, 5], [0, null, null]] as const;
@@ -17,8 +24,8 @@ const LOUNGE = [[0, 3, 7, 10], [5, 8, 12, 15], [-2, 2, 5, 8], [3, 7, 10, 14]] as
 const pitch = (semitones: number) => 110 * 2 ** (semitones / 12);
 
 export function eveningSamples(name: EveningSound, rate: number, rand: () => number): Float32Array {
-  const music = name.endsWith('Music');
-  const count = Math.round(rate * (music ? LOOP_SECONDS : SECONDS[name as keyof typeof SECONDS]));
+  const long = name.endsWith('Music') ? LOOP_SECONDS : name.startsWith('massage') ? MASSAGE_LOOP_SECONDS : SECONDS[name as keyof typeof SECONDS];
+  const count = Math.round(rate * long);
   const out = new Float32Array(count);
   // One voice from `at` s for `long` s.
   const add = (at: number, long: number, voice: (t: number, left: number) => number) => {
@@ -70,6 +77,35 @@ export function eveningSamples(name: EveningSound, rate: number, rand: () => num
       click(beat, 0.16);
       click(beat + 2 / 3, 0.08);
     }
+  } else if (name === 'massageSoft' || name === 'massageDrums') {
+    const beats = MASSAGE_LOOP_SECONDS / SONG_BEAT_SECONDS;
+    for (let beat = 0; beat < beats; beat++) pluck(beat * SONG_BEAT_SECONDS, pitch(LUTE[beat]!), 0.35, 0.55, 0.6);
+    // Breath in it: it swells in and dies away.
+    FLUTE.forEach((note, i) => {
+      const hz = pitch(note);
+      add(i * 2 * SONG_BEAT_SECONDS, 2 * SONG_BEAT_SECONDS, (t, left) => 0.13 * (Math.sin(TAU * hz * t + 0.6 * Math.sin(TAU * 5 * t)) + (rand() - 0.5) * 0.25) * Math.min(1, t * 6, left * 4));
+    });
+    if (name === 'massageDrums') {
+      for (let beat = 0; beat < beats; beat++) {
+        const at = beat * SONG_BEAT_SECONDS;
+        drum(at, beat % 4 === 0 ? 1.1 : 0.85);
+        click(at, 0.25);
+        click(at + SONG_BEAT_SECONDS / 2, 0.12);
+        if (beat % 2 === 1) clap(at + SONG_BEAT_SECONDS / 2, 0.35);
+      }
+    }
+  } else if (name === 'crack') {
+    click(0, 1);
+    drum(0, 0.3);
+  } else if (name === 'aie') {
+    // A voice that jumps up and falls: two vowels.
+    add(0, 0.45, (t, left) => {
+      const hz = t < 0.14 ? 250 + 900 * t : 376 - 260 * (t - 0.14);
+      return (Math.sin(TAU * hz * t) + 0.55 * Math.sin(TAU * 2 * hz * t) + 0.35 * Math.sin(TAU * 3 * hz * t)) * Math.min(1, t * 40, left * 4);
+    });
+  } else if (name === 'thunder') {
+    let low = 0;
+    add(0, 3, (t, left) => (low += (rand() * 2 - 1 - low) * 0.025) * (1 + 0.6 * Math.sin(TAU * 2.3 * t)) * Math.min(1, t * 8) * left * left);
   } else if (name === 'chime') {
     [0, 0.16].forEach((at, i) => pluck(at, pitch(24 + i * 7), 0.6, 0.5));
   } else if (name === 'whoosh') {

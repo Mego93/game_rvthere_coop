@@ -16,6 +16,8 @@ export interface GameAudio {
   setLoop(name: LoopName, on: boolean, params?: { rate?: number; volume?: number; at?: Vec3; offset?: number }): void;
   setListener(pos: Vec3, forward: Vec3): void;
   setMuted(muted: boolean): void;
+  // Everything heard as through a pillow (a friend who has passed out).
+  setMuffled(muffled: boolean): void;
   dispose(): void;
 }
 
@@ -33,10 +35,15 @@ function setPannerPosition(panner: PannerNode, at: Vec3) {
   } else panner.setPosition(at.x, at.y, at.z);
 }
 
+const MUFFLED_HZ = 500;
+const OPEN_HZ = 20000;
+
 export function createAudio(deps: AudioDeps): GameAudio {
   let ctx: AudioContext | null = null;
   let master: GainNode | null = null;
   let muted = false;
+  let muffled = false;
+  let filter: BiquadFilterNode | null = null;
   let disposed = false;
   let failed = false;
   const buffers = new Map<string, AudioBuffer>();
@@ -122,7 +129,13 @@ export function createAudio(deps: AudioDeps): GameAudio {
           ctx = deps.createContext();
           master = ctx.createGain();
           master.gain.value = muted ? 0 : 1;
-          master.connect(ctx.destination);
+          if (typeof ctx.createBiquadFilter === 'function') {
+            filter = ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.value = muffled ? MUFFLED_HZ : OPEN_HZ;
+            master.connect(filter);
+            filter.connect(ctx.destination);
+          } else master.connect(ctx.destination);
         } catch (error) {
           console.warn('Audio is not available', error);
           ctx = null;
@@ -191,6 +204,10 @@ export function createAudio(deps: AudioDeps): GameAudio {
     setMuted(next) {
       muted = next;
       if (master) master.gain.value = next ? 0 : 1;
+    },
+    setMuffled(next) {
+      muffled = next;
+      if (filter) filter.frequency.value = next ? MUFFLED_HZ : OPEN_HZ;
     },
     dispose() {
       for (const name of [...loops.keys()]) stopLoop(name);

@@ -1,6 +1,6 @@
 import type { TouchView } from './touchView';
 
-const FIELDS = ['seated', 'useVisible', 'reelVisible', 'resetVisible', 'sprintVisible', 'fireVisible', 'slots', 'selected'] as const;
+const FIELDS = ['seated', 'useVisible', 'reelVisible', 'resetVisible', 'sprintVisible', 'fireVisible', 'slots', 'selected', 'noAct', 'noBrake'] as const;
 
 // Which fields of the view differ from the one on screen; all of them when nothing is shown yet.
 export function changedFields(shown: TouchView | null, next: TouchView): Set<keyof TouchView> {
@@ -13,6 +13,8 @@ export function changedFields(shown: TouchView | null, next: TouchView): Set<key
   if (shown.sprintVisible !== next.sprintVisible) changed.add('sprintVisible');
   if (shown.fireVisible !== next.fireVisible) changed.add('fireVisible');
   if (shown.selected !== next.selected) changed.add('selected');
+  if (shown.noAct !== next.noAct) changed.add('noAct');
+  if (shown.noBrake !== next.noBrake) changed.add('noBrake');
   if (shown.slots.length !== next.slots.length || shown.slots.some((kind, index) => kind !== next.slots[index])) changed.add('slots');
   return changed;
 }
