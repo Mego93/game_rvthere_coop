@@ -153,7 +153,7 @@ body.board-open #chat-toasts, body.board-open #touch-view, body.board-open #stor
 #hud.board #hud-message, #hud.board #hud-crosshair, #hud.board #hud-downed, #hud.board .marker { display: none !important; }
 
 #hud.touch #hud-minimap { width: 96px; height: 96px; }
-#hud.touch #hud-place { top: calc(104px + var(--safe-top)); width: 96px; font-size: 11px; line-height: 1.1; white-space: normal; max-height: 2.2em; }
+#hud.touch #hud-place { top: calc(106px + var(--safe-top)); width: 96px; font-size: 11px; line-height: 1.1; white-space: normal; max-height: 2.2em; }
 #hud.touch #hud-team { top: calc(6px + var(--safe-top)); gap: 0; --hud-face: 34px; pointer-events: auto; touch-action: none; }
 #hud.touch #hud-team .side { width: 100px; gap: 0; }
 #hud.touch #hud-team .face + .face { margin-left: -1px; }
