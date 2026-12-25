@@ -63,8 +63,16 @@ async function readBody(request: Request): Promise<{ word: string; name?: unknow
   }
 }
 
-// Phones change capitals, the encoding of accents and spaces.
-const plain = (word: string) => word.normalize('NFC').toLowerCase().normalize('NFC').replace(/\s+/g, ' ').trim();
+// Phones change capitals, the encoding of accents, spaces, apostrophes and dashes.
+const plain = (word: string) =>
+  word
+    .normalize('NFC')
+    .toLowerCase()
+    .normalize('NFC')
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim();
 
 const digest = async (word: string) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(plain(word))));
 

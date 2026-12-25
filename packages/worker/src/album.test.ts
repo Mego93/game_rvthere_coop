@@ -161,6 +161,13 @@ test('capitals, the encoding of accents and extra spaces do not matter', async (
   expect((await albumResponse(request(ALBUM_LIST_PATH), stored.deps)).status).toBe(200);
 });
 
+test('the curly apostrophes and long dashes a phone types do not matter', async () => {
+  for (const word of ["fake l'arbre-test", 'fake l\u2019arbre\u2013test', 'fake l\u2018arbre\u2014test']) {
+    const { deps } = setup(['1.jpg'], { word: 'Fake l\u2019arbre-test' });
+    expect((await albumResponse(request(ALBUM_LIST_PATH, { word }), deps)).status, word).toBe(200);
+  }
+});
+
 test('any other word is 403 and reads nothing', async () => {
   for (const word of ['fake', 'Fake Test Word', 'FakeTestWörd', `${WORD}s`]) {
     const { deps, tries, calls } = setup();
