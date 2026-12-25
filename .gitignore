@@ -21,3 +21,4 @@ cookies.txt
 # Cloudflare Worker
 packages/worker/vendor/
 .wrangler/
+.dev.vars*
