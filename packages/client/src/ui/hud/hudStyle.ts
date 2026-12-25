@@ -153,18 +153,23 @@ body.board-open #chat-toasts, body.board-open #touch-view, body.board-open #stor
 #hud.board #hud-message, #hud.board #hud-crosshair, #hud.board #hud-downed, #hud.board .marker { display: none !important; }
 
 #hud.touch #hud-minimap { width: 96px; height: 96px; }
-#hud.touch #hud-place { top: calc(106px + var(--safe-top)); width: 96px; font-size: 11px; }
+#hud.touch #hud-place { top: calc(104px + var(--safe-top)); width: 96px; font-size: 11px; line-height: 1.1; white-space: normal; max-height: 2.2em; }
 #hud.touch #hud-team { top: calc(6px + var(--safe-top)); gap: 0; --hud-face: 34px; pointer-events: auto; touch-action: none; }
 #hud.touch #hud-team .side { width: 100px; gap: 0; }
 #hud.touch #hud-team .face + .face { margin-left: -1px; }
 #hud.touch #hud-team .name { display: none; }
-#hud.touch #hud-team .down .name { display: block; }
+#hud.touch #hud-team .down .name { display: block; font-size: 11px; }
+#hud.touch #hud-team { min-height: 44px; }
 #hud.touch #hud-team .centre { width: 52px; padding-top: 4px; }
 #hud.touch #hud-clock { font-size: 15px; }
-#hud.touch #hud-sub { font-size: 9px; white-space: pre-line; }
-#hud.touch #hud-feed { top: calc(60px + var(--safe-top)); right: auto; left: calc(112px + var(--safe-left)); justify-items: start; gap: 0; font-size: 11px; line-height: 1.35; }
+#hud.touch #hud-sub { font-size: 11px; white-space: pre-line; }
+#hud.touch #hud-feed { top: calc(60px + var(--safe-top)); right: auto; left: calc(112px + var(--safe-left)); justify-items: start; gap: 0; font-size: 11.5px; line-height: 1.3; }
 #hud.touch #hud-feed .line { padding: 0 2em 0 0.4em; margin: 0; background: linear-gradient(270deg, transparent, var(--hud-box) 2em); }
 #hud.touch #hud-cash { bottom: calc(8px + var(--safe-bottom)); font-size: 19px; }
+/* The dirhams over the coins: side by side they run into the health. */
+#hud.touch #hud-cash > span:first-child { display: grid; gap: 2px; }
+#hud.touch #hud-cash .cash-gap { display: none; }
+#hud.touch #hud-cash .cash-coins { order: -1; font-size: 14px; }
 #hud.touch #hud-health { right: auto; left: calc(104px + var(--safe-left)); bottom: calc(5px + var(--safe-bottom)); gap: 4px; }
 #hud.touch #hud-health .hp { font-size: 24px; }
 #hud.touch #hud-shield { font-size: 14px; }
@@ -177,6 +182,7 @@ body.board-open #chat-toasts, body.board-open #touch-view, body.board-open #stor
 #hud.touch #hud-message { bottom: calc(118px + var(--safe-bottom)); max-width: 250px; width: max-content; font-size: 13px; }
 #hud.touch #hud-prompt-text, #hud.touch #hud-seat-toast { padding: 4px 12px; white-space: normal; }
 #hud.touch #hud-prompt-hold { width: 120px; }
+#hud.touch #hud-prompt-text .keycap { font-size: 11.5px; }
 #hud.touch #hud-downed { top: 38%; font-size: 18px; }
 #hud.touch #scoreboard { left: calc(112px + var(--safe-left)); right: calc(156px + var(--safe-right)); top: calc(62px + var(--safe-top)); transform: none; width: auto; max-height: calc(100% - 145px - var(--safe-bottom)); padding: 6px 8px; font-size: 11px; }
 #hud.touch #scoreboard h2 { display: none; }
@@ -184,6 +190,7 @@ body.board-open #chat-toasts, body.board-open #touch-view, body.board-open #stor
 #hud.touch #scoreboard .who { gap: 4px; }
 #hud.touch #scoreboard .who i { width: 14px; height: 14px; }
 #hud.touch #scoreboard ul { margin-top: 4px; gap: 0; }
-#hud.touch #scoreboard .note { margin-top: 3px; }
+#hud.touch #scoreboard .note { margin-top: 3px; font-size: 11px; }
+#hud.touch #scoreboard .head > span, #hud.touch #scoreboard .head b { font-size: 11px; }
 @media (prefers-reduced-motion: reduce) { #hud-health.low .underline i { animation: none; } }
 `;

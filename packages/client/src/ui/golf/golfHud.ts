@@ -183,6 +183,7 @@ const RESULTS_STYLE = `
 #golf-results button { justify-self: end; min-height: 32px; padding: 4px 14px; font: 600 13px/1 var(--font-text); color: var(--on-glass); background: var(--glass); border: 2px solid var(--glass-line-strong); border-radius: 10px; cursor: pointer; }
 @keyframes golf-results-in { from { opacity: 0; transform: translate(-50%, -46%); } to { opacity: 1; transform: translate(-50%, -50%); } }
 @media (max-height: 420px) { #golf-results { padding: 8px 12px; gap: 4px; font-size: 12px; } #golf-results h2 { font-size: 16px; } #golf-results .lines { font-size: 12px; gap: 1px; } #golf-results button { min-height: 28px; } }
+@media (pointer: coarse) { #golf-results button { min-width: 72px; min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { #golf-results { animation: none; } }
 `;
 

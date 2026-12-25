@@ -37,7 +37,7 @@ describe('the offer card on a narrow phone', () => {
 
   test('under 700 px it stops short of the action buttons and drops the picture', () => {
     const narrow = SOUK_STYLE.split('@media (max-width: 700px)')[1] ?? '';
-    expect(narrow).toMatch(/#souk-ui\.touch \.souk-card \{ left: calc\(50% \+ 6px\); right: calc\(158px \+ var\(--safe-right\)\); min-width: 0; \}/);
+    expect(narrow).toMatch(/#souk-ui\.touch \.souk-card \{ left: calc\(50% - 40px\); right: calc\(158px \+ var\(--safe-right\)\); min-width: 0; \}/);
     expect(narrow).toMatch(/#souk-ui\.touch \.souk-art \{ display: none; \}/);
   });
 });

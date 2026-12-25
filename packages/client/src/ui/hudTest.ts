@@ -153,7 +153,7 @@ export const sampleExtras = (mode: HudTestMode, touch: boolean): HudExtras => {
     clock: mode === 'race' ? '' : driving ? '0:48.3' : '4:12.0',
     sub: mode === 'race' ? '' : story ? 'Day 1 14:20' : '340 m',
     subWarn: false,
-    cash: story ? '1,450 dh' : '$120',
+    cash: story ? (driving && touch ? '1,450 dh · $120' : '1,450 dh') : '$120',
     shopKey: touch || driving ? null : 'E',
     goal: null,
     crosshair: { shown: !driving, open: false },

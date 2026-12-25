@@ -37,7 +37,11 @@ export const SOUK_STYLE = `
 #souk-ui.touch .souk-card { left: calc(50% + 14px); right: calc(160px + var(--safe-right)); top: calc(78px + var(--safe-top)); width: auto; min-width: 176px; max-width: 250px; gap: 5px; padding: 7px; }
 #souk-ui.touch .souk-art { width: 34px; height: 34px; }
 #souk-ui.touch .souk-title b { font-size: 13px; }
-#souk-ui.touch .souk-price, #souk-ui.touch .souk-cash, #souk-ui.touch .souk-note { font-size: 11px; }
+#souk-ui.touch .souk-price, #souk-ui.touch .souk-cash, #souk-ui.touch .souk-note { font-size: 11.5px; }
+#souk-ui.touch .souk-card .souk-steps button { min-height: 44px; }
+#souk-ui.touch .souk-card .souk-close { width: 44px; min-height: 44px; }
+/* A card up: the slots and the eye under it make way. */
+body.souk-offer #touch-slots, body.souk-offer #touch-view { visibility: hidden; }
 #souk-ui.touch .souk-actions button { min-height: 44px; }
 #souk-ui.touch .souk-chip { right: calc(160px + var(--safe-right)); top: calc(96px + var(--safe-top)); max-width: 200px; min-height: 44px; }
 #souk-ui.touch .souk-list { left: calc(8px + var(--safe-left)); top: calc(148px + var(--safe-top)); }
@@ -66,7 +70,7 @@ body.souk-picking #touch-actions, body.souk-picking #touch-slots { visibility: h
 .souk-foot { display: flex; gap: 8px; }
 .souk-foot .ui-btn { flex: 1; }
 @media (max-width: 700px) {
-  #souk-ui.touch .souk-card { left: calc(50% + 6px); right: calc(158px + var(--safe-right)); min-width: 0; }
+  #souk-ui.touch .souk-card { left: calc(50% - 40px); right: calc(158px + var(--safe-right)); min-width: 0; }
   #souk-ui.touch .souk-art { display: none; }
   #souk-ui.touch .souk-card .souk-steps button, #souk-ui.touch .souk-card .souk-actions button { padding: 4px 0; }
 }
