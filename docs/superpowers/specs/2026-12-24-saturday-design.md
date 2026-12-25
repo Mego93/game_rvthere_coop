@@ -259,7 +259,7 @@ The feeling comes from *Big Walk*. Its gate, art, music and texts are not copied
     do  ré  mi  fa  sol la  si  do  ré  mi  fa
 ```
 
-Asked by the owner on 2026-12-25: a piano that Huu can really play at the end, on an AZERTY keyboard. The rest of this section is my calls.
+Asked by the owner on 2026-12-25: a piano that Huu can really play at the end, on an AZERTY keyboard, heard by the friends already in their streets (confirmed). The rest of this section is my calls.
 
 - An old upright piano stands under an arcade in Huu's street, about 10 s of walking from the metro. Use sits him down, moving gets him up. Only Huu has it, and nobody has to play.
 - **Keys:** the home row plays the white keys and the row above the black ones, as drawn. W and X go one octave down and up, over three octaves; the space bar is the pedal. Keys are read by their place on the keyboard, so a QWERTY keyboard plays the same notes in the same places. The picture shows AZERTY letters, or the letters of the player's own keyboard when the browser can tell.
