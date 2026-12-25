@@ -45,8 +45,12 @@ export const stormTouch = (touch: TouchView, seat: string | null, alone: boolean
 });
 
 // The way left to the villa along the road, as words.
+// Asked for on every frame, for one road at a time.
+const roads = new WeakMap<object, ReturnType<typeof createRouteIndex>>();
+
 export function wayHome(route: readonly (readonly [number, number])[], at: { x: number; z: number }): string {
-  const road = createRouteIndex(route);
+  const road = roads.get(route) ?? createRouteIndex(route);
+  roads.set(route, road);
   const left = Math.max(0, road.length - road.project(at.x, at.z).along);
   return left >= 1000 ? `${(left / 1000).toFixed(1)} km` : `${Math.round(left / 10) * 10} m`;
 }

@@ -1357,7 +1357,7 @@ export function createGame(
       place,
       // No time limit on the way home: no counter, only the way left to the villa under the day's clock.
       clock: isStorm ? '' : centre.clock,
-      sub: isStorm && storyModel && vehicle ? `Day ${storyModel.day} ${storyModel.clock} · ${wayHome(course.route, vehicle.pos)}` : centre.sub,
+      sub: isStorm && storyModel && vehicle ? `Day ${storyModel.day} · ${wayHome(course.route, vehicle.pos)}` : centre.sub,
       subWarn: centre.warn,
       cash: walletText(hudModel.wallet, cash, sharedCoins),
       shopKey: !view.touchUi && (hudModel.shopInReach || spotAt?.kind === 'shop') ? 'E' : null,
