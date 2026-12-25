@@ -76,7 +76,7 @@ function stage(d: Demo): void {
 }
 
 export function startDemo(d: Demo, present: readonly CharacterId[], progress: Partial<Record<CharacterId, number>>, random: () => number): void {
-  const order = present.filter((id) => id !== 'huu');
+  const order: CharacterId[] = present.filter((id) => id !== 'huu');
   for (let i = order.length - 1; i > 0; i--) {
     const at = Math.min(i, Math.floor(random() * (i + 1)));
     [order[i], order[at]] = [order[at]!, order[i]!];
