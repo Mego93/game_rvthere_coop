@@ -75,6 +75,16 @@ describe('the song’s time on this screen', () => {
     clock(view({ time: 10 }), 100, 100);
     expect(clock(view({ time: 10 }), 130, 130.5)).toBeCloseTo(10.5);
   });
+
+  it.each([0.25, 11])('stands where it was after a pause of %s s', (paused) => {
+    const clock = createSongClock();
+    const word = view({ time: 10 });
+    expect(clock(word, 100, 100.5, false)).toBeCloseTo(10.5);
+    // The word does not age while the game stands, frame after frame.
+    for (let i = 1; i <= 5; i++) clock(word, 100 + (paused * i) / 5, 100.5 + (paused * i) / 5, true);
+    expect(clock(word, 100 + paused, 100.5 + paused, false)).toBeCloseTo(10.5, 6);
+    expect(clock(view({ time: 11 }), 101.01 + paused, 101.01 + paused, false)).toBeCloseTo(11.01, 6);
+  });
 });
 
 describe('the music', () => {

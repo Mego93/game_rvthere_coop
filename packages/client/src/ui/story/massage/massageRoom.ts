@@ -62,7 +62,7 @@ export function createMassageRoom(deps: MassageRoomDeps): MassageRoom {
   let music: { name: string; start: number } | null = null;
   let ownFov: number | null = null;
 
-  const time = (): number | null => (view ? clock(view, receivedAt, now()) : null);
+  const time = (halted?: boolean): number | null => (view ? clock(view, receivedAt, now(), halted) : null);
   const from = () => (me ? (view?.friends[me]?.from ?? 0) : 0);
 
   const press = (lane: Lane) => {
@@ -106,7 +106,7 @@ export function createMassageRoom(deps: MassageRoomDeps): MassageRoom {
         song = { late: view.late, moves, play: createLanePlay(moves) };
       }
       open = frame.playing && !frame.halted && view !== null;
-      const at = time();
+      const at = time(frame.halted);
       const model = view ? massageModel({ view, me, present }) : null;
       ui.update(model);
       ui.setVisible(open);

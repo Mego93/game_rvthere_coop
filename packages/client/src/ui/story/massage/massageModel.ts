@@ -83,9 +83,15 @@ export function massageChanges(before: MassageView | null, view: MassageView, me
 }
 
 // The s of the song gone by on this screen, from the server's word and when it came.
-export function createSongClock(): (view: MassageView, receivedAt: number, now: number) => number | null {
+export function createSongClock(): (view: MassageView, receivedAt: number, now: number, halted?: boolean) => number | null {
   const anchor = createBeatAnchor();
-  return (view, receivedAt, now) => (view.part === 'song' ? now - anchor('song', -view.time, receivedAt) : null);
+  let last: number | null = null;
+  // `halted` is given once a frame; asking the time in between counts no pause.
+  return (view, receivedAt, now, halted) => {
+    if (halted && last !== null) anchor.hold(now - last);
+    if (halted !== undefined) last = now;
+    return view.part === 'song' ? now - anchor('song', -view.time, receivedAt) : null;
+  };
 }
 
 // s of the song: drums from the third section, silence in the breath, soft again at the end.
