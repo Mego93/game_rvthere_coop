@@ -34,11 +34,12 @@ export const SOUK_STYLE = `
 .souk-list li.done { color: var(--glass-good); }
 .souk-list li.done::before { background: var(--glass-good); border-color: var(--glass-good); }
 
-#souk-ui.touch .souk-card { left: calc(50% + 14px); right: calc(160px + var(--safe-right)); top: calc(78px + var(--safe-top)); width: auto; min-width: 176px; max-width: 250px; gap: 5px; padding: 7px; }
+#souk-ui.touch .souk-card { left: calc(50% - 10px); right: calc(160px + var(--safe-right)); top: calc(78px + var(--safe-top)); width: auto; min-width: 176px; max-width: 250px; gap: 5px; padding: 7px; }
 #souk-ui.touch .souk-art { width: 34px; height: 34px; }
 #souk-ui.touch .souk-title b { font-size: 13px; }
 #souk-ui.touch .souk-price, #souk-ui.touch .souk-cash, #souk-ui.touch .souk-note { font-size: 11.5px; }
 #souk-ui.touch .souk-card .souk-steps button { min-height: 44px; }
+#souk-ui.touch .souk-amount input { height: 44px; }
 #souk-ui.touch .souk-card .souk-close { width: 44px; min-height: 44px; }
 /* A card up: the slots and the eye under it make way. */
 body.souk-offer #touch-slots, body.souk-offer #touch-view { visibility: hidden; }
