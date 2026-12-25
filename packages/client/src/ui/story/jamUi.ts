@@ -85,7 +85,7 @@ export function createJamUi(doc: Document, opts: { touch: boolean }): JamUi {
   calm.append(svg);
   const calmText = el('span', calm);
   const end = el('div', root, 'jam-end');
-  end.textContent = 'The massage is coming soon';
+  end.textContent = 'Time for the massage';
   card.hidden = calm.hidden = marker.hidden = end.hidden = true;
   doc.body.append(root);
   let shown = '';
