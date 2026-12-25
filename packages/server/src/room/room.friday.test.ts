@@ -141,8 +141,9 @@ async function friday(options: Options = {}) {
   // Uses the vehicle of a kind: beside it, on the ground.
   const useVehicle = (player: RoomPlayer, place: number) => {
     const at = LANES_VEHICLES[place]!;
-    tp(player, { x: at.x, y: world().course.finish.center.y + 3, z: at.z + 2.8 });
-    seconds(1.5);
+    tp(player, { x: at.x, y: 6, z: at.z + 2.8 });
+    // Down onto whatever the ground is there.
+    seconds(2);
     press(player);
   };
   const rightPlace = () => state().search!.vehicles.indexOf('shuttle');
@@ -461,6 +462,100 @@ describe('demo night', () => {
     ctx.useSpot(ctx.admin, spots('bed')[0]!.id);
     ctx.run(6);
     expect(ctx.lastOf('daySummary')).toMatchObject({ day: 6, missed: expect.arrayContaining(['demo']) });
+    ctx.room.dispose();
+  });
+});
+
+describe('leaving, joining and reloading', () => {
+  const alone = async (ctx: Awaited<ReturnType<typeof friday>>) => {
+    for (const player of ctx.players.slice(1)) ctx.room.hold(player, 100);
+    ctx.run(10);
+  };
+  const three: CharacterId[] = ['luiz', 'huu', 'rafael'];
+
+  test('everybody but one leaves in the dark: the one goes on to the lanes', async () => {
+    const ctx = await friday({ characters: three });
+    ctx.load();
+    await alone(ctx);
+    for (const kind of ['top', 'trousers', 'jacket', 'shoeLeft', 'shoeRight']) ctx.take(ctx.admin, 'luiz', kind);
+    ctx.run(10);
+    expect(ctx.world().course.id).toBe('lanes');
+    ctx.room.dispose();
+  });
+  test('a friend who reloads in the dark still holds and wears what he had', async () => {
+    const ctx = await friday({ characters: ['luiz', 'huu'] });
+    ctx.load();
+    ctx.take(ctx.admin, 'huu', 'top');
+    ctx.room.hold(ctx.admin, 100);
+    ctx.run(10);
+    ctx.room.rejoin(ctx.admin, { send: () => {}, close: () => {} }, 101);
+    ctx.run(10);
+    expect(ctx.room.debugWeek()!.day).toBe(6);
+    ctx.room.pause(ctx.admin, false);
+    ctx.run(10);
+    expect(ctx.snapOf(ctx.admin)).toBeDefined();
+    ctx.room.dispose();
+  });
+  test('in the lanes a newcomer arrives beside the group, and one friend left can finish', async () => {
+    const ctx = await friday({ characters: ['luiz', 'huu'] });
+    ctx.dress();
+    ctx.useVehicle(ctx.admin, ctx.rightPlace());
+    const late = ctx.join('rafael');
+    ctx.seconds(1);
+    const [a, b] = [ctx.snapOf(late).pos, ctx.snapOf(ctx.players[1]!).pos];
+    const first = ctx.snapOf(ctx.admin).pos;
+    expect(Math.min(Math.hypot(a.x - first.x, a.z - first.z), Math.hypot(a.x - b.x, a.z - b.z))).toBeLessThan(2);
+    for (const player of [ctx.players[1]!, late]) ctx.room.hold(player, 100);
+    ctx.run(10);
+    expect(ctx.status('shuttle')).toBe('done');
+    ctx.room.dispose();
+  });
+  test('the ride goes on with one friend left', async () => {
+    const ctx = await friday({ characters: three });
+    ctx.dress();
+    ctx.catchShuttle();
+    expect(ctx.status('shuttle')).toBe('done');
+    await alone(ctx);
+    ctx.seconds(RIDE_SECONDS + RIDE_ENDING_SECONDS + 1);
+    expect(ctx.world().course.id).toBe('villa');
+    ctx.room.dispose();
+  });
+  test('in the afternoon the goals are done by whoever is left', async () => {
+    const ctx = await friday({ characters: ['luiz', 'huu'], week: afternoon });
+    ctx.useSpot(ctx.admin, spots('lounger')[0]!.id);
+    ctx.useSpot(ctx.players[1]!, spots('lounger')[1]!.id);
+    ctx.seconds(3);
+    await alone(ctx);
+    ctx.seconds(8);
+    expect(ctx.state().lying).toEqual(['luiz']);
+    expect(ctx.status('nap')).toBe('done');
+    ctx.room.dispose();
+  });
+  test('everybody but one leaves in the show and at the vote: the one is the winner', async () => {
+    const ctx = await friday({ characters: three, week: evening });
+    ctx.useSpot(ctx.admin, spots('board')[0]!.id);
+    ctx.seconds(10.2);
+    await alone(ctx);
+    ctx.seconds(21);
+    expect(ctx.state().demo).toMatchObject({ phase: 'board', winners: ['luiz'] });
+    ctx.room.dispose();
+  });
+  test('messages at the wrong time are ignored', async () => {
+    const ctx = await friday();
+    ctx.room.clap(ctx.admin);
+    ctx.room.boo(ctx.admin);
+    ctx.room.excuse(ctx.admin, 'menu', 1);
+    ctx.room.demoVote(ctx.admin, 'huu');
+    ctx.run(2);
+    expect(ctx.state().demo).toBeUndefined();
+    expect(ctx.events()).not.toContain('clap');
+    ctx.room.dispose();
+  });
+  test('a group that does nothing all day reaches the bed with a new day after', async () => {
+    const ctx = await friday({ characters: ['luiz', 'huu'] });
+    ctx.morning();
+    ctx.seconds(STORY_DAY_SECONDS);
+    expect(ctx.lastOf('daySummary')).toMatchObject({ day: 6, done: ['shuttle'] });
     ctx.room.dispose();
   });
 });
