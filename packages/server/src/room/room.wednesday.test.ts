@@ -927,6 +927,50 @@ describe('the storm', () => {
     ctx.room.dispose();
   });
 
+  const wrecks: [string, (ctx: Ctx) => void][] = [
+    ['a checkpoint restart', (ctx) => ctx.world().restartCheckpoint()],
+    ['a skip to the next checkpoint', (ctx) => void expect(ctx.world().adminTool('skipCheckpoint')).toBe(true)],
+    [
+      'a reset by holding',
+      (ctx) => {
+        ctx.world().debugVehicle().addFuel(-1);
+        ctx.holding.set(ctx.players[1]!.playerId, { reset: true });
+        ctx.seconds(3);
+        ctx.holding.delete(ctx.players[1]!.playerId);
+      },
+    ],
+    ['a destroyed car', (ctx) => void ctx.world().debugVehicle().damage(10, 0)],
+  ];
+
+  test.each(wrecks)('after %s everyone is back in the car, in the same seats', async (_, wreck) => {
+    const ctx = await wednesday({ characters: ['luiz', 'huu', 'rafael'] });
+    ctx.toStorm();
+    ctx.world().debugSeat(ctx.players[1]!.playerId, 'seat4');
+    ctx.run(2);
+    const before = seats(ctx);
+    wreck(ctx);
+    ctx.seconds(1);
+    expect(seats(ctx)).toEqual(before);
+    expect(before).toEqual(['driver', 'seat4', 'seat2']);
+    ctx.room.dispose();
+  });
+
+  test('after a restart a friend whose seat was taken meanwhile gets a free one', async () => {
+    const ctx = await wednesday({ characters: ['luiz', 'huu'] });
+    ctx.toStorm();
+    const [luiz, huu] = ctx.players as [RoomPlayer, RoomPlayer];
+    ctx.room.hold(luiz, 100);
+    ctx.run(3);
+    expect(ctx.snapOf(huu).seat).toBe('driver');
+    ctx.room.rejoin(luiz, ctx.record, 101);
+    ctx.run(5);
+    ctx.world().restartCheckpoint();
+    ctx.seconds(1);
+    expect(seats(ctx).filter((seat) => seat === 'driver')).toHaveLength(1);
+    expect(ctx.snapOf(luiz).seat).not.toBeNull();
+    ctx.room.dispose();
+  });
+
   test('the glass steams, a passenger wipes it and a puddle throws water over it', async () => {
     const ctx = await wednesday({ characters: ['luiz', 'huu'] });
     ctx.toStorm();

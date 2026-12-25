@@ -65,6 +65,20 @@ export function createStorm(ctx: EveningContext) {
     }
   };
 
+  // A checkpoint restart or skip stands everyone beside the car: back in their seats, the driver's first.
+  const reseat = (world: World) => {
+    const snaps = snapsOf(world);
+    const lost: { playerId: string; characterId: CharacterId }[] = [];
+    for (const player of host.connected()) {
+      if (!synced.has(player.playerId) || toSeat.has(player.playerId)) continue;
+      const seat = snaps.find((entry) => entry.playerId === player.playerId)?.seat;
+      if (seat) seats.set(player.characterId, seat);
+      else lost.push(player);
+    }
+    const rank = (id: CharacterId) => (seats.get(id) === 'driver' ? 0 : seats.has(id) ? 1 : 2);
+    for (const player of lost.sort((a, b) => rank(a.characterId) - rank(b.characterId))) sit(world, player.playerId, player.characterId, VEHICLES.lodgy.seats);
+  };
+
   // With the wheel left, the car stops and the first passenger in join order takes it.
   const takeWheel = (world: World) => {
     const snaps = snapsOf(world);
@@ -109,6 +123,7 @@ export function createStorm(ctx: EveningContext) {
     // Every tick on the road. True at the villa's gate.
     step(world: World, inputs: ReadonlyMap<string, InputFields>): boolean {
       welcome(world);
+      reseat(world);
       takeWheel(world);
       const snaps = snapsOf(world);
       let driver: CharacterId | null = null;
