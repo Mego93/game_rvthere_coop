@@ -127,8 +127,12 @@ test('the menu says that it scrolls, and the help tells a phone what to touch', 
   await createRoom(phone.page);
   await phone.page.locator('#lobby-start').tap();
   await phone.page.locator('#touch-menu').waitFor({ timeout: 60_000 });
-  await press(phone, '#touch-menu');
   const menu = phone.page.locator('#run-menu');
+  // A tap while the run is still loading in can be lost.
+  await expect(async () => {
+    if (!(await menu.isVisible())) await press(phone, '#touch-menu');
+    await expect(menu).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 20_000 });
   await expect(menu).toHaveClass(/more/);
   await menu.evaluate((node) => node.scrollTo(0, node.scrollHeight));
   await expect(menu).not.toHaveClass(/more/);
