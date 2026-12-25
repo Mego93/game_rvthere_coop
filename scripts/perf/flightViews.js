@@ -57,9 +57,9 @@ export const VIEWS = [
     friends: [{ ...chuteAt(4.3, Y2), absolute: true, yaw: facing(-6, -6, 0, 0), state: 'chute', clip: 'jumpLoop', left: 3.7 }, ...rows(Y2, [[-0.8, -1.3], [0, -1.3], [0.8, -1.3], [-0.8, 0.4], [-0.8, 1.3]], -6, -6)],
   },
   {
-    name: '10-down-helped', part: 'stop1', t: 26, seconds: 30, basketY: 0, things: [], gas: [], from: [1.05, 1.75, -1.65], to: [-0.6, 0.6, -0.05],
+    name: '10-down-helped', part: 'stop1', t: 26, seconds: 30, basketY: 0, things: [], gas: [], from: [0.85, 1.35, -1.7], to: [-0.7, 0.8, -0.2],
     friends: [
-      { x: -0.85, y: 0, z: -0.3, yaw: facing(-0.85, -0.3, 1, -1.4), state: 'down', clip: 'crouchIdle', help: 0.6 },
+      { x: -0.85, y: 0, z: -0.3, yaw: facing(-0.85, -0.3, 1, -1.4), state: 'down', clip: 'sit', help: 0.6 },
       stand(-0.1, 0, 0.05, -0.85, -0.3, { clip: 'crouchIdle' }),
       stand(0.8, 0, -0.25, -0.85, -0.3), stand(-0.6, 0, 1.0, -0.85, -0.3), stand(0.45, 0, 0.85, -0.85, -0.3), stand(-1.0, 0, -1.5, -0.85, -0.3),
     ],
@@ -73,10 +73,12 @@ export const VIEWS = [
     name: '13-group-photo', part: 'sunrise', t: 22, seconds: 33, basketY: 0, from: [4.6, 2.35, -1.9], to: [0, 0.95, 0.05],
     friends: rows(0, [[1.05, -1.25], [1.05, -0.4], [1.05, 0.45], [0.2, -0.85], [0.2, 0.05], [0.25, 0.95]], 6, -2.2).map((f, i) => ({ ...f, emote: i % 2 === 0 ? 'wave' : null })),
   },
-  {
-    name: '14-landing', part: 'sunrise', t: 45, seconds: 30, basketY: 0, from: [8.5, 3.4, 12], to: [-4, 1.6, 0],
-    friends: IDS.map((_, i) => stand(3.0 + (i % 2) * 0.5, -0.2, (i - 2.5) * 0.85, 8.5, 12)),
+    {
+    name: '14-landing', part: 'sunrise', t: 45, seconds: 30, basketY: 0, from: [9, 4.2, 12.5], to: [-5.5, 0.4, -0.5],
+    // Where the rules set them, as they were rolled out.
+    friends: IDS.map((_, i) => stand(3, -0.2, (i - 2.5) * 0.9, [9, 1, 6, -2, 8, 3][i], [12, 8, -3, 5, 6, 10][i], { clip: i % 3 === 1 ? 'crouchIdle' : 'idle', emote: i === 2 || i === 5 ? 'wave' : null })),
   },
+
   {
     name: '15-tourist-close', part: 'stop2', t: 21, seconds: 31.6, basketY: Y2, gas: [], from: [11.55, 3.75, 0.25], to: [13.4, 3.25, 0],
     things: things(2, [['huu', 'scarf', 'b'], ['huu', 'scarf', 'b'], ['rafael', 'glove', 'b'], ['nandan', 'sock', 'b'], ['nandan', 'secondSock', 'b'], ['luiz', 'leftShoe', 'b'], ['luiz', 'rightShoe', 'b'], ['alexander', 'jacket', 'b']]).map((t, i) => (i === 1 ? { ...t, id: 'sounile-scarf', owner: 'sounile' } : t)),

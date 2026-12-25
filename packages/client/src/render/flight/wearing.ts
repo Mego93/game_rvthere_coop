@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CHARACTER_LOOKS } from '../characterLooks';
-import { attachToBone, type Human, type HumanLook } from '../humanRig';
+import { attachToBone, type Human, type HumanLook, type HumanPart } from '../humanRig';
 import { cloth, garmentColour, garmentGeometry, joined, SHADE, shoe } from './garments';
 import type { Garment, MissingThing } from './shared';
 
@@ -8,6 +8,7 @@ import type { Garment, MissingThing } from './shared';
 
 const hex = (colour: number) => `#${colour.toString(16).padStart(6, '0')}`;
 
+// Colours alone change, so that his own clothes can be repainted without a new figure.
 export function touristLook(base: HumanLook, things: readonly MissingThing[]): HumanLook {
   const first = (garment: Garment) => things.find((t) => t.garment === garment);
   const top = first('top');
@@ -16,14 +17,54 @@ export function touristLook(base: HumanLook, things: readonly MissingThing[]): H
   let look = base;
   if (top) {
     const own = CHARACTER_LOOKS[top.owner];
-    look = { ...look, robe: undefined, outfit: own.outfit, top: own.top, under: own.under, trim: own.trim };
+    look = { ...look, top: own.top, under: own.under ?? own.top, trim: own.trim ?? own.top };
   }
   if (jacket) {
     const colour = hex(garmentColour(jacket.owner, 'jacket'));
-    look = { ...look, robe: undefined, outfit: 'jacket', top: colour, trim: undefined, under: top ? look.top : look.under };
+    look = { ...look, top: colour, trim: colour, under: top ? look.top : look.under };
   }
-  if (trousers) look = { ...look, robe: undefined, trousers: CHARACTER_LOOKS[trousers.owner].trousers };
+  if (trousers) look = { ...look, trousers: CHARACTER_LOOKS[trousers.owner].trousers };
   return look;
+}
+
+export interface Clothes {
+  paint(look: HumanLook): void;
+  dispose(): void;
+}
+
+// A copy of the figure's merged mesh whose colours may change: the cached one is every wearer's.
+export function ownClothes(human: Human): Clothes {
+  const tint = new THREE.Color();
+  const copies = human.root.children.filter((child): child is THREE.SkinnedMesh => (child as THREE.SkinnedMesh).isSkinnedMesh).map((mesh) => {
+    const parts = mesh.geometry.userData.parts as HumanPart[];
+    const geometry = mesh.geometry.clone();
+    geometry.userData = { parts };
+    mesh.geometry = geometry;
+    const colours = geometry.getAttribute('color') as THREE.BufferAttribute;
+    // The shading alone, the part's colour divided out.
+    const shade = Float32Array.from(colours.array);
+    for (const { colour, start, count } of parts) {
+      tint.set(colour);
+      for (let i = start * 3; i < (start + count) * 3; i += 3) [shade[i], shade[i + 1], shade[i + 2]] = [shade[i]! / Math.max(1e-4, tint.r), shade[i + 1]! / Math.max(1e-4, tint.g), shade[i + 2]! / Math.max(1e-4, tint.b)];
+    }
+    return { geometry, parts, colours, shade };
+  });
+  return {
+    paint(look) {
+      for (const { parts, colours, shade } of copies) {
+        for (const { part, material: cloth, colour, start, count } of parts) {
+          const outfit = part.startsWith('outfit-');
+          if (!outfit && part !== 'trousers') continue;
+          tint.set(!outfit ? look.trousers : cloth === 'top' ? look.top : cloth === 'under' ? (look.under ?? colour) : (look.trim ?? look.top));
+          for (let i = start; i < start + count; i++) colours.setXYZ(i, shade[i * 3]! * tint.r, shade[i * 3 + 1]! * tint.g, shade[i * 3 + 2]! * tint.b);
+        }
+        colours.needsUpdate = true;
+      }
+    },
+    dispose() {
+      for (const copy of copies) copy.geometry.dispose();
+    },
+  };
 }
 
 // Models for the body, in metres of the figure's file frame (+Z front) about their bone.

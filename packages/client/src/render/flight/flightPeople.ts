@@ -4,7 +4,7 @@ import { createAnimator, type Animator } from '../humanAnimator';
 import { createFigureClock, createHuman, disposeHuman, type Human, type HumanLook } from '../humanRig';
 import { aimBone } from '../palaisFigures';
 import type { MissingThing } from './shared';
-import { createWardrobe, touristLook, type Wardrobe } from './wearing';
+import { createWardrobe, ownClothes, touristLook, type Clothes, type Wardrobe } from './wearing';
 
 // The pilot with his tea, and the strangers on the decks, who film with their phones and wave.
 
@@ -43,46 +43,44 @@ const turn = new THREE.Quaternion();
 const spot = new THREE.Vector3();
 
 // A figure that stands, with arms that can be laid over the standing clip.
-function standing(start: HumanLook) {
+function standing(look: HumanLook, repainted = false) {
   const root = new THREE.Group();
   const clock = createFigureClock();
   let human: Human | null = null;
   let animator: Animator | null = null;
   let wardrobe: Wardrobe | null = null;
-  let wanted = start;
-  let shown = '';
+  let clothes: Clothes | null = null;
+  let worn: { look: HumanLook; things: readonly MissingThing[] } | null = null;
   const posed = new Map<THREE.Bone, THREE.Quaternion>();
 
-  const drop = () => {
-    wardrobe?.dispose();
-    posed.clear();
-    if (!human) return;
-    human.root.removeFromParent();
-    disposeHuman(human);
-    human = null;
+  const dressed = () => {
+    if (!worn) return;
+    clothes?.paint(worn.look);
+    wardrobe?.wear(worn.things);
   };
+  // Once: nothing is baked in play. It is tried again only while the models are still on their way.
   const build = () => {
-    const key = JSON.stringify(wanted);
-    if (human && key === shown) return;
-    drop();
-    human = createHuman(wanted, { whole: true });
+    if (human) return;
+    human = createHuman(look, { whole: true });
     if (!human) return;
-    shown = key;
+    if (repainted) clothes = ownClothes(human);
     wardrobe = createWardrobe(human);
     animator = createAnimator(human);
     // The file's front is +Z; people face -Z.
     human.root.rotation.y = Math.PI;
     root.add(human.root);
     animator.update({ base: 'idle' }, 0);
+    dressed();
   };
   build();
 
   return {
     root,
     dress(next: HumanLook, things: readonly MissingThing[]) {
-      wanted = next;
+      const same = worn && worn.things.map((t) => t.id).join() === things.map((t) => t.id).join();
+      worn = { look: next, things };
       build();
-      wardrobe?.wear(things);
+      if (!same) dressed();
     },
     // Null means the frame is skipped: the figure holds its pose.
     step(dt: number, distance: number): number | null {
@@ -109,7 +107,11 @@ function standing(start: HumanLook) {
       return root.worldToLocal((side === 'left' ? human.bones.handLeft : human.bones.handRight).getWorldPosition(spot));
     },
     dispose() {
-      drop();
+      wardrobe?.dispose();
+      clothes?.dispose();
+      posed.clear();
+      if (human) disposeHuman(human);
+      human = null;
       root.removeFromParent();
     },
   };
@@ -172,7 +174,7 @@ function phoneGeometry(): THREE.BufferGeometry {
 
 export function createTourist(index: number): Tourist {
   const base = TOURIST_LOOKS[index % TOURIST_LOOKS.length]!;
-  const figure = standing(base);
+  const figure = standing(base, true);
   figure.root.name = `tourist-${index}`;
   figure.root.userData.things = [];
   const films = index % 2 === 0;

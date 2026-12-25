@@ -88,27 +88,25 @@ function mergeInto(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
   return out;
 }
 
-// Round a crouching friend, open in front (-z), with a heap of it on the floor.
+// Round a friend who sits on the floor (the figures' `sit` clip): wide below, over the back and shoulders, in to the neck under the chin (-z).
 export function blanketGeometry(): THREE.BufferGeometry {
-  const profile: [number, number][] = [[0.58, 0.015], [0.5, 0.1], [0.44, 0.28], [0.41, 0.44], [0.35, 0.57], [0.25, 0.64], [0.17, 0.66]];
-  const curve = new THREE.SplineCurve(profile.map(([r, y]) => new THREE.Vector2(r, y)));
-  const line = curve.getSpacedPoints(14);
   return cloth(
-    40,
+    48,
     14,
     (u, w) => {
-      const p = line[Math.round(w * 14)]!;
-      // Wrapped over the knees and open toward the face.
-      const gap = 0.02 + 0.85 * w ** 5;
-      const angle = -Math.PI / 2 + gap + u * (Math.PI * 2 - 2 * gap);
-      const fold = 1 + 0.09 * Math.sin(u * Math.PI * 14) * (1 - w) + 0.04 * Math.sin(u * 23 + w * 9);
-      return v(Math.cos(angle) * p.x * fold, p.y, Math.sin(angle) * p.x * fold * 1.1 - 0.07 * (1 - w));
+      const angle = -Math.PI / 2 + u * Math.PI * 2;
+      const back = (1 - Math.cos(u * Math.PI * 2)) / 2;
+      const inward = w ** 2.6;
+      const fold = 1 + 0.09 * Math.sin(u * Math.PI * 14) * (1 - w) + 0.03 * Math.sin(u * 44 + w * 9) * (1 - inward);
+      const x = Math.cos(angle) * (0.5 - 0.37 * inward) * fold;
+      const z = Math.sin(angle) * (0.52 - 0.4 * inward) * fold + 0.02 + 0.05 * inward;
+      return v(x, 0.015 + w ** 0.85 * (0.76 + 0.14 * back ** 2), z);
     },
     (u, w) => {
       const band = Math.round(w * 14);
-      if (band === 3 || band === 10) return 0xf2e2c0;
-      if (band === 4 || band === 9) return 0x2f6a78;
-      return Math.round(u * 40) % 10 === 0 ? 0xa3362a : 0xc4533a;
+      if (band === 14 || band === 3) return 0xf2e2c0;
+      if (band === 4 || band === 12) return 0x2f6a78;
+      return Math.round(u * 48) % 12 === 0 ? 0xa3362a : 0xc4533a;
     },
   );
 }

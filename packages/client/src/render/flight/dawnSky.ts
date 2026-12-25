@@ -24,11 +24,11 @@ interface Key {
 }
 
 const KEYS: readonly Key[] = [
-  { d: 0, zenith: 0x0d1440, mid: 0x25275c, horizon: 0x67466f, glow: 0xe0607e, sun: 0x8c86d0, intensity: 0.45, ambient: 0.55, exposure: 0.9, elevation: -3.5, stars: 1 },
-  { d: 0.2, zenith: 0x1c2a66, mid: 0x55498a, horizon: 0xb46d86, glow: 0xff7a62, sun: 0xd98aa6, intensity: 0.9, ambient: 0.62, exposure: 0.92, elevation: 0, stars: 0.6 },
-  { d: 0.45, zenith: 0x35569c, mid: 0x9a7cae, horizon: 0xeb9d8a, glow: 0xffa446, sun: 0xffa264, intensity: 2.3, ambient: 0.72, exposure: 0.95, elevation: 4, stars: 0.12 },
-  { d: 0.75, zenith: 0x4a7fc4, mid: 0xb6a0c6, horizon: 0xf3bc9c, glow: 0xffcf74, sun: 0xffbd7c, intensity: 2.8, ambient: 0.82, exposure: 0.95, elevation: 9, stars: 0 },
-  { d: 1, zenith: 0x5d9ddb, mid: 0xb6c7e2, horizon: 0xf4d2b4, glow: 0xffe4a2, sun: 0xffd4a2, intensity: 3, ambient: 0.95, exposure: 0.95, elevation: 13.5, stars: 0 },
+  { d: 0, zenith: 0x0d1440, mid: 0x25275c, horizon: 0x67466f, glow: 0xe0607e, sun: 0x8c86d0, intensity: 0.45, ambient: 1.5, exposure: 0.9, elevation: -3.5, stars: 1 },
+  { d: 0.2, zenith: 0x1c2a66, mid: 0x55498a, horizon: 0xb46d86, glow: 0xff7a62, sun: 0xd98aa6, intensity: 0.9, ambient: 1.7, exposure: 0.92, elevation: 0, stars: 0.6 },
+  { d: 0.45, zenith: 0x35569c, mid: 0x9a7cae, horizon: 0xeb9d8a, glow: 0xffa446, sun: 0xffa264, intensity: 2.3, ambient: 1.9, exposure: 0.95, elevation: 4, stars: 0.12 },
+  { d: 0.75, zenith: 0x4a7fc4, mid: 0xb6a0c6, horizon: 0xf3bc9c, glow: 0xffcf74, sun: 0xffbd7c, intensity: 2.8, ambient: 2, exposure: 0.95, elevation: 9, stars: 0 },
+  { d: 1, zenith: 0x5d9ddb, mid: 0xb6c7e2, horizon: 0xf4d2b4, glow: 0xffe4a2, sun: 0xffd4a2, intensity: 3, ambient: 2.1, exposure: 0.95, elevation: 13.5, stars: 0 },
 ];
 
 function keyAt(d: number): Key {
@@ -152,9 +152,10 @@ void main() {
   vec3 cloudColour = mix(mix(mid, horizon, 0.6), glow + vec3(0.1, 0.06, 0.02), lit * exp(-up * 3.0));
   cloudColour = mix(cloudColour, mid * 0.78, smoothstep(0.66, 0.9, streak) * (1.0 - lit));
   sky = mix(sky, cloudColour, cloud * 0.85);
-  // The sun itself.
+  // The sun itself: nothing round it is as bright, or the disc would read as a shadow in its own glow.
+  sky = min(sky, vec3(0.96, 0.91, 0.82));
   float disc = smoothstep(0.0235, 0.0205, angle);
-  sky = mix(sky, vec3(1.0, 0.95, 0.8), disc * smoothstep(-0.004, 0.004, d.y) * (1.0 - cloud * 0.5));
+  sky = mix(sky, vec3(1.0, 0.995, 0.94), disc * smoothstep(-0.004, 0.004, d.y) * (1.0 - cloud * 0.25));
   // A little grain keeps the long gradients from banding.
   sky += (hash3(vec3(gl_FragCoord.xy, 1.0)) - 0.5) / 190.0;
   gl_FragColor = vec4(mix(sky, horizon, smoothstep(0.0, -0.03, d.y)), 1.0);

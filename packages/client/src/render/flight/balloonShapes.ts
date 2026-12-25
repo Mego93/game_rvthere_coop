@@ -242,9 +242,9 @@ function groupBasket(build: Build, lite: boolean): void {
   const { halfX, halfZ, wall: height, opening } = BASKET;
   const gap = opening / 2;
   floor(build, halfX + 0.04, halfZ + 0.04, 0.36, 0);
-  wall(build, outline(halfX, halfZ, 0.35, 5), -0.28, -0.005, 0.1, 0.02, true, lite ? 0.6 : 0.4);
+  wall(build, outline(halfX, halfZ, 0.35, 5), -0.15, -0.005, 0.1, 0.02, true, lite ? 0.6 : 0.4);
   build.add(tube(outline(halfX + 0.05, halfZ + 0.05, 0.38, 5), 0.06, lite ? 40 : 56, lite ? 4 : 6, true), LEATHER);
-  build.add(tube(outline(halfX - 0.05, halfZ - 0.05, 0.3, 5).map((p) => p.setY(-0.28)), 0.07, lite ? 40 : 48, lite ? 3 : 5, true), LEATHER);
+  build.add(tube(outline(halfX - 0.05, halfZ - 0.05, 0.3, 5).map((p) => p.setY(-0.14)), 0.06, lite ? 40 : 48, lite ? 3 : 5, true), LEATHER);
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       const r = 0.34;

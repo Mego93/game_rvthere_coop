@@ -7,7 +7,7 @@ import { loadHumanSources } from '../modelTestHelper';
 import type { HumanSources } from '../models';
 import { garmentColour } from './garments';
 import type { Garment, MissingThing } from './shared';
-import { touristLook, createWardrobe } from './wearing';
+import { createWardrobe, ownClothes, touristLook } from './wearing';
 
 const loaded = vi.hoisted(() => ({ sources: null as unknown }));
 vi.mock('../models', async (original) => ({ ...(await original<typeof import('../models')>()), humanSources: () => loaded.sources as HumanSources | null }));
@@ -19,14 +19,32 @@ const base: HumanLook = { skin: '#a56b43', top: '#00ff00', trousers: '#0000ff', 
 const thing = (garment: Garment, owner: MissingThing['owner'] = 'alexander'): MissingThing => ({ id: `${owner}-${garment}`, owner, garment });
 
 describe('what a tourist wears', () => {
-  it('takes the owner’s top, trousers and jacket and keeps the tourist’s own face', () => {
+  it('takes the colours of the owner’s top, trousers and jacket, on the tourist’s own cut', () => {
     const look = touristLook(base, [thing('top'), thing('trousers', 'nandan')]);
-    expect(look).toMatchObject({ top: CHARACTER_LOOKS.alexander.top, outfit: 'cardigan', trim: CHARACTER_LOOKS.alexander.trim, trousers: CHARACTER_LOOKS.nandan.trousers, skin: base.skin, face: 1 });
+    expect(look).toMatchObject({ top: CHARACTER_LOOKS.alexander.top, outfit: 'tee', trim: CHARACTER_LOOKS.alexander.trim, trousers: CHARACTER_LOOKS.nandan.trousers, skin: base.skin, face: 1 });
     const jacket = touristLook(base, [thing('top'), thing('jacket', 'huu')]);
-    expect(jacket.outfit).toBe('jacket');
     expect(jacket.top).toBe(`#${garmentColour('huu', 'jacket').toString(16).padStart(6, '0')}`);
     expect(jacket.under).toBe(CHARACTER_LOOKS.alexander.top);
     expect(touristLook(base, [])).toEqual(base);
+  });
+
+  it('recolours a copy of the clothes that is the tourist’s own, and gives the colours back', () => {
+    const human = createHuman(base, { whole: true })!;
+    const mesh = human.root.children.find((o) => (o as THREE.SkinnedMesh).isSkinnedMesh) as THREE.SkinnedMesh;
+    const shared = mesh.geometry;
+    const before = Float32Array.from(shared.getAttribute('color').array);
+    const clothes = ownClothes(human);
+    expect(mesh.geometry).not.toBe(shared);
+    expect(mesh.geometry.userData.shared).toBeFalsy();
+    clothes.paint(touristLook(base, [thing('trousers', 'nandan')]));
+    expect(Array.from(mesh.geometry.getAttribute('color').array)).not.toEqual(Array.from(before));
+    expect(Array.from(shared.getAttribute('color').array)).toEqual(Array.from(before));
+    clothes.paint(base);
+    mesh.geometry.getAttribute('color').array.forEach((v, i) => expect(v).toBeCloseTo(before[i]!, 4));
+    const freed = vi.fn();
+    mesh.geometry.addEventListener('dispose', freed);
+    clothes.dispose();
+    expect(freed).toHaveBeenCalled();
   });
 
   it('hangs the small things on his bones and takes them off again', () => {

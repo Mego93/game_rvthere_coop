@@ -648,7 +648,7 @@ const FAR: readonly (readonly [number, number, number, number, number])[] = [
 ];
 
 function farBalloons(count: number): THREE.BufferGeometry {
-  const parts = FAR.slice(0, count).map(([bearing, off, up, size, design]) => farBalloon(design % CLOTH_DESIGNS).scale(size, size, size).translate(Math.sin(bearing) * off, up, -Math.cos(bearing) * off));
+  const parts = FAR.slice(0, count).map(([bearing, off, up, size, design]) => farBalloon(1 + (design % (CLOTH_DESIGNS - 1))).scale(size, size, size).translate(Math.sin(bearing) * off, up, -Math.cos(bearing) * off));
   const out = new THREE.BufferGeometry();
   for (const name of Object.keys(parts[0]!.attributes)) {
     const size = parts[0]!.getAttribute(name).itemSize;

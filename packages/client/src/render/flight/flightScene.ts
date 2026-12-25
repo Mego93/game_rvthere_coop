@@ -4,6 +4,7 @@ import type { Look } from '../conditions';
 import type { SceneOptions } from '../groundTextures';
 import { balloonMaterial, BURNERS, groupBalloon, strangerBalloon, type BalloonMaterial } from './balloonShapes';
 import { clothAtlas } from './cloth';
+import { createCollapse } from './collapse';
 import { createDawnSky, dawnAt, dawnLook } from './dawnSky';
 import { createFlame, type Flame } from './flame';
 import { createFlightLand } from './flightLand';
@@ -13,7 +14,7 @@ import {
 } from './flightProps';
 import { garmentColour, garmentGeometry } from './garments';
 import {
-  BASKET, CHUTE_SECONDS, FLIGHT_STOPS, journeyAt, landingSpot, levelY, liftOffset, PILOT, RIDE_SECONDS, strangersOffset, tipAt, touristSpots,
+  CHUTE_SECONDS, FLIGHT_STOPS, journeyAt, landingSpot, levelY, liftOffset, PILOT, RIDE_SECONDS, strangersOffset, takeoffOffset, tipAt, TOUCHDOWN_AT, touristSpots,
   type FlightPlace, type FlightView, type MissingThing, type Vec3,
 } from './shared';
 
@@ -58,12 +59,8 @@ interface Stop {
   balloons: Balloon[];
 }
 
-// Height of the deck or top under the basket, from the ground: the climb of the take-off.
-const CRUISE = journeyAt('stop1', 0).climb;
 // s of the sunrise after which the strangers are too far to matter.
 const GONE = 10;
-// The basket tips about this edge of its floor.
-const PIVOT = { x: -BASKET.halfX - 0.05, y: -0.28 };
 const PEOPLE_FAR = 90;
 
 const smooth = (from: number, to: number, value: number) => {
@@ -72,7 +69,8 @@ const smooth = (from: number, to: number, value: number) => {
 };
 const hex = (colour: string) => new THREE.Color(colour).getHex();
 const friendColour = (id: CharacterId) => hex(PLAYER_COLOURS[CHARACTER_IDS.indexOf(id)]!);
-const designOf = (stop: number, index: number) => (stop * 3 + index) % 8;
+// The first design is the group's alone.
+const designOf = (stop: number, index: number) => 1 + ((stop * 3 + index) % 7);
 
 export function createFlightScene(options: SceneOptions & { calm?: boolean }): FlightScene {
   const lite = options.lite === true;
@@ -100,30 +98,31 @@ export function createFlightScene(options: SceneOptions & { calm?: boolean }): F
   const basket = new THREE.Group();
   basket.name = 'group';
   const body = new THREE.Group();
-  body.position.set(-PIVOT.x, -PIVOT.y, 0);
   basket.add(body);
   group.add(basket);
   const groupShape = own(groupBalloon(lite));
-  const restShape = Float32Array.from(groupShape.getAttribute('position').array);
   const groupCloth = cloth();
   const groupMesh = new THREE.Mesh(groupShape, groupCloth);
   groupMesh.name = 'group-balloon';
   groupMesh.frustumCulled = false;
   body.add(groupMesh);
-  const groupFlame = own(createFlame());
+  const collapse = own(createCollapse(groupShape));
+  group.add(collapse.shadow);
+  const groupFlame = own(createFlame(calm));
   groupFlame.group.name = 'group-flame';
   groupFlame.group.position.y = BURNERS.group.y;
   body.add(groupFlame.group);
   // The burner lights the faces under it; phones have the glow in the cloth alone.
   const fire = lite ? null : new THREE.PointLight(0xffa452, 0, 9, 1.6);
   if (fire) {
+    fire.name = 'burner-light';
     fire.position.y = BURNERS.group.y - 0.4;
     body.add(fire);
   }
   const pilot = own(createPilot());
   group.add(pilot.root);
 
-  const neighbourFlames: Flame[] = [own(createFlame()), own(createFlame())];
+  const neighbourFlames: Flame[] = [own(createFlame(calm)), own(createFlame(calm))];
   for (const flame of neighbourFlames) group.add(flame.group);
 
   const shapes = new Map<string, THREE.BufferGeometry>();
@@ -158,26 +157,35 @@ export function createFlightScene(options: SceneOptions & { calm?: boolean }): F
       stop!.group.add(holder);
       stop!.balloons.push({ place, holder, mesh, material, tourists });
     });
+    stop.group.visible = false;
     group.add(stop.group);
     stops.set(number, stop);
     return stop;
   };
+  // All of them now: making a figure or a balloon in play would be felt.
+  for (let number = 1; number <= FLIGHT_STOPS.length; number++) stopAt(number);
 
   // The things that have been seen, by id: a tourist keeps them on until they are carried off or home.
   const seen = new Map<string, MissingThing & { place: string }>();
   let gasSeen: string | null = null;
+  let gasCarried = 0;
   let memoryOf = 0;
 
   const remember = (view: FlightView) => {
+    const bags = Object.values(view.friends).flatMap((f) => f.bag);
+    const bottles = bags.filter((item) => item === 'gas').length;
     if (view.stop !== memoryOf) {
       memoryOf = view.stop;
       seen.clear();
       gasSeen = null;
+      // What is carried already is from an earlier stop.
+      gasCarried = bottles;
     }
     for (const thing of view.things) seen.set(thing.id, thing);
+    // One more in a bag than before is this stop's, taken; a bottle in sight is lying there whatever is carried.
+    if (bottles > gasCarried) gasSeen = null;
+    gasCarried = bottles;
     if (view.gas[0]) gasSeen = view.gas[0].place;
-    const bags = Object.values(view.friends).flatMap((f) => f.bag);
-    if (bags.includes('gas')) gasSeen = null;
     const carried = new Set(bags.map((item) => (item === 'gas' ? '' : item.id)));
     for (const [id, thing] of seen) {
       const owner = view.friends[thing.owner];
@@ -260,24 +268,11 @@ export function createFlightScene(options: SceneOptions & { calm?: boolean }): F
   };
 
   let dawn = 0;
-  let sagged = -1;
-  const sag = (amount: number) => {
-    if (amount === sagged) return;
-    sagged = amount;
-    const position = groupShape.getAttribute('position') as THREE.BufferAttribute;
-    for (let i = 0; i < position.count; i++) {
-      const [x, y, z] = [restShape[i * 3]!, restShape[i * 3 + 1]!, restShape[i * 3 + 2]!];
-      const free = smooth(2.8, 7, y) * amount;
-      // It loses its shape and settles on the sand: flat where the ground is, wider beside it.
-      position.setXYZ(i, x * (1 - 0.68 * free) - 2.1 * free * smooth(3, 13, y), y > 3 ? 3 + (y - 3) * (1 - 0.2 * amount) : y, z * (1 + 0.22 * free));
-    }
-    position.needsUpdate = true;
-  };
-
   const flameStrength = (view: FlightView, t: number, seconds: number): number => {
-    const flicker = Math.abs(Math.sin(seconds * 17));
+    // Nothing flashes for reduced motion.
+    const flicker = calm ? 0.5 : Math.abs(Math.sin(seconds * 17));
     if (view.burn) return view.burn.warn ? 0.2 + 0.3 * flicker : view.burn.way > 0 ? 0.95 + 0.05 * flicker : 0.65 + 0.05 * flicker;
-    if (view.part === 'takeoff') return t < 24 ? 0.8 + 0.15 * Math.sin(seconds * 3.1) * flicker : 0.35;
+    if (view.part === 'takeoff') return t < 24 ? 0.8 + (calm ? 0.05 : 0.15 * Math.sin(seconds * 3.1) * flicker) : 0.35;
     // A ride that ends higher is flown with the burner.
     if (view.part.startsWith('ride') && FLIGHT_STOPS[view.stop]!.start > FLIGHT_STOPS[view.stop - 1]!.start && t < 6) return 0.8;
     return 0;
@@ -309,7 +304,7 @@ export function createFlightScene(options: SceneOptions & { calm?: boolean }): F
       if (!stop.group.visible) continue;
       stop.balloons.forEach((balloon, i) => {
         const cycle = (seconds + i * 3.7) % 19;
-        if (used >= neighbourFlames.length || cycle >= 2.2) return;
+        if (calm || used >= neighbourFlames.length || cycle >= 2.2) return;
         const strength = Math.min(1, Math.sin((Math.PI * cycle) / 2.2) * 1.5);
         const flame = neighbourFlames[used++]!;
         flame.set(strength * 0.85);
@@ -326,8 +321,7 @@ export function createFlightScene(options: SceneOptions & { calm?: boolean }): F
     const riding = view.part.startsWith('ride');
     if (view.part === 'board' || (view.part === 'sunrise' && t > GONE)) return;
     if (view.part === 'takeoff') {
-      // They are up there already; we rise to them.
-      place(1, view, t, { x: 0, y: CRUISE - journeyAt('takeoff', t).climb, z: 0 }, false, args.camera, args);
+      place(1, view, t, takeoffOffset(t), false, args.camera, args);
       return;
     }
     dress(view.stop);
@@ -393,11 +387,11 @@ export function createFlightScene(options: SceneOptions & { calm?: boolean }): F
           blanket.rotation.y = yaw;
         }
         const entry = tag(`down-${id}`, `${CHARACTER_NAMES[id]} is down`, '#d2402e', () => null);
-        if (!inside) hang(entry, pos.x, pos.y + 1.35, pos.z, args.camera, 0, args.seconds);
+        if (!inside) hang(entry, pos.x, pos.y + 1.65, pos.z, args.camera, 0, args.seconds);
         if (state.help > 0) {
           const ring = prop(`help-${id}`, progressGeometry, gold);
           ring.geometry.setDrawRange(0, Math.ceil(state.help * PROGRESS_STEPS) * 6);
-          ring.position.set(pos.x, pos.y + 1.17, pos.z);
+          ring.position.set(pos.x, pos.y + 1.45, pos.z);
           ring.lookAt(args.camera);
           ring.renderOrder = 19;
         }
@@ -437,17 +431,19 @@ export function createFlightScene(options: SceneOptions & { calm?: boolean }): F
       neighbours(seconds);
 
       const tip = view.part === 'board' ? tipAt(Infinity) : view.part === 'sunrise' ? tipAt(t) : 0;
-      basket.position.set(PIVOT.x, view.basketY + PIVOT.y, 0);
-      basket.rotation.z = tip;
-      sag(smooth(0.1, 1.3, tip));
+      const landed = view.part === 'board' || (view.part === 'sunrise' && t >= TOUCHDOWN_AT);
+      collapse.set(tip, landed, basket, body, view.basketY);
+      // The cloth on the sand does not stir.
+      groupCloth.uniforms.calm.value = calm || tip > 0 ? 1 : 0;
       const strength = flameStrength(view, t, seconds);
       groupFlame.set(strength);
       groupFlame.group.userData.strength = strength;
       groupCloth.uniforms.glow.value = strength;
       groupCloth.uniforms.time.value = seconds;
-      if (fire) fire.intensity = 9 * strength;
+      // A warm bounce off the burner's frame, the flame or not.
+      if (fire) fire.intensity = 3 + 9 * strength;
       // The pilot climbs out as the basket goes over.
-      if (tip > 0.3) {
+      if (tip > 0.02) {
         pilot.root.position.set(1.2, view.basketY - 0.2, 3.3);
         pilot.root.rotation.y = 0.5;
       } else {

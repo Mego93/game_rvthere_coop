@@ -32,6 +32,11 @@ describe('the dawn', () => {
     expect(sunElevation(1)).toBeGreaterThan(0.18);
   });
 
+  it('fills in enough that dark clothes and faces read on a phone', () => {
+    expect(dawnLook(0).ambient).toBeGreaterThanOrEqual(1.4);
+    expect(dawnLook(0.6).ambient).toBeGreaterThanOrEqual(1.8);
+  });
+
   it('follows the flight', () => {
     expect(dawnAt('takeoff', 0)).toBe(0);
     expect(dawnAt('takeoff', 30)).toBeCloseTo(0.45);

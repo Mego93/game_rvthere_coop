@@ -4,10 +4,15 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { createHuman, lookFor } from '../humanRig';
 import { loadHumanSources } from '../modelTestHelper';
 import type { HumanSources } from '../models';
+import { blanketGeometry } from './flightProps';
 import { createFlightScene, type FlightFriendPose } from './flightScene';
-import { FLIGHT_STOPS, GARMENTS, levelY, placeOf, type FlightFriendView, type FlightPart, type FlightView, type MissingThing } from './shared';
+import { BASKET, FLIGHT_STOPS, GARMENTS, levelY, placeOf, SUNRISE_SECONDS, TIP_AT, TOUCHDOWN_AT, type FlightFriendView, type FlightPart, type FlightView, type MissingThing } from './shared';
 
-const loaded = vi.hoisted(() => ({ sources: null as unknown }));
+const loaded = vi.hoisted(() => ({ sources: null as unknown, baked: 0 }));
+vi.mock('../humanRig', async (original) => {
+  const rig = await original<typeof import('../humanRig')>();
+  return { ...rig, createHuman: (...args: Parameters<typeof rig.createHuman>) => (loaded.baked++, rig.createHuman(...args)) };
+});
 vi.mock('../models', async (original) => ({ ...(await original<typeof import('../models')>()), humanSources: () => loaded.sources as HumanSources | null }));
 beforeAll(async () => {
   loaded.sources = await loadHumanSources();
@@ -53,6 +58,12 @@ function cost(root: THREE.Object3D): { calls: number; triangles: number } {
   walk(root);
   return { calls, triangles };
 }
+
+const figureGeometries = (scene: ReturnType<typeof createFlightScene>) => {
+  const out: THREE.BufferGeometry[] = [];
+  scene.group.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) out.push((o as THREE.SkinnedMesh).geometry); });
+  return out;
+};
 
 const tourists = (scene: ReturnType<typeof createFlightScene>) => {
   const out: THREE.Object3D[] = [];
@@ -160,19 +171,93 @@ describe('the flight’s picture', () => {
     scene.dispose();
   });
 
-  it('tips the basket after touchdown with its balloon sagging, and sets the pilot on the sand', () => {
+  it('rests the tipping basket on the drawn ground at every moment, and lays its cloth slack on the sand', () => {
     const scene = createFlightScene({ lite: true });
-    show(scene, view('sunrise', {}, 45));
-    const balloon = scene.group.getObjectByName('group-balloon')!;
-    scene.group.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(balloon, true);
-    expect(box.max.y).toBeLessThan(10);
-    expect(box.min.y).toBeGreaterThan(-2);
+    const balloon = scene.group.getObjectByName('group-balloon') as THREE.Mesh;
+    const rest = Float32Array.from(balloon.geometry.getAttribute('position').array);
+    const point = new THREE.Vector3();
+    // Heights above the drawn ground, and how near anything comes to the strip the friends are set on.
+    const measure = () => {
+      scene.group.updateMatrixWorld(true);
+      const ground = scene.group.getObjectByName('land-scroll')!.position.y;
+      const at = balloon.geometry.getAttribute('position');
+      let basket = Infinity;
+      let lowest = Infinity;
+      let strip = 0;
+      const cloth: number[] = [];
+      for (let i = 0; i < at.count; i++) {
+        point.fromBufferAttribute(at, i).applyMatrix4(balloon.matrixWorld);
+        const y = point.y - ground;
+        lowest = Math.min(lowest, y);
+        if (rest[i * 3 + 1]! < 3.5) basket = Math.min(basket, y);
+        else cloth.push(y);
+        if (y < 2 && Math.abs(point.z) < 2.75 && point.x > BASKET.halfX + 1.5 - 0.5) strip++;
+      }
+      return { basket, lowest, cloth, strip };
+    };
+    for (let t = TOUCHDOWN_AT; t <= SUNRISE_SECONDS; t += 0.25) {
+      show(scene, view('sunrise', {}, t));
+      const m = measure();
+      expect(Math.abs(m.basket), `basket at ${t}`).toBeLessThanOrEqual(0.06);
+      expect(Math.abs(m.lowest), `lowest at ${t}`).toBeLessThanOrEqual(0.06);
+      if (t >= TIP_AT) expect(m.strip, `the friends’ strip at ${t}`).toBe(0);
+    }
+    const { cloth } = measure();
+    expect(Math.max(...cloth)).toBeLessThan(1.2);
+    // Wrinkled, not a smooth sheet.
+    expect(cloth.filter((y) => y > 0.3).length).toBeGreaterThan(cloth.length * 0.05);
     const pilot = scene.group.getObjectByName('pilot')!.getWorldPosition(new THREE.Vector3());
     expect(pilot.y).toBeCloseTo(-0.2, 5);
+    expect(named(scene, 'landing-shadow')).toHaveLength(1);
     show(scene, view('stop1'));
     scene.group.updateMatrixWorld(true);
     expect(new THREE.Box3().setFromObject(balloon, true).max.y).toBeGreaterThan(21.9);
+    expect(named(scene, 'landing-shadow')).toHaveLength(0);
+    scene.dispose();
+  });
+
+  it('keeps the group’s design for the group alone', () => {
+    const scene = createFlightScene({ lite: true });
+    // The atlas's own u runs from 4 for the first design.
+    const firstDesign = (o: THREE.Object3D) => {
+      const uv = (o as THREE.Mesh).geometry.getAttribute('uv');
+      return Array.from({ length: uv.count }, (_, i) => uv.getX(i)).some((u) => u >= 3.9 && u <= 5.1);
+    };
+    expect(firstDesign(scene.group.getObjectByName('group-balloon')!)).toBe(true);
+    scene.group.traverse((o) => { if (o.name.startsWith('balloon-')) expect(firstDesign(o), o.name).toBe(false); });
+    scene.dispose();
+  });
+
+  it('bakes no figure after it is made, and frees the clothes it owns', () => {
+    const scene = createFlightScene({ lite: true });
+    const made = loaded.baked;
+    const before = figureGeometries(scene);
+    const own = before.filter((g) => !g.userData.shared);
+    // One to each of the four stops’ tourists.
+    expect(own.length).toBe(17);
+    const freed = new Set<THREE.BufferGeometry>();
+    for (const g of own) g.addEventListener('dispose', () => freed.add(g));
+    for (const part of ['takeoff', 'stop1', 'ride1', 'stop2', 'ride2', 'stop3', 'stop4', 'sunrise'] as const) {
+      show(scene, view(part, { friends: everyone(), things: part.startsWith('stop') ? thingsOf(view(part).stop) : [] }));
+    }
+    show(scene, view('stop4', { friends: everyone(), things: thingsOf(4).slice(1) }));
+    expect(loaded.baked).toBe(made);
+    expect(figureGeometries(scene)).toEqual(before);
+    scene.dispose();
+    expect(freed.size).toBe(own.length);
+  });
+
+  it('draws this stop’s bottle while somebody still carries an earlier one', () => {
+    const scene = createFlightScene({ lite: true });
+    const carrying = { ...everyone(), huu: friend({ bag: ['gas'] }) };
+    show(scene, view('stop2', { friends: carrying, gas: [{ place: 'g', level: 0 }] }));
+    expect(named(scene, 'gas-bottle')).toHaveLength(1);
+    expect(named(scene, 'tag-gas')).toHaveLength(1);
+    // Out of sight again it is still there; once somebody takes it, it is not.
+    show(scene, view('stop2', { friends: carrying }));
+    expect(named(scene, 'gas-bottle')).toHaveLength(1);
+    show(scene, view('stop2', { friends: { ...carrying, luiz: friend({ bag: ['gas'] }) } }));
+    expect(named(scene, 'gas-bottle')).toHaveLength(0);
     scene.dispose();
   });
 
@@ -191,6 +276,45 @@ describe('the flight’s picture', () => {
       expect(tilts[0] === tilts[1]).toBe(calm);
       scene.dispose();
     }
+  });
+
+  it('keeps the burners and their light steady for reduced motion', () => {
+    for (const calm of [false, true]) {
+      const scene = createFlightScene({ lite: false, calm });
+      const flame = scene.group.getObjectByName('group-flame')!;
+      const cloth = (scene.group.getObjectByName('group-balloon') as THREE.Mesh).material as unknown as { uniforms: { glow: { value: number } } };
+      const light = scene.group.getObjectByName('burner-light') as THREE.PointLight;
+      for (const [part, burn] of [['stop2', { way: 1, by: 'huu', warn: true }], ['takeoff', null]] as const) {
+        const seen = new Set<string>();
+        for (const s of [1, 1.05, 1.1, 1.17, 3, 12]) {
+          show(scene, view(part, { burn }, 4), undefined, s);
+          const neighbours: number[] = [];
+          scene.group.traverse((o) => { if (o.name.startsWith('balloon-')) neighbours.push(((o as THREE.Mesh).material as unknown as typeof cloth).uniforms.glow.value); });
+          seen.add(JSON.stringify([flame.userData.strength, cloth.uniforms.glow.value, light.intensity, neighbours.filter((n) => n > 0)]));
+        }
+        expect(seen.size === 1, `${part} ${calm}`).toBe(calm);
+      }
+      const times = new Set<number>();
+      const mesh = flame.children[0]!.type === 'Mesh' ? (flame.children[0] as THREE.Mesh) : (flame.children[0]!.children[0] as THREE.Mesh);
+      for (let i = 0; i < 3; i++) {
+        vi.spyOn(performance, 'now').mockReturnValue(1000 + i * 77);
+        mesh.onBeforeRender(null as never, null as never, null as never, null as never, null as never, null as never);
+        times.add((mesh.material as THREE.ShaderMaterial).uniforms.time!.value as number);
+        vi.restoreAllMocks();
+      }
+      expect(times.size === 1).toBe(calm);
+      scene.dispose();
+    }
+  }, 30_000);
+
+  it('wraps a friend who is down with the head out and the body covered in front', () => {
+    const geometry = blanketGeometry();
+    const at = geometry.getAttribute('position');
+    // Sitting, the figure's head is 0.96 up and its chin a little under 0.9; -z is ahead.
+    const front = Array.from({ length: at.count }, (_, i) => ({ x: at.getX(i), y: at.getY(i), z: at.getZ(i) })).filter((p) => p.z < -0.03 && Math.abs(p.x) < 0.1);
+    expect(Math.max(...front.map((p) => p.y))).toBeLessThan(0.86);
+    expect(Math.max(...front.map((p) => p.y))).toBeGreaterThan(0.68);
+    expect(Math.min(...front.map((p) => p.y))).toBeLessThan(0.05);
   });
 
   it('gives the dawn’s look, darker at take-off than at sunrise', () => {

@@ -74,7 +74,8 @@ export interface Flame {
   dispose(): void;
 }
 
-export function createFlame(): Flame {
+// A still one does not flicker, for reduced motion.
+export function createFlame(still = false): Flame {
   const group = new THREE.Group();
   group.name = 'flame';
   const parts = [tongue(0.36, 2.6, 0), tongue(0.17, 1.7, 1)];
@@ -85,7 +86,7 @@ export function createFlame(): Flame {
   const material = new THREE.ShaderMaterial({ ...shared, vertexShader: vertex, fragmentShader: fragment });
   const flame = new THREE.Mesh(geometry, material);
   flame.onBeforeRender = () => {
-    uniforms.time.value = performance.now() / 1000;
+    uniforms.time.value = still ? 0 : performance.now() / 1000;
   };
   const halo = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ ...shared, vertexShader: haloVertex, fragmentShader: haloFragment }));
   halo.frustumCulled = false;
