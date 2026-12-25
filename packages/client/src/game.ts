@@ -62,6 +62,7 @@ import { createAnimalMeshes } from './render/animalMeshes';
 import { createEnemyMeshes } from './render/enemyMeshes';
 import { createShotEffects } from './render/shotEffects';
 import { createHandsFeed, createViewHands } from './render/viewHands';
+import { createCockpit } from './render/buggyCockpit';
 import { createPropMesh, disposePropMesh, placePropMesh } from './render/propMesh';
 import { applyConditions, blendLook, conditionsLook, configureRenderer, toneMappedColour, type Look } from './render/conditions';
 import { createWeatherTracker } from './render/weatherTracker';
@@ -89,6 +90,7 @@ import { createWinchMesh, disposeWinchMesh, placeWinchMesh } from './render/winc
 import { createSeatRing, createVehicleMesh, disposeSeatRing, placeSeatRing, placeVehicleMesh, seatedFigureAt, seatsShown, winchPoint } from './render/vehicleMesh';
 import { worldVehicleId } from './render/worldVehicle';
 import { createAgafayScene } from './render/agafayScene';
+import { campLook } from './render/campLook';
 import { createCampScene, type CampScene } from './render/campScene';
 import { soukLook } from './render/soukLook';
 import { createSoukScene, stripPlainGround, type SoukScene } from './render/soukScene';
@@ -357,6 +359,7 @@ export function createGame(
     if (!found) {
       found = conditionsLook(firstLobby.timeOfDay, weather);
       if (arrivalStory) found = arrivalLook(found, firstLobby.timeOfDay);
+      if (isCamp) found = campLook(found, firstLobby.timeOfDay);
       if (isSouk) found = soukLook(found, firstLobby.timeOfDay);
       if (isNight) found = nightLook(course.id, found);
       if (isRiad) found = riadLook(found);
@@ -420,6 +423,7 @@ export function createGame(
   const vehicleMesh = createVehicleMesh(vehicleConfig, view.softwareGl, isTouch);
   vehicleMesh.visible = false;
   scene.add(vehicleMesh);
+  const cockpit = createCockpit(vehicleMesh, vehicleConfig, figureLookFor, { lite: isTouch || view.softwareGl === true });
   const bobVelocity = new THREE.Vector3();
   const bobPrev = new THREE.Vector3();
   const bobInverse = new THREE.Quaternion();
@@ -696,7 +700,7 @@ export function createGame(
   let camp: CampScene | null = null;
   if (story && isCamp) {
     withScenery(() => {
-      camp = createCampScene(course, { lite: view.touchUi !== null, flat: view.softwareGl === true });
+      camp = createCampScene(course, { lite: view.touchUi !== null, flat: view.softwareGl === true, night: firstLobby.timeOfDay === 'night' });
       scene.add(camp.group);
     });
   }
@@ -1119,6 +1123,7 @@ export function createGame(
 
     const local = players.find((player) => player.playerId === playerId);
     const onFoot = local !== undefined && local.seat === null;
+    cockpit?.update(vehicle, local?.seat, firstPerson, lobby.players.find((candidate) => candidate.playerId === playerId)?.appearance, frameSeconds);
     handsFeed.update(lobby.players.find((candidate) => candidate.playerId === playerId), local, firstPerson, golfScene !== null, frameSeconds);
     if (local && onFoot) {
       const eyeTarget = isCrouchedStance(drawnStance) ? PLAYER_CROUCH_EYE_HEIGHT : PLAYER_EYE_HEIGHT;
