@@ -1,3 +1,4 @@
+export * from './album';
 export * from './constants';
 export * from './ambient';
 export * from './characters';

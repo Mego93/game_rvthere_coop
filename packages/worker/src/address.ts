@@ -34,3 +34,25 @@ export function clientAddress(header: string | null): string {
   const value = header?.trim() ?? '';
   return isValidIp(value) ? value : DEFAULT_ADDRESS;
 }
+
+const hextets = (half: string): number[] =>
+  half === ''
+    ? []
+    : half.split(':').flatMap((part) => {
+        if (!part.includes('.')) return [parseInt(part, 16)];
+        const [a, b, c, d] = part.split('.').map(Number) as [number, number, number, number];
+        return [a * 256 + b, c * 256 + d];
+      });
+
+// Who shares one count of tries: an IPv6 visitor owns a whole /64. Takes a valid address.
+export function addressGroup(address: string): string {
+  if (isIpv4(address)) return address;
+  const [head, tail] = address.split('::') as [string, string?];
+  const front = hextets(head);
+  const back = hextets(tail ?? '');
+  const groups = [...front, ...Array<number>(8 - front.length - back.length).fill(0), ...back];
+  if (groups.slice(0, 5).every((group) => group === 0) && groups[5] === 0xffff) {
+    return groups.slice(6).flatMap((group) => [group >> 8, group & 255]).join('.');
+  }
+  return groups.slice(0, 4).map((group) => group.toString(16)).join(':');
+}

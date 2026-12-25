@@ -6,9 +6,19 @@
     "directory": "../client/dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/ws"]
+    "run_worker_first": ["/ws", "/album/*"]
   },
-  "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "GameRoom" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom"] }],
+  "durable_objects": {
+    "bindings": [
+      { "name": "ROOM", "class_name": "GameRoom" },
+      { "name": "ALBUM_GATE", "class_name": "AlbumGate" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["GameRoom"] },
+    { "tag": "v2", "new_sqlite_classes": ["AlbumGate"] }
+  ],
+  // The private album: switch the next line on only after the bucket exists (docs/hosting-cloudflare.md).
+  // "r2_buckets": [{ "binding": "ALBUM", "bucket_name": "lodgy-album" }],
   "observability": { "enabled": true }
 }

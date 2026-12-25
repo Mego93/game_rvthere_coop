@@ -1,6 +1,7 @@
 import { CREATE_PER_MINUTE, MAX_CONNECTIONS_PER_ADDRESS, type Rapier } from '@lodgy/shared';
 import { isValidNoun } from '@lodgy/server/room';
 import * as RAPIER from '../vendor/rapier3d/rapier.js';
+import { createAlbumGate } from './albumGate';
 import { CLAIM_PATH, CREATE_HEADER, route } from './route';
 import { createGameRoom, type GameRoom as Room } from './room';
 import { createStorageWeekStore } from './storyStore';
@@ -9,6 +10,9 @@ import { createWorkerTimer } from './workerTimer';
 export interface Env {
   ROOM: DurableObjectNamespace;
   ASSETS: Fetcher;
+  ALBUM?: R2Bucket;
+  ALBUM_WORD?: string;
+  ALBUM_GATE: DurableObjectNamespace;
   CREATE_PER_MINUTE?: string;
   MAX_CONNECTIONS_PER_ADDRESS?: string;
 }
@@ -71,6 +75,22 @@ export class GameRoom {
     return new Response(result.status === 429 ? 'Too many connections\n' : result.status === 503 ? 'Room is full\n' : 'Bad request\n', {
       status: result.status,
     });
+  }
+}
+
+export class AlbumGate {
+  private readonly gate: ReturnType<typeof createAlbumGate>;
+
+  constructor(state: DurableObjectState) {
+    this.gate = createAlbumGate(state.storage, Date.now);
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    return new Response(String(await this.gate.attempt(new URL(request.url).searchParams.get('right') === '1')));
+  }
+
+  alarm(): Promise<void> {
+    return this.gate.alarm();
   }
 }
 
