@@ -136,6 +136,7 @@ import { createSeatAnnouncer } from './ui/hud/seatToast';
 import { createNightRoom, isNightRoom, nightLook } from './ui/story/night/nightRoom';
 import { createMassageRoom, type MassageRoom } from './ui/story/massage/massageRoom';
 import { createStormRide, type StormRide } from './ui/story/stormRide';
+import { stormTouch, wayHome } from './ui/story/stormUi';
 import { riadLook } from './render/riadScene';
 import { stormLook } from './render/stormScene';
 import { ROOM_NAMES } from './ui/stageBanner';
@@ -1349,8 +1350,9 @@ export function createGame(
       team: teamView(lobby.players, players, playerId, story ? CHARACTER_IDS : []),
       feed: feed.lines(seconds),
       place,
-      clock: centre.clock,
-      sub: centre.sub,
+      // No time limit on the way home: no counter, only the way left to the villa under the day's clock.
+      clock: isStorm ? '' : centre.clock,
+      sub: isStorm && storyModel && vehicle ? `Day ${storyModel.day} ${storyModel.clock} · ${wayHome(course.route, vehicle.pos)}` : centre.sub,
       subWarn: centre.warn,
       cash: walletText(hudModel.wallet, cash, sharedCoins),
       shopKey: !view.touchUi && (hudModel.shopInReach || spotAt?.kind === 'shop') ? 'E' : null,
@@ -1378,11 +1380,9 @@ export function createGame(
     if (view.touchUi) {
       const touch = touchView({ config: vehicleConfig, vehicle, players, localId: playerId, aim, cable: latestCable });
       // Near a spot the Use button is shown, since a use press is how a spot is worked.
-      const driverAlone = local?.seat === 'driver' && !players.some((player) => player.playerId !== playerId && player.seat !== null);
       view.touchUi.update(
         isStorm
-          // Use wipes: for a passenger, and for a driver who is alone.
-          ? { ...touch, useVisible: local !== undefined && local.seat !== null && (local.seat !== 'driver' || driverAlone), slots: [null, null, null] }
+          ? stormTouch(touch, local?.seat ?? null, !players.some((player) => player.playerId !== playerId && player.seat !== null))
           : golfScene
           ? { ...touch, useVisible: false, reelVisible: false, resetVisible: false, sprintVisible: false, fireVisible: golfAimNow, slots: [null, null, null] }
           : driveEnded || jamArrived ? { ...touch, useVisible: false, reelVisible: false, resetVisible: false, sprintVisible: false, fireVisible: false, slots: [null, null, null] }

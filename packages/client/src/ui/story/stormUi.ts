@@ -1,4 +1,5 @@
-import { CHARACTER_NAMES, type CharacterId, type WindscreenView } from '@lodgy/shared';
+import { CHARACTER_NAMES, createRouteIndex, type CharacterId, type WindscreenView } from '@lodgy/shared';
+import type { TouchView } from '../touchView';
 
 export interface StormModel {
   steam: string | null;
@@ -33,6 +34,22 @@ export function stormModel({ view, me, seat, passengers, touch }: StormModelInpu
 
 // The steam rises slowly by itself: a jump is a puddle's water.
 export const splashed = (before: number | null, steam: number): boolean => before !== null && steam - before >= 10;
+
+// The phone's buttons on the way home: nobody gets out, only the driver brakes, and Use wipes.
+export const stormTouch = (touch: TouchView, seat: string | null, alone: boolean): TouchView => ({
+  ...touch,
+  useVisible: seat !== null && (seat !== 'driver' || alone),
+  slots: [null, null, null],
+  noAct: true,
+  noBrake: seat !== 'driver',
+});
+
+// The way left to the villa along the road, as words.
+export function wayHome(route: readonly (readonly [number, number])[], at: { x: number; z: number }): string {
+  const road = createRouteIndex(route);
+  const left = Math.max(0, road.length - road.project(at.x, at.z).along);
+  return left >= 1000 ? `${(left / 1000).toFixed(1)} km` : `${Math.round(left / 10) * 10} m`;
+}
 
 export interface StormUi {
   update(model: StormModel | null): void;

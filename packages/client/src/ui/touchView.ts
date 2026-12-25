@@ -13,6 +13,9 @@ export interface TouchView {
   fireVisible: boolean;
   slots: (ItemKind | null)[];
   selected: 0 | 1 | 2;
+  // Act and Brake are left out where they could do nothing.
+  noAct?: boolean;
+  noBrake?: boolean;
 }
 
 export function touchView({ config, vehicle, players, localId, aim, cable }: Pick<OverlayData, 'config' | 'vehicle' | 'players' | 'localId' | 'aim' | 'cable'>): TouchView {

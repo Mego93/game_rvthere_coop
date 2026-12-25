@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { HUMAN_SCALE } from './humanMotion';
 import { attachToBone, createHuman, disposeHuman, lookFor, type Human, type HumanLook } from './humanRig';
 import { aimBone, seatedAt } from './palaisFigures';
-import { LANE_COLOURS, elbowAt, handAt, masseurSide, strokeAt } from './riadActing';
+import { LANE_COLOURS, elbowAt, handAt, cryAt, masseurSide, strokeAt } from './riadActing';
 import { glowSpot } from './riadFront';
 import { painted, type Paint } from './villaKit';
 
@@ -300,7 +300,7 @@ export function createRiadPeople(): RiadPeople {
   const cries = RIAD_TABLES.map((table, i) => {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: cry, depthTest: false, transparent: true, opacity: cry ? 1 : 0 }));
     sprite.name = `cry-${i}`;
-    sprite.position.set(table.x, table.y + 1.3, table.z - 0.95);
+    sprite.position.copy(cryAt(table));
     sprite.visible = false;
     sprite.renderOrder = 8;
     group.add(sprite);

@@ -1,6 +1,7 @@
 import type { WindscreenView } from '@lodgy/shared';
 import { describe, expect, it } from 'vitest';
-import { splashed, stormModel } from './stormUi';
+import type { TouchView } from '../touchView';
+import { splashed, stormModel, stormTouch, wayHome } from './stormUi';
 
 const glass = (over: Partial<WindscreenView> = {}): WindscreenView => ({ steam: 40, wiping: [], tired: [], ...over });
 const base = { view: glass(), me: 'huu' as const, seat: 'seat1' as const, passengers: 2, touch: false };
@@ -25,4 +26,20 @@ describe('the storm’s panel', () => {
 
 it('a sheet of water is a jump of the steam, not its slow rise', () => {
   expect([splashed(30, 82), splashed(30, 34), splashed(null, 90), splashed(95, 100)]).toEqual([true, false, false, false]);
+});
+
+it('nobody gets out: no Act for anyone, the Brake only at the wheel, Use for whoever wipes', () => {
+  const touch: TouchView = { seated: true, useVisible: false, reelVisible: false, resetVisible: true, sprintVisible: false, fireVisible: false, slots: ['jerrycan', null, null], selected: 0 };
+  expect(stormTouch(touch, 'seat1', false)).toEqual({ ...touch, useVisible: true, slots: [null, null, null], noAct: true, noBrake: true });
+  expect(stormTouch(touch, 'driver', false)).toMatchObject({ useVisible: false, noAct: true, noBrake: false, resetVisible: true });
+  expect(stormTouch(touch, 'driver', true)).toMatchObject({ useVisible: true, noBrake: false });
+  expect(stormTouch(touch, null, false)).toMatchObject({ useVisible: false, noAct: true, noBrake: true });
+});
+
+it('the way left to the villa is measured along the road', () => {
+  // 1500 m south, then 1500 m east.
+  const route = [[0, 0], [0, 1500], [1500, 1500]] as const;
+  expect(wayHome(route, { x: 0, z: 600 })).toBe('2.4 km');
+  expect(wayHome(route, { x: 1158, z: 1503 })).toBe('340 m');
+  expect(wayHome(route, { x: 1600, z: 1500 })).toBe('0 m');
 });
