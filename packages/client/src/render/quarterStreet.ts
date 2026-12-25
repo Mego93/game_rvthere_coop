@@ -1,5 +1,5 @@
 import {
-  QUARTER_ASPHALT, QUARTER_BAY, QUARTER_KERB, QUARTER_LAYBY, QUARTER_PARK, QUARTER_PARK_PATHS, QUARTER_PAVEMENTS, QUARTER_ROADS, QUARTER_ROUNDABOUTS, QUARTER_SIGNS, QUARTER_SOLIDS, QUARTER_TOWER, QUARTER_WORKS,
+  JAM_PAVEMENTS, JAM_STREET, QUARTER_ASPHALT, QUARTER_BAY, QUARTER_KERB, QUARTER_LAYBY, QUARTER_PARK, QUARTER_PARK_PATHS, QUARTER_PAVEMENTS, QUARTER_ROADS, QUARTER_ROUNDABOUTS, QUARTER_SIGNS, QUARTER_SOLIDS, QUARTER_TOWER, QUARTER_WORKS,
   quarterFloor, quarterHeight, quarterInside, type QuarterRect, type QuarterSign, type QuarterSolid,
 } from '@lodgy/shared';
 import * as THREE from 'three';
@@ -65,17 +65,27 @@ const onAsphalt = (x: number, z: number): boolean => QUARTER_ASPHALT.some((r) =>
 const onPavement = (x: number, z: number): boolean => QUARTER_PAVEMENTS.some((r) => quarterInside(r, x, z));
 const nodeNear = (x: number, z: number, reach: number): boolean => Object.values(QUARTER_ROADS.nodes).some(([nx, nz]) => Math.hypot(x - nx, z - nz) < reach);
 
-function ground(build: QuarterBuild): void {
+// What Wednesday changes in the street: the roadworks are gone and their way is laid.
+export interface StreetPlan {
+  asphalt: readonly QuarterRect[];
+  pavements: readonly QuarterRect[];
+  works: boolean;
+}
+const NIGHT: StreetPlan = { asphalt: QUARTER_ASPHALT, pavements: QUARTER_PAVEMENTS, works: true };
+const JAM: StreetPlan = { asphalt: [...QUARTER_ASPHALT, JAM_STREET], pavements: JAM_PAVEMENTS, works: false };
+export const streetPlan = (jam: boolean): StreetPlan => (jam ? JAM : NIGHT);
+
+function ground(build: QuarterBuild, plan: StreetPlan): void {
   const { kit } = build;
   kit.tagged('flat', 'asphalt', () => {
-    for (const r of disjoint(QUARTER_ASPHALT)) sheet(kit, 'road', r.x0, r.x1, r.z0, r.z1, 0, ROAD);
+    for (const r of disjoint(plan.asphalt)) sheet(kit, 'road', r.x0, r.x1, r.z0, r.z1, 0, ROAD);
   });
   kit.tagged('flat', 'pavement', () => {
-    for (const r of QUARTER_PAVEMENTS) sheet(kit, 'pave', r.x0, r.x1, r.z0, r.z1, QUARTER_KERB, 0xd8ab90);
+    for (const r of plan.pavements) sheet(kit, 'pave', r.x0, r.x1, r.z0, r.z1, QUARTER_KERB, 0xd8ab90);
   });
   kit.tagged('flat', 'kerb', () => {
     kit.detail(NEAR, () => {
-      for (const r of QUARTER_PAVEMENTS) {
+      for (const r of plan.pavements) {
         const edges = [
           { from: [r.x0, r.z0], to: [r.x1, r.z0], out: [0, -1] },
           { from: [r.x0, r.z1], to: [r.x1, r.z1], out: [0, 1] },
@@ -618,8 +628,20 @@ function towerFoot(build: QuarterBuild): void {
   });
 }
 
-export function buildStreet(build: QuarterBuild): void {
-  ground(build);
+// The new street's fresh paint: its middle line, its edges and a crossing at each end.
+function newStreet(build: QuarterBuild): void {
+  const { kit } = build;
+  const { x0, x1, z0, z1 } = JAM_STREET;
+  const x = (x0 + x1) / 2;
+  kit.tagged('flat', 'new-street', () => {
+    for (let z = z0 + 6; z < z1 - 9; z += 6) stripe(kit, x, z, x, z + 3, 0.16, 0xffffff);
+    for (const edge of [x0 + 0.35, x1 - 0.35]) for (let z = z0; z < z1; z += 5) stripe(kit, edge, z, edge, Math.min(z1, z + 5), 0.12, 0xffffff);
+    for (const z of [z0 + 2.6, z1 - 2.6]) for (let d = x0 + 0.9; d <= x1 - 0.9; d += 1.05) stripe(kit, d, z - 1.3, d, z + 1.3, 0.5, 0xffffff);
+  });
+}
+
+export function buildStreet(build: QuarterBuild, plan: StreetPlan = NIGHT): void {
+  ground(build, plan);
   markings(build);
   litter(build);
   let lamps = 0;
@@ -634,7 +656,8 @@ export function buildStreet(build: QuarterBuild): void {
   }
   QUARTER_ROUNDABOUTS.forEach((_, i) => island(build, i));
   for (const sign of QUARTER_SIGNS) signPost(build, sign);
-  works(build);
+  if (plan.works) works(build);
+  else newStreet(build);
   park(build);
   towerFoot(build);
 }

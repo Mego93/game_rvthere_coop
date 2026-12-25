@@ -12,7 +12,7 @@ export const CAR_MODELS = ['car-compact', 'car-sedan', 'car-hatch', 'car-suv', '
 export const PAINTS = [0xd8c28a, 0xe9e6de, 0x9aa3ac, 0x7a1f24, 0x1f3a66, 0x2b2b30, 0xc9a86a, 0x2f6a58, 0xb8b4ac, 0x8a4a2a];
 export const TRAFFIC_CAPACITY = { cars: 16, scooters: 10, carriages: 6, riders: { full: 10, lite: 4 } } as const;
 // The driver's seat of the carriage and the moped's saddle, in each model's own frame (-Z forward).
-export const CARRIAGE_SEAT = { x: 0, y: 1.25, z: 0.55 };
+export const CARRIAGE_SEAT = { x: 0, y: 0.7, z: 1.1 };
 export const SADDLE = { x: 0, y: 0.28, z: 0.2 };
 const LIGHT_RANGE = 120;
 

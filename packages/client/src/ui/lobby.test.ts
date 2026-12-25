@@ -139,9 +139,9 @@ test('step 41b: the mode toggle shows to everyone, with no ?storytest, and only 
 });
 
 test('step 41: in story mode the lobby shows the day and the finished days, hides the course, and gives the admin Reset week', () => {
-  const story = message(trio, { mode: 'story', story: { day: 4, finishedDays: [0, 1] } });
+  const story = message(trio, { mode: 'story', story: { day: 5, finishedDays: [0, 1] } });
   const admin = lobbyView(story, 'p1');
-  expect(admin.story).toEqual({ dayText: 'Day 4: coming soon', finishedText: 'Finished days: 0, 1' });
+  expect(admin.story).toEqual({ dayText: 'Day 5: coming soon', finishedText: 'Finished days: 0, 1' });
   expect(admin.showCourse).toBe(false);
   expect(admin.showChain).toBe(false);
   expect(admin.showReset).toBe(true);
@@ -157,7 +157,9 @@ test('step 41b: Sunday is "Day 1", Monday is "Day 2", and every day beyond the t
   expect(day(2)).toBe('Day 2');
   // Step 41e: day 3 is Tuesday.
   expect(day(3)).toBe('Day 3');
-  for (const n of [4, 7, 12]) expect(day(n)).toBe(`Day ${n}: coming soon`);
+  // Step 41f: day 4 is Wednesday.
+  expect(day(4)).toBe('Day 4');
+  for (const n of [5, 7, 12]) expect(day(n)).toBe(`Day ${n}: coming soon`);
 });
 
 test('step 41: a race lobby shows no story section, no Reset week, and keeps the course and the chain', () => {

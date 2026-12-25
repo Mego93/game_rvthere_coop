@@ -8,6 +8,8 @@ import { groundHeightBelow } from './groundProbe';
 import { createItemDirector, markDropped, mixSeed, planItemDrops, rearmItems, stepItemDirector, unfireItem, type ItemDropEvent } from './itemDrops';
 import { createAnimals, type Animals } from './animals';
 import { createTraffic, type Traffic, type TrafficSnapshot } from './traffic';
+import { createJamQueue, type JamTraffic } from './jamQueue';
+import { JAM_SITES, JAM_WAY, jamFloor } from './courses/jamLayout';
 import { KNOCK_GAP_SECONDS } from './story/constants';
 import { GROUP_TRAFFIC, GROUP_WORLD, groups } from './groups';
 import { enemyNavOf } from './enemyNav';
@@ -24,7 +26,7 @@ import { getCourse } from './courses/index';
 import { damageAbove, everyoneDowned, stepDowned } from './health';
 import { holdTargetValid, isSelfItem, pressTarget, stepHold, stepOperateHold, type UseContext } from './holds';
 import { settleQueries } from './settle';
-import { AXIS_Y, add, clamp, length, rotate, scale, sub, vec3, type Pose, type Vec3 } from './math';
+import { AXIS_Y, IDENTITY, add, clamp, length, quatFromAxisAngle, rotate, scale, sub, vec3, type Pose, type Vec3 } from './math';
 import { createItems } from './items';
 import { inShopRange, interactCandidates, resolveInteract, splitCandidates } from './interact';
 import type { ItemKind } from './constants';
@@ -32,7 +34,7 @@ import { aimRay, clearPowerUps, createPlayers, type PendingDamage, type PlayerSt
 import { belowWater } from './water';
 import { elapsedAfter, finalTime, reachedFinish, vehicleLost } from './rules';
 import { requiredPushers, type PushIntent } from './push';
-import { createProps, type PropSnapshot } from './props';
+import { createProps, type Prop, type PropSnapshot } from './props';
 import { NEUTRAL_INPUT, type AdminTool, type EventKind, type InputFields, type PlayerSnapshot } from './protocol';
 import type { Rapier, RigidBody } from './rapier';
 import { buildStatics } from './statics';
@@ -213,6 +215,14 @@ export interface World {
   // For a fresh world: sets the carried values (clamped), continues the timer and counts, and re-records cp-0.
   applyCarry(carry: WorldCarry): void;
   debug(): WorldDebug;
+  // The riad's jam, per blockage: the 2.36 x 4 m strip through its way holds no prop. Empty elsewhere.
+  jamClear(): boolean[];
+  // Lets the car through, sets the props left in its path at the kerb and moves the queue up. For good.
+  openBlockage(index: number, by: 'friends' | 'drivers'): void;
+  // The attendant has the car: it cannot move any more.
+  holdVehicle(): void;
+  // Tests only: whether the blockage has been opened.
+  debugBlockageOpen(index: number): boolean;
   // Tests only: the rigid body of the vehicle ('vehicle') or of a prop.
   debugBody(id: 'vehicle' | string): RigidBody | undefined;
   // Tests only: the winch.
@@ -245,6 +255,11 @@ export interface World {
 const TRAFFIC_SEED_SALT = 0x7aff1c;
 // m/s upward a friend is thrown with when run down.
 const TRAFFIC_LIFT = 3;
+// m: the strip that must hold no prop, and how near a friend keeps a kerb place free.
+const JAM_STRIP = 2.36;
+const KERB_CLEAR = 1;
+// m past a blockage's middle that are cleared when it opens.
+const JAM_PATH_BEYOND = 10;
 // m round the chassis that counts as touching a parked neighbour.
 const TOUCH_MARGIN = 0.03;
 
@@ -297,12 +312,19 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
     const list = animals?.snapshot();
     return list ? { animals: list } : {};
   };
-  const traffic: Traffic | null = course.quarter?.lanes.length
-    ? createTraffic(rapier, physics, course.quarter.lanes, mixSeed(options.itemSeed ?? mixSeed(hashSeed(course.id), 1), TRAFFIC_SEED_SALT))
-    : null;
+  const trafficSeed = mixSeed(options.itemSeed ?? mixSeed(hashSeed(course.id), 1), TRAFFIC_SEED_SALT);
+  const jamTraffic: JamTraffic | null = course.jam ? createJamQueue(rapier, physics, course.jam.queues, trafficSeed) : null;
+  const traffic: Pick<Traffic, 'step' | 'struck' | 'snapshot'> | null = jamTraffic ?? (course.quarter?.lanes.length ? createTraffic(rapier, physics, course.quarter.lanes, trafficSeed) : null);
   // The traffic's bodies are apart from the world's, so that wheels and capsules pass them; only this car runs into them.
   if (traffic) physics.getCollider(vehicle.chassisHandle).setCollisionGroups(groups(GROUP_WORLD, GROUP_WORLD | GROUP_TRAFFIC));
   const trafficField = (): { traffic?: TrafficSnapshot[] } => (traffic ? { traffic: traffic.snapshot() } : {});
+  // The lines only the car cannot cross, until their blockage is open.
+  const closers = (course.jam ? JAM_SITES : []).map(({ closer }): number | null => {
+    const [x, z] = [(closer.x0 + closer.x1) / 2, (closer.z0 + closer.z1) / 2];
+    const shape = rapier.ColliderDesc.cuboid((closer.x1 - closer.x0) / 2, 2, (closer.z1 - closer.z0) / 2).setTranslation(x, jamFloor(x, z) + 1.5, z);
+    return physics.createCollider(shape.setCollisionGroups(groups(GROUP_TRAFFIC, GROUP_WORLD))).handle;
+  });
+  let vehicleHeld = false;
   // Damage from being run down, applied with the other damage of the tick.
   let trafficDamage: PendingDamage[] = [];
   const neighbours = (course.quarter?.neighbours ?? []).map((index) => {
@@ -734,7 +756,7 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
     });
     const apply = (intent: PushIntent, body: RigidBody) =>
       body.applyImpulseAtPoint({ x: intent.force.x * TICK_DT, y: 0, z: intent.force.z * TICK_DT }, intent.point, true);
-    const vehicleIntents = course.parked ? [] : live.filter((intent) => intent.bodyId === 'vehicle').slice(0, PUSH_MAX_PUSHERS_VEHICLE);
+    const vehicleIntents = course.parked || vehicleHeld ? [] : live.filter((intent) => intent.bodyId === 'vehicle').slice(0, PUSH_MAX_PUSHERS_VEHICLE);
     for (const intent of vehicleIntents) apply(intent, vehicle.body);
     const needed = requiredPushers(players.all().length);
     for (const prop of props.all()) {
@@ -966,6 +988,33 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
     return Math.hypot(centre.x - at.x, centre.z - at.z) > OUT_OF_BOUNDS;
   };
 
+  // The strip `width` wide through a blockage's way, `aside` m right of its middle, from 2 m short of it to `beyond` m past it.
+  const inStrip = (index: number, prop: Prop, width: number, aside: number, beyond = 2): boolean => {
+    const { pos, yaw } = JAM_SITES[index]!;
+    const on = (beyond - 2) / 2;
+    const centre = vec3(pos.x + Math.cos(yaw) * aside - Math.sin(yaw) * on, pos.y + 1.5, pos.z - Math.sin(yaw) * aside - Math.cos(yaw) * on);
+    const own = prop.config.halfExtents;
+    return new rapier.Cuboid(width / 2, 1.5, (beyond + 2) / 2).intersectsShape(centre, quatFromAxisAngle(AXIS_Y, yaw), new rapier.Cuboid(own.x, own.y, own.z), prop.body.translation(), prop.body.rotation());
+  };
+
+  // Puts what is left in the car's path at the kerb, never on a friend.
+  const clearThePath = (index: number) => {
+    const taken: Vec3[] = [];
+    for (const prop of props.all()) {
+      if (prop.heldBy !== null || !inStrip(index, prop, JAM_WAY, 0, JAM_PATH_BEYOND)) continue;
+      const place = JAM_SITES[index]!.kerb.find(
+        ([x, z]) =>
+          players.all().every((player) => Math.hypot(player.pos.x - x, player.pos.z - z) >= KERB_CLEAR) &&
+          taken.every((other) => Math.hypot(other.x - x, other.z - z) >= KERB_CLEAR),
+      );
+      if (!place) continue;
+      const centre = vec3(place[0], jamFloor(...place) + prop.config.halfExtents.y, place[1]);
+      taken.push(centre);
+      props.placeAtRest(prop.id, centre, IDENTITY);
+    }
+  };
+  const opened = new Set<number>();
+
   // Steps shared by restart and skipCheckpoint; `between` runs after the vehicle moves and before the physics steps.
   const placeCrew = (index: number, fuel: number, health: number, between: () => void) => {
     const checkpoint = course.checkpoints[index]!;
@@ -1044,6 +1093,8 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
         level += 1;
       }
     }
+    // The props come back to where they were saved; an open way stays open.
+    for (const index of opened) clearThePath(index);
     animals?.rearm(vehicle.body.translation());
     enemies?.rearm(enemyFocus());
     knifeDamage = [];
@@ -1132,7 +1183,7 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
       cableTension = cable.tension;
       const driver = players.all().find((player) => player.seat === 'driver');
       const controls = driver ? onFoot.get(driver.id)?.fields : undefined;
-      stepReset(onFoot, controls?.moveY ?? 0);
+      if (!vehicleHeld) stepReset(onFoot, controls?.moveY ?? 0);
       animals?.step(vehicle.body.translation());
       if (enemies) {
         const targets = players
@@ -1165,11 +1216,13 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
         }
       }
       const velocityBefore = animals || enemies || traffic ? { ...vehicle.body.linvel() } : null;
-      vehicle.step({
-        throttle: controls?.moveY ?? 0,
-        steer: controls?.moveX ?? 0,
-        brake: controls?.jump ?? false,
-      });
+      vehicle.step(vehicleHeld
+        ? { throttle: 0, steer: 0, brake: true }
+        : {
+            throttle: controls?.moveY ?? 0,
+            steer: controls?.moveX ?? 0,
+            brake: controls?.jump ?? false,
+          });
       golf?.beforeStep();
       physics.step();
       tick += 1;
@@ -1424,6 +1477,29 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
       }
     },
     teleportPlayer: (id, pos) => players.teleport(id, pos),
+    jamClear: () =>
+      closers.map((_, index) => {
+        if (course.jam!.blockages[index]!.kind === 'argument') return false;
+        const room = (JAM_WAY - JAM_STRIP) / 2;
+        return [-room, 0, room].some((aside) => props.all().every((prop) => !inStrip(index, prop, JAM_STRIP, aside)));
+      }),
+    openBlockage(index) {
+      const closer = closers[index];
+      if (closer === undefined || closer === null) return;
+      physics.removeCollider(physics.getCollider(closer), true);
+      closers[index] = null;
+      opened.add(index);
+      jamTraffic!.open(index);
+      clearThePath(index);
+    },
+    holdVehicle() {
+      vehicleHeld = true;
+      vehicle.body.lockTranslations(true, true);
+      vehicle.body.lockRotations(true, true);
+      vehicle.body.setLinvel(vec3(0, 0, 0), true);
+      vehicle.body.setAngvel(vec3(0, 0, 0), true);
+    },
+    debugBlockageOpen: (index) => opened.has(index),
     parkVehicle(pose) {
       vehicle.resetTo(pose, vehicle.fuel(), vehicle.health());
       // Set down by hand: no knock is owed for where it was.

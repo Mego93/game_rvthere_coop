@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getCourse } from '@lodgy/shared';
-import { gateGoalLabel, SPOT_LABELS, markerShown, nearAtm, spotPrompt, usableSpot } from './spots';
+import { gateGoalLabel, gateWait, SPOT_LABELS, markerShown, nearAtm, spotPrompt, usableSpot } from './spots';
 
 const spots = getCourse('villa').spots!;
 const at = (id: string) => spots.find((spot) => spot.id === id)!;
@@ -80,4 +80,18 @@ it("step 47: a day resumed at the villa's gate names where it leads, but not at 
   expect(gateGoalLabel(2, goals)).toBe('Go to the camp');
   expect(gateGoalLabel(2, goals.map((goal) => (goal.id === 'lunch' ? { ...goal, status: 'done' as const } : goal)))).toBe('Go to the souk');
   expect(gateGoalLabel(2, goals, true)).toBeNull();
+});
+
+describe('the gate on Wednesday', () => {
+  const goals = [{ id: 'breakfast', status: 'done' as const }, { id: 'riad', status: 'pending' as const }];
+  it('tells the time before 14:00 and leads to the riad from then, but not at night', () => {
+    expect(gateGoalLabel(4, goals, false, 239)).toBeNull();
+    expect(gateWait(4, goals, false, 239)).toBe('The appointment is at 14:00');
+    expect(gateGoalLabel(4, goals, false, 240)).toBe('Go to the riad');
+    expect(gateWait(4, goals, false, 240)).toBeNull();
+    expect(gateGoalLabel(4, goals, true, 600)).toBeNull();
+    expect(gateWait(4, goals, true, 100)).toBeNull();
+    expect(gateWait(3, goals, false, 0)).toBeNull();
+    expect(spotPrompt('gate', false, null, 'The appointment is at 14:00')).toBe('The appointment is at 14:00');
+  });
 });

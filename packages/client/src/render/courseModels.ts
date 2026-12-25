@@ -2,10 +2,11 @@ import type { DecorPlacement } from './decorScatter';
 import type { ModelKey } from './modelManifest';
 import { QUARTER_SCENE_KEYS } from './quarterSceneKeys';
 import { SOUK_SCENE_KEYS } from './soukSceneKeys';
+import { VILLA_MORNING_KEYS } from './wednesdayModels';
 import { NEIGHBOURS, OLIVES, OUTSIDE_PALMS, PALMS, PHONE_SKIPS, PLACEMENTS, SHADE_TREES, SHRUBS } from './villaLayout';
 
 // Scenery is fetched for the course that draws it; everything else comes with the page.
-export const isCourseModel = (key: ModelKey): boolean => key.startsWith('decor.') || key.startsWith('villa.') || key.startsWith('souk.') || key.startsWith('quarter.');
+export const isCourseModel = (key: ModelKey): boolean => key.startsWith('decor.') || key.startsWith('villa.') || key.startsWith('souk.') || key.startsWith('quarter.') || key.startsWith('wed.');
 
 // What the mountain's far land is planted and built with.
 export const SCENERY_MODELS: readonly ModelKey[] = ['decor.tree.olive', 'decor.tree.poplarA', 'decor.pine', 'decor.house.mountainA', 'decor.house.mountainC', 'decor.house.mountainB'];
@@ -13,9 +14,11 @@ export const SCENERY_MODELS: readonly ModelKey[] = ['decor.tree.olive', 'decor.t
 const SCENE_KEYS: Record<string, ModelKey[]> = {
   mountain: [...SCENERY_MODELS],
   camp: (['camel', 'camp.tent', 'camp.firePit', 'camp.firewood', 'camp.jarTall', 'camp.jarVase', 'camp.sack', 'camp.handcart', 'camp.rugA', 'camp.rugB', 'camp.cushionRed', 'camp.cushionTeal', 'camp.lantern', 'street.well'] as const).map((name): ModelKey => `decor.${name}`),
-  villa: [...PLACEMENTS, { key: 'villa.gardenLight' as const }, ...PALMS, ...OUTSIDE_PALMS, ...SHRUBS, ...NEIGHBOURS].map((item) => item.key).concat(OLIVES.length > 0 ? ['decor.tree.olive'] : [], SHADE_TREES.length > 0 ? ['decor.broadleaf'] : []),
+  villa: [...PLACEMENTS, { key: 'villa.gardenLight' as const }, ...PALMS, ...OUTSIDE_PALMS, ...SHRUBS, ...NEIGHBOURS].map((item) => item.key).concat(OLIVES.length > 0 ? ['decor.tree.olive'] : [], SHADE_TREES.length > 0 ? ['decor.broadleaf'] : [], VILLA_MORNING_KEYS),
   souk: SOUK_SCENE_KEYS,
   quarter: QUARTER_SCENE_KEYS,
+  // Wednesday's way: the quarter without its roadworks, and what the rain and the blockages bring.
+  jam: [...QUARTER_SCENE_KEYS.filter((key) => !key.startsWith('decor.works.')), 'decor.stall', 'wed.banana', 'wed.umbrella', 'wed.delivery-scooter', 'wed.fruit-cart'],
   primegolf: ['decor.golf.sofa', 'decor.golf.bar', 'decor.golf.stool', 'decor.golf.highTable', 'decor.golf.lamp', 'decor.house.ochreA', 'decor.house.ochreC', 'decor.house.mountainB', 'decor.tree.olive', 'decor.tree.poplarA'],
 };
 
