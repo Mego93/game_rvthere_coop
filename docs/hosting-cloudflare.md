@@ -38,7 +38,7 @@ Everyone recognisable in a photo should have agreed to it.
 
 ### Set it up (once, about 15 minutes)
 
-Do this on your own computer, in the repository's folder, after `npm install` and `npx wrangler login`.
+Do this on your own computer, in the repository's folder (every command below runs from there), after `npm install` and `npx wrangler login`.
 
 1. **Turn on R2.** In the Cloudflare dashboard, open Storage & databases, R2, Overview and complete the checkout for the R2 subscription. The free monthly allowance (10 GB, 1 million writes, 10 million reads) is far more than 41 small photos need.
 2. **Create the private bucket:**
@@ -55,12 +55,12 @@ Do this on your own computer, in the repository's folder, after `npm install` an
    ```
 
    Never turn on "Public Development URL" for this bucket and never connect a domain to it: either one would let strangers read the photos without the word.
-4. **Connect the bucket to the game.** In `packages/worker/wrangler.jsonc`, remove the `//` in front of the `"r2_buckets"` line, then commit that change. Do this only after step 2: if the line is active and the bucket is missing, a deploy can fail or create the bucket by itself.
+4. **Connect the bucket to the game.** In `packages/worker/wrangler.jsonc`, remove the `//` in front of the `"r2_buckets"` line, then commit and push that change (the GitHub action deploys what is on GitHub, not what is on your computer). Do this only after step 2: if the line is active and the bucket is missing, a deploy can fail or create the bucket by itself.
 5. **Deploy:** `npm run deploy:cf`. If you deploy with the GitHub action instead and it is refused, add the account permission **Workers R2 Storage: Edit** to the token it uses.
 6. **Choose the word and set it on the server:**
 
    ```bash
-   cd packages/worker && npx wrangler secret put ALBUM_WORD
+   npx wrangler secret put ALBUM_WORD --cwd packages/worker
    ```
 
    Type the word when it asks; it is not shown. It works at once, without another deploy, and nobody can read it back afterwards, not even you. Never put it in a file, in the command itself, in a room's name or in the game's chat.
@@ -99,8 +99,8 @@ Or in the dashboard: R2, `lodgy-album`, select the photo, Delete. From then on t
 
 ### Change the word, or close the album
 
-- **Change it:** run `npx wrangler secret put ALBUM_WORD` again in `packages/worker`. Each friend types the new one once.
-- **Close the album:** `npx wrangler secret delete ALBUM_WORD` in `packages/worker`. The photos stay stored and nobody can see them.
+- **Change it:** run `npx wrangler secret put ALBUM_WORD --cwd packages/worker` again. Each friend types the new one once. Each device first tries the old word it remembers, and that counts as a wrong try: friends on the same Wi-Fi may have to wait 10 minutes. So change it well before you play, not during the evening.
+- **Close the album:** `npx wrangler secret delete ALBUM_WORD --cwd packages/worker`. The photos stay stored and nobody can see them.
 
 ### Good to know
 
