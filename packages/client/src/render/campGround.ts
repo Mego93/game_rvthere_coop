@@ -95,6 +95,25 @@ export function stones(course: BuiltCourse): Part[] {
   return out;
 }
 
+const wallTop = (i: number, side: number) => 0.68 + 0.09 * Math.sin((i + side * 7) * 0.7);
+
+// Places for lanterns along the top of the wall, half way between its pillars.
+export function wallLanterns(course: BuiltCourse): [number, number, number][] {
+  const { half } = CAMP;
+  const out: [number, number, number][] = [];
+  const corners: [number, number][] = [[-half.x, -half.z], [half.x, -half.z], [half.x, half.z], [-half.x, half.z]];
+  corners.forEach((from, side) => {
+    const to = corners[(side + 1) % 4]!;
+    const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    for (let i = 4; i < length; i += 8) {
+      const x = from[0] + ((to[0] - from[0]) * i) / length;
+      const z = from[1] + ((to[1] - from[1]) * i) / length;
+      out.push([x, campHeight(course, x, z) + wallTop(i, side) + 0.15, z]);
+    }
+  });
+  return out;
+}
+
 // The low adobe wall round the terrace: rounded along its top, pointed stones set on it, a stacked-stone pillar every so often.
 export function adobeWall(course: BuiltCourse): Part[] {
   const { half } = CAMP;
@@ -109,7 +128,7 @@ export function adobeWall(course: BuiltCourse): Part[] {
     for (let i = 0; i < count; i++) {
       const [ax, az] = point(i * piece);
       const [bx, bz] = point((i + 1) * piece);
-      const top = 0.68 + 0.09 * Math.sin((i + side * 7) * 0.7);
+      const top = wallTop(i, side);
       const a = new THREE.Vector3(ax, campHeight(course, ax, az) + top, az);
       const b = new THREE.Vector3(bx, campHeight(course, bx, bz) + top, bz);
       // The rounded cap, and the body under it.

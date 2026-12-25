@@ -71,6 +71,67 @@ function bareShape(geometry: THREE.BufferGeometry): { position: Float32Array; uv
   return { position, uv };
 }
 
+export interface Arm {
+  mesh: THREE.Mesh;
+  setLook(look: Pick<HumanLook, 'skin' | 'top' | 'outfit'>): void;
+}
+
+// One arm of the arms' file with `at` as its origin, its colours in its vertices; null when the file has no such arm. Arms of one pair share a material.
+export function armFrom(source: THREE.Object3D, name: 'arm-left' | 'arm-right', at: THREE.Vector3, shared: THREE.MeshStandardMaterial | null = null): Arm | null {
+  const found = source.getObjectByName(name) as THREE.Mesh | undefined;
+  if (!found?.isMesh) return null;
+  const geometry = found.geometry.clone().applyMatrix4(found.matrixWorld).translate(-at.x, -at.y, -at.z);
+  // The bare positions are moved the same way; three.js only moves the ones it knows.
+  const slim = geometry.getAttribute('_bare') as THREE.BufferAttribute | undefined;
+  if (slim) geometry.setAttribute('_bare', slim.clone().applyMatrix4(found.matrixWorld).applyMatrix4(new THREE.Matrix4().makeTranslation(-at.x, -at.y, -at.z)));
+  geometry.userData = {};
+  // Plain float copies, so that the two shapes can be written into them.
+  for (const attribute of ['position', 'uv']) {
+    const from = geometry.getAttribute(attribute);
+    const copy = new Float32Array(from.count * from.itemSize);
+    for (let i = 0; i < from.count; i++) for (let k = 0; k < from.itemSize; k++) copy[i * from.itemSize + k] = from.getComponent(i, k);
+    geometry.setAttribute(attribute, new THREE.BufferAttribute(copy, from.itemSize));
+  }
+  const sleeved = { position: (geometry.getAttribute('position').array as Float32Array).slice(), uv: (geometry.getAttribute('uv').array as Float32Array).slice() };
+  const bare = bareShape(geometry);
+  geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(geometry.getAttribute('position').count * 3).fill(1), 3));
+  let material = shared;
+  if (!material) {
+    material = (found.material as THREE.MeshStandardMaterial).clone();
+    material.userData = {};
+    material.vertexColors = true;
+  }
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = name;
+  const colour = new THREE.Color();
+  let painted = '';
+  return {
+    mesh,
+    setLook(look) {
+      const colours = armColours(look);
+      const key = colours.join();
+      if (key === painted) return;
+      painted = key;
+      const gains = colours.map((_, part) => (part === 3 && look.outfit === 'tee' ? SKIN_GAIN : PART_GAIN[part]!));
+      const shape = look.outfit === 'tee' ? bare : sleeved;
+      for (const attribute of ['position', 'uv'] as const) {
+        const target = geometry.getAttribute(attribute) as THREE.BufferAttribute;
+        (target.array as Float32Array).set(shape[attribute]);
+        target.needsUpdate = true;
+      }
+      geometry.computeVertexNormals();
+      const part = geometry.getAttribute('_part');
+      const out = geometry.getAttribute('color') as THREE.BufferAttribute;
+      for (let i = 0; i < out.count; i++) {
+        const index = Math.round(part.getX(i));
+        colour.set(colours[index]!).multiplyScalar(gains[index]!);
+        out.setXYZ(i, colour.r, colour.g, colour.b);
+      }
+      out.needsUpdate = true;
+    },
+  };
+}
+
 export interface ViewHands {
   // A child of the camera.
   group: THREE.Group;
@@ -108,41 +169,16 @@ export function createViewHands(options: { sway?: boolean } = {}): ViewHands | n
   group.add(kick);
   kick.add(frame);
 
-  interface Shape {
-    position: Float32Array;
-    uv: Float32Array;
-  }
-  const arms: { pivot: THREE.Group; mesh: THREE.Mesh; side: number; sleeved: Shape; bare: Shape }[] = [];
+  const arms: { pivot: THREE.Group; arm: Arm; side: number }[] = [];
   let material: THREE.MeshStandardMaterial | null = null;
   for (const [name, side] of [['arm-left', 1], ['arm-right', -1]] as const) {
-    const found = source.getObjectByName(name) as THREE.Mesh | undefined;
-    if (!found?.isMesh) continue;
-    const geometry = found.geometry.clone().applyMatrix4(found.matrixWorld).translate(-gripAt.x, -gripAt.y, -gripAt.z);
-    // The bare positions are moved the same way; three.js only moves the ones it knows.
-    const slim = geometry.getAttribute('_bare') as THREE.BufferAttribute | undefined;
-    if (slim) geometry.setAttribute('_bare', slim.clone().applyMatrix4(found.matrixWorld).applyMatrix4(new THREE.Matrix4().makeTranslation(-gripAt.x, -gripAt.y, -gripAt.z)));
-    geometry.userData = {};
-    // Plain float copies, so that the two shapes can be written into them.
-    for (const attribute of ['position', 'uv']) {
-      const from = geometry.getAttribute(attribute);
-      const copy = new Float32Array(from.count * from.itemSize);
-      for (let i = 0; i < from.count; i++) for (let k = 0; k < from.itemSize; k++) copy[i * from.itemSize + k] = from.getComponent(i, k);
-      geometry.setAttribute(attribute, new THREE.BufferAttribute(copy, from.itemSize));
-    }
-    const sleeved = { position: (geometry.getAttribute('position').array as Float32Array).slice(), uv: (geometry.getAttribute('uv').array as Float32Array).slice() };
-    const bare = bareShape(geometry);
-    geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(geometry.getAttribute('position').count * 3).fill(1), 3));
-    if (!material) {
-      material = (found.material as THREE.MeshStandardMaterial).clone();
-      material.userData = {};
-      material.vertexColors = true;
-    }
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.name = name;
+    const arm = armFrom(source, name, gripAt, material);
+    if (!arm) continue;
+    material = arm.mesh.material as THREE.MeshStandardMaterial;
     const pivot = new THREE.Group();
-    pivot.add(mesh);
+    pivot.add(arm.mesh);
     frame.add(pivot);
-    arms.push({ pivot, mesh, side, sleeved, bare });
+    arms.push({ pivot, arm, side });
   }
 
   const gun = hasModel('prop.gun') ? instantiate('prop.gun')! : null;
@@ -185,35 +221,12 @@ export function createViewHands(options: { sway?: boolean } = {}): ViewHands | n
   let last: { x: number; z: number } | null = null;
   let speed = 0;
   let phase = 0;
-  const colour = new THREE.Color();
-  let painted = '';
 
   const hands: ViewHands = {
     group,
     sway: options.sway ?? true,
     setLook(look) {
-      const colours = armColours(look);
-      const key = colours.join();
-      if (key === painted) return;
-      painted = key;
-      const gains = colours.map((_, part) => (part === 3 && look.outfit === 'tee' ? SKIN_GAIN : PART_GAIN[part]!));
-      for (const { mesh, sleeved, bare } of arms) {
-        const shape = look.outfit === 'tee' ? bare : sleeved;
-        for (const attribute of ['position', 'uv'] as const) {
-          const target = mesh.geometry.getAttribute(attribute) as THREE.BufferAttribute;
-          (target.array as Float32Array).set(shape[attribute]);
-          target.needsUpdate = true;
-        }
-        mesh.geometry.computeVertexNormals();
-        const part = mesh.geometry.getAttribute('_part');
-        const out = mesh.geometry.getAttribute('color') as THREE.BufferAttribute;
-        for (let i = 0; i < out.count; i++) {
-          const index = Math.round(part.getX(i));
-          colour.set(colours[index]!).multiplyScalar(gains[index]!);
-          out.setXYZ(i, colour.r, colour.g, colour.b);
-        }
-        out.needsUpdate = true;
-      }
+      for (const { arm } of arms) arm.setLook(look);
     },
     update(next, feet, seconds) {
       if (seconds > 0 && feet && last) {
@@ -247,7 +260,7 @@ export function createViewHands(options: { sway?: boolean } = {}): ViewHands | n
     },
     dispose() {
       group.removeFromParent();
-      for (const { mesh } of arms) mesh.geometry.dispose();
+      for (const { arm } of arms) arm.mesh.geometry.dispose();
       material?.dispose();
       for (const entry of items.values()) disposePropMesh(entry.mesh);
     },
