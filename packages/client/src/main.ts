@@ -191,7 +191,7 @@ const credits = createCredits(document);
 // The tutorial first: both close on Escape in the capture phase, and the one on top (the tutorial) must take it.
 const tutorial = createTutorial(document, { touch: touchDevice, store: nameStore, onChange: () => game?.setControlsOpen(menuPanelOpen()) });
 
-const helpPanel = createControlsPanel(document, () => game?.setControlsOpen(menuPanelOpen()), () => credits.open());
+const helpPanel = createControlsPanel(document, () => game?.setControlsOpen(menuPanelOpen()), () => credits.open(), touchDevice);
 const menuPanelOpen = () => helpPanel.isOpen() || tutorial.isOpen() || storyUi.isOpen() || soukUi.isOpen();
 // Shown on its own the first time the lobby appears on this page load, unless it was finished or skipped before.
 let tutorialOffered = false;
