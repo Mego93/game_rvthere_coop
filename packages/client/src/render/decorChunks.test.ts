@@ -1,6 +1,6 @@
 import { getCourse, getCourseDef } from '@lodgy/shared';
 import { describe, expect, test } from 'vitest';
-import { buildCells, CELL_LENGTH, DESKTOP_DECOR, SOFTWARE_DECOR, TOUCH_DECOR, visibleCells, type DecorCell } from './decorChunks';
+import { buildCells, courseReach, seenOn, CELL_LENGTH, DESKTOP_DECOR, SOFTWARE_DECOR, TOUCH_DECOR, visibleCells, type DecorCell } from './decorChunks';
 import { scatterDecor, seedFromId, type DecorPlacement } from './decorScatter';
 
 const at = (x: number, z: number): DecorPlacement => ({ model: 'decor.bush.dry', x, y: 0, z, yaw: 0, scale: 1 });
@@ -50,5 +50,21 @@ describe('buildCells', () => {
     expect(cells.length).toBeLessThanOrEqual(Math.ceil(2600 / CELL_LENGTH) + 1);
     expect(cells.map((c) => c.id)).toEqual([...cells.map((c) => c.id)].sort((a, b) => a - b));
     for (const c of cells) for (const p of c.placements) expect(p.x >= c.minX && p.x <= c.maxX && p.z >= c.minZ && p.z <= c.maxZ).toBe(true);
+  });
+});
+
+describe('Sunday’s road', () => {
+  const all = [{ model: 'decor.cliffs' }, { model: 'decor.mosque' }, { model: 'decor.palm.pair' }];
+
+  test('draws less far and without the far landmarks', () => {
+    expect(courseReach('storm-home')).toBeLessThanOrEqual(130);
+    expect(seenOn('storm-home', all)).toEqual([{ model: 'decor.palm.pair' }]);
+  });
+
+  test('every other road is drawn as before', () => {
+    for (const id of ['airport-road', 'airport-home', 'mountain', 'quarter']) {
+      expect(courseReach(id)).toBe(Infinity);
+      expect(seenOn(id, all)).toBe(all);
+    }
   });
 });

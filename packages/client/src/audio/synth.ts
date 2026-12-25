@@ -3,7 +3,7 @@ import { eveningSamples, isEvening, LOOP_SECONDS } from './music';
 export { LOOP_SECONDS };
 
 // Tuesday's sounds are made here: no recording is shipped, so there is nothing to credit.
-export const SYNTHESISED = ['beat', 'honk', 'splash', 'alarm', 'chime', 'whoosh', 'laugh', 'shutter', 'fanfare', 'ballDrop', 'wheel', 'dinnerMusic', 'finaleMusic', 'casinoMusic', 'roofRain', 'mumble', 'oranges', 'door'] as const;
+export const SYNTHESISED = ['beat', 'honk', 'splash', 'alarm', 'chime', 'whoosh', 'laugh', 'shutter', 'fanfare', 'ballDrop', 'wheel', 'dinnerMusic', 'finaleMusic', 'casinoMusic', 'roofRain', 'mumble', 'oranges', 'door', 'massageSoft', 'massageDrums', 'crack', 'aie', 'thunder'] as const;
 export type SynthName = (typeof SYNTHESISED)[number];
 
 const TAU = Math.PI * 2;

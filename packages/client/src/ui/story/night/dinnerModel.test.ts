@@ -57,6 +57,13 @@ describe('the beat', () => {
     expect(anchor('w1', 2, 30)).toBe(32);
     expect(anchor('w2', 5, 40)).toBe(45);
   });
+  test.each([0.25, 11])('the beats stand with the game through a pause of %s s', (paused) => {
+    const anchor = createBeatAnchor();
+    expect(anchor('w1', 4, 10)).toBe(14);
+    anchor.hold(paused);
+    // The view's time of arrival has moved on by the same pause.
+    expect(anchor('w1', 4, 10 + paused)).toBeCloseTo(14 + paused, 6);
+  });
 });
 
 describe('the tip', () => {

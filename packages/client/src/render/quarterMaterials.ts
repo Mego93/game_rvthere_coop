@@ -167,17 +167,45 @@ const windows: Paint = (c, s, r) => {
   }
 };
 
-// A clump of small leaves with holes between them; drawn pale, so that the tint makes it green, olive or flower-red.
+// One leaf, pointed at both ends, with its midrib.
+function blade(c: CanvasRenderingContext2D, x: number, y: number, long: number, turn: number, tone: number): void {
+  const [dx, dy] = [(Math.cos(turn) * long) / 2, (Math.sin(turn) * long) / 2];
+  const [wx, wy] = [-dy * 0.62, dx * 0.62];
+  c.fillStyle = `rgb(${tone},${tone},${tone * 0.94})`;
+  c.beginPath();
+  c.moveTo(x - dx, y - dy);
+  c.quadraticCurveTo(x + wx, y + wy, x + dx, y + dy);
+  c.quadraticCurveTo(x - wx, y - wy, x - dx, y - dy);
+  c.fill();
+  c.strokeStyle = `rgb(${tone * 0.6},${tone * 0.6},${tone * 0.56})`;
+  c.lineWidth = Math.max(1, long * 0.05);
+  c.beginPath();
+  c.moveTo(x - dx, y - dy);
+  c.lineTo(x + dx, y + dy);
+  c.stroke();
+}
+
+// A clump of leaves with holes between them and a lobed, ragged edge, so that a card never reads as a disc or a square; drawn pale, so that the tint makes it green, olive or flower-red.
 const leaves: Paint = (c, s, r) => {
   c.clearRect(0, 0, s, s);
-  for (let i = 0; i < 620; i++) {
+  const lobes = [r() * 6.3, r() * 6.3];
+  for (let i = 0; i < 300; i++) {
     const a = r() * Math.PI * 2;
-    const d = Math.sqrt(r()) * s * 0.45;
-    const tone = 150 + r() * 105;
-    c.fillStyle = `rgb(${tone},${tone},${tone * 0.94})`;
-    c.beginPath();
-    c.ellipse(s / 2 + Math.cos(a) * d, s / 2 + Math.sin(a) * d, s * 0.038, s * 0.019, r() * Math.PI, 0, Math.PI * 2);
-    c.fill();
+    // Full enough within to hold its shape far off, where the picture is drawn small.
+    const edge = s * (0.34 + 0.07 * Math.sin(a * 3 + lobes[0]!) + 0.04 * Math.sin(a * 5 + lobes[1]!));
+    const d = Math.sqrt(r()) * edge;
+    blade(c, s / 2 + Math.cos(a) * d, s / 2 + Math.sin(a) * d, s * (0.085 + r() * 0.055), a + (r() - 0.5) * 2.4, 140 + r() * 115);
+  }
+};
+
+// The leaves of a garden seen from above, where the ground has no picture of its own.
+const undergrowth: Paint = (c, s, r) => {
+  c.fillStyle = 'rgb(120,126,110)';
+  c.fillRect(0, 0, s, s);
+  for (let i = 0; i < 420; i++) {
+    const [x, y, long, turn, tone] = [r() * s, r() * s, s * (0.05 + r() * 0.05), r() * Math.PI * 2, 100 + r() * 155];
+    // Drawn over the far edge too, so that the picture repeats without a seam.
+    for (const ox of [-s, 0, s]) for (const oy of [-s, 0, s]) blade(c, x + ox, y + oy, long, turn, tone);
   }
 };
 
@@ -297,7 +325,7 @@ export function createQuarterMaterials(lite: boolean, flat: boolean, light: Quar
     road: () => ({ map: ground('asphalt'), normalMap: bumps('asphalt'), roughness: 0.75 }),
     pave: () => ({ map: ground('paving-pavers'), normalMap: bumps('paving-pavers'), roughness: 0.85 }),
     soil: () => ({ map: ground('red-earth'), roughness: 1 }),
-    grass: () => ({ map: ground('grass'), roughness: 1 }),
+    grass: () => ({ map: ground('grass') ?? paint(undergrowth, size / 2), roughness: 1 }),
     water: () => ({ emissive: 0xffffff, roughness: 0.08, metalness: 0.5 }),
   };
   const made = new Map<QuarterMaterial, THREE.MeshStandardMaterial>();

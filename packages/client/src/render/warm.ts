@@ -1,5 +1,6 @@
 import { CAMPAIGN, getCourse, getCourseDef, warmCorridor } from '@lodgy/shared';
 import { courseModelKeys, forDevice } from './courseModels';
+import { seenOn } from './decorChunks';
 import { scatterDecorSteps, seedFromId, type DecorPlacement } from './decorScatter';
 import { loadModels, isLightDevice } from './models';
 import { warmTerrainGrid } from './terrain';
@@ -21,7 +22,7 @@ function* decorSteps(courseId: string): Generator<void, void> {
   if (placements.has(courseId)) return;
   const course = getCourse(courseId);
   const placed = yield* scatterDecorSteps(course, getCourseDef(courseId), seedFromId(courseId));
-  if (!placements.has(courseId)) placements.set(courseId, placed);
+  if (!placements.has(courseId)) placements.set(courseId, seenOn(courseId, placed));
 }
 
 // Runs a generator in slices of at most `budgetMs` between timer ticks, so the page keeps answering. It stops, and drops the generator, when `active` turns false, on cancel, or on an error.

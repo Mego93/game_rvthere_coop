@@ -237,6 +237,8 @@ export function createTouchUi(root: HTMLElement): TouchUi & TouchControls & { di
       if (changed.size === 0) return;
       if (changed.has('seated')) labelWithIcon(jump, view.seated ? 'Brake' : 'Jump');
       if (changed.has('useVisible')) hide(use, !view.useVisible);
+      if (changed.has('noAct')) hide(interact, view.noAct === true);
+      if (changed.has('noBrake')) hide(jump, view.noBrake === true);
       if (changed.has('reelVisible')) {
         hide(reelIn, !view.reelVisible);
         hide(reelOut, !view.reelVisible);

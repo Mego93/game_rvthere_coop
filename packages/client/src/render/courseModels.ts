@@ -19,6 +19,8 @@ const SCENE_KEYS: Record<string, ModelKey[]> = {
   quarter: QUARTER_SCENE_KEYS,
   // Wednesday's way: the quarter without its roadworks, and what the rain and the blockages bring.
   jam: [...QUARTER_SCENE_KEYS.filter((key) => !key.startsWith('decor.works.')), 'decor.stall', 'wed.banana', 'wed.umbrella', 'wed.delivery-scooter', 'wed.fruit-cart'],
+  riad: ['wed.banana', 'decor.tree.olive'],
+  'storm-home': ['decor.palm.tall', 'decor.palm.slim', 'decor.palm.pair'],
   primegolf: ['decor.golf.sofa', 'decor.golf.bar', 'decor.golf.stool', 'decor.golf.highTable', 'decor.golf.lamp', 'decor.house.ochreA', 'decor.house.ochreC', 'decor.house.mountainB', 'decor.tree.olive', 'decor.tree.poplarA'],
 };
 

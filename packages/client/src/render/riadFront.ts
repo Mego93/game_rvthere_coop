@@ -34,7 +34,7 @@ export interface RiadFront {
 }
 
 // Polished lime plaster: soft clouds of a warm sand pink.
-const plaster: Paint = (c, s, r) => {
+export const plaster: Paint = (c, s, r) => {
   c.fillStyle = '#d9a184';
   c.fillRect(0, 0, s, s);
   for (let i = 0; i < 260; i++) {
@@ -59,7 +59,7 @@ const star = (c: CanvasRenderingContext2D, x: number, y: number, outer: number, 
 };
 
 // Carved plaster: interlaced stars, each lit from above.
-const stucco: Paint = (c, s) => {
+export const stucco: Paint = (c, s) => {
   c.fillStyle = '#e8d8bc';
   c.fillRect(0, 0, s, s);
   const step = s / 4;
@@ -81,7 +81,7 @@ const stucco: Paint = (c, s) => {
 };
 
 // Cedar carved in panels of stars and lozenges.
-const cedar: Paint = (c, s, r) => {
+export const cedar: Paint = (c, s, r) => {
   c.fillStyle = '#7a3f1f';
   c.fillRect(0, 0, s, s);
   for (let i = 0; i < 500; i++) {
@@ -106,7 +106,7 @@ const cedar: Paint = (c, s, r) => {
 };
 
 // Cut tiles set in stars: blue, green, ochre and white.
-const zellige: Paint = (c, s) => {
+export const zellige: Paint = (c, s) => {
   c.fillStyle = '#efe7d3';
   c.fillRect(0, 0, s, s);
   const step = s / 4;
@@ -145,7 +145,7 @@ const plaque: Paint = (c, s) => {
 };
 
 // The bright net that water throws on a wall: wobbling rings crossing each other.
-const caustic: Paint = (c, s, r) => {
+export const caustic: Paint = (c, s, r) => {
   c.fillStyle = '#000000';
   c.fillRect(0, 0, s, s);
   c.lineCap = 'round';
@@ -169,7 +169,7 @@ const caustic: Paint = (c, s, r) => {
   }
 };
 
-const glowSpot: Paint = (c, s) => {
+export const glowSpot: Paint = (c, s) => {
   const soft = c.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
   soft.addColorStop(0, '#ffffff');
   soft.addColorStop(0.35, '#6a6a6a');
@@ -179,7 +179,7 @@ const glowSpot: Paint = (c, s) => {
 };
 
 // The door's arch from its right foot over the crown to its left foot, pointed and drawn in at the springing.
-function archPoints(half: number, spring: number, crown: number, steps = 14): THREE.Vector2[] {
+export function archPoints(half: number, spring: number, crown: number, steps = 14): THREE.Vector2[] {
   const side = (sign: number) =>
     Array.from({ length: steps + 1 }, (_, i) => {
       const t = i / steps;
