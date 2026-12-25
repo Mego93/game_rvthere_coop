@@ -231,7 +231,7 @@ Until part 2 is built, the group sees the plane's door with "The flight is comin
 5. The doors close and **he is cut off:** he and those still on the train no longer see each other or receive each other's chat.
 6. The music loses one instrument at each stop. The last friend rides in silence, with only the sound of the train.
 
-- **Order:** Luiz first, because his friends have brought him home, then the others at random.
+- **Order:** Luiz first, because his friends have brought him home, then Huu, so that he has time at his piano, then the others at random.
 - **Absent friends** are not on the train and have no stop. If nobody plays Luiz, a line at the start says that he "took a taxi from the airport. The taxi was terrible." It echoes Tuesday.
 - **Alone:** one stop, then the walk.
 - **The cards** are titles chosen from the week's results and needs, for example "Paid every tip in Marrakech" or "Yelled the loudest". Each friend gets a different one, and always one that suits him kindly. A title never mentions something that did not happen.
@@ -240,15 +240,37 @@ The feeling comes from *Big Walk*. Its gate, art, music and texts are not copied
 
 ### The walk home
 
-- Each friend is alone on his own screen, in side view, in a quiet Paris street at dawn, pulling his suitcase. The wheels on the pavement are the main sound; a piano comes in slowly.
+- Each friend is alone on his own screen, in side view, in a quiet Paris street at dawn, pulling his suitcase. The wheels on the pavement are the main sound; a piano comes in slowly. When Huu is there, it is he who plays it (see "Huu's piano").
 - He walks at his own pace and can stop. After 20 s without input his figure walks on by itself. There is no chat, map or list of goals.
 - **The credits** go by on the walls: the six friends under their names in the game, then who made it, the tools, and the artists of the models and music. The full list of licences stays in the menu, where it is today.
 - **The photos** hang between the credits: in shop windows, on posters and on bus shelters, slightly lit, about one every 8 s.
 - **The street goes on until everyone has left the metro**, then for 45 s more. So with six friends the first walks for almost 3 minutes and the last for 45 s, and all reach their door at the same time. For the first ones, the photos start again in another order when all have been shown.
 - **The door:** each friend stops at his own. His phone buzzes. He takes it out, and the group photo fills the screen for 8 s. He goes in, the light in the window goes on, and the screen turns black.
+- **Huu's piano** stands in his street; see below.
 - **The last words**, white on black and without music, for 5 s:
 
 > Le mal est fait.
+
+### Huu's piano
+
+```
+     Z   E       T   Y   U       O   P
+   │ Q │ S │ D │ F │ G │ H │ J │ K │ L │ M │ ù │
+    do  ré  mi  fa  sol la  si  do  ré  mi  fa
+```
+
+Asked by the owner on 2026-12-25: a piano that Huu can really play at the end, on an AZERTY keyboard. The rest of this section is my calls.
+
+- An old upright piano stands under an arcade in Huu's street, about 10 s of walking from the metro. Use sits him down, moving gets him up. Only Huu has it, and nobody has to play.
+- **Keys:** the home row plays the white keys and the row above the black ones, as drawn. W and X go one octave down and up, over three octaves; the space bar is the pedal. Keys are read by their place on the keyboard, so a QWERTY keyboard plays the same notes in the same places. The picture shows AZERTY letters, or the letters of the player's own keyboard when the browser can tell.
+- **Phone:** one octave of large keys across the screen, several fingers at once, with two octave buttons and a pedal button.
+- **Free play**, with no score and no wrong note. A short melody written for the game can light the keys one after another, waiting for him; a button turns it off.
+- **The others hear him.** Each friend already in his own street hears Huu's notes softly, as if from far away, and does not see who plays. Those still on the train hear nothing. This is the piano that "comes in slowly".
+- When Huu does not play for 10 s, or is absent, the game's own quiet piano goes on by itself. The two never play over each other.
+- Playing counts as input, so his figure does not walk on by itself. When 12 s are left, the lamp at his door lights up and the last notes ring out; he gets up and walks home, and reaches his door together with the others.
+- With Huu alone, the street lasts 90 s instead of 45.
+- **Sent to the others:** only the note, its strength and its time, at most 20 notes a second, played about 0.3 s late so that the rhythm is kept. Nothing is recorded or saved.
+- While he plays, the letters do nothing else in the game.
 
 ### Afterwards
 
@@ -290,6 +312,7 @@ This replaces, for the ending only, the earlier rule that no personal photo is i
 | Luiz leans | left and right | the same joystick |
 | Poses | three numbered keys | three large buttons |
 | Turbulence | one beat key | one large button |
+| Huu's piano | Q to ù and Z to P (AZERTY), W and X for the octave, space for the pedal | large keys on the screen |
 
 - Beats and poses are shown as well as heard, so the game can be played with the sound off. Timing is measured on the player's own device and checked by the server, as on Tuesday.
 - With reduced motion set on the device, the turbulence and the trolley's bumps do not shake the picture, and the white light fades in slowly.
