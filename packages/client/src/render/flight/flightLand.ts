@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { hash, merged, noise, type Part } from '../campGeometry';
 import { balloonMaterial, farBalloon } from './balloonShapes';
 import { CLOTH_DESIGNS, clothAtlas } from './cloth';
@@ -372,38 +371,195 @@ function tuft(): THREE.BufferGeometry {
   return merged(parts);
 }
 
-// Earth houses with soft corners, a parapet round each flat roof, and here and there a tower.
+// The outline of a room's walls: a rectangle with soft corners, anticlockwise seen from above.
+function footprint(hx: number, hz: number, r: number, steps: number): [number, number][] {
+  return [[1, -1, 0], [-1, -1, 1], [-1, 1, 2], [1, 1, 3]].flatMap(([sx, sz, q]) =>
+    Array.from({ length: steps + 1 }, (_, i): [number, number] => {
+      const a = (q! + i / steps) * (Math.PI / 2);
+      return [sx! * (hx - r) + Math.cos(a) * r, sz! * (hz - r) - Math.sin(a) * r];
+    }),
+  );
+}
+
+// A wall leans in by this much for each metre it rises.
+const LEAN = 0.075;
+// Wall's inset from the footprint, height, and colour.
+type Ring = readonly [inset: number, y: number, colour: THREE.Color];
+
+// Rammed-earth houses joined into clusters, their parapets round sunk roofs, some about a courtyard; a tower and a few domes to each village.
 function villages(lite: boolean): THREE.BufferGeometry {
-  const parts: Part[] = [];
-  const walls = [0xc2794f, 0xb86a45, 0xd09666, 0xa9603f, 0xd8ab7c];
-  VILLAGES.forEach((village, v) => {
-    const count = Math.round(village.houses * (lite ? 0.45 : 0.75));
+  const position: number[] = [];
+  const normal: number[] = [];
+  const colour: number[] = [];
+  const at = new THREE.Matrix4();
+  const up = new THREE.Vector3(0, 1, 0);
+  const add = (geometry: THREE.BufferGeometry, tones: number[]) => {
+    geometry.applyMatrix4(at);
+    const flat = geometry.index ? geometry.toNonIndexed() : geometry;
+    const index = geometry.index?.array;
+    position.push(...(flat.getAttribute('position').array as Float32Array));
+    normal.push(...(flat.getAttribute('normal').array as Float32Array));
+    const count = flat.getAttribute('position').count;
     for (let i = 0; i < count; i++) {
-      const a = i * 2.4 + village.turn;
-      const r = 3.4 * Math.sqrt(i) + hash(v, i) * 2;
-      const x = village.x + Math.cos(a) * r * 1.5;
-      const z = village.z + Math.sin(a) * r * 1.5;
-      const w = 4 + 4 * hash(i, v + 2);
-      const d = 3.5 + 3 * hash(i, v + 3);
-      const h = 2.6 + (i % 5 === 0 ? 2.6 : 1.2 * hash(i, v + 4));
-      const yaw = village.turn + (hash(i, v + 5) - 0.5) * 0.5;
-      const y = heightAt(x, z) - 0.5;
-      const colour = walls[(i + v) % walls.length]!;
-      const place = (geometry: THREE.BufferGeometry, tone: number) => parts.push({ geometry: geometry.rotateY(yaw).translate(x, y, z), colour: tone });
-      place(new RoundedBoxGeometry(w, h + 0.5, d, 1, 0.5).translate(0, (h + 0.5) / 2, 0), colour);
-      place(new RoundedBoxGeometry(w + 0.25, 0.42, d + 0.25, 1, 0.18).translate(0, h + 0.55, 0), walls[(i + v + 2) % walls.length]!);
-      place(new THREE.PlaneGeometry(w - 0.5, d - 0.5).rotateX(-Math.PI / 2).translate(0, h + 0.775, 0), 0x9c6a4c);
-      for (const side of [-1, 1]) {
-        for (const k of [-0.24, 0.24]) place(new THREE.CircleGeometry(0.34, 6).scale(1, 1.4, 1).rotateY(side > 0 ? 0 : Math.PI).translate(k * w, h * 0.62, side * (d / 2 + 0.012)), 0x3b2a2c);
+      const v = index ? index[i]! : i;
+      colour.push(tones[v * 3]!, tones[v * 3 + 1]!, tones[v * 3 + 2]!);
+    }
+    geometry.dispose();
+    flat.dispose();
+  };
+  const shape = (points: number[], index: number[], tones: number[]) => {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+    geometry.setIndex(index);
+    geometry.computeVertexNormals();
+    add(geometry, tones);
+  };
+  // Bands between the rings of one outline: outward going up, inward going down.
+  const bands = (hx: number, hz: number, r: number, rings: readonly Ring[]) => {
+    const points: number[] = [];
+    const tones: number[] = [];
+    const index: number[] = [];
+    let n = 0;
+    for (const [inset, y, tone] of rings) {
+      const outline = footprint(hx - inset, hz - inset, Math.max(0.2, r - inset * 0.5), 2);
+      n = outline.length;
+      for (const [x, z] of outline) {
+        points.push(x, y, z);
+        tones.push(tone.r, tone.g, tone.b);
       }
     }
-    // A tower with a small dome.
-    const y = heightAt(village.x, village.z) - 0.5;
-    parts.push({ geometry: new THREE.CylinderGeometry(1.25, 1.55, 11, 14).translate(village.x + 4, y + 5.5, village.z + 3), colour: walls[v % walls.length]! });
-    parts.push({ geometry: new THREE.TorusGeometry(1.35, 0.25, 6, 14).rotateX(Math.PI / 2).translate(village.x + 4, y + 11, village.z + 3), colour: 0xe4c8a0 });
-    parts.push({ geometry: new THREE.SphereGeometry(1, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2).translate(village.x + 4, y + 11, village.z + 3), colour: 0xf0e2c8 });
+    for (let j = 0; j < rings.length - 1; j++) {
+      for (let i = 0; i < n; i++) {
+        const a = j * n + i;
+        const b = j * n + ((i + 1) % n);
+        index.push(a, b, b + n, a, b + n, a + n);
+      }
+    }
+    shape(points, index, tones);
+  };
+  const lid = (hx: number, hz: number, r: number, y: number, tone: THREE.Color) => {
+    const outline = footprint(hx, hz, r, 2);
+    shape(
+      [0, y, 0, ...outline.flatMap(([x, z]) => [x, y, z])],
+      outline.flatMap((_, i) => [0, i + 1, ((i + 1) % outline.length) + 1]),
+      Array.from({ length: outline.length + 1 }, () => [tone.r, tone.g, tone.b]).flat(),
+    );
+  };
+  const dark = new THREE.Color(0x35231f);
+  // A door or window on the face that looks along `face` quarter turns from +z, following the lean.
+  const opening = (hx: number, hz: number, face: number, along: number, y: number, w: number, h: number, arched: boolean) => {
+    const out = (face % 2 === 0 ? hz : hx) + 0.035;
+    const turn = (face * Math.PI) / 2;
+    const rim: [number, number][] = [[-w / 2, 0], [w / 2, 0], [w / 2, h]];
+    if (arched) for (const k of [0.25, 0.5, 0.75]) rim.push([(w / 2) * Math.cos(Math.PI * k), h + (w / 2) * Math.sin(Math.PI * k)]);
+    rim.push([-w / 2, h]);
+    const points = rim.flatMap(([u, v]) => {
+      const z = out - (y + v) * LEAN;
+      return [Math.cos(turn) * (along + u) + Math.sin(turn) * z, y + v, -Math.sin(turn) * (along + u) + Math.cos(turn) * z];
+    });
+    shape(points, rim.slice(2).flatMap((_, i) => [0, i + 1, i + 2]), rim.flatMap(() => [dark.r, dark.g, dark.b]));
+  };
+
+  const earths = [0xc58158, 0xb5704c, 0xd29c6e, 0xa9674a, 0xd8ad80].map((hex) => new THREE.Color(hex));
+  const tint = (tone: THREE.Color, k: number) => tone.clone().multiplyScalar(k);
+  const house = (w: number, d: number, h: number, tone: THREE.Color, court: boolean, seed: number) => {
+    const hx = w / 2;
+    const hz = d / 2;
+    const r = 0.55 + 0.45 * hash(seed, 1);
+    const top = h * LEAN;
+    const wall: Ring[] = [
+      [0, -1.4, tint(tone, 0.7)],
+      [0, 0, tint(tone, 0.74)],
+      [h * 0.22 * LEAN, h * 0.22, tone],
+      [top, h, tint(tone, 1.04)],
+      // The parapet's rounded coping.
+      [top + 0.1, h + 0.16, tint(tone, 1.22)],
+      [top + 0.3, h + 0.1, tint(tone, 1.16)],
+    ];
+    bands(hx, hz, r, wall);
+    const roof = tint(tone, 1.12);
+    const inner = tint(tone, 0.62);
+    const lip: Ring = [top + 0.3, h + 0.1, inner];
+    const floor: Ring = [top + 0.34, h - 0.32, inner];
+    bands(hx, hz, r, [lip, floor]);
+    if (court) {
+      const gap = Math.min(hx, hz) * 0.52;
+      bands(hx, hz, r, [[top + 0.34, h - 0.32, roof], [gap, h - 0.32, roof]]);
+      bands(hx, hz, r, [[gap, h - 0.32, inner], [gap, h - 0.05, tint(tone, 1.1)], [gap + 0.22, h - 0.05, tint(tone, 1.1)], [gap + 0.24, 0, tint(tone, 0.45)]]);
+      lid(hx - gap - 0.2, hz - gap - 0.2, 0.3, 0.55, tint(tone, 0.55));
+    } else {
+      lid(hx - top - 0.34, hz - top - 0.34, Math.max(0.2, r - 0.3), h - 0.32, roof);
+    }
+    const door = Math.floor(hash(seed, 2) * 4);
+    opening(hx, hz, door, 0, 0, 0.95, 1.45, true);
+    for (let face = 0; face < 4; face++) {
+      const room = (face % 2 === 0 ? hx : hz) - r;
+      if (face === door || room < 0.8 || hash(seed, 3 + face) < (lite ? 0.45 : 0.25)) continue;
+      for (const k of room > 1.8 ? [-0.55, 0.55] : [0]) opening(hx, hz, face, k * room, h - 1.25, 0.4, 0.55, false);
+    }
+  };
+
+  VILLAGES.forEach((village, v) => {
+    const count = Math.round(village.houses * (lite ? 0.55 : 0.95));
+    let made = 0;
+    for (let c = 0; made < count; c++) {
+      const a = c * 2.4 + village.turn;
+      const out = 9.5 * Math.sqrt(c);
+      const cx = village.x + Math.cos(a) * out * 1.25;
+      const cz = village.z + Math.sin(a) * out;
+      const yaw = village.turn + (hash(v, c + 40) - 0.5) * 0.7;
+      const base = heightAt(cx, cz) - 0.15;
+      const court = c % 3 === 0;
+      const w0 = court ? 8.5 + 2 * hash(v, c) : 4.6 + 2 * hash(v, c);
+      const d0 = court ? 8 + 2 * hash(c, v) : 4.2 + 2 * hash(c, v);
+      const size = 2 + Math.floor(hash(v + 9, c) * 3);
+      for (let k = 0; k < size && made < count; k++, made++) {
+        const seed = v * 97 + made;
+        const w = k === 0 ? w0 : 2.8 + 2.6 * hash(seed, 11);
+        const d = k === 0 ? d0 : 2.8 + 2.4 * hash(seed, 12);
+        // The others lean against the first one's sides.
+        const side = (k + c) % 4;
+        const slide = (hash(seed, 13) - 0.5) * 2.4;
+        const lx = k === 0 ? 0 : side % 2 === 0 ? (side === 0 ? 1 : -1) * ((w0 + w) / 2 - 0.55) : slide;
+        const lz = k === 0 ? 0 : side % 2 === 1 ? (side === 1 ? 1 : -1) * ((d0 + d) / 2 - 0.55) : slide;
+        const h = k === 0 ? (court ? 3.4 : 3.2 + 2.6 * hash(seed, 14)) : 2.2 + 2.8 * hash(seed, 14);
+        at.makeRotationAxis(up, yaw).setPosition(cx + Math.cos(yaw) * lx + Math.sin(yaw) * lz, base, cz - Math.sin(yaw) * lx + Math.cos(yaw) * lz);
+        const tone = earths[(v + c + (k % 2)) % earths.length]!;
+        house(w, d, h, tone, k === 0 && court, seed);
+        // A small whitewashed dome on a roof here and there.
+        if (k === 1 && c % 3 === 1) {
+          const r = Math.min(w, d) * 0.28;
+          const dome = new THREE.SphereGeometry(r, lite ? 10 : 14, lite ? 3 : 5, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, h - 0.3, 0);
+          const white = new THREE.Color(0xeee0c8);
+          add(dome, Array.from({ length: dome.getAttribute('position').count }, () => [white.r, white.g, white.b]).flat());
+        }
+      }
+    }
+    // The village's tower: round, tapering, with a swelling parapet and a dome.
+    const x = village.x + 5;
+    const z = village.z + 4;
+    at.makeTranslation(x, heightAt(x, z) - 0.4, z);
+    const lathe = (profile: readonly (readonly [number, number])[], tone: THREE.Color) => {
+      const geometry = new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), lite ? 12 : 18);
+      add(geometry, Array.from({ length: geometry.getAttribute('position').count }, () => [tone.r, tone.g, tone.b]).flat());
+    };
+    const tone = earths[v % earths.length]!;
+    lathe([[1.75, 0], [1.55, 3], [1.35, 9.6]], tone);
+    lathe([[1.35, 9.6], [1.6, 10], [1.62, 10.6], [1.4, 10.8], [1.15, 10.55]], tint(tone, 1.2));
+    lathe([[1.15, 10.55], [1.05, 11.2], [0.85, 11.75], [0.5, 12.15], [0.08, 12.35], [0, 12.8]], new THREE.Color(0xeee0c8));
+    for (const k of [0, 1, 2, 3]) {
+      const turn = (k * Math.PI) / 2 + village.turn;
+      at.makeRotationY(turn).setPosition(x, heightAt(x, z) - 0.4, z);
+      opening(1.45, 1.45 + 8.2 * LEAN - 0.03, 0, 0, 8.2, 0.42, 0.7, true);
+    }
   });
-  return merged(parts);
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colour, 3));
+  geometry.computeBoundingSphere();
+  return geometry;
 }
 
 // A range as an arc of slopes: its crest follows ridged noise, lowest just under the sun.

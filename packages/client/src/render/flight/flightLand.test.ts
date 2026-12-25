@@ -42,6 +42,24 @@ describe('the land', () => {
     expect(triangles(phone.group).calls).toBeLessThanOrEqual(14);
   });
 
+  it('has earth villages with soft, leaning walls, nothing like boxes', () => {
+    const geometry = (phone.group.getObjectByName('land-villages') as THREE.Mesh).geometry;
+    const normal = geometry.getAttribute('normal');
+    let walls = 0;
+    let square = 0;
+    let leaning = 0;
+    for (let i = 0; i < normal.count; i++) {
+      const [x, y, z] = [normal.getX(i), normal.getY(i), normal.getZ(i)];
+      expect(Math.hypot(x, y, z)).toBeCloseTo(1, 3);
+      if (Math.abs(y) > 0.5) continue;
+      walls++;
+      if (Math.max(Math.abs(x), Math.abs(z)) > 0.999) square++;
+      if (y > 0.02) leaning++;
+    }
+    expect(square / walls).toBeLessThan(0.05);
+    expect(leaning / walls).toBeGreaterThan(0.3);
+  });
+
   it('lies flat under the basket at take-off and after landing, and drops away in the air', () => {
     const ground = desktop.group.getObjectByName('land-ground')!;
     const hit = (x: number, z: number) => {
