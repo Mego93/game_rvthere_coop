@@ -10,6 +10,7 @@ import { lookFor, type HumanLook } from './humanRig';
 import { createLanesScene, type LanesScene } from './lanesScene';
 import { lanesLook } from './lanesSky';
 import { createTorches } from './torch';
+import { ROOM } from './villaCull';
 import { SOFA_SEATS } from './villaLayout';
 import { SEAT_DROP } from './villaScene';
 
@@ -116,7 +117,9 @@ export function createFridayLook(course: BuiltCourse, options: SceneOptions = {}
     return new THREE.Mesh(geometry, shoeMaterial);
   };
   const holders = new Map<CharacterId, Holder>();
-  const seated = () => !inLanes && state?.demo !== undefined && state.demo.phase !== 'notice';
+  let indoors = false;
+  // From the sofa; or through the notice, for who is already in the room.
+  const seated = () => !inLanes && state?.demo !== undefined && (state.demo.phase !== 'notice' || indoors);
 
   return {
     group,
@@ -126,6 +129,7 @@ export function createFridayLook(course: BuiltCourse, options: SceneOptions = {}
       holders.clear();
       for (const { player, id } of args.friends) holders.set(id, { x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw });
       const feet = me ? me.player.pos : null;
+      indoors = feet !== null && feet.x >= ROOM.x0 && feet.x <= ROOM.x1 && feet.z >= ROOM.z0 && feet.z <= ROOM.z1;
       const ride = state?.ride ?? null;
       const dressing = state?.dressing ?? null;
       const on = inLanes ? ride === null && state?.search !== undefined : dressing !== null;

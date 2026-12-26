@@ -14,6 +14,8 @@ export const REACH = 0.72;
 const FACE = 0.37;
 const WALL_TOP = 2.82;
 const SLOT = 2.1;
+// Washing, faded by the sun.
+const CLOTH = ['#e8e2d2', '#d9cbb0', '#8b7a8e', '#7d8570', '#56749c', '#b0584c', '#cfa45c'];
 
 export interface Slot {
   // On the wall's middle line.
@@ -84,6 +86,8 @@ export interface LanesDress {
   group: THREE.Group;
   // How often each thing was set up, by stretch name.
   counts: Record<string, Partial<Record<Feature, number>>>;
+  // The washing stirs.
+  update(now: number): void;
   dispose(): void;
 }
 
@@ -102,7 +106,7 @@ export function buildLanesDress(course: BuiltCourse, lite: boolean): LanesDress 
   const quarter = (x: number, z: number): Pieces => {
     const key = `${x > 0 ? 1 : 0}${z > 0 ? 1 : 0}`;
     let found = solid.get(key);
-    if (!found) solid.set(key, (found = new Pieces()));
+    if (!found) solid.set(key, (found = new Pieces(true)));
     return found;
   };
   // x along the wall, y up from the ground before it, z out toward the lane from the wall's middle.
@@ -214,7 +218,7 @@ export function buildLanesDress(course: BuiltCourse, lite: boolean): LanesDress 
       p.add(new THREE.CylinderGeometry(0.025, 0.025, 0.2, 8), '#8a7a5a', 0, 0.86, FACE + 0.09, euler(Math.PI / 2));
       p.add(new THREE.SphereGeometry(0.035, 8, 6), '#8a7a5a', 0, 0.86, FACE + 0.19);
     },
-    washing: (p, _f, s, slot) => {
+    washing: (p, _f, _s, slot) => {
       // A line over the lane to the other wall.
       let across = 2;
       while (across < 12 && lanesOutside(slot.x + slot.nx * across, slot.z + slot.nz * across) < 0) across += 0.2;
@@ -226,13 +230,13 @@ export function buildLanesDress(course: BuiltCourse, lite: boolean): LanesDress 
         const run = across / 8;
         p.add(new THREE.CylinderGeometry(0.008, 0.008, Math.hypot(run, rise), 4), '#d8cdb8', 0, (sag(a) + sag(b)) / 2, ((a + b) / 2) * across, euler(Math.atan2(run, rise)));
       }
-      const tints = ['#e8e2d2', s.flower, s.door, '#3f6fb0', '#c2423a', '#e2b23a'];
       for (let z = 0.8; z < across - 0.6; z += 0.72 + random() * 0.3) {
         const cloth = hung(HUNG[Math.floor(random() * HUNG.length)]!, 0.9 + random() * 0.25);
         const at = cloth.getAttribute('position');
         for (let i = 0; i < at.count; i++) at.setZ(i, Math.sin(at.getX(i) * 19 + z * 3) * 0.04 * -at.getY(i));
         cloth.computeVertexNormals();
-        p.add(cloth, tints[Math.floor(random() * tints.length)]!, 0, sag(z / across), z, euler(0, Math.PI / 2));
+        cloth.setAttribute('sway', new THREE.BufferAttribute(Float32Array.from({ length: at.count }, (_, i) => -at.getY(i) * 0.14), 1));
+        p.add(cloth, CLOTH[Math.floor(random() * CLOTH.length)]!, 0, sag(z / across), z, euler(0, Math.PI / 2));
       }
     },
     dog: (p) => {
@@ -330,6 +334,13 @@ export function buildLanesDress(course: BuiltCourse, lite: boolean): LanesDress 
     // Water takes the sky's light.
     new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.4, side: THREE.DoubleSide, transparent: true, opacity: 0.75, depthWrite: false }),
   ] as const;
+  // In the one mesh with everything else, so it costs no draw: each point moves as far as its `sway` says.
+  const wind = { value: 0 };
+  materials[0].onBeforeCompile = (shader) => {
+    shader.uniforms.wind = wind;
+    shader.vertexShader = `attribute float sway;\nuniform float wind;\n${shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += objectNormal * sway * sin(wind * 1.7 + position.x * 0.9 + position.z * 1.3);')}`;
+  };
+  materials[0].customProgramCacheKey = () => 'lanes-washing';
   for (const pieces of solid.values())
     if (!pieces.empty) {
       const mesh = pieces.mesh(materials[0], 'lanes-things');
@@ -382,6 +393,9 @@ export function buildLanesDress(course: BuiltCourse, lite: boolean): LanesDress 
   return {
     group,
     counts,
+    update(now) {
+      wind.value = now % 1000;
+    },
     dispose() {
       for (const mesh of instanced) mesh.dispose();
       for (const object of group.children) if (!(object as THREE.InstancedMesh).isInstancedMesh) (object as THREE.Mesh).geometry.dispose();

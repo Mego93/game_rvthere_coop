@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { RIDE_AT, TRACK_SECONDS, createLanesRide } from './lanesRide';
 import { createLanesScene, scenicTrees } from './lanesScene';
 import { lanesHour, lanesLook } from './lanesSky';
-import { henGeometry } from './lanesVehicles';
+import { beamClear, henGeometry } from './lanesVehicles';
 
 const lanes = getCourse('lanes');
 const finite = (root: THREE.Object3D) => {
@@ -107,4 +107,13 @@ describe('the ride', () => {
     expect(ride.group.visible).toBe(false);
     ride.dispose();
   });
+});
+
+test('a headlight beam is gone for who stands in it or by it, and whole from a few steps off', () => {
+  // The lamps face -z from 2.45 m before the middle.
+  expect(beamClear({ x: 0, z: -6 })).toBe(0);
+  expect(beamClear({ x: 0.7, z: -2.6 })).toBe(0);
+  expect(beamClear({ x: 2, z: -8 })).toBe(0);
+  expect(beamClear({ x: 6, z: -6 })).toBe(1);
+  expect(beamClear({ x: 0, z: 6 })).toBe(1);
 });
