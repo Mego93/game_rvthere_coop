@@ -34,6 +34,8 @@ export interface LaneWorld {
   friends(): readonly LaneFriend[];
   friend(id: CharacterId): LaneFriend | undefined;
   setPresent(ids: readonly CharacterId[]): void;
+  // The buttons a friend held at the last step.
+  held(id: CharacterId): LaneInput;
   // Puts a friend on the floor at x.
   place(id: CharacterId, x: number): void;
   step(inputs: Partial<Record<CharacterId, LaneInput>>): RunEffect[];
@@ -213,6 +215,7 @@ export function createLaneWorld(rapier: Rapier, options: { seed: number; present
     friends: () => [...entries.values()].map((e) => e.friend),
     friend: (id) => entries.get(id)?.friend,
     setPresent,
+    held: (id) => entries.get(id)?.before ?? LANE_NEUTRAL,
     place(id, x) {
       const entry = entries.get(id);
       if (entry) put(entry.friend, x, floorAt(x) + 0.02);

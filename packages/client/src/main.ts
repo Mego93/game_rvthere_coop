@@ -354,6 +354,8 @@ function onLobby(message: LobbyMessage) {
 // A chained run moved to another stage: the course scene is rebuilt the way a Start builds it. The server keeps the players' state and the page keeps the pointer lock; the HUD is drawn again from the next snapshot.
 function onStage(message: StageMessage) {
   if (!latestLobby || latestLobby.phase !== 'playing') return;
+  // The side stages have no scene yet.
+  if (message.side !== undefined) return;
   stageBanner.show(stageBannerText(message, latestLobby.mode === 'story'));
   golfResults.hide();
   // The result arrives just before the stage change to the camp, which is where it is read.
