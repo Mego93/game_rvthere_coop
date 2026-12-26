@@ -23,13 +23,13 @@ export interface SaturdayFriend {
 
 export interface SaturdayLook {
   group: THREE.Group;
-  // `cases` is null off Saturday.
-  frame(args: { cases: PackingView | null; friends: readonly SaturdayFriend[]; self: CharacterId | null; car: { pos: Vec3; rot: Quat } | null }): void;
+  // `cases` is null off Saturday; `vehicle` is the drawn car.
+  frame(args: { cases: PackingView | null; friends: readonly SaturdayFriend[]; self: CharacterId | null; car: { pos: Vec3; rot: Quat } | null; vehicle?: THREE.Object3D }): void;
   dispose(): void;
 }
 
 // Where a loaded suitcase lies in the car, in the car's own frame: two side by side, three high, at the back.
-export const bootPlace = (i: number): { x: number; y: number; z: number } => ({ x: i % 2 === 0 ? -0.36 : 0.36, y: -0.2 + Math.floor(i / 2) * 0.25, z: 1.6 });
+export const bootPlace = (i: number): { x: number; y: number; z: number } => ({ x: i % 2 === 0 ? -0.36 : 0.36, y: -0.15 + Math.floor(i / 2) * 0.25, z: 1.6 });
 
 // The stickers every suitcase carries, drawn once: our own pictures and words.
 function stickerSheet(): THREE.Texture | null {
@@ -321,20 +321,21 @@ function returnBayScene(lite: boolean): { group: THREE.Group; dispose(): void } 
   if (small) small.rotation.y = Math.PI / 2;
 
   // The prop library's own: the booth and office, the cars back before this one, lamps, urns, barriers.
-  const stand = (key: ModelKey, x: number, z: number, yaw: number) => {
+  // The cars are left out of the merge, which loses their paint.
+  const stand = (key: ModelKey, x: number, z: number, yaw: number, into: THREE.Group = still) => {
     const model = hasModel(key) ? instantiate(key) : null;
     if (!model) return;
     const placed = fitted(model, {}, yaw);
     placed.position.set(x, 0, z);
     shadowed(placed);
-    still.add(placed);
+    into.add(placed);
   };
   stand('airport.boothGuard', -8.2, -3, Math.PI / 2);
   stand('airport.rentalOffice', -10.2, -10, Math.PI / 2);
   // Nose out from under the canopy.
-  [['airport.carSedan', -6.2], ['airport.carHatch', -0.4], ['airport.carSedan', 5.6]].forEach(([key, z]) => stand(key as ModelKey, 8.9, z as number, Math.PI / 2));
-  stand('airport.carHatch', -9, 4.2, -Math.PI / 2);
-  stand('airport.carSedan', -9, 7.6, -Math.PI / 2);
+  [['airport.carSedan', -6.2], ['airport.carHatch', -0.4], ['airport.carSedan', 5.6]].forEach(([key, z]) => stand(key as ModelKey, 8.9, z as number, Math.PI / 2, group));
+  stand('airport.carHatch', -9, 4.2, -Math.PI / 2, group);
+  stand('airport.carSedan', -9, 7.6, -Math.PI / 2, group);
   for (const z of [-9.5, 9.5]) stand('airport.lampPost', -6.1, z, 0);
   stand('airport.lampPost', 6.1, 11, 0);
   for (const [x, z] of [[-6.3, -6.4], [-6.3, 0.4]] as const) stand('airport.planterUrn', x, z, 0);
@@ -366,9 +367,29 @@ export function createSaturdayLook(course: BuiltCourse, options: { lite?: boolea
     group.add(bay.group);
   }
 
+  // The car's windows, made to be looked through so that what is in the boot is seen.
+  let glassDone = false;
+  const clearGlass = (vehicle: THREE.Object3D) => {
+    vehicle.traverse((object) => {
+      const mesh = object as THREE.Mesh;
+      const from = mesh.material as THREE.MeshStandardMaterial | undefined;
+      if (!mesh.isMesh || Array.isArray(mesh.material) || from?.name !== 'glass') return;
+      const glass = from.clone();
+      glass.userData = {};
+      glass.transparent = true;
+      glass.opacity = 0.38;
+      glass.depthWrite = false;
+      mesh.material = glass;
+      owned.push(glass);
+      glassDone = true;
+    });
+  };
+  const owned: THREE.Material[] = [];
+
   return {
     group,
-    frame({ cases, friends, self, car }) {
+    frame({ cases, friends, self, car, vehicle }) {
+      if (cases && vehicle && !glassDone) clearGlass(vehicle);
       boot.visible = car !== null;
       if (car) {
         boot.position.set(car.pos.x, car.pos.y, car.pos.z);
@@ -396,7 +417,7 @@ export function createSaturdayLook(course: BuiltCourse, options: { lite?: boolea
         if (holder) {
           // Rolled along at the right side, tipped back on two wheels.
           const [cos, sin] = [Math.cos(holder.yaw), Math.sin(holder.yaw)];
-          const [side, back] = [0.42, 0.12];
+          const [side, back] = [0.44, -0.08];
           root.position.set(holder.pos.x + side * cos + back * sin, holder.pos.y, holder.pos.z - side * sin + back * cos);
           root.rotation.set(0.22, holder.yaw + Math.PI, 0, 'YXZ');
         } else if (at === 'bed') {
@@ -414,6 +435,7 @@ export function createSaturdayLook(course: BuiltCourse, options: { lite?: boolea
       luggage.dispose();
       seats?.dispose();
       bay?.dispose();
+      for (const material of owned) material.dispose();
     },
   };
 }

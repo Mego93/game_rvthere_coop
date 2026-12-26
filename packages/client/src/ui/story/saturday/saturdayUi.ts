@@ -8,7 +8,7 @@ export interface SaturdayUi {
 
 // Under the day's goal and clock, which keep the top.
 const STYLE = `
-#saturday-ui { position: fixed; z-index: 9; pointer-events: none; user-select: none; left: 50%; top: calc(62px + var(--safe-top)); transform: translateX(-50%); width: max-content; max-width: min(420px, calc(100vw - 260px)); box-sizing: border-box; padding: 4px 16px; text-align: center; background: var(--glass-strong); border: solid var(--hud); border-width: 2px 0; border-radius: 8px; color: var(--on-glass); text-shadow: var(--glass-text-shadow); font: 600 12px/1.3 var(--font-text); font-variant-numeric: tabular-nums; }
+#saturday-ui { position: fixed; z-index: 9; pointer-events: none; user-select: none; left: 50%; top: calc(80px + var(--safe-top)); transform: translateX(-50%); width: max-content; max-width: min(420px, calc(100vw - 260px)); box-sizing: border-box; padding: 4px 16px; text-align: center; background: var(--glass-strong); border: solid var(--hud); border-width: 2px 0; border-radius: 8px; color: var(--on-glass); text-shadow: var(--glass-text-shadow); font: 600 12px/1.3 var(--font-text); font-variant-numeric: tabular-nums; }
 #saturday-ui[hidden] { display: none !important; }
 #saturday-ui b { display: block; font: 700 14px/1.3 var(--font-display); color: var(--hud); }
 #saturday-ui.urgent { border-color: var(--glass-bad); }

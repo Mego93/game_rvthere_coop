@@ -59,7 +59,7 @@ describe('Saturday on the screen', () => {
   });
 
   it('points the compass and the radar at the mark', () => {
-    const hud = caseHud({ goal: null, mapEntities: [] }, { mark: { x: 0, z: -10 }, from: vec3(0, 1, 0) });
+    const hud = caseHud<Parameters<typeof caseHud>[0]>({ goal: null, mapEntities: [] }, { mark: { x: 0, z: -10 }, from: vec3(0, 1, 0) });
     expect(hud.goal?.distance).toBeCloseTo(10);
     expect(hud.mapEntities).toEqual([{ id: 'case', kind: 'restaurant', x: 0, z: -10 }]);
     expect(caseHud({ goal: null, mapEntities: [] }, { mark: null, from: vec3(0, 1, 0) })).toEqual({ goal: null, mapEntities: [] });

@@ -1,3 +1,4 @@
+import type * as THREE from 'three';
 import type { BuiltCourse, CharacterId, PlayerSnapshot, Quat, StoryStateMessage, Vec3 } from '@lodgy/shared';
 import { createSaturdayLook } from '../../../render/saturdayLook';
 import { saturdayModel, type SaturdayModel } from './saturdayModel';
@@ -12,7 +13,7 @@ export interface SaturdayScreen {
   playing: boolean;
 }
 
-export function createSaturday(doc: Document, course: BuiltCourse, opts: { lite: boolean; touch: boolean }) {
+export function createSaturday(doc: Document, course: BuiltCourse, opts: { lite: boolean; touch: boolean; vehicle: THREE.Object3D }) {
   const look = createSaturdayLook(course, opts);
   const ui = createSaturdayUi(doc, opts);
   const onRoad = course.id === 'airport-road';
@@ -22,7 +23,7 @@ export function createSaturday(doc: Document, course: BuiltCourse, opts: { lite:
     frame(state: StoryStateMessage | null, screen: SaturdayScreen): SaturdayModel | null {
       const mine = screen.friends.find((friend) => friend.id === screen.me)?.player;
       const feet = mine && mine.seat === null && mine.downed === null ? mine.pos : null;
-      look.frame({ cases: state?.saturday?.cases ?? null, friends: screen.friends.map(({ id, player }) => ({ id, pos: player.pos, yaw: player.yaw })), self: screen.me, car: screen.car });
+      look.frame({ cases: state?.saturday?.cases ?? null, friends: screen.friends.map(({ id, player }) => ({ id, pos: player.pos, yaw: player.yaw })), self: screen.me, car: screen.car, vehicle: opts.vehicle });
       const model = state && screen.me ? saturdayModel(state, { me: screen.me, present: screen.present, onRoad, feet, car: screen.car }) : null;
       ui.update(model);
       ui.setVisible(screen.playing);

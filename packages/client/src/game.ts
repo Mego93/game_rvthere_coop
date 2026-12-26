@@ -757,7 +757,7 @@ export function createGame(
   let saturday: ReturnType<typeof createSaturday> | null = null;
   let saturdayNow: SaturdayModel | null = null;
   if (story && (course.id === 'villa' || course.id === 'airport-road')) withScenery(() => {
-    saturday = createSaturday(document, course, { lite: view.touchUi !== null, touch: view.touchUi !== null });
+    saturday = createSaturday(document, course, { lite: view.touchUi !== null, touch: view.touchUi !== null, vehicle: vehicleMesh });
     scene.add(saturday.group);
   });
   const night = story && isNight
@@ -1251,7 +1251,7 @@ export function createGame(
     // In the souk the compass points back to the parked car.
     const goalCourse = isSouk && overlayData.vehicle ? { checkpoints: [], finish: { ...course.finish, center: overlayData.vehicle.pos } } : course;
     let hudModel = buildHudModel(overlayData, { checkpoints: goalCourse.checkpoints, finish: goalCourse.finish }, sampled?.enemies ?? []);
-    if (raceHud || night || isRiad || (saturday && course.id === 'airport-road')) hudModel = { ...hudModel, timerHidden: true };
+    if (raceHud || night || isRiad) hudModel = { ...hudModel, timerHidden: true };
     // Nobody gets out in the storm.
     if (isStorm && hudModel.prompt) hudModel = { ...hudModel, prompt: hudModel.prompt.split('   ').filter((part) => !part.endsWith('leave the seat')).join('   ') || null };
     let spotAt: ReturnType<typeof usableSpot> = null;
@@ -1298,7 +1298,8 @@ export function createGame(
       spotAt = local && onFoot && local.downed === null && !spotsShut(state) ? usableSpot(course.spots ?? [], feet) : null;
       gateLabel = state ? gateGoalLabel(state.day, state.goals, state.night, state.clock) : null;
       const wait = state ? gateWait(state.day, state.goals, state.night, state.clock) : null;
-      const line = spotAt ? (spotAt.kind === 'board' && takesSpot('board', state) ? boardPrompt(state) : spotPrompt(spotAt.kind, state?.night === true, gateLabel, wait)) : null;
+      // Loading comes before the gate's own prompt.
+      const line = spotAt && !saturdayNow?.prompt ? (spotAt.kind === 'board' && takesSpot('board', state) ? boardPrompt(state) : spotPrompt(spotAt.kind, state?.night === true, gateLabel, wait)) : null;
       if (line) {
         const shown = view.touchUi ? touchWording(line) : line;
         hudModel = { ...hudModel, prompt: hudModel.prompt ? `${hudModel.prompt}   ${shown}` : shown };
@@ -1431,7 +1432,8 @@ export function createGame(
       feed: feed.lines(seconds),
       place,
       // No time limit on the way home: no counter, only the way left to the villa under the day's clock.
-      clock: isStorm ? '' : centre.clock,
+      // Saturday's drive is no race: no counter either.
+      clock: isStorm || (saturday && course.id === 'airport-road') ? '' : centre.clock,
       sub: isStorm && storyModel && vehicle ? `Day ${storyModel.day} · ${wayHome(course.route, vehicle.pos)}` : centre.sub,
       subWarn: centre.warn,
       cash: walletText(hudModel.wallet, cash, sharedCoins),
