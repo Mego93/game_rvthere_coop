@@ -37,7 +37,6 @@ const STYLE = `
 #golf-hud.touch #golf-board .ball { width: 22px; height: 15px; font-size: 10px; }
 @media (max-width: 700px) {
   #golf-hud.touch #golf-board .ball { width: 18px; }
-  body:has(#golf-hud.touch:not([hidden])) #chat-toasts { max-width: 160px; }
 }
 #hud.golf-world #hud-minimap, #hud.golf-world #hud-place, #hud.golf-world #hud-team, #hud.golf-world #hud-feed, #hud.golf-world #hud-cash, #hud.golf-world #hud-health, #hud.golf-world #hud-combat, #hud.golf-world #hud-emblem, #hud.golf-world #hud-ammo, #hud.golf-world #hud-vehicle, #hud.golf-world #hud-dashboard, #hud.golf-world #hud-slots, #hud.golf-world #hud-crosshair, #hud.golf-world #hud-prompt, #hud.golf-world #hud-seat-toast, #hud.golf-world #hud-shade-top, #hud.golf-world #hud-shade-bottom { display: none !important; }
 body.golf-world #touch-slots, body.golf-world #touch-view { display: none !important; }

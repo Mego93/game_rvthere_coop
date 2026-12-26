@@ -166,3 +166,26 @@ for (const name of ['iphone14', 'se'] as const) {
     await phone.context.close();
   });
 }
+
+for (const name of ['iphone14', 'se'] as const) {
+  test(`${name}: the chat stands over the money and health, open or closed`, async ({ browser }) => {
+    const phone = await openPhone(browser, name);
+    await createRoom(phone.page);
+    await phone.page.locator('#lobby-start').tap();
+    await phone.page.locator('#touch-chat').waitFor({ timeout: 90_000 });
+    const panel = phone.page.locator('#chat-panel');
+    await expect(async () => {
+      if (!(await panel.isVisible())) await press(phone, '#touch-chat');
+      await expect(panel).toBeVisible({ timeout: 2000 });
+    }).toPass({ timeout: 30_000 });
+    await expect(phone.page.locator('#hud-cash')).toBeVisible();
+    await expect.poll(async () => (await box(phone, '#chat-panel')).y + (await box(phone, '#chat-panel')).height - (await box(phone, '#hud-cash')).y).toBeLessThanOrEqual(0);
+    await panel.locator('input').fill('Left at the fork!');
+    await phone.page.keyboard.press('Enter');
+    await expect(phone.page.locator('#chat-toasts .chat-toast')).toHaveCount(1);
+    const line = await box(phone, '#chat-toasts');
+    expect(line.y + line.height).toBeLessThanOrEqual((await box(phone, '#hud-cash')).y);
+    expect(line.x + line.width).toBeLessThan(phone.size.width / 2 - 100);
+    await phone.context.close();
+  });
+}

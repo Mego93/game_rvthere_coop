@@ -317,6 +317,7 @@ function onLobby(message: LobbyMessage) {
   phase = message.phase;
   latestLobby = message;
   storyUi.setCharacter(message.players.find((entry) => entry.playerId === playerId)?.appearance.characterId ?? null);
+  chatPanel.setColours(new Map(message.players.map((entry) => [entry.playerId, entry.colour])));
   syncChatTimer();
   adminId = message.adminId;
   if (message.phase !== 'results') lastResults = null;

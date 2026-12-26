@@ -252,6 +252,7 @@ export function startHudTest(mode: HudTestMode, parts: HudTestParts): void {
     else ui.onDaySummary({ type: 'daySummary', day: 0, done: ['vibecode', 'eat'], missed: ['outing'], skipped: [] });
   }
 
+  parts.chatPanel.setColours(new Map(PLAYER_COLOURS.map((colour, i) => [`p${i + 1}`, colour])));
   parts.chatPanel.setToastsAllowed(true);
   parts.chatPanel.setToasts(SAMPLE_CHAT);
 
@@ -267,7 +268,7 @@ export function startHudTest(mode: HudTestMode, parts: HudTestParts): void {
   else if (mode === 'help') parts.helpPanel.open();
   else if (mode === 'tutorial') parts.tutorial.open();
   else if (mode === 'chat') {
-    parts.chatPanel.setLines(SAMPLE_CHAT);
     parts.chatPanel.open();
+    parts.chatPanel.setLines(SAMPLE_CHAT);
   } else if (mode === 'emote') parts.emoteWheel.open();
 }
