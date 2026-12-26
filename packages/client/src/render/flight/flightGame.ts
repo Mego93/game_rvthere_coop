@@ -24,6 +24,8 @@ export function createFlightGame(deps: FlightGameDeps) {
     send: deps.send,
   });
   let lobby: LobbyMessage | null = null;
+  // The game's own field of view, put by while the photo has its own.
+  let fov: number | null = null;
   const who = (playerId: string): CharacterId | undefined => lobby?.players.find((entry) => entry.playerId === playerId)?.appearance.characterId;
 
   return {
@@ -47,6 +49,13 @@ export function createFlightGame(deps: FlightGameDeps) {
         args.camera.position.set(shot.position.x, shot.position.y, shot.position.z);
         args.camera.lookAt(shot.target.x, shot.target.y, shot.target.z);
       }
+      const wanted = shot ? shot.fov : fov;
+      if (wanted !== null && wanted !== args.camera.fov) {
+        if (shot) fov ??= args.camera.fov;
+        args.camera.fov = wanted;
+        args.camera.updateProjectionMatrix();
+      }
+      if (!shot) fov = null;
       stage.update({ players: args.players, who, self: me ?? null, camera: args.camera.position, seconds: args.seconds, dt: args.dt });
       const view = stage.view();
       const others: Partial<Record<CharacterId, Vec3>> = {};

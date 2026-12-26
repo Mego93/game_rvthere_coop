@@ -1,4 +1,5 @@
 import { BASKET_SPOTS, CHUTE_SECONDS, FLIGHT_STOPS, levelY, parachuteAt, vec3, type FlightFriendView, type PlayerSnapshot } from '@lodgy/shared';
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { FlightState } from '../../ui/story/friday/flightModel';
 import { createFlightStage } from './flightStage';
@@ -79,6 +80,22 @@ describe('the photo', () => {
     expect(Math.cos(stage.pose(player('b', 0, 0, 0), 'huu')!.yaw)).toBeGreaterThan(0.99);
     stage.see(view({ part: 'sunrise', stop: 4, drift: { part: 'sunrise', t: 26 } }));
     expect(stage.camera()).toBeNull();
+    stage.dispose();
+  });
+});
+
+describe('the pilot and one’s own view', () => {
+  it('is left out only while he stands between the camera and oneself', () => {
+    const stage = createFlightStage({ lite: true });
+    stage.see(view());
+    const at = levelY(1);
+    const update = (z: number) => stage.update({ players: [player('a', 0, at, 0)], who, self: 'luiz', camera: new THREE.Vector3(0.6, at + 2.2, z), seconds: 1, dt: 0.1 });
+    stage.place([], { sky, floor: at, self: 'a', who });
+    const pilot = stage.group.getObjectByName('pilot')!;
+    update(3.5);
+    expect(pilot.visible).toBe(false);
+    update(-3.5);
+    expect(pilot.visible).toBe(true);
     stage.dispose();
   });
 });

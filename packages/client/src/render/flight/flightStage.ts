@@ -18,6 +18,16 @@ const SIT_DROP = 0.42;
 const PHOTO_FROM = { x: 0, y: 2.2, z: -5.4 };
 const PHOTO_TO = { x: 0, y: 1, z: 0 };
 const PHOTO_FOV = 45;
+// m from the line of sight within which the pilot's back fills the picture.
+const PILOT_GIRTH = 1.1;
+
+// Whether something stands between the camera and the one it follows.
+function inTheWay(at: THREE.Vector3, camera: THREE.Vector3, head: Vec3): boolean {
+  const x = head.x - camera.x;
+  const z = head.z - camera.z;
+  const along = ((at.x - camera.x) * x + (at.z - camera.z) * z) / (x * x + z * z || 1);
+  return along > 0 && along < 0.9 && Math.hypot(camera.x + x * along - at.x, camera.z + z * along - at.z) < PILOT_GIRTH;
+}
 
 const WORN = [['top', 'top'], ['trousers', 'trousers'], ['jacket', 'jacket'], ['leftShoe', 'shoeLeft'], ['rightShoe', 'shoeRight']] as const;
 
@@ -125,6 +135,9 @@ export function createFlightStage(options: SceneOptions & { calm?: boolean }) {
         friends.push({ id, pos: player.pos, yaw: player.yaw, velocity: speed, grounded: player.grounded });
       }
       scene.update({ view: now, seconds: args.seconds, dt: args.dt, camera: args.camera, friends, self: args.self });
+      const pilot = scene.group.getObjectByName('pilot');
+      const own = friends.find((entry) => entry.id === args.self);
+      if (pilot) pilot.visible = !own || !inTheWay(pilot.position, args.camera, own.pos);
     },
     dispose(): void {
       scene.dispose();
