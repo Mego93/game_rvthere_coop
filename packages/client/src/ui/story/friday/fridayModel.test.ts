@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LANES_VEHICLES, type DemoView, type SearchView, type StoryStateMessage, type Thing } from '@lodgy/shared';
-import { bugClock, fridayCues, fridayHud, fridayKey, fridayModel, heardLine, nearestVehicle, shuttleMark } from './fridayModel';
+import { bugClock, fridayCues, fridayHud, fridayKey, fridayModel, heardLine, nearestVehicle, shuttleMark, spotsShut } from './fridayModel';
 
 const state = (more: Partial<StoryStateMessage>): StoryStateMessage =>
   ({ day: 6, clock: 0, dayLength: 600, night: false, friends: {}, goals: [{ id: 'nap', label: 'Take a nap', status: 'pending' }, { id: 'ownGame', label: 'Vibecode your own game', status: 'pending' }, { id: 'demo', label: 'Demo night', status: 'pending' }], ...more }) as StoryStateMessage;
@@ -158,5 +158,17 @@ describe('sounds and what is shown with them', () => {
     expect(heardLine('clap', 'Huu', state({}))).toBe('👏 Huu claps');
     expect(heardLine('boo', 'Huu', state({}))).toBe('👎 Huu boos');
     expect(heardLine('impact', 'Huu', state({}))).toBeNull();
+  });
+});
+
+describe('spots', () => {
+  it('are shut in the morning and in the show, and open for the notice and on other days', () => {
+    expect(spotsShut(state({ dressing: { left: 60, waiting: true, things: [] } }))).toBe(true);
+    expect(spotsShut(state({ search: search() }))).toBe(true);
+    expect(spotsShut(state({ ride: { left: 1, ending: true } }))).toBe(true);
+    expect(spotsShut(state({ demo: demo() }))).toBe(true);
+    expect(spotsShut(state({ demo: demo({ phase: 'notice' }) }))).toBe(false);
+    expect(spotsShut(state({}))).toBe(false);
+    expect(spotsShut(null)).toBe(false);
   });
 });

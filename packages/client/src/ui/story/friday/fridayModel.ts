@@ -167,3 +167,7 @@ export function heardLine(kind: string, name: string | undefined, state: StorySt
   if (kind === 'boo') return `👎 ${who} boos`;
   return null;
 }
+
+// The morning and the show take no spot; during the notice the board still calls it off.
+export const spotsShut = (state: StoryStateMessage | null | undefined): boolean =>
+  !!(state?.dressing || state?.search || state?.ride || (state?.demo && state.demo.phase !== 'notice'));

@@ -18,7 +18,7 @@ const STYLE = `
 #friday-ui[hidden], #friday-ui [hidden] { display: none !important; }
 #friday-ui b, #friday-ui h2 { font-family: var(--font-display); }
 .friday-box { box-sizing: border-box; background: var(--glass-strong); border: solid var(--hud); border-width: 2px 0; border-radius: 8px; }
-#friday-top { position: absolute; left: 50%; top: calc(10px + var(--safe-top)); transform: translateX(-50%); width: max-content; max-width: min(420px, calc(100vw - 260px)); display: grid; gap: 4px; justify-items: center; text-align: center; }
+#friday-top { position: absolute; left: 50%; top: calc(80px + var(--safe-top)); transform: translateX(-50%); width: max-content; max-width: min(420px, calc(100vw - 260px)); display: grid; gap: 4px; justify-items: center; text-align: center; }
 #friday-head { padding: 4px 16px; }
 #friday-head b { display: block; font-size: 17px; color: var(--hud); }
 #friday-head.urgent b { color: var(--glass-bad); }
@@ -45,7 +45,9 @@ const STYLE = `
 #friday-ui.day #friday-head { font-size: 12px; }
 
 /* The morning has its own time, and there is nothing to buy, ring or eat. */
-body.friday-morning #hud-clock, body.friday-morning #story-buttons, body.friday-morning #story-needs, body.friday-morning #hud-goal, body.friday-morning #hud-vehicle, body.friday-morning #hud-dashboard, body.friday-morning #hud-cash, body.friday-morning #hud-emblem { display: none !important; }
+body.friday-morning #hud-clock, body.friday-morning #story-buttons, body.friday-morning #story-needs, body.friday-morning #hud-goal, body.friday-morning #hud-vehicle, body.friday-morning #hud-dashboard, body.friday-morning #hud-cash, body.friday-morning #hud-emblem, body.friday-morning #hud-team .centre > *, body.friday-morning #hud-slots, body.friday-morning #touch-slots, body.friday-morning #hud-ammo, body.friday-morning #hud-crosshair { display: none !important; }
+/* The ride is watched, not played. */
+body.friday-ride #hud-minimap, body.friday-ride #hud-place, body.friday-ride #hud-health, body.friday-ride #touch-actions, body.friday-ride #touch-view, body.friday-ride #touch-joystick { display: none !important; }
 /* Sat on the sofa: nothing to walk with and nowhere to go. */
 body.friday-demo #hud-clock, body.friday-demo #hud-minimap, body.friday-demo #hud-goal, body.friday-demo #hud-goal-notch, body.friday-demo #hud-vehicle, body.friday-demo #hud-dashboard, body.friday-demo #hud-place, body.friday-demo #hud-emblem, body.friday-demo #story-buttons, body.friday-demo #story-needs, body.friday-demo #hud-health, body.friday-demo #hud-cash, body.friday-demo #hud-slots, body.friday-demo #touch-actions, body.friday-demo #touch-slots, body.friday-demo #touch-view, body.friday-demo #touch-joystick { display: none !important; }
 `;
@@ -91,6 +93,7 @@ export function createFridayUi(doc: Document, opts: { touch: boolean }, press: (
   let captioned: ReturnType<typeof setTimeout> | null = null;
   const classes = (part: FridayModel['part'] | null) => {
     doc.body.classList.toggle('friday-morning', part === 'dress' || part === 'search' || part === 'ride');
+    doc.body.classList.toggle('friday-ride', part === 'ride');
     doc.body.classList.toggle('friday-demo', part === 'demo');
     root.classList.toggle('day', part === 'day');
   };

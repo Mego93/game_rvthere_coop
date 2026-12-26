@@ -112,7 +112,7 @@ import { connectedCount, jamHud, jamModel, riadMap, vibeLine } from './ui/story/
 import { createTrafficView, type TrafficView } from './render/trafficView';
 import { createDayHud } from './ui/story/dayHud';
 import { createFridayControl } from './ui/story/friday/fridayControl';
-import { fridayHud, nearestVehicle, shuttleMark, type FridayModel } from './ui/story/friday/fridayModel';
+import { fridayHud, nearestVehicle, shuttleMark, spotsShut, type FridayModel } from './ui/story/friday/fridayModel';
 import { createFridayUi } from './ui/story/friday/fridayUi';
 import { attendantMoved, parkingCard, parkingTop, quarterHud, wheelsInBay, type ParkingTop, type TrackedPos } from './ui/story/driveView';
 import { createQuarterUi } from './ui/story/quarterUi';
@@ -1273,7 +1273,7 @@ export function createGame(
       for (const text of story.takeToasts()) eventToast.showText(text, now / 1000);
       const friend = story.friend();
       storyHud.update(state ? storyHudModel(state, story.character()) : null, story.canComplain());
-      spotAt = local && onFoot && local.downed === null ? usableSpot(course.spots ?? [], feet) : null;
+      spotAt = local && onFoot && local.downed === null && !spotsShut(state) ? usableSpot(course.spots ?? [], feet) : null;
       gateLabel = state ? gateGoalLabel(state.day, state.goals, state.night, state.clock) : null;
       const wait = state ? gateWait(state.day, state.goals, state.night, state.clock) : null;
       const line = spotAt ? spotPrompt(spotAt.kind, state?.night === true, gateLabel, wait) : null;
@@ -1409,7 +1409,7 @@ export function createGame(
       subWarn: centre.warn,
       cash: walletText(hudModel.wallet, cash, sharedCoins),
       shopKey: !view.touchUi && (hudModel.shopInReach || spotAt?.kind === 'shop') ? 'E' : null,
-      goal: goalNotice.update(storyModel?.goals.find((goal) => goal.status === 'pending')?.label ?? null, seconds),
+      goal: fridayNow && fridayNow.part !== 'day' ? null : goalNotice.update(storyModel?.goals.find((goal) => goal.status === 'pending')?.label ?? null, seconds),
       crosshair: {
         shown: golfScene === null && crosshairShown({ onFoot: onFoot && local.downed === null, firstPerson, armed: hudModel.gun.drawn }),
         open: crosshairOpen(speed, seconds - lastShot),

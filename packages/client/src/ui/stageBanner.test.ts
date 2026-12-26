@@ -23,6 +23,7 @@ test('V2: the banner shows for 3 s', () => {
 test('story mode shows a title and never a stage count', () => {
   expect(stageBannerText({ courseId: 'arrival', index: 0, of: 1 }, true)).toBe('Arrival in Marrakech');
   expect(stageBannerText({ courseId: 'airport-home', index: 0, of: 1 }, true)).toBe('Drive home to the villa');
+  expect(stageBannerText({ courseId: 'lanes', index: 0, of: 1 }, true)).toBe('The lanes around the villa');
   expect(stageBannerText({ courseId: 'primegolf', index: 0, of: 1 }, true)).toBe('PrimeGolf');
   expect(stageBannerText({ courseId: 'desert', index: 0, of: 1 }, true)).toBe('Back to the desert');
   expect(stageBannerText({ courseId: 'test', index: 0, of: 1 }, true)).not.toMatch(/Stage/);
