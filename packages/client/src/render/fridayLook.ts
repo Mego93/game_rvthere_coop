@@ -95,7 +95,7 @@ export function createFridayLook(course: BuiltCourse, options: SceneOptions = {}
     lanes = createLanesScene(course, options);
     group.add(lanes.group);
   } else {
-    things = createFridayThings();
+    things = createFridayThings(options.lite === true);
     screen = createDemoScreen();
     group.add(things.group, screen.group);
   }

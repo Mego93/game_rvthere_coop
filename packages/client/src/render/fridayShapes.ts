@@ -6,6 +6,11 @@ import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeom
 
 type Outline = readonly (readonly [number, number])[];
 
+// How finely cloth folds and shoes are rounded: a phone draws thirty of them.
+const FINE = { edge: 0.09, cord: 5, round: 1 };
+const PHONE = { edge: 0.19, cord: 3, round: 0.5 };
+let detail = FINE;
+
 function tinted(geometry: THREE.BufferGeometry, hex: string, shade = 1): THREE.BufferGeometry {
   const flat = geometry.index ? geometry.toNonIndexed() : geometry;
   const colour = new THREE.Color(hex).multiplyScalar(shade);
@@ -31,7 +36,7 @@ function cloth(outline: Outline, hex: string, thick: number, seed: number, shade
   let geometry: THREE.BufferGeometry = new THREE.ExtrudeGeometry(shape, { depth: thick - bevel, bevelEnabled: true, bevelSize: bevel, bevelOffset: -bevel, bevelThickness: bevel, bevelSegments: 1 });
   geometry.rotateX(-Math.PI / 2);
   geometry.translate(0, bevel, 0);
-  geometry = subdivide(geometry, 0.09);
+  geometry = subdivide(geometry, detail.edge);
   const at = geometry.getAttribute('position') as THREE.BufferAttribute;
   for (let i = 0; i < at.count; i++) {
     const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)];
@@ -72,7 +77,7 @@ function subdivide(geometry: THREE.BufferGeometry, edge: number): THREE.BufferGe
 // A line of stitching, a zip or a collar's edge: a thin rounded cord through the points.
 function cord(points: readonly (readonly [number, number, number])[], radius: number, hex: string, shade = 1): THREE.BufferGeometry {
   const curve = new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
-  return tinted(new THREE.TubeGeometry(curve, Math.max(6, points.length * 4), radius, 5, false), hex, shade);
+  return tinted(new THREE.TubeGeometry(curve, Math.max(4, Math.round(points.length * 4 * detail.round)), radius, detail.cord, false), hex, shade);
 }
 
 const TOP: Outline = [
@@ -117,6 +122,11 @@ function trousers(hex: string): THREE.BufferGeometry {
 
 // One shoe, its toe toward +z (a figure's front), standing on its sole.
 export function shoeGeometry(hex: string, side: 'left' | 'right'): THREE.BufferGeometry {
+  detail = FINE;
+  return shoe(hex, side);
+}
+
+function shoe(hex: string, side: 'left' | 'right'): THREE.BufferGeometry {
   const sole = new THREE.Shape();
   sole.moveTo(0, -0.14);
   sole.bezierCurveTo(0.06, -0.14, 0.062, -0.06, 0.055, 0);
@@ -124,11 +134,11 @@ export function shoeGeometry(hex: string, side: 'left' | 'right'): THREE.BufferG
   sole.bezierCurveTo(0.045, 0.165, -0.035, 0.165, -0.052, 0.11);
   sole.bezierCurveTo(-0.065, 0.06, -0.045, 0.02, -0.052, -0.04);
   sole.bezierCurveTo(-0.062, -0.1, -0.05, -0.14, 0, -0.14);
-  const base = new THREE.ExtrudeGeometry(sole, { depth: 0.02, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 2, curveSegments: 8 });
+  const base = new THREE.ExtrudeGeometry(sole, { depth: 0.02, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: detail === FINE ? 2 : 1, curveSegments: 8 * detail.round });
   base.rotateX(Math.PI / 2);
   base.translate(0, 0.028, 0);
   // The upper: a dome squashed low at the toe and drawn up at the heel.
-  const upper = new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2);
+  const upper = new THREE.SphereGeometry(1, 20 * detail.round + 2, 10 * detail.round, 0, Math.PI * 2, 0, Math.PI / 2);
   const at = upper.getAttribute('position') as THREE.BufferAttribute;
   for (let i = 0; i < at.count; i++) {
     const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)];
@@ -137,19 +147,19 @@ export function shoeGeometry(hex: string, side: 'left' | 'right'): THREE.BufferG
   }
   upper.computeVertexNormals();
   upper.translate(0, 0.034, 0);
-  const collar = new THREE.TorusGeometry(0.038, 0.012, 6, 16);
+  const collar = new THREE.TorusGeometry(0.038, 0.012, 6 * detail.round, 16 * detail.round);
   collar.rotateX(Math.PI / 2 - 0.18);
   collar.scale(1, 1, 1.25);
   collar.translate(0, 0.106, -0.068);
   const laces = [0.0, 0.03, 0.06].map((z) => cord([[-0.028, 0.088 - z * 0.22, z - 0.012], [0, 0.103 - z * 0.3, z], [0.028, 0.088 - z * 0.22, z + 0.012]], 0.0055, '#f4f1ea'));
-  const shoe = merged([
+  const made = merged([
     tinted(base, hex === '#222226' ? '#e8e6df' : '#ded8cc'),
     tinted(upper, hex),
     tinted(collar, hex, 0.6),
     ...laces,
   ]);
-  if (side === 'right') mirror(shoe);
-  return shoe;
+  if (side === 'right') mirror(made);
+  return made;
 }
 
 // Flips x and keeps the faces turned outward.
@@ -163,8 +173,9 @@ function mirror(geometry: THREE.BufferGeometry): void {
   }
 }
 
-export function thingGeometry(kind: ClothingKind, hex: string, size = 1): THREE.BufferGeometry {
-  const made = kind === 'top' ? top(hex) : kind === 'jacket' ? jacket(hex) : kind === 'trousers' ? trousers(hex) : shoeGeometry(hex, kind === 'shoeLeft' ? 'left' : 'right');
+export function thingGeometry(kind: ClothingKind, hex: string, size = 1, lite = false): THREE.BufferGeometry {
+  detail = lite ? PHONE : FINE;
+  const made = kind === 'top' ? top(hex) : kind === 'jacket' ? jacket(hex) : kind === 'trousers' ? trousers(hex) : shoe(hex, kind === 'shoeLeft' ? 'left' : 'right');
   // A shoe on the floor is drawn a little over its worn size, to be seen.
   const scale = size * (kind.startsWith('shoe') ? 1.15 : 1);
   return made.scale(scale, scale, scale);

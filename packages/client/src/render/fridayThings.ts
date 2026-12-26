@@ -71,7 +71,7 @@ function nameTexture(name: string, colour: string): THREE.Texture | null {
   return texture;
 }
 
-export function createFridayThings(): FridayThings {
+export function createFridayThings(lite = false): FridayThings {
   const group = new THREE.Group();
   group.name = 'friday-things';
   // A little of its own colour, so a thing at the edge of the torch is not lost in the dark.
@@ -84,7 +84,7 @@ export function createFridayThings(): FridayThings {
   const shape = (thing: { owner: CharacterId; kind: ClothingKind }) => {
     const key = `${thing.owner} ${thing.kind}`;
     let found = shapes.get(key);
-    if (!found) shapes.set(key, (found = thingGeometry(thing.kind, thingColour(thing.owner, thing.kind), FRIDAY_CLOTHES[thing.owner].size)));
+    if (!found) shapes.set(key, (found = thingGeometry(thing.kind, thingColour(thing.owner, thing.kind), FRIDAY_CLOTHES[thing.owner].size, lite)));
     return found;
   };
 

@@ -90,3 +90,8 @@ test('cloth is shaded smoothly, not facet by facet', () => {
   expect(shared).toBeGreaterThan(500);
   expect(sharp / shared).toBeLessThan(0.3);
 });
+
+test('on a phone thirty things cost under 15,000 triangles', () => {
+  const triangles = CLOTHES.reduce((sum, kind) => sum + thingGeometry(kind, '#556677', 1, true).getAttribute('position').count / 3, 0);
+  expect(triangles * CHARACTER_IDS.length).toBeLessThan(15_000);
+});

@@ -203,7 +203,7 @@ export function createLanesVehicles(course: BuiltCourse, lite: boolean): LanesVe
   const beamGlow = glow(0.075);
   const shuttleGlow = glow(0.075);
   const badge = balloonBadge();
-  const badgeMaterial = new THREE.MeshStandardMaterial({ map: badge, transparent: true, roughness: 0.5, emissive: 0xffffff, emissiveMap: badge, emissiveIntensity: 0.12, polygonOffset: true, polygonOffsetFactor: -2 });
+  const badgeMaterial = new THREE.MeshStandardMaterial({ map: badge, transparent: true, roughness: 0.5, emissive: 0xffffff, emissiveMap: badge, emissiveIntensity: 0.04, color: 0xb8b8b8, polygonOffset: true, polygonOffsetFactor: -2 });
   const bubbles = new Map(['!', '?!', 'Zz'].map((words) => [words, new THREE.SpriteMaterial({ map: bubble(words), transparent: true, depthWrite: false })]));
   const lampGlow = painted(
     64,
