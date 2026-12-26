@@ -628,6 +628,8 @@ export function createBuilder(): Builder {
     kit.moulding(m, x0, x1, -0.14, 1.38, [[0, 0], [0.2, 0], [0.2, 0.11], [0.15, 0.14], [0, 0.14]], 0xd6d0c4);
     // Cobbles laid in fans.
     kit.floor(m, x0, x1, 1.55, 11, -0.15, 0x57545e, { step: 1.3 });
+    // On to where the camera stands for an upright window.
+    kit.floor(m, x0, x1, 11, 67, -0.15, 0x57545e, { step: 14 });
     const stone = kit.cached('cobble', () => {
       const geometry = new THREE.PlaneGeometry(0.2, 0.15, 2, 2).rotateX(-Math.PI / 2);
       const p = geometry.getAttribute('position');

@@ -137,7 +137,10 @@ function enter(home: WalkHome, id: CharacterId): void {
   home.walkers[id] = walker;
   startLastSeconds(home);
   // Too late to get to any door on foot.
-  if (home.endAt !== null && reach(0, 0, Math.max(0, home.endAt - home.clock)) < bayX(1)) standAtDoor(walker, 1);
+  if (home.endAt === null) return;
+  const left = Math.max(0, home.endAt - home.clock);
+  if (reach(0, 0, left) < bayX(1)) standAtDoor(walker, 1);
+  else if (left <= DOOR_FIX_SECONDS + EPS) giveDoor(walker, left);
 }
 
 export function dropRider(home: WalkHome, id: CharacterId): void {

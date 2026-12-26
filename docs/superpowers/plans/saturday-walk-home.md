@@ -9,7 +9,7 @@ Spec: `docs/superpowers/specs/2026-12-24-saturday-design.md`, "The walk home", "
 
 `packages/shared/src/story/walkHome/`: `constants.ts`, `street.ts` (what hangs where), `walk.ts` (pace, time, phases), `index.ts`.
 
-`packages/client/src/render/walkHome/`: `shared.ts` (the way to the rules until `@lodgy/shared` exports them), `creditCards.ts`, `cardArt.ts` (the cards drawn on canvases), `streetPictures.ts` (album or made-up pictures as textures), `streetAssets.ts`, `streetLight.ts`, `streetKit.ts`, `streetBays.ts` (the buildings), `street.ts` (the bays around the walker), `walker.ts` (figure and suitcase), `walkCamera.ts`, `walkScene.ts`, `walkOverlay.ts` (phone, black, last words), `walkDemo.ts` with `packages/client/walk-home.html` (development only).
+`packages/client/src/render/walkHome/`: `shared.ts` (the way to the rules until `@lodgy/shared` exports them), `creditCards.ts`, `cardArt.ts` (the cards drawn on canvases), `streetPictures.ts` (album or made-up pictures as textures), `streetAssets.ts`, `streetLight.ts`, `dawn.ts`, `streetSky.ts`, `streetKit.ts`, `streetBays.ts` (the buildings), `street.ts` (the bays around the walker), `walker.ts` (figure and suitcase), `walkCamera.ts`, `walkScene.ts`, `walkOverlay.ts` (phone, black, last words), `walkDemo.ts` with `packages/client/walk-home.html` (development only).
 
 New files: `packages/client/public/models/paris/fountain.glb`, `packages/client/public/pictures/trip/{1..8,group}.jpg` (taken inside this game).
 

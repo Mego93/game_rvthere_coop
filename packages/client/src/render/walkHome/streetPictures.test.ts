@@ -140,6 +140,17 @@ describe('the pictures of the street (rules 8 and 10)', () => {
     pictures.want(2, () => {});
     expect(f.asked).toHaveLength(2);
   });
+
+  it('frees the group photo when disposed, also one that arrives after', async () => {
+    const f = fakes();
+    const pictures = createStreetPictures({ album: album([], blob('group')), seed: SEED, decode: f.decode });
+    await pictures.group();
+    expect(f.closed).toHaveLength(0);
+    const late = pictures.group();
+    pictures.dispose();
+    await late;
+    expect(f.closed).toHaveLength(2);
+  });
 });
 
 describe('the default decoder', () => {

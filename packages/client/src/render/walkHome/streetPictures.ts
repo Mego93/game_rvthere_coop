@@ -90,6 +90,7 @@ export function createStreetPictures(options: {
 }): { want(n: number, show: Show): () => void; group(): Promise<Decoded>; dispose(): void } {
   const { album, seed, decode = decodePicture } = options;
   const entries = new Map<Blob | string, Entry>();
+  const groups: Decoded[] = [];
   let disposed = false;
 
   const attempt = async (sources: (Blob | string)[]): Promise<Decoded | null> => {
@@ -150,7 +151,10 @@ export function createStreetPictures(options: {
     },
     async group() {
       const own = album?.group() ?? null;
-      return (await attempt(own ? [own, GROUP_URL] : [GROUP_URL])) ?? gradientPicture();
+      const picture = (await attempt(own ? [own, GROUP_URL] : [GROUP_URL])) ?? gradientPicture();
+      if (disposed) picture.close();
+      else groups.push(picture);
+      return picture;
     },
     dispose() {
       disposed = true;
@@ -159,6 +163,7 @@ export function createStreetPictures(options: {
         entry.free?.();
       }
       entries.clear();
+      for (const picture of groups.splice(0)) picture.close();
     },
   };
 }

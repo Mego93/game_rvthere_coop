@@ -4,6 +4,7 @@ import type { Album } from '../../net/album';
 import type { ModelKey } from '../modelManifest';
 import { instantiate } from '../models';
 import { LANE_VIEW, viewHeight } from '../trolley/laneCamera';
+import { dawnAt } from './dawn';
 import { creditCards } from './creditCards';
 import { createStreet } from './street';
 import type { StreetAssets } from './streetAssets';
@@ -39,8 +40,6 @@ export interface WalkScene {
   dispose(): void;
 }
 
-// Seconds of the walk until the sky is all peach.
-const DAWN_SECONDS = 165;
 // The wall stands further off than the lane, so the picture is that much wider there.
 const DEPTH = 1.18;
 
@@ -107,7 +106,7 @@ export function createWalkScene(options: WalkSceneOptions): WalkScene {
       const { open, light } = doorState(walk);
       if (door !== null) street.bay(door)?.door(open, light);
       walker!.update(walk, seconds, now, fresh);
-      const dawn = phase === 'street' ? Math.min(1, Math.max(0, t / DAWN_SECONDS)) : 1;
+      const dawn = dawnAt(walk);
       tone(dawn);
       sky.update(view.x, dawn);
       fresh = false;

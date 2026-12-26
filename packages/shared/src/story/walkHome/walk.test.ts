@@ -225,6 +225,18 @@ describe('together (rule 6)', () => {
     });
   });
 
+  it('gives one who joins near the end his door at once, so that no wall turns into it', () => {
+    for (const at of [26, 37, 44]) {
+      const home = alone();
+      run(home, at, { [A]: 1 });
+      joinStreet(home, B);
+      const door = walkView(home, B)!.door;
+      expect(door).not.toBeNull();
+      stepWalkHome(home, TICK_DT, { [B]: 1 });
+      expect(walkView(home, B)!.door).toBe(door);
+    }
+  });
+
   it('crosses endAt in one long step', () => {
     for (const move of [-1, 0, 1]) {
       const home = alone();
