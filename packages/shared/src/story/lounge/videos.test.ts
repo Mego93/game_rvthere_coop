@@ -68,8 +68,8 @@ describe('seeded data keeps its limits', () => {
       const passers = loungePassers(rand);
       expect(passers).toHaveLength(5);
       passers.forEach((passer, i) => {
-        expect(passer.at).toBeGreaterThanOrEqual(2);
-        expect(passer.at).toBeLessThanOrEqual(19);
+        expect(passer.at).toBeGreaterThanOrEqual(0);
+        expect(passer.at).toBeLessThanOrEqual(16);
         expect([-1, 1]).toContain(passer.dir);
         if (i > 0) expect(passer.at).toBeGreaterThanOrEqual(passers[i - 1]!.at);
       });

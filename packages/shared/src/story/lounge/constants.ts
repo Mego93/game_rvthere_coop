@@ -26,8 +26,10 @@ export const LOUNGE_LIGHT_X = -3;
 export const LOUNGE_LIGHT_REACH = 2.5;
 
 export const LOUNGE_PASSERS = 5;
-export const LOUNGE_PASSER_FROM = 2;
-export const LOUNGE_PASSER_TO = 19;
+export const LOUNGE_PASSER_FROM = 0;
+export const LOUNGE_PASSER_TO = 16;
+// Out of the widest picture.
+export const LOUNGE_PASSER_EDGE = 12;
 export const LOUNGE_PASSER_SPEED = 1.3;
 export const LOUNGE_BLOCK = 0.5;
 
@@ -38,9 +40,9 @@ export const LOUNGE_LEAN_AT = 12;
 export const LOUNGE_SLIDE_OFF = 1.5;
 export const LOUNGE_TROLLEY_BY = 5;
 // How far behind the trolley its bringer walks.
-export const LOUNGE_TROLLEY_HANDLE = 0.8;
+export const LOUNGE_TROLLEY_HANDLE = 1.3;
 // Where the trolley waits, out of the picture to the right.
-export const LOUNGE_TROLLEY_FROM = 11;
+export const LOUNGE_TROLLEY_FROM = 12;
 export const LOUNGE_RUN_SPEED = 7;
 export const LOUNGE_HAPPY_SCORE = 60;
 export const LOUNGE_HAPPINESS = 5;
