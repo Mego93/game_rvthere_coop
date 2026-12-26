@@ -17,12 +17,15 @@ const STYLE = `
 #saturday-ui.touch { top: calc(142px + var(--safe-top)); }
 #saturday-ui.touch b { display: none; }
 #saturday-ui.touch.urgent b { display: block; }
+/* On the road no buttons sit under the clock, and the middle shows the way. */
+#saturday-ui.touch.road { top: calc(56px + var(--safe-top)); }
 `;
 
-export function createSaturdayUi(doc: Document, opts: { touch: boolean }): SaturdayUi {
+export function createSaturdayUi(doc: Document, opts: { touch: boolean; road: boolean }): SaturdayUi {
   const root = doc.createElement('div');
   root.id = 'saturday-ui';
   root.classList.toggle('touch', opts.touch);
+  root.classList.toggle('road', opts.road);
   root.hidden = true;
   const style = doc.createElement('style');
   style.textContent = STYLE;

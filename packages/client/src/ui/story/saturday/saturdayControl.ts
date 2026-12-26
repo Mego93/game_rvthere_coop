@@ -15,8 +15,8 @@ export interface SaturdayScreen {
 
 export function createSaturday(doc: Document, course: BuiltCourse, opts: { lite: boolean; touch: boolean; vehicle: THREE.Object3D }) {
   const look = createSaturdayLook(course, opts);
-  const ui = createSaturdayUi(doc, opts);
   const onRoad = course.id === 'airport-road';
+  const ui = createSaturdayUi(doc, { touch: opts.touch, road: onRoad });
 
   return {
     group: look.group,

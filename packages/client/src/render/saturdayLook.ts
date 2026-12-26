@@ -446,7 +446,7 @@ export function createSaturdayLook(course: BuiltCourse, options: { lite?: boolea
   const boot = new THREE.Group();
   group.add(boot);
   boot.add(luggage.boot);
-  for (const art of luggage.cases.values()) group.add(art.label);
+  for (const art of luggage.cases.values()) group.add(art.root, art.label);
   const seats = atVilla ? pouffes() : null;
   if (seats) group.add(seats.group);
   let bay: ReturnType<typeof returnBayScene> | null = null;
