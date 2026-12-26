@@ -95,3 +95,7 @@ describe('the gate on Wednesday', () => {
     expect(spotPrompt('gate', false, null, 'The appointment is at 14:00')).toBe('The appointment is at 14:00');
   });
 });
+
+it('the gate names Saturday’s way to the airport', () => {
+  expect(gateGoalLabel(7, [{ id: 'pack', status: 'pending' }, { id: 'returnCar', status: 'pending' }])).toBe('Give back the rental car');
+});
