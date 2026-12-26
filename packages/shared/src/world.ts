@@ -232,6 +232,8 @@ export interface World {
   openBlockage(index: number, by: 'friends' | 'drivers'): void;
   // The attendant has the car: it cannot move any more.
   holdVehicle(): void;
+  // Nobody gets into it any more, for good (Friday's car in the dark).
+  shutVehicle(): void;
   // Tests only: whether the blockage has been opened.
   debugBlockageOpen(index: number): boolean;
   // Tests only: the rigid body of the vehicle ('vehicle') or of a prop.
@@ -338,6 +340,7 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
     return physics.createCollider(shape.setCollisionGroups(groups(GROUP_TRAFFIC, GROUP_WORLD))).handle;
   });
   let vehicleHeld = false;
+  let vehicleShut = false;
   // Damage from being run down, applied with the other damage of the tick.
   let trafficDamage: PendingDamage[] = [];
   const neighbours = (course.quarter?.neighbours ?? []).map((index) => {
@@ -580,7 +583,7 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
       });
       if (action?.kind === 'board') {
         // No vehicle use in a golf world, or of a parked one.
-        if (golf || course.parked) continue;
+        if (golf || course.parked || vehicleShut) continue;
         // No boarding mid-slide.
         if (player.slideTicks > 0) continue;
         // Unreachable with the hook in the hands (interact drops it first); kept so a seat never holds it.
@@ -1520,6 +1523,9 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
       opened.add(index);
       jamTraffic!.open(index);
       clearThePath(index);
+    },
+    shutVehicle() {
+      vehicleShut = true;
     },
     holdVehicle() {
       vehicleHeld = true;

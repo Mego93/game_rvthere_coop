@@ -135,6 +135,8 @@ export function createFriday(ctx: EveningContext) {
   };
 
   const dress = (m: Morning, world: World, inputs: ReadonlyMap<string, InputFields>): 'lanes' | null => {
+    // The car is not drawn in the dark, and nobody gets into what is not there.
+    world.shutVehicle();
     const players = host.connected();
     const loaded = players.filter((player) => m.loaded.has(player.playerId)).length;
     const snaps = world.snapshot().players;
@@ -274,6 +276,8 @@ export function createFriday(ctx: EveningContext) {
     arriveLanes() {
       const m = morning!;
       m.search = newSearch(present().length, nearestPlace(), host.random);
+      // Everybody is put at the start together, so nobody is moved again beside another.
+      for (const player of host.connected()) m.arrived.add(player.playerId);
       down.clear();
     },
     // What the flight needs of the morning, once the villa has been left.

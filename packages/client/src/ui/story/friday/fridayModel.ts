@@ -61,7 +61,7 @@ function demoModel(view: DemoView, me: CharacterId, present: readonly CharacterI
     });
   }
   const count = (id: CharacterId) => Object.values(view.votes).filter((vote) => vote === id).length;
-  const winner = view.winners.length > 1 ? `${names(view.winners)} share the cup` : `${names(view.winners)} wins the cup${present.length === 1 ? ', unanimously' : ''}`;
+  const winner = view.winners.length === 0 ? 'Demo night is over' : view.winners.length > 1 ? `${names(view.winners)} share the cup` : `${names(view.winners)} wins the cup${present.length === 1 ? ', unanimously' : ''}`;
   return plain('demo', 'Demo night', winner, {
     board: {
       winner,
@@ -110,10 +110,16 @@ export function fridayKey(code: string, model: FridayModel | null): FridayAction
 export function bugClock() {
   let id: number | null = null;
   let since = 0;
+  let last = 0;
+  let paused = false;
   return {
-    see(next: number | null, now: number): void {
+    see(next: number | null, now: number, halted = false): void {
+      // A pause is not time spent answering.
+      if (paused) since += now - last;
       if (next !== null && next !== id) since = now;
       id = next;
+      last = now;
+      paused = halted;
     },
     took: (now: number): number => Math.max(0, now - since),
   };

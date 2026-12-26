@@ -118,6 +118,7 @@ describe('demo night', () => {
     expect(board?.rows[0]).toEqual({ name: 'Sounile', game: 'villa zombie', score: '90', claps: '0', boos: '0', votes: '1' });
     expect(fridayModel(state({ demo: demo({ phase: 'board', presenter: null, order: ['huu'], winners: ['huu'] }) }), 'huu', ['huu'], false)?.board?.winner).toBe('Huu wins the cup, unanimously');
     expect(model({ demo: demo({ phase: 'board', winners: ['sounile', 'huu'] }) })?.board?.winner).toBe('Sounile and Huu share the cup');
+    expect(model({ demo: demo({ phase: 'board', winners: [] }) })?.board?.winner).toBe('Demo night is over');
   });
   it('reads its keys', () => {
     const presenting = model({ demo: demo({ presenter: 'rafael' }) });
@@ -140,6 +141,14 @@ describe('the time taken to answer a bug', () => {
     expect(clock.took(11.5)).toBeCloseTo(1.5);
     clock.see(2, 12);
     expect(clock.took(12.25)).toBeCloseTo(0.25);
+  });
+  it('does not run while the game is paused', () => {
+    const clock = bugClock();
+    clock.see(1, 10);
+    clock.see(1, 11, true);
+    clock.see(1, 41, true);
+    clock.see(1, 41.5);
+    expect(clock.took(42)).toBeCloseTo(1.5);
   });
 });
 
