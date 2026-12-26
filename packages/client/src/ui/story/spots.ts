@@ -16,6 +16,7 @@ const PROMPTS: Record<SpotKind, string> = {
   tailor: 'F to see the tailor',
   gym: 'F on the beat to train',
   pool: 'Hold F in the water to float',
+  lounger: 'F to take a nap',
 };
 
 const EVENING_GATE: Readonly<Record<string, string>> = { palais: 'Go to the Palais Jade Mahalle', casino: 'Go to the casino' };
@@ -42,7 +43,7 @@ export function gateGoalLabel(day: number, goals: readonly GoalState[], night = 
 }
 
 // The marker's short label above a spot.
-export const SPOT_LABELS: Record<SpotKind, string> = { kitchen: 'EAT', chef: 'PIZZA', laptop: 'CODE', bed: 'BED', couch: 'SOFA', board: 'GOALS', atm: 'ATM', shop: 'SHOP', gate: 'GO', tailor: 'TAILOR', gym: 'GYM', pool: 'POOL' };
+export const SPOT_LABELS: Record<SpotKind, string> = { kitchen: 'EAT', chef: 'PIZZA', laptop: 'CODE', bed: 'BED', couch: 'SOFA', board: 'GOALS', atm: 'ATM', shop: 'SHOP', gate: 'GO', tailor: 'TAILOR', gym: 'GYM', pool: 'POOL', lounger: 'NAP' };
 
 // What the use key does at a spot; a bed does nothing before night and a couch nothing at all, so they have no key.
 export function spotPrompt(kind: SpotKind, night: boolean, gateLabel: string | null = null, wait: string | null = null): string | null {

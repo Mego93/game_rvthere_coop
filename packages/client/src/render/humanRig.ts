@@ -39,6 +39,8 @@ export interface HumanLook {
   robe?: string;
   // Which of the six faces, 0..5.
   face: number;
+  // Stripes on the shirt, the trousers or both: Friday's pyjamas.
+  pyjama?: { top: boolean; trousers: boolean };
 }
 
 export interface Human {
@@ -136,7 +138,7 @@ function chosenParts(look: HumanLook): Chosen[] {
 }
 
 // One primitive with the face and hat morphs applied and its material colour multiplied into its shading.
-function bake(mesh: THREE.SkinnedMesh, look: HumanLook, colour: string): THREE.BufferGeometry {
+function bake(mesh: THREE.SkinnedMesh, look: HumanLook, colour: string, striped: boolean): THREE.BufferGeometry {
   const source = mesh.geometry;
   const count = source.getAttribute('position').count;
   const position = new Float32Array(count * 3);
@@ -177,6 +179,7 @@ function bake(mesh: THREE.SkinnedMesh, look: HumanLook, colour: string): THREE.B
   out.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
   out.setAttribute('skinIndex', new THREE.BufferAttribute(skinIndex, 4));
   out.setAttribute('skinWeight', new THREE.BufferAttribute(skinWeight, 4));
+  out.setAttribute('stripe', new THREE.BufferAttribute(new Float32Array(count).fill(striped ? 1 : 0), 1));
   out.setIndex(Array.from(source.index!.array));
   return out;
 }
@@ -197,7 +200,8 @@ function mergeParts(body: THREE.Object3D, look: HumanLook, chosen: readonly Chos
       const material = (mesh.material as THREE.Material).name;
       if (!wanted(entry, material)) continue;
       const colour = entry.colour(material);
-      const piece = bake(mesh, look, colour);
+      const striped = entry.part === 'trousers' ? look.pyjama?.trousers === true : entry.part.startsWith('outfit-') && look.pyjama?.top === true;
+      const piece = bake(mesh, look, colour, striped);
       const count = piece.getAttribute('position').count;
       pieces.push(piece);
       parts.push({ part: entry.part, material, colour, start, count });
@@ -239,6 +243,12 @@ material.userData.shared = true;
 // The most direct light a figure takes, as a share of its own colour: the night light stands inside the friend it follows.
 export const FIGURE_LIGHT_LIMIT = 0.65;
 material.onBeforeCompile = (shader) => {
+  // Pyjama stripes are cut in the rest pose, so they move with the cloth.
+  shader.vertexShader = `attribute float stripe;\nvarying float vStripe;\nvarying float vAcross;\n${(shader.vertexShader ?? '').replace('#include <begin_vertex>', '#include <begin_vertex>\nvStripe = stripe;\nvAcross = position.x;')}`;
+  shader.fragmentShader = `varying float vStripe;\nvarying float vAcross;\n${shader.fragmentShader}`.replace(
+    '#include <color_fragment>',
+    '#include <color_fragment>\nif (vStripe > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.42, step(0.62, fract(vAcross * 24.0)));',
+  );
   shader.fragmentShader = shader.fragmentShader.replace(
     '#include <lights_fragment_end>',
     `#include <lights_fragment_end>

@@ -6,7 +6,7 @@ export const STAGE_BANNER_MS = 3000;
 export const labelWithoutNumber = (label: string): string => label.replace(/^\d+\s+/, '');
 
 // Places whose course has no label of its own.
-export const ROOM_NAMES: Readonly<Record<string, string>> = Object.freeze({ palais: 'Palais Jade Mahalle', casino: 'Casino Thé à la Menthe' });
+export const ROOM_NAMES: Readonly<Record<string, string>> = Object.freeze({ palais: 'Palais Jade Mahalle', casino: 'Casino Thé à la Menthe', lanes: 'The lanes' });
 
 const STORY_TITLES: Readonly<Record<string, string>> = Object.freeze({
   arrival: 'Arrival in Marrakech',

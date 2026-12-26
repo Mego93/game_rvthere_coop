@@ -37,11 +37,11 @@ test('story messages are routed: resetWeek is admin-only, phone and complain nee
   guest.send({ type: 'complain' });
   expect(guest.ofType('error')).toHaveLength(2);
 
-  await store.save('camel', serialiseWeek({ ...newWeek(), day: 5, finishedDays: [1, 2, 3, 4] }));
+  await store.save('camel', serialiseWeek({ ...newWeek(), day: 7, finishedDays: [1, 2, 3, 4, 6] }));
   admin.send(story);
   await flush();
   fake.advance(0.1);
-  expect(admin.last('lobby').story).toEqual({ day: 5, finishedDays: [1, 2, 3, 4] });
+  expect(admin.last('lobby').story).toEqual({ day: 7, finishedDays: [1, 2, 3, 4, 6] });
 
   guest.send({ type: 'appearance', ...defaultAppearance('luiz') });
   guest.send({ type: 'ready', ready: true });
