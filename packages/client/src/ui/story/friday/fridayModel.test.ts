@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LANES_VEHICLES, type DemoView, type SearchView, type StoryStateMessage, type Thing } from '@lodgy/shared';
-import { bugClock, fridayCues, fridayHud, fridayKey, fridayModel, heardLine, nearestVehicle, shuttleMark, spotsShut, takesSpot } from './fridayModel';
+import { bugClock, fridayCues, fridayHud, fridayKey, fridayModel, heardLine, nearestVehicle, shuttleMark, spotsShut, takesSpot, boardPrompt } from './fridayModel';
 
 const state = (more: Partial<StoryStateMessage>): StoryStateMessage =>
   ({ day: 6, clock: 0, dayLength: 600, night: false, friends: {}, goals: [{ id: 'nap', label: 'Take a nap', status: 'pending' }, { id: 'ownGame', label: 'Vibecode your own game', status: 'pending' }, { id: 'demo', label: 'Demo night', status: 'pending' }], ...more }) as StoryStateMessage;
@@ -185,4 +185,9 @@ describe('the board at demo night', () => {
     expect(takesSpot('shop', state({ dressing: { left: 60, waiting: true, things: [] } }))).toBe(true);
     expect(takesSpot('board', null)).toBe(false);
   });
+});
+
+it('names what the board does at demo night', () => {
+  expect(boardPrompt(state({ sunset: true }))).toBe('F to start demo night');
+  expect(boardPrompt(state({ demo: demo({ phase: 'notice' }) }))).toBe('F to call off demo night');
 });

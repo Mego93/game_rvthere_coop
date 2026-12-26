@@ -175,3 +175,5 @@ export const spotsShut = (state: StoryStateMessage | null | undefined): boolean 
 // Whether Friday has its own use for this spot, so that the usual menu stays shut.
 export const takesSpot = (kind: string, state: StoryStateMessage | null | undefined): boolean =>
   spotsShut(state) || (kind === 'board' && state?.sunset === true && state.goals.some((goal) => goal.id === 'demo' && goal.status === 'pending'));
+
+export const boardPrompt = (state: StoryStateMessage | null | undefined): string => (state?.demo ? 'F to call off demo night' : 'F to start demo night');

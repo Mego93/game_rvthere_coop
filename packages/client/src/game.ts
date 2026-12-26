@@ -112,7 +112,7 @@ import { connectedCount, jamHud, jamModel, riadMap, vibeLine } from './ui/story/
 import { createTrafficView, type TrafficView } from './render/trafficView';
 import { createDayHud } from './ui/story/dayHud';
 import { createFridayControl } from './ui/story/friday/fridayControl';
-import { fridayHud, nearestVehicle, shuttleMark, spotsShut, takesSpot, type FridayModel } from './ui/story/friday/fridayModel';
+import { fridayHud, nearestVehicle, shuttleMark, spotsShut, takesSpot, boardPrompt, type FridayModel } from './ui/story/friday/fridayModel';
 import { createFridayUi } from './ui/story/friday/fridayUi';
 import { attendantMoved, parkingCard, parkingTop, quarterHud, wheelsInBay, type ParkingTop, type TrackedPos } from './ui/story/driveView';
 import { createQuarterUi } from './ui/story/quarterUi';
@@ -1277,7 +1277,7 @@ export function createGame(
       spotAt = local && onFoot && local.downed === null && !spotsShut(state) ? usableSpot(course.spots ?? [], feet) : null;
       gateLabel = state ? gateGoalLabel(state.day, state.goals, state.night, state.clock) : null;
       const wait = state ? gateWait(state.day, state.goals, state.night, state.clock) : null;
-      const line = spotAt ? (spotAt.kind === 'board' && takesSpot('board', state) ? 'F to start demo night' : spotPrompt(spotAt.kind, state?.night === true, gateLabel, wait)) : null;
+      const line = spotAt ? (spotAt.kind === 'board' && takesSpot('board', state) ? boardPrompt(state) : spotPrompt(spotAt.kind, state?.night === true, gateLabel, wait)) : null;
       if (line) {
         const shown = view.touchUi ? touchWording(line) : line;
         hudModel = { ...hudModel, prompt: hudModel.prompt ? `${hudModel.prompt}   ${shown}` : shown };

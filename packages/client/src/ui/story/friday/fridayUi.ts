@@ -49,7 +49,7 @@ body.friday-morning #hud-clock, body.friday-morning #story-buttons, body.friday-
 /* The ride is watched, not played. */
 body.friday-ride #hud-minimap, body.friday-ride #hud-place, body.friday-ride #hud-health, body.friday-ride #touch-actions, body.friday-ride #touch-view, body.friday-ride #touch-joystick { display: none !important; }
 /* Sat on the sofa: nothing to walk with and nowhere to go. */
-body.friday-demo #hud-clock, body.friday-demo #hud-minimap, body.friday-demo #hud-goal, body.friday-demo #hud-goal-notch, body.friday-demo #hud-vehicle, body.friday-demo #hud-dashboard, body.friday-demo #hud-place, body.friday-demo #hud-emblem, body.friday-demo #story-buttons, body.friday-demo #story-needs, body.friday-demo #hud-health, body.friday-demo #hud-cash, body.friday-demo #hud-slots, body.friday-demo #touch-actions, body.friday-demo #touch-slots, body.friday-demo #touch-view, body.friday-demo #touch-joystick { display: none !important; }
+body.friday-demo #hud-clock, body.friday-demo #hud-minimap, body.friday-demo #hud-goal, body.friday-demo #hud-goal-notch, body.friday-demo #hud-vehicle, body.friday-demo #hud-dashboard, body.friday-demo #hud-place, body.friday-demo #hud-emblem, body.friday-demo #story-buttons, body.friday-demo #story-needs, body.friday-demo #hud-health, body.friday-demo #hud-cash, body.friday-demo #hud-slots, body.friday-demo #hud-ammo, body.friday-demo #hud-crosshair, body.friday-demo #touch-actions, body.friday-demo #touch-slots, body.friday-demo #touch-view, body.friday-demo #touch-joystick { display: none !important; }
 `;
 
 export function createFridayUi(doc: Document, opts: { touch: boolean }, press: (action: FridayAction) => void): FridayUi {
