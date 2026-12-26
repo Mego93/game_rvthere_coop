@@ -423,8 +423,9 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       const relit = storyLook?.timeOfDay !== look?.timeOfDay || storyLook?.weather !== look?.weather;
       storyLook = look ?? null;
       current.dispose();
-      broadcast(stageMessage());
+      // The lobby first: a stage with no look of its own is built with the room's, as last heard.
       if (relit) broadcastLobby();
+      broadcast(stageMessage());
       broadcastSnapshot(next);
     },
     relight(look) {

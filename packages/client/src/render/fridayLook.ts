@@ -36,6 +36,9 @@ export const DARK_LOOK: Look = {
   playerLights: false,
 };
 
+// Demo night: the dusk at the doors and every lamp in the room lit.
+export const DEMO_LOOK: Look = { ...conditionsLook('sunset', 'clear'), ambient: 1.5, exposure: 1.05, environmentIntensity: 1 };
+
 export interface FigureWear {
   look: HumanLook;
   // Each shoe he has on, for the figure's feet.
@@ -150,7 +153,8 @@ export function createFridayLook(course: BuiltCourse, options: SceneOptions = {}
     },
     look() {
       if (inLanes) return state?.ride ? lanesLook(58) : lanesLook(state?.search?.dawn ?? 0);
-      return state?.dressing ? DARK_LOOK : null;
+      if (state?.dressing) return DARK_LOOK;
+      return seated() ? DEMO_LOOK : null;
     },
     dark: () => !inLanes && state?.dressing !== undefined,
     seated,
