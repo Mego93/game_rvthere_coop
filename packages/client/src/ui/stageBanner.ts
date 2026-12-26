@@ -31,6 +31,8 @@ export function stageBannerText(message: Pick<StageMessage, 'courseId' | 'index'
 const STYLE = `
 #stage-banner { position: fixed; top: max(72px, calc(var(--safe-top) + 56px)); left: 50%; z-index: 15; max-width: calc(100vw - 32px); transform: translateX(-50%); pointer-events: none; }
 #stage-banner[hidden] { display: none; }
+/* Below the story's Goals and Phone. */
+@media (pointer: coarse) { #stage-banner { top: calc(142px + var(--safe-top)); } }
 #stage-banner .ui-toast { display: block; padding: 12px 28px; font: 700 clamp(18px, 3.2vw, 28px)/1.2 var(--font-display); color: var(--on-glass); background: var(--glass-strong); border: 2px solid var(--glass-accent); text-align: center; text-shadow: var(--glass-text-shadow); animation: stage-banner 3s var(--ease) both; }
 @keyframes stage-banner { 0% { opacity: 0; transform: translateY(-10px); } 10%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-6px); } }
 @media (prefers-reduced-motion: reduce) { #stage-banner .ui-toast { animation: none; } }

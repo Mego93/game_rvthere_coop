@@ -37,6 +37,34 @@ export const CONTROLS: readonly ControlEntry[] = [
   { group: 'Story', keys: ['KeyZ'], action: 'Complain (Luiz)' },
 ];
 
+export interface TouchEntry {
+  group: string;
+  control: string;
+  action: string;
+}
+
+// The same help for a phone. Crouch and slide have no button there.
+export const TOUCH_CONTROLS: readonly TouchEntry[] = [
+  { group: 'On foot', control: 'Drag on the left half', action: 'Walk' },
+  { group: 'On foot', control: 'Drag on the right half', action: 'Look around' },
+  { group: 'On foot', control: 'Jump', action: 'Jump' },
+  { group: 'On foot', control: 'Sprint', action: 'On or off, moving forward; not while carrying' },
+  { group: 'On foot', control: 'Act', action: 'Board, leave, hook or unhook, pick up, push' },
+  { group: 'On foot', control: 'Fire', action: 'Fire the gun' },
+  { group: 'Driving', control: 'Drag on the left half', action: 'Throttle, brake and steer' },
+  { group: 'Driving', control: 'Brake', action: 'Brake' },
+  { group: 'Winch', control: 'Reel in, Reel out', action: 'Wind the cable in or out' },
+  { group: 'Items', control: 'A slot', action: 'Select it; hold it to drop the item' },
+  { group: 'Items', control: 'The hand', action: 'Use the selected item' },
+  { group: 'Vehicle', control: 'Reset', action: `Hold to reset a stuck or upturned vehicle (${FINAL_RESTART_PENALTY} s penalty)` },
+  { group: 'Game', control: 'Menu', action: 'Pause, sound, sway and this help' },
+  { group: 'Game', control: 'Chat', action: 'Open chat' },
+  { group: 'Game', control: 'Emote', action: 'Emote wheel' },
+  { group: 'Game', control: 'The eye', action: 'Switch between first and third person view' },
+  { group: 'Game', control: 'The faces at the top', action: 'Scoreboard' },
+  { group: 'Story', control: 'Goals, Phone, Moan', action: "The day's goals, the phone, and Luiz's complaint" },
+];
+
 export const keyLabel = (code: string): string => code.replace(/^Key/, '').replace(/^Digit/, '').replace(/^Shift(Left|Right)$/, 'Shift');
 
 // The caps shown for a row: left and right Shift are one cap.
@@ -58,6 +86,9 @@ const STYLE = `
 #controls-list kbd { padding: 1px 7px; color: var(--ink); background: var(--paper); border: 1px solid var(--ink-soft); border-bottom-width: 3px; border-radius: 6px; font-size: 12px; }
 #controls-footer { display: grid; gap: 8px; }
 #controls-credits { justify-self: center; font-weight: 600; color: var(--info); }
+@media (pointer: coarse) { #controls-list dt { white-space: normal; max-width: 9em; } #controls-credits { display: inline-flex; align-items: center; justify-content: center; min-width: 88px; min-height: 44px; } }
+/* A phone on its side: the list gets the height. */
+@media (pointer: coarse) and (max-height: 500px) { #controls-panel { max-height: 96vh; gap: 6px; padding: 8px 14px; font-size: 13px; } #controls-panel h2 { font-size: 18px; } #controls-footer { grid-auto-flow: column; justify-content: space-between; align-items: center; } #controls-footer .ui-btn { min-width: 140px; } }
 `;
 
 export interface ControlsPanel {
@@ -67,7 +98,7 @@ export interface ControlsPanel {
   isOpen(): boolean;
 }
 
-export function createControlsPanel(doc: Document, onChange: (open: boolean) => void = () => {}, onCredits: () => void = () => {}): ControlsPanel {
+export function createControlsPanel(doc: Document, onChange: (open: boolean) => void = () => {}, onCredits: () => void = () => {}, touch = false): ControlsPanel {
   const root = doc.createElement('div');
   root.id = 'controls';
   root.hidden = true;
@@ -82,17 +113,21 @@ export function createControlsPanel(doc: Document, onChange: (open: boolean) => 
   title.textContent = 'Controls';
   const list = doc.createElement('dl');
   list.id = 'controls-list';
-  for (const entry of CONTROLS) {
+  const row = (name: (cell: HTMLElement) => void, group: string, text: string) => {
     const keys = doc.createElement('dt');
-    keyLabels(entry.keys).forEach((label, index) => {
-      if (index > 0) keys.append(' ');
+    name(keys);
+    const action = doc.createElement('dd');
+    action.textContent = `${group}: ${text}`;
+    list.append(keys, action);
+  };
+  if (touch) for (const entry of TOUCH_CONTROLS) row((cell) => (cell.textContent = entry.control), entry.group, entry.action);
+  else for (const entry of CONTROLS) {
+    row((cell) => keyLabels(entry.keys).forEach((label, index) => {
+      if (index > 0) cell.append(' ');
       const key = doc.createElement('kbd');
       key.textContent = label;
-      keys.append(key);
-    });
-    const action = doc.createElement('dd');
-    action.textContent = `${entry.group}: ${entry.action}`;
-    list.append(keys, action);
+      cell.append(key);
+    }), entry.group, entry.action);
   }
   const footer = doc.createElement('div');
   footer.id = 'controls-footer';

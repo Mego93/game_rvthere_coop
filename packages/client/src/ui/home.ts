@@ -34,6 +34,13 @@ const STYLE = `
 #home-error:empty { min-height: 0; }
 #home-credits { margin-top: 4px; }
 @keyframes home-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+/* A phone on its side: the whole form, Join included, on the screen. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  #home { padding-top: 6px; padding-bottom: max(6px, var(--safe-bottom)); }
+  #home-form { gap: 6px; padding: 10px 18px; }
+  #home-form h1 { font-size: 22px; }
+  #home-tagline { display: none; }
+}
 @media (prefers-reduced-motion: reduce) { #home-form { animation: none; } }
 `;
 
