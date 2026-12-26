@@ -52,6 +52,8 @@ export const VILLAGES: readonly { x: number; z: number; houses: number; turn: nu
   { x: 96, z: -880, houses: 18, turn: 2.6 },
   { x: -120, z: 120, houses: 12, turn: 1.2 },
   { x: 215, z: -40, houses: 13, turn: 0.4 },
+  { x: 66, z: -486, houses: 11, turn: 2.1 },
+  { x: -68, z: -724, houses: 12, turn: 0.7 },
 ];
 
 export const GROVES: readonly { x: number; z: number; rx: number; rz: number; share: number }[] = [
@@ -61,10 +63,35 @@ export const GROVES: readonly { x: number; z: number; rx: number; rz: number; sh
   { x: 60, z: 78, rx: 26, rz: 30, share: 0.1 },
   { x: 72, z: -650, rx: 34, rz: 50, share: 0.13 },
   { x: -84, z: -968, rx: 60, rz: 34, share: 0.18 },
+  { x: 52, z: -84, rx: 22, rz: 30, share: 0.1 },
+  { x: -46, z: -258, rx: 24, rz: 40, share: 0.11 },
+  { x: 48, z: -412, rx: 28, rz: 34, share: 0.11 },
+  { x: -44, z: -790, rx: 26, rz: 42, share: 0.11 },
+];
+
+// Fields of crescent dunes, painted: the wind has them all facing one way.
+export const DUNES: readonly { x: number; z: number; r: number }[] = [
+  { x: -62, z: -44, r: 52 },
+  { x: 74, z: -205, r: 70 },
+  { x: -130, z: -345, r: 80 },
+  { x: 30, z: -565, r: 66 },
+  { x: -10, z: -900, r: 70 },
+  { x: 150, z: 90, r: 85 },
 ];
 
 // Cultivated ground lies in a patchwork beside each village: irregular plots, each with its earth bank.
 const PLOT = 15;
+
+// m across one dune, from its foot over the crest to the next.
+const DUNE = 17;
+// Where the ground is dune, and how far through its ridge (0 the windward foot, 0.72 the crest, on to 1 down the slip face).
+export function duneAt(x: number, z: number): { share: number; phase: number } | null {
+  let share = 0;
+  for (const d of DUNES) share = Math.max(share, smooth(d.r, d.r * 0.55, Math.hypot(x - d.x, z - d.z) + (fastNoise(x, z, 21) - 0.5) * 24));
+  if (share === 0) return null;
+  const u = (x * 0.82 + z * 0.57 + fastNoise(x, z, 29) * 26 + Math.sin((z * 0.82 - x * 0.57) / 9) * 3) / DUNE;
+  return { share, phase: u - Math.floor(u) };
+}
 const FARMS = VILLAGES.map((v) => ({ x: v.x + Math.cos(v.turn) * 30, z: v.z + Math.sin(v.turn) * 30, cos: Math.cos(v.turn), sin: Math.sin(v.turn), village: v }));
 
 // Null off the farms; else how far to the plot's bank (m) and a number of its own.
