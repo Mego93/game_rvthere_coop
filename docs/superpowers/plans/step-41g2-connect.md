@@ -11,10 +11,10 @@ Playable result: the ride from the lanes ends at the take-off instead of "The fl
 3. The world is built once for the whole flight, with no enemies, vehicles, coins or random items. The clock and the needs stop, as in the lanes. The flight owns health while it runs; the usual downed rules are off, and so is fall damage.
 4. Each tick on the server, in this order: move the basket (`setBasket(basketY(f))`), carry those who stand in it, step the physics, step the walking, `stepFlight`, apply its effects. The predictor does the same moves from `drift.t` and `basketY`, advanced between snapshots, so that a rider sees no steps.
 5. A friend for whom `flightPose` gives a place is held there; his input moves nothing.
-6. `lost` starts the flight again from the take-off with the same missing things, after 4 s with a line that says why.
+6. `lost` loses the day, by the existing rule and as the design says: a line that says why, then Friday starts again from the alarm.
 7. Messages from a client: `flightBurner { take }`, `flightBurn { way }`, `flightGrab { what }`, `flightHelp { id }`. Each goes through the existing rate limit and is ignored when untimely or malformed.
 8. `storyState.flight` is `flightView(f, viewer)` for each friend, sent on change and at least twice a second; times in it are whole or rounded to 0.1 s.
-9. After `done`: the ending line, the villa by day at clock 120, everyone in what he has won back; what was lost for good comes back with the shuttle, as the design says. Tiredness +30 stays once.
+9. After `done`: the ending line, the villa by day at clock 120, everyone in what he has won back. What was not fetched stays lost and shows for the rest of the day. Tiredness +30 stays once.
 10. Reloading brings a friend back where the flight has him. Joining and leaving follow F14 and F16. The admin's pause stops everything, the burner and the clocks included.
 11. Saving: nothing before the return, as today. A week saved by 41g-1 on a Friday afternoon opens with `flight` counted as done.
 12. The four moments worth remembering (falls, things won back by whom, late, the photo) go into the day's summary; Saturday's list of moments is not built here.
