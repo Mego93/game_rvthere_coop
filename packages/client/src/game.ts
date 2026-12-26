@@ -321,7 +321,7 @@ export function createGame(
   const sceneCourse = isQuarter || isJam || course.id === 'lanes' ? { ...course, ground: [], walls: [], terrain: [], checkpoints: [] } : course.id === 'villa' && lobby.mode === 'story' && view.story !== undefined ? { ...course, ground: [], walls: [], terrain: [] } : isGolf ? { ...course, ground: [], walls: [], terrain: [] } : isSouk || isNight || isRiad || course.id === 'balloon' ? { ...course, ground: [], walls: [], terrain: [], checkpoints: [] } : isCamp ? { ...course, walls: [] } : isArrival ? { ...course, walls: [], ...(arrivalStory ? { ground: course.ground.filter((box) => !TERMINAL_GROUND.includes(box)) } : {}) } : course;
   const theme = getCourseDef(course.id)?.theme;
   const ground = theme && !isArrival ? createGroundLook(course.route, theme, { lite: view.touchUi !== null, flat: view.softwareGl === true, palette: isRace ? STONY_PALETTE : undefined }) : undefined;
-  const scene = createScene(sceneCourse, { lite: view.touchUi !== null, flat: view.softwareGl === true, tint, ground, looseRoad: isRace, ...(isArrival ? { kerb: PODIUM_COLOUR, wholeTerrain: true } : {}) });
+  const scene = createScene(sceneCourse, { lite: view.touchUi !== null, flat: view.softwareGl === true, tint, ground, looseRoad: isRace, ...(course.id === 'balloon' ? { surround: false } : {}), ...(isArrival ? { kerb: PODIUM_COLOUR, wholeTerrain: true } : {}) });
   // The course's own scenery is usually in from the lobby; when it is not, it appears as soon as it arrives.
   const light = view.touchUi !== null || view.softwareGl === true;
   const placements = forDevice(decorFor(course.id), light);
