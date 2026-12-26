@@ -1,5 +1,6 @@
 import {
   CHARACTER_IDS,
+  CHARACTER_NAMES,
   NEUTRAL_INPUT,
   TERMINAL_GROUND,
   PLAYER_CROUCH_EYE_HEIGHT,
@@ -109,6 +110,9 @@ import { createJamUi } from './ui/story/jamUi';
 import { connectedCount, jamHud, jamModel, riadMap, vibeLine } from './ui/story/jamModel';
 import { createTrafficView, type TrafficView } from './render/trafficView';
 import { createDayHud } from './ui/story/dayHud';
+import { createFridayControl } from './ui/story/friday/fridayControl';
+import { fridayHud, nearestVehicle, shuttleMark, type FridayModel } from './ui/story/friday/fridayModel';
+import { createFridayUi } from './ui/story/friday/fridayUi';
 import { attendantMoved, parkingCard, parkingTop, quarterHud, wheelsInBay, type ParkingTop, type TrackedPos } from './ui/story/driveView';
 import { createQuarterUi } from './ui/story/quarterUi';
 import { mapAllowed } from './ui/story/touristMap';
@@ -310,6 +314,7 @@ export function createGame(
   const isNight = lobby.mode === 'story' && view.story !== undefined && isNightRoom(course.id);
   const isRiad = lobby.mode === 'story' && view.story !== undefined && course.id === 'riad';
   const isStorm = lobby.mode === 'story' && view.story !== undefined && course.id === 'storm-home';
+  const isLanes = lobby.mode === 'story' && view.story !== undefined && course.id === 'lanes';
   const sceneCourse = isQuarter || isJam ? { ...course, ground: [], walls: [], terrain: [], checkpoints: [] } : course.id === 'villa' && lobby.mode === 'story' && view.story !== undefined ? { ...course, ground: [], walls: [], terrain: [] } : isGolf ? { ...course, ground: [], walls: [], terrain: [] } : isSouk || isNight || isRiad ? { ...course, ground: [], walls: [], terrain: [], checkpoints: [] } : isCamp ? { ...course, walls: [] } : isArrival ? { ...course, walls: [], ...(arrivalStory ? { ground: course.ground.filter((box) => !TERMINAL_GROUND.includes(box)) } : {}) } : course;
   const theme = getCourseDef(course.id)?.theme;
   const ground = theme && !isArrival ? createGroundLook(course.route, theme, { lite: view.touchUi !== null, flat: view.softwareGl === true, palette: isRace ? STONY_PALETTE : undefined }) : undefined;
@@ -689,7 +694,7 @@ export function createGame(
       })
     : null;
   // The camp is walked like the villa (its clock and goals, no race gauges); the buggy race has its own timer.
-  storyHud?.setVenue(course.id === 'villa' || isCamp ? 'villa' : isSouk ? 'souk' : isArrival ? 'foot' : isRace ? 'race' : 'outing');
+  storyHud?.setVenue(course.id === 'villa' || isCamp ? 'villa' : isSouk ? 'souk' : isArrival || isLanes ? 'foot' : isRace ? 'race' : 'outing');
   // The terminal's exits and the car park's cut are clipping planes on the models.
   if (story && isArrival) renderer.localClippingEnabled = true;
   const arrivalScene = story && isArrival ? createArrivalScene(course, { lite: view.touchUi !== null, flat: view.softwareGl === true, timeOfDay: firstLobby.timeOfDay }) : null;
@@ -719,6 +724,15 @@ export function createGame(
   let insideGiven = false;
   if (isRiad) withScenery(() => (massage = createMassageRoom({ doc: document, course, scene, lite: view.touchUi !== null, touch: view.touchUi !== null, playerId, send, audio: view.audio })));
   if (isStorm) withScenery(() => (storm = createStormRide({ doc: document, course, scene, lite: view.touchUi !== null, touch: view.touchUi !== null, playerId, audio: view.audio })));
+  const friday = story && (course.id === 'villa' || isLanes)
+    ? createFridayControl({
+        ui: createFridayUi(document, { touch: view.touchUi !== null }, (action) => friday?.press(action)),
+        send,
+        play: (sound) => view.audio.play(sound),
+        now: () => performance.now() / 1000,
+      })
+    : null;
+  let fridayNow: FridayModel | null = null;
   const night = story && isNight
     ? createNightRoom({ doc: document, course, scene, lite: view.touchUi !== null, touch: view.touchUi !== null, playerId, send, audio: view.audio, friend: () => story.friend(), releasePointer: releaseLock })
     : null;
@@ -860,6 +874,7 @@ export function createGame(
       return;
     }
     if (night && !anyOpen() && !halted() && night.key(event)) return;
+    if (friday && !anyOpen() && !halted() && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey && friday.key(event.code)) return;
     if (massage && !anyOpen() && !halted() && massage.key(event)) return;
     if (quarterUi && !anyOpen() && !halted()) {
       if (quarterUi.key(event)) return;
@@ -925,7 +940,9 @@ export function createGame(
       return;
     }
     seq += 1;
-    const sampled = input.sample();
+    const read = input.sample();
+    // The phone's large button, shown while something is in the hands.
+    const sampled = friday?.takeDrop() ? { ...read, drop: true } : read;
     const pressed = sampled.interact && !wasInteract;
     wasInteract = sampled.interact;
     // On turn in PrimeGolf the player only aims: no walking, and the shoot button makes the shot instead of firing.
@@ -1304,6 +1321,7 @@ export function createGame(
       }
     }
     if (quarterData) hudModel = quarterHud(hudModel, { help: story?.state()?.drive?.help === true, bay: { x: quarterData.bay.center.x, z: quarterData.bay.center.z }, from: vehicle ? vehicle.pos : null, traffic: sampled?.traffic ?? [] });
+    if (isLanes) hudModel = fridayHud(hudModel, { mark: shuttleMark(story?.state() ?? null), from: local?.pos ?? null });
     if (jamData) hudModel = jamHud(hudModel, { marker: jamData.marker, from: local?.pos ?? vehicle?.pos ?? null, traffic: sampled?.traffic ?? [] });
     const announced = seatAnnouncer.update(hudModel.ownSeat, now / 1000);
     placeSeatRing(seatRing, vehicleMesh, vehicleConfig, hudModel.ownSeat?.id ?? null, ownColour, announced.ringAge);
@@ -1392,7 +1410,7 @@ export function createGame(
           ? { ...touch, useVisible: false, reelVisible: false, resetVisible: false, sprintVisible: false, fireVisible: golfAimNow, slots: [null, null, null] }
           : driveEnded || jamArrived ? { ...touch, useVisible: false, reelVisible: false, resetVisible: false, sprintVisible: false, fireVisible: false, slots: [null, null, null] }
           : beatRing?.visible() ? { ...touch, useVisible: false }
-          : calmOffered ? { ...touch, useVisible: true }
+          : calmOffered || fridayNow?.part === 'dress' || fridayNow?.part === 'search' ? { ...touch, useVisible: true }
           : spotAt && spotPrompt(spotAt.kind, story?.state()?.night === true, gateLabel) !== null ? { ...touch, useVisible: true } : touch,
       );
       view.touchUi.setJoystick(hasJoystick(input) ? input.joystick() : null);
@@ -1413,6 +1431,14 @@ export function createGame(
     quarterCamera(vehicle?.pos ?? null);
     night?.frame({ now: now / 1000, seconds: frameSeconds, state: story?.state() ?? null, lobby, players, local, yaw: aim.yaw, camera, playing: lobby.phase === 'playing' && !anyOpen(), halted: halted(), figures: playerMeshes });
     if (night?.cameraTaken() && viewHands) viewHands.group.visible = false;
+    if (friday) {
+      const state = story?.state() ?? null;
+      const me = localCharacter();
+      const present = lobby.players.filter((entry) => entry.connected).map((entry) => entry.appearance.characterId);
+      fridayNow = me ? friday.frame(state, { me, present, touch: view.touchUi !== null, playing: lobby.phase === 'playing' && !anyOpen() && !halted() }) : null;
+      const engine = isLanes && local && state?.search && lobby.phase === 'playing' && !halted() ? nearestVehicle(local.pos) : null;
+      if (isLanes) setLoop('traffic', engine !== null, engine ? { at: engine, volume: 0.25, rate: 0.7 } : undefined);
+    }
     massage?.frame({ now: now / 1000, seconds: frameSeconds, state: story?.state() ?? null, lobby, players, camera, playing: lobby.phase === 'playing' && !anyOpen(), halted: halted() });
     if (isRiad && viewHands) viewHands.group.visible = false;
     // The driver starts with the view from inside; the saved choice of view is left as it was.
@@ -1523,6 +1549,8 @@ export function createGame(
     onEvent(message) {
       const at = performance.now() / 1000;
       night?.event(message, at);
+      const heardFrom = lobby.players.find((entry) => entry.playerId === message.playerId);
+      friday?.heard(message.kind, heardFrom && CHARACTER_NAMES[heardFrom.appearance.characterId]);
       storm?.event(message, at);
       if (message.kind === 'shot' && message.playerId === playerId) lastShot = at;
       feed.add(message, (id) => lobby.players.find((entry) => entry.playerId === id)?.name, at);
@@ -1625,6 +1653,7 @@ export function createGame(
       dayHud?.dispose();
       night?.dispose();
       massage?.dispose();
+      friday?.dispose();
       storm?.dispose();
       villaSplash?.dispose();
       quarterUi?.dispose();
