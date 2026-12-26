@@ -1,4 +1,5 @@
 import { GRAVITY, PLAYER_RADIUS, PROP_KINDS, TREEDENT_SPEED, TICK_DT, type PropKind } from './constants';
+import { CASE_HANDS, CASE_WALK } from './story/constants';
 import { carryRider, createBalloonSky, skyHeight, type BalloonSky, type SkyState } from './balloonSky';
 import type { BuiltCourse } from './course';
 import { GROUP_PLAYER, GROUP_WORLD, groups } from './groups';
@@ -28,6 +29,8 @@ export interface PredictedState {
   // Anything in the hands, and a prop in them; constant while the inputs replay (picking up comes from the server).
   carrying: boolean;
   holdsProp: boolean;
+  // Saturday's suitcase in the hand, which slows the walk.
+  suitcase?: boolean;
   flying?: boolean;
   pinned?: boolean;
   // Ticks stepped since the sky last given.
@@ -63,6 +66,7 @@ export const copyState = (state: PredictedState): PredictedState => ({
   treedent: state.treedent,
   carrying: state.carrying,
   holdsProp: state.holdsProp,
+  ...(state.suitcase ? { suitcase: true } : {}),
   ...(state.flying ? { flying: true } : {}),
   ...(state.pinned ? { pinned: true } : {}),
   ...(state.skyTicks ? { skyTicks: state.skyTicks } : {}),
@@ -84,6 +88,7 @@ export const predictedFrom = (player: PlayerSnapshot): PredictedState =>
     treedent: player.treedent ?? 0,
     carrying: player.hands !== null,
     holdsProp: player.hands !== null && player.hands !== 'hook',
+    ...(player.hands === CASE_HANDS ? { suitcase: true } : {}),
     ...(player.flying ? { flying: true } : {}),
     ...(player.pinned ? { pinned: true } : {}),
   });
@@ -208,7 +213,7 @@ export function createPredictor(rapier: Rapier, course: BuiltCourse, vehicle: Ve
           moveX: fields.moveX,
           moveY: fields.moveY,
           yaw: fields.yaw,
-          speedScale: state.treedent > 0 ? TREEDENT_SPEED : 1,
+          speedScale: (state.treedent > 0 ? TREEDENT_SPEED : 1) * (state.suitcase ? CASE_WALK : 1),
         });
         next.treedent = Math.max(0, state.treedent - TICK_DT);
         return next;
