@@ -13,7 +13,10 @@ const STYLE = `
 #saturday-ui b { display: block; font: 700 14px/1.3 var(--font-display); color: var(--hud); }
 #saturday-ui.urgent { border-color: var(--glass-bad); }
 #saturday-ui.urgent b { color: var(--glass-bad); font-size: 18px; }
+/* A phone keeps the line alone, and the title only for the warning: the middle of the screen is the view. */
 #saturday-ui.touch { top: calc(142px + var(--safe-top)); }
+#saturday-ui.touch b { display: none; }
+#saturday-ui.touch.urgent b { display: block; }
 `;
 
 export function createSaturdayUi(doc: Document, opts: { touch: boolean }): SaturdayUi {
