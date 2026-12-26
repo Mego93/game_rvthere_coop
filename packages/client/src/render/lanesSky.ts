@@ -19,8 +19,8 @@ interface Hour {
 }
 
 const HOURS: readonly Hour[] = [
-  { at: 0, zenith: 0x03040d, horizon: 0x101a36, east: 0x172345, mountain: 0x070912, stars: 1, fog: 0x0e1630, ambient: 0.34, light: 0.3, lightColour: 0x8fa6e0, exposure: 0.85 },
-  { at: 45, zenith: 0x0b1540, horizon: 0x2b4585, east: 0x55588f, mountain: 0x101431, stars: 0.6, fog: 0x2a3b6c, ambient: 0.55, light: 0.34, lightColour: 0x9fb4ea, exposure: 0.88 },
+  { at: 0, zenith: 0x03040d, horizon: 0x101a36, east: 0x172345, mountain: 0x070912, stars: 1, fog: 0x0e1630, ambient: 0.56, light: 0.4, lightColour: 0x8fa6e0, exposure: 0.85 },
+  { at: 45, zenith: 0x0b1540, horizon: 0x2b4585, east: 0x55588f, mountain: 0x101431, stars: 0.6, fog: 0x2a3b6c, ambient: 0.68, light: 0.42, lightColour: 0x9fb4ea, exposure: 0.88 },
   { at: 75, zenith: 0x223a7c, horizon: 0x8679a8, east: 0xf08f7c, mountain: 0x2e2a55, stars: 0.2, fog: 0x6f6a96, ambient: 0.8, light: 0.45, lightColour: 0xd9a6c4, exposure: 0.92 },
   { at: 100, zenith: 0x5a82c4, horizon: 0xf2b0a4, east: 0xffc27a, mountain: 0x5d4a70, stars: 0, fog: 0xc99aa2, ambient: 1.05, light: 0.75, lightColour: 0xffb391, exposure: 0.95 },
 ];

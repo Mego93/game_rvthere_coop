@@ -1,5 +1,6 @@
 import { LANES_TREES, lanesOutside, terrainHeightAt, type BuiltCourse, type SearchView, type Vec3 } from '@lodgy/shared';
 import * as THREE from 'three';
+import { buildLanesDress } from './lanesDress';
 import { buildLanesLand } from './lanesLand';
 import { createLanesRide } from './lanesRide';
 import { createLanesSky } from './lanesSky';
@@ -38,6 +39,8 @@ export function createLanesScene(course: BuiltCourse, options: SceneOptions = {}
   const group = new THREE.Group();
   const land = buildLanesLand(course, lite);
   group.add(land);
+  const dress = buildLanesDress(course, lite);
+  group.add(dress.group);
 
   const groves = new THREE.Group();
   if (hasModel('decor.tree.olive'))
@@ -80,6 +83,7 @@ export function createLanesScene(course: BuiltCourse, options: SceneOptions = {}
       sky.dispose();
       vehicles.dispose();
       cut.dispose();
+      dress.dispose();
     },
   };
 }
