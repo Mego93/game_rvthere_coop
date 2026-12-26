@@ -25,6 +25,15 @@ describe('spots', () => {
     expect(markerShown(at('couch-0'), { ...at('couch-0').pos })).toBe(false);
   });
 
+  it('takes the sign of one’s own laptop out of the way of its screen', () => {
+    const laptop = at('laptop-0');
+    expect(markerShown(laptop, { ...laptop.pos })).toBe(false);
+    expect(markerShown(laptop, { x: laptop.pos.x, y: laptop.pos.y, z: laptop.pos.z + 1.2 })).toBe(true);
+    expect(markerShown(at('laptop-1'), { ...laptop.pos })).toBe(true);
+    const kitchen = at('kitchen');
+    expect(markerShown(kitchen, { ...kitchen.pos })).toBe(true);
+  });
+
   it('finds the spot a use press would reach, as the world does', () => {
     const laptop = at('laptop-0');
     expect(usableSpot(spots, { ...laptop.pos })?.id).toBe('laptop-0');
