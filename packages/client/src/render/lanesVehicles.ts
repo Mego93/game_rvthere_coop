@@ -200,10 +200,10 @@ export function createLanesVehicles(course: BuiltCourse, lite: boolean): LanesVe
   group.name = 'lanes-vehicles';
   const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0, emissive: 0x000000 });
   const glow = (opacity: number) => new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
-  const beamGlow = glow(0.14);
-  const shuttleGlow = glow(0.14);
+  const beamGlow = glow(0.075);
+  const shuttleGlow = glow(0.075);
   const badge = balloonBadge();
-  const badgeMaterial = new THREE.MeshStandardMaterial({ map: badge, transparent: true, roughness: 0.5, emissive: 0xffffff, emissiveMap: badge, emissiveIntensity: 0.12, polygonOffset: true, polygonOffsetFactor: -2 });
+  const badgeMaterial = new THREE.MeshStandardMaterial({ map: badge, transparent: true, roughness: 0.5, emissive: 0xffffff, emissiveMap: badge, emissiveIntensity: 0.04, color: 0xb8b8b8, polygonOffset: true, polygonOffsetFactor: -2 });
   const bubbles = new Map(['!', '?!', 'Zz'].map((words) => [words, new THREE.SpriteMaterial({ map: bubble(words), transparent: true, depthWrite: false })]));
   const lampGlow = painted(
     64,
@@ -393,7 +393,7 @@ export function createLanesVehicles(course: BuiltCourse, lite: boolean): LanesVe
       if (now_called && !called) flashing = now;
       called = now_called;
       const flash = flashing !== null && now - flashing < CALL_SECONDS && Math.floor((now - flashing) * 4) % 2 === 0;
-      shuttleGlow.opacity = flash ? 0.6 : 0.14;
+      shuttleGlow.opacity = flash ? 0.55 : 0.075;
       lamps.material.size = 1.15;
 
       const since = reaction ? now - reaction.start : Infinity;
