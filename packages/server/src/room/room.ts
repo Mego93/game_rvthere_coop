@@ -57,6 +57,7 @@ import {
   type WorldCarry,
   type HaggleAction,
   type OutfitPick,
+  type CharacterId,
 } from '@lodgy/shared';
 import { createInputQueue, type InputQueue } from './inputQueue';
 import { createSellerFeed } from './sellerFeed';
@@ -64,6 +65,7 @@ import { CASINO_ID } from './casino';
 import { PALAIS_ID } from './dinner';
 import { RIAD_ID } from './massage';
 import { STORM_ID } from './storm';
+import { LANES_ID } from './friday';
 import { createStoryDirector, VILLA_ID, type Look } from './story';
 import type { Connection, WeekStore } from './types';
 import { createMemoryWeekStore } from './weekStore';
@@ -145,6 +147,13 @@ export interface Room {
   dinnerBeat(player: RoomPlayer, beat: number, off: number): void;
   massagePress(player: RoomPlayer, lane: Lane, beat: number, off: number): void;
   gesture(player: RoomPlayer, choice: TipGesture, took: number): void;
+  // The player's game has drawn the world it was sent.
+  loaded(player: RoomPlayer): void;
+  // Demo night.
+  excuse(player: RoomPlayer, choice: TipGesture, took: number): void;
+  clap(player: RoomPlayer): void;
+  boo(player: RoomPlayer): void;
+  demoVote(player: RoomPlayer, target: CharacterId): void;
   bet(player: RoomPlayer, bet: Bet | null): ErrorReason | null;
   betReady(player: RoomPlayer, on: boolean): void;
   // Story mode, while playing: Luiz's complaint; ignored silently when refused.
@@ -368,7 +377,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
   // A world for the room's configuration, with every player in it and cp-0 recorded.
   const createRunWorld = (run: number, courseId: string = settings.courseId, story = false, holdDowned = false, vehicleId: string = settings.vehicleId, race = false, weather: RoomSettings['weather'] = settings.weather): World => {
     const course = config.courses?.[courseId] ?? getCourse(courseId);
-    const next = createWorld(rapier, { courseId, vehicleId, weather, ambient: course.ambient !== undefined, itemDrops: course.ambient !== undefined, enemies: !story && !race, itemSeed: mixSeed(hashSeed(course.id), run), ...(story ? { story: true } : {}), ...(holdDowned ? { holdDowned: true } : {}), ...(courseId === PALAIS_ID || courseId === CASINO_ID || courseId === RIAD_ID ? { harmless: true } : {}), ...(courseId === STORM_ID ? { lockedSeats: true } : {}), ...(race ? { freeFuel: true, startOnMove: true } : {}) }, course);
+    const next = createWorld(rapier, { courseId, vehicleId, weather, ambient: course.ambient !== undefined, itemDrops: course.ambient !== undefined, enemies: !story && !race, itemSeed: mixSeed(hashSeed(course.id), run), ...(story ? { story: true } : {}), ...(holdDowned ? { holdDowned: true } : {}), ...(courseId === PALAIS_ID || courseId === CASINO_ID || courseId === RIAD_ID || courseId === LANES_ID ? { harmless: true } : {}), ...(courseId === STORM_ID ? { lockedSeats: true } : {}), ...(race ? { freeFuel: true, startOnMove: true } : {}) }, course);
     try {
       // Held slots join the world when they rejoin.
       for (const player of players) if (player.connected) next.addPlayer(player.playerId);
@@ -414,8 +423,9 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       const relit = storyLook?.timeOfDay !== look?.timeOfDay || storyLook?.weather !== look?.weather;
       storyLook = look ?? null;
       current.dispose();
-      broadcast(stageMessage());
+      // The lobby first: a stage with no look of its own is built with the room's, as last heard.
       if (relit) broadcastLobby();
+      broadcast(stageMessage());
       broadcastSnapshot(next);
     },
     relight(look) {
@@ -864,6 +874,21 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
     },
     gesture(player, choice, took) {
       if (inStory(player)) director.gesture(player.playerId, choice, took);
+    },
+    loaded(player) {
+      if (storyCourse !== null && player.connected) director.arrived(player.playerId);
+    },
+    excuse(player, choice, took) {
+      if (inStory(player)) director.excuse(player.playerId, choice, took);
+    },
+    clap(player) {
+      if (inStory(player)) director.noise(player.playerId, 'clap');
+    },
+    boo(player) {
+      if (inStory(player)) director.noise(player.playerId, 'boo');
+    },
+    demoVote(player, target) {
+      if (inStory(player)) director.demoVote(player.playerId, target);
     },
     betReady(player, on) {
       if (inStory(player)) director.betReady(player.playerId, on);

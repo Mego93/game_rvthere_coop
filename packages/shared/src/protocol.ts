@@ -1,6 +1,10 @@
 import { DINNER_PARTS, TIP_GESTURES } from './story/constants';
 import type { DinnerView, TipGesture } from './story/dinner';
+import { DEMO_PHASES, type DemoView } from './story/demo';
+import { CLOTHES, type DressingView } from './story/dressing';
 import type { JamView } from './story/jam';
+import type { OwnGamesView } from './story/ownGame';
+import { LANE_VEHICLES, type RideView, type SearchView } from './story/shuttle';
 import type { MassageView } from './story/massage';
 import type { Lane } from './story/massageSong';
 import type { WindscreenView } from './story/windscreen';
@@ -104,6 +108,11 @@ export type ClientMessage =
   | { type: 'gesture'; choice: TipGesture; took: number }
   | { type: 'bet'; bet: Bet | null }
   | { type: 'betReady'; on: boolean }
+  // Demo night: the presenter's answer to a bug, the audience's noise, and the vote.
+  | { type: 'excuse'; choice: TipGesture; took: number }
+  | { type: 'clap' }
+  | { type: 'boo' }
+  | { type: 'demoVote'; for: CharacterId }
   // PrimeGolf: yaw in radians, power in [0, 1] and curve in [-1, 1]; accepted from the player on turn only.
   | { type: 'golfShot'; yaw: number; power: number; curve: number }
   | { type: 'resetWeek' }
@@ -238,7 +247,7 @@ export interface PlayerSnapshot {
   slide?: { ticks: number; cooldown: number; air: number; dirX: number; dirZ: number; launch?: number };
 }
 
-export const EVENT_KINDS = ['impact', 'checkpoint', 'vehicleLost', 'pickup', 'use', 'hookAttach', 'hookDetach', 'coin', 'buy', 'hurt', 'downed', 'revive', 'respawn', 'goatHit', 'scooterHit', 'outOfBounds', 'eat', 'shot', 'stab', 'spot', 'golfLand', 'golfEnd', 'sellerOffer', 'sellerGone', 'sellerHostile', 'knock', 'honk', 'invited', 'tipPaid', 'tipDodged', 'laugh', 'flash', 'cake', 'ballDrop', 'lightning', 'thunder', 'win'] as const;
+export const EVENT_KINDS = ['impact', 'checkpoint', 'vehicleLost', 'pickup', 'use', 'hookAttach', 'hookDetach', 'coin', 'buy', 'hurt', 'downed', 'revive', 'respawn', 'goatHit', 'scooterHit', 'outOfBounds', 'eat', 'shot', 'stab', 'spot', 'golfLand', 'golfEnd', 'sellerOffer', 'sellerGone', 'sellerHostile', 'knock', 'honk', 'invited', 'tipPaid', 'tipDodged', 'laugh', 'flash', 'cake', 'ballDrop', 'lightning', 'thunder', 'bread', 'chickens', 'tourists', 'taxi', 'clap', 'boo', 'win'] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 
 export interface EventMessage {
@@ -435,6 +444,16 @@ export interface StoryStateMessage {
   vibing?: CharacterId[];
   dinner?: DinnerView;
   casino?: CasinoView;
+  // Friday's morning: the dressing in the villa, the search in the lanes and the ride.
+  dressing?: DressingView;
+  search?: SearchView;
+  ride?: RideView;
+  // Friday's afternoon and evening. `cup`: who has the winner's cup on the table.
+  ownGames?: OwnGamesView;
+  lying?: CharacterId[];
+  napped?: CharacterId[];
+  demo?: DemoView;
+  cup?: CharacterId[];
 }
 
 export interface ToastMessage {
@@ -673,6 +692,15 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       const { choice, took } = fields;
       return (TIP_GESTURES as readonly unknown[]).includes(choice) && finite(took) && took >= 0 ? { type: 'gesture', choice: choice as TipGesture, took } : null;
     }
+    case 'excuse': {
+      const { choice, took } = fields;
+      return (TIP_GESTURES as readonly unknown[]).includes(choice) && finite(took) && took >= 0 ? { type: 'excuse', choice: choice as TipGesture, took } : null;
+    }
+    case 'clap':
+    case 'boo':
+      return { type: fields.type };
+    case 'demoVote':
+      return isCharacterId(fields.for) ? { type: 'demoVote', for: fields.for } : null;
     case 'bet': {
       const bet = fields.bet;
       if (bet === null) return { type: 'bet', bet: null };
@@ -852,6 +880,19 @@ const isCasinoView = (value: unknown): boolean =>
   isByCharacter(value.bets, isBet) && isCharacterList(value.ready) && isByCharacter(value.chips, finite) &&
   isByCharacter(value.results, (entry) => isRecord(entry) && finite(entry.net) && (entry.capped === undefined || entry.capped === true));
 
+const isThingAt = (value: unknown): boolean =>
+  isRecord(value) && (isCount(value.place) || isVec3(value.floor) || isCharacterId(value.held) || isCharacterId(value.worn));
+const isDressingView = (value: unknown): boolean =>
+  isRecord(value) && finite(value.left) && typeof value.waiting === 'boolean' && Array.isArray(value.things) &&
+  value.things.every((thing) => isRecord(thing) && isCharacterId(thing.owner) && (CLOTHES as readonly unknown[]).includes(thing.kind) && isThingAt(thing.at));
+const isSearchView = (value: unknown): boolean =>
+  isRecord(value) && finite(value.dawn) && Array.isArray(value.vehicles) && value.vehicles.every((entry) => (LANE_VEHICLES as readonly unknown[]).includes(entry)) &&
+  typeof value.called === 'boolean' && isCharacterList(value.bread) && (value.left === undefined || finite(value.left)) && (value.late === undefined || value.late === true);
+const isDemoView = (value: unknown): boolean =>
+  isRecord(value) && (DEMO_PHASES as readonly unknown[]).includes(value.phase) && (value.presenter === null || isCharacterId(value.presenter)) && finite(value.t) && isCharacterList(value.order) &&
+  (value.bug === null || (isRecord(value.bug) && finite(value.bug.id) && (TIP_GESTURES as readonly unknown[]).includes(value.bug.excuse))) && typeof value.frozen === 'boolean' &&
+  [value.scores, value.claps, value.boos].every((tally) => isByCharacter(tally, finite)) && isByCharacter(value.votes, isCharacterId) && isCharacterList(value.winners);
+
 const isStoryState = (data: Record<string, unknown>): boolean =>
   (data.areas === undefined || (Array.isArray(data.areas) && data.areas.every(isText))) &&
   Number.isSafeInteger(data.day) &&
@@ -873,7 +914,13 @@ const isStoryState = (data: Record<string, unknown>): boolean =>
   (data.storm === undefined || isWindscreenView(data.storm)) &&
   (data.vibing === undefined || isCharacterList(data.vibing)) &&
   (data.dinner === undefined || isDinnerView(data.dinner)) &&
-  (data.casino === undefined || isCasinoView(data.casino));
+  (data.casino === undefined || isCasinoView(data.casino)) &&
+  (data.dressing === undefined || isDressingView(data.dressing)) &&
+  (data.search === undefined || isSearchView(data.search)) &&
+  (data.ride === undefined || (isRecord(data.ride) && finite(data.ride.left) && typeof data.ride.ending === 'boolean')) &&
+  (data.ownGames === undefined || (isRecord(data.ownGames) && isByCharacter(data.ownGames.progress, finite) && isByCharacter(data.ownGames.helping, isCharacterId))) &&
+  [data.lying, data.napped, data.cup].every((list) => list === undefined || isCharacterList(list)) &&
+  (data.demo === undefined || isDemoView(data.demo));
 
 // Checks one message from the server. Returns null for anything the page cannot use.
 // The server is trusted, but the page may be older than it, and one snapshot without finite numbers would spoil the interpolation for good.

@@ -133,6 +133,7 @@ describe('prompt and hold (T12, R10)', () => {
   const door = (over: Partial<PlayerSnapshot> = {}) => player('p1', -1.1, -32.24, over);
   test('interact hint alone', () => {
     expect(build({ vehicle: doorVehicle, players: [door()] }).prompt).toBe('E to board');
+    expect(build({ vehicle: doorVehicle, players: [door()], vehicleShut: true }).prompt).toBeNull();
   });
   test('both hints joined by three spaces', () => {
     const prompt = build({ vehicle: doorVehicle, players: [door({ inventory: ['healthKit', null, null], health: 50 })] }).prompt;

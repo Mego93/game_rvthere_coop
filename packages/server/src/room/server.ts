@@ -178,7 +178,10 @@ export function createRoomServer(deps: RoomDeps, options: RoomServerOptions = {}
         return;
       case 'loaded':
         // The silence grace runs on: the first snapshots bring new things to draw, which can stall a slow page again.
-        if (session.room && session.player) session.room.setLoading(session.player, now);
+        if (session.room && session.player) {
+          session.room.setLoading(session.player, now);
+          session.room.loaded(session.player);
+        }
         return;
       case 'input': {
         // Input from a connection that is not in a room is ignored.
@@ -265,6 +268,22 @@ export function createRoomServer(deps: RoomDeps, options: RoomServerOptions = {}
       case 'gesture':
         return command(session, (room, player) => {
           room.gesture(player, message.choice, message.took);
+          return null;
+        });
+      case 'excuse':
+        return command(session, (room, player) => {
+          room.excuse(player, message.choice, message.took);
+          return null;
+        });
+      case 'clap':
+      case 'boo':
+        return command(session, (room, player) => {
+          room[message.type](player);
+          return null;
+        });
+      case 'demoVote':
+        return command(session, (room, player) => {
+          room.demoVote(player, message.for);
           return null;
         });
       case 'bet':

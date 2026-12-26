@@ -3,7 +3,7 @@ import type { Vec3 } from '../math';
 import { TOGETHER_RADIUS, type StoryItemKind } from './constants';
 import { OUTFIT_BUYERS } from './outfit';
 
-export const SPOT_KINDS = Object.freeze(['kitchen', 'chef', 'laptop', 'bed', 'couch', 'board', 'atm', 'shop', 'gate', 'tailor', 'gym', 'pool'] as const);
+export const SPOT_KINDS = Object.freeze(['kitchen', 'chef', 'laptop', 'bed', 'couch', 'board', 'atm', 'shop', 'gate', 'tailor', 'gym', 'pool', 'lounger'] as const);
 export type SpotKind = (typeof SPOT_KINDS)[number];
 
 export interface GoalDef {
@@ -12,7 +12,8 @@ export interface GoalDef {
   // 'opening' goals are done by finishing their world in the day's opening, never at a spot.
   // 'tailor' and 'souk' are done by what happens in their venue; 'gym', 'pool' and 'drive' by what the friends do there, 'dinner' and 'casino' by their evening running out.
   // 'vibeTogether' is done by everyone at a laptop at once, 'jam' by the way to the riad, 'massage' by the song and 'storm' by the way home.
-  kind: 'spot' | 'outing' | 'minigame' | 'opening' | 'tailor' | 'souk' | 'gym' | 'pool' | 'drive' | 'dinner' | 'casino' | 'vibeTogether' | 'jam' | 'massage' | 'storm';
+  // Friday: 'shuttle' by everyone at the right one, 'nap' and 'ownGame' by each friend's own, 'demo' by the vote.
+  kind: 'spot' | 'outing' | 'minigame' | 'opening' | 'tailor' | 'souk' | 'gym' | 'pool' | 'drive' | 'dinner' | 'casino' | 'vibeTogether' | 'jam' | 'massage' | 'storm' | 'shuttle' | 'nap' | 'ownGame' | 'demo';
   spot?: SpotKind;
   courseId?: string;
   minigame?: 'primegolf' | 'buggyRace' | 'quarter';
@@ -38,6 +39,9 @@ export interface GoalState {
   id: string;
   status: GoalStatus;
 }
+
+// The days nobody plays, with what is said instead.
+export const SKIPPED_DAYS: Record<number, string> = { 5: 'Thursday: the Ourika road is in the races' };
 
 // Day 0 is the test day (tests and ?storytest); day 1 is Sunday; sleeping is implicit and not a goal.
 export const STORY_DAYS: Record<number, DayDef> = {
@@ -86,6 +90,15 @@ export const STORY_DAYS: Record<number, DayDef> = {
       { id: 'riad', label: 'Get to the riad', kind: 'jam', spot: 'gate', venue: 'jam' },
       { id: 'massage', label: 'Massage', kind: 'massage', venue: 'riad', after: 'riad' },
       { id: 'storm', label: 'Home through the storm', kind: 'storm', venue: 'storm-home', after: 'massage' },
+    ],
+  },
+  // Friday. Day 5 is not played. The morning is one chain from the alarm; demo night has its own hour.
+  6: {
+    goals: [
+      { id: 'shuttle', label: 'Catch the balloon shuttle', kind: 'shuttle', venue: 'lanes' },
+      { id: 'nap', label: 'Take a nap', kind: 'nap' },
+      { id: 'ownGame', label: 'Vibecode your own game', kind: 'ownGame' },
+      { id: 'demo', label: 'Demo night', kind: 'demo' },
     ],
   },
 };

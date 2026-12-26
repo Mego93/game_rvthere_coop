@@ -3,13 +3,13 @@ import { eveningSamples, isEvening, LOOP_SECONDS } from './music';
 export { LOOP_SECONDS };
 
 // Tuesday's sounds are made here: no recording is shipped, so there is nothing to credit.
-export const SYNTHESISED = ['beat', 'honk', 'splash', 'alarm', 'chime', 'whoosh', 'laugh', 'shutter', 'fanfare', 'ballDrop', 'wheel', 'dinnerMusic', 'finaleMusic', 'casinoMusic', 'roofRain', 'mumble', 'oranges', 'door', 'massageSoft', 'massageDrums', 'crack', 'aie', 'thunder'] as const;
+export const SYNTHESISED = ['beat', 'honk', 'splash', 'alarm', 'chime', 'whoosh', 'laugh', 'shutter', 'fanfare', 'ballDrop', 'wheel', 'dinnerMusic', 'finaleMusic', 'casinoMusic', 'roofRain', 'mumble', 'oranges', 'door', 'massageSoft', 'massageDrums', 'crack', 'aie', 'thunder', 'cluck', 'clap', 'boo'] as const;
 export type SynthName = (typeof SYNTHESISED)[number];
 
 const TAU = Math.PI * 2;
 const PEAK = 0.7;
 
-const SECONDS = { beat: 0.12, honk: 0.45, splash: 1.1, alarm: 1.4, roofRain: 2, mumble: 2, oranges: 1.6, door: 1.2 };
+const SECONDS = { beat: 0.12, honk: 0.45, splash: 1.1, alarm: 1.4, roofRain: 2, mumble: 2, oranges: 1.6, door: 1.2, cluck: 1.1, clap: 0.6, boo: 1 };
 
 const square = (phase: number) => Math.tanh(4 * Math.sin(TAU * phase));
 
@@ -52,6 +52,19 @@ export function synthSamples(name: SynthName, rate: number, rand: () => number =
       low += (rand() * 2 - 1 - low) * 0.08;
       out[i] = Math.sin(TAU * 90 * t) * Math.exp(-t * 20) + (t > 0.2 ? (low + 0.25 * square((70 + 30 * t) * t)) * Math.sin((Math.PI * (t - 0.2)) / 1) * 0.5 : 0);
       out[i]! *= Math.min(1, left * 8);
+    } else if (name === 'cluck') {
+      // Five short cries, each falling.
+      const into = t % 0.22;
+      out[i] = square((760 - 1400 * into) * into) * Math.exp(-into * 22) * Math.min(1, left * 8);
+    } else if (name === 'clap') {
+      // A few hands, not quite together.
+      if (rand() < 30 / rate) drop = 1;
+      drop *= Math.exp(-180 / rate);
+      out[i] = (rand() * 2 - 1) * drop * Math.min(1, left * 8);
+    } else if (name === 'boo') {
+      // Low voices sliding down.
+      const hz = 150 - 45 * t;
+      out[i] = (Math.sin(TAU * hz * t) + 0.5 * Math.sin(TAU * hz * 2 * t) + 0.3 * Math.sin(TAU * (hz * 1.04) * t)) * Math.min(1, t * 12, left * 5);
     } else out[i] = square((t % 0.35 < 0.175 ? 940 : 700) * t) * Math.min(1, t * 60, left * 6);
   }
   const most = out.reduce((top, v) => Math.max(top, Math.abs(v)), 0) || 1;
