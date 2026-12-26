@@ -139,14 +139,14 @@ export function createCarriage(): Carriage {
     soft(pen, PLAIN, s * half, 1.45, -1.3, 0.18, 2.94, 0.62, PALETTE.body, { radius: 0.085 });
     soft(pen, PLAIN, s * half, 1.45, near - 0.06, 0.12, 2.96, 0.1, PALETTE.body, { radius: 0.048 });
     for (let i = 0; i < 4; i++) soft(pen, PLAIN, s * (half + 0.15 + i * 0.09), 1.36, -1.25, 0.075, 2.7 - (i % 2) * 0.12, 0.75, i % 2 ? 0x2e333d : 0x434a56, { radius: 0.035 });
-    const a = s * (half + 0.5);
+    const a = s * (half + 0.12);
     const b = s * (half + 3.4);
     farWall(pen, Math.min(a, b), Math.max(a, b), [s * (half + 1.35), s * (half + 2.8)]);
     bench(pen, Math.min(a, b), Math.max(a, b));
-    sheet(pen, floor, 8, 4, (u, v) => [Math.min(a, b) + u * 2.9, 0, near - v * (near - far)], () => 0x756e70);
-    soft(pen, PLAIN, (a + b) / 2, ceiling + 0.16, -0.32, 2.9, 0.3, near - far + 0.12, PALETTE.body, { radius: 0.14 });
-    soft(pen, GLOW, (a + b) / 2, 2.74, -1.33, 2.8, 0.06, 0.09, 0xfff1d4, { radius: 0.03 });
-    sheet(pen, PLAIN, 6, 10, (u, v) => [Math.min(a, b) + u * 2.9, ...arc(v)], () => 0xe6e1d7);
+    sheet(pen, floor, 8, 4, (u, v) => [Math.min(a, b) + u * Math.abs(b - a), 0, near - v * (near - far)], () => 0x756e70);
+    soft(pen, PLAIN, (a + b) / 2, ceiling + 0.16, -0.32, Math.abs(b - a), 0.3, near - far + 0.12, PALETTE.body, { radius: 0.14 });
+    soft(pen, GLOW, (a + b) / 2, 2.74, -1.33, Math.abs(b - a) - 0.1, 0.06, 0.09, 0xfff1d4, { radius: 0.03 });
+    sheet(pen, PLAIN, 6, 10, (u, v) => [Math.min(a, b) + u * Math.abs(b - a), ...arc(v)], () => 0xe6e1d7);
   }
 
   // The floor's cut edge, the skirt, and what is under the train.
@@ -184,7 +184,8 @@ export function createCarriage(): Carriage {
   const blindBatch = new HomewardBatch(light);
   const blind = createPen(blindBatch);
   for (const s of [-1, 1]) {
-    for (const x of WINDOW_AT) pour(blind, GLOW, flat(roundedShape(x * s - WINDOW.wide / 2, WINDOW.low, x * s + WINDOW.wide / 2, WINDOW.high, WINDOW.round), 1), at(0, 0, far - 0.02), 0xfdfcf7);
+    // The next carriages' too: nobody is seen in the train that leaves.
+    for (const x of [...WINDOW_AT, CARRIAGE.half + 1.35, CARRIAGE.half + 2.8]) pour(blind, GLOW, flat(roundedShape(x * s - WINDOW.wide / 2, WINDOW.low, x * s + WINDOW.wide / 2, WINDOW.high, WINDOW.round), 1), at(0, 0, far - 0.02), 0xfdfcf7);
     pour(blind, GLOW, flat(roundedShape(s * (door / 2) - 0.27, 0.8, s * (door / 2) + 0.27, 1.82, 0.24), 1), at(0, 0, far - 0.04), 0xfdfcf7);
   }
   const blinds = blindBatch.group('blinds');
@@ -198,6 +199,14 @@ export function createCarriage(): Carriage {
     return Math.exp(-((d - 0.18) ** 2) / 0.004) + 0.6 * Math.exp(-((d - 0.36) ** 2) / 0.0008) + 0.35 * clamp(1 - v * 3);
   });
   textures.push(halo, streak);
+  // The ceiling's light lying on the floor.
+  const pool = softTexture(ROUND);
+  textures.push(pool);
+  const pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.25, 1.3).rotateX(-Math.PI / 2), lightSheet(pool, 0xffe2b8, 0.22), 9);
+  pools.name = 'floor-light';
+  pools.frustumCulled = false;
+  for (let i = 0; i < 9; i++) pools.setMatrixAt(i, at((i - 4) * 1.5, 0.009, -0.25));
+  group.add(pools);
   const shine = new THREE.Mesh(new THREE.PlaneGeometry(length, 0.8), lightSheet(halo, 0xffdfae, 0.28));
   shine.position.set(0, 2.72, -1.27);
   shine.name = 'shine';
@@ -235,7 +244,7 @@ export function createCarriage(): Carriage {
   const tinted: THREE.MeshBasicMaterial[] = [];
   group.traverse((o) => {
     const mesh = o as THREE.Mesh;
-    if (mesh.isMesh && mesh !== shine && mesh !== reflections && !mesh.parent?.name.startsWith('blinds')) tinted.push(mesh.material as THREE.MeshBasicMaterial);
+    if (mesh.isMesh && mesh !== shine && mesh !== reflections && mesh !== pools && !mesh.parent?.name.startsWith('blinds')) tinted.push(mesh.material as THREE.MeshBasicMaterial);
   });
   const cool = new THREE.Color(0.6, 0.66, 0.86);
   const white = new THREE.Color(1, 1, 1);
@@ -248,10 +257,12 @@ export function createCarriage(): Carriage {
     dim(k) {
       for (const material of tinted) if (material.name !== GLOW.key) material.color.copy(white).lerp(cool, k);
       (shine.material as THREE.MeshBasicMaterial).opacity = 0.28 - 0.14 * k;
+      (pools.material as THREE.MeshBasicMaterial).opacity = 0.22 - 0.12 * k;
     },
     dispose() {
       handles.dispose();
       reflections.dispose();
+      pools.dispose();
       disposeTree(group);
       for (const t of textures) t.dispose();
       group.clear();

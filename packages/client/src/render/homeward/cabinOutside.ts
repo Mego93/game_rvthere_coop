@@ -4,8 +4,10 @@ import { CABIN, WINDOW_X } from './cabinSet';
 
 // The one long picture outside the six windows: cloud, the week's pictures cross-fading, Paris before dawn and the runway.
 
-// Metres of the plane behind the wall; a week picture is drawn best at this shape, its subjects near the middle height.
-export const OUTSIDE_SIZE = { width: WINDOW_X[5]! - WINDOW_X[0]! + CABIN.windowW + 0.3, height: CABIN.windowH + 0.2 } as const;
+// The picture covers exactly what the six windows span, as seen on the wall: window i shows the slice centred at (i + 0.5) / 6.
+export const OUTSIDE_SIZE = { width: CABIN.pitch * 6, height: CABIN.windowH } as const;
+const BEHIND = 0.24;
+const MIDDLE = (WINDOW_X[0]! + WINDOW_X[5]!) / 2;
 export const OUTSIDE_ASPECT = OUTSIDE_SIZE.width / OUTSIDE_SIZE.height;
 
 type Draw = (context: CanvasRenderingContext2D, w: number, h: number) => void;
@@ -188,11 +190,13 @@ export interface Outside {
   cloud: THREE.Texture | null;
   paris: THREE.Texture | null;
   show(a: OutsideLayer, b: OutsideLayer, blend: number, extra?: { flash?: number; runway?: number; roll?: number; stretch?: number }): void;
+  // Keeps the plane behind the wall exactly under the windows as seen from `eye`.
+  follow(eye: THREE.Vector3): void;
   dispose(): void;
 }
 
 export function createOutside(): Outside {
-  const cloud = canvasTexture(2048, 384, drawCloud);
+  const cloud = canvasTexture(2048, 342, drawCloud);
   const paris = canvasTexture(2048, 640, drawParis);
   if (cloud) cloud.wrapS = THREE.RepeatWrapping;
   if (paris) paris.wrapS = THREE.MirroredRepeatWrapping;
@@ -207,13 +211,13 @@ export function createOutside(): Outside {
   const material = new THREE.ShaderMaterial({ uniforms, vertexShader: vertex, fragmentShader: fragment });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(OUTSIDE_SIZE.width, OUTSIDE_SIZE.height), material);
   mesh.name = 'outside';
-  mesh.position.set((WINDOW_X[0]! + WINDOW_X[5]!) / 2, CABIN.windowY, CABIN.wall - 0.24);
+  mesh.position.set(MIDDLE, CABIN.windowY, CABIN.wall - BEHIND);
 
   // The part of the picture that covers the plane without stretching it.
   const view = (into: THREE.Vector4, layer: OutsideLayer) => {
     const image = layer.map?.image as { width?: number; height?: number } | undefined;
     const ratio = image?.width && image.height ? image.width / image.height : OUTSIDE_ASPECT;
-    const zoom = layer.zoom ?? 0.94;
+    const zoom = layer.zoom ?? 1;
     into.set(Math.min(1, OUTSIDE_ASPECT / ratio) * zoom, Math.min(1, ratio / OUTSIDE_ASPECT) * zoom, layer.shift, layer.rise ?? 0);
   };
 
@@ -235,6 +239,12 @@ export function createOutside(): Outside {
       uniforms.runway.value = extra.runway ?? 0;
       uniforms.roll.value = extra.roll ?? 0;
       uniforms.stretch.value = extra.stretch ?? 0;
+    },
+    follow(eye) {
+      const k = 1 + BEHIND / (eye.z - CABIN.wall);
+      mesh.scale.set(k, k, 1);
+      mesh.position.x = eye.x + (MIDDLE - eye.x) * k;
+      mesh.position.y = eye.y + (CABIN.windowY - eye.y) * k;
     },
     dispose() {
       mesh.geometry.dispose();

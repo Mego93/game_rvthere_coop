@@ -151,7 +151,7 @@ export function cake(s: Stage, x: number, y: number, z: number): void {
     s.cyl(0.008, 0.008, 0.1, 0x6fb6d0, { x: cx, y: y + 0.3, z: cz }, 6);
     s.glow(new THREE.SphereGeometry(0.016, 8, 6), 0xffd860, { x: cx, y: y + 0.375, z: cz, sy: 1.8 });
   }
-  s.halo(x, y + 0.36, z + 0.2, 1.3, 0xffb050, 0.65);
+  s.halo(x, y + 0.34, z + 0.1, 0.9, 0xffb050, 0.4);
 }
 
 export function curtain(s: Stage, x: number, z: number): void {
@@ -206,8 +206,8 @@ export function rolls(s: Stage, x: number, z: number, seed: number): void {
 export function stall(s: Stage, x: number, z: number, i: number): void {
   const cloth = [0xc0503c, 0x2f7d78, 0xd9962c, 0x7a4a8a][i % 4]!;
   s.box(1.7, 0.6, 0.5, 0x7a4a2c, { x, y: 0.3, z }, 0.06);
-  for (const dx of [-0.8, 0.8]) s.cyl(0.03, 0.03, 1.8, 0x5a3420, { x: x + dx, y: 0.9, z: z + 0.15 }, 8);
-  for (let k = 0; k < 10; k++) s.pill(0.095, 0.55, k % 2 ? 0xf4e6c8 : cloth, { x: x - 0.81 + k * 0.18, y: 1.8, z: z + 0.1, rx: 1.3 });
+  for (const dx of [-0.8, 0.8]) s.cyl(0.03, 0.03, 1.55, 0x5a3420, { x: x + dx, y: 0.775, z: z + 0.15 }, 8);
+  for (let k = 0; k < 10; k++) s.pill(0.095, 0.55, k % 2 ? 0xf4e6c8 : cloth, { x: x - 0.81 + k * 0.18, y: 1.55, z: z + 0.1, rx: 1.3 });
   for (let k = 0; k < 6; k++) {
     const px = x - 0.65 + k * 0.26;
     if (i % 2 === 0) jar(s, px, z + 0.05, 0.22 + (k % 3) * 0.07, [0xb65a3a, 0x2f6f8a, 0xd9a13c, 0x2f7d60][k % 4]!, 0.6);
@@ -232,7 +232,8 @@ export function tree(s: Stage, x: number, z: number, tall: number): void {
   for (let i = 0; i < 4; i++) s.ball(tall * 0.24, i % 2 ? 0x5a8a42 : 0x6a9a4a, { x: x + (i - 1.5) * tall * 0.17, y: tall * (0.62 + (i % 2) * 0.14), z }, 10);
 }
 
-export function palm(s: Stage, x: number, z: number, tall: number, colour?: number): void {
+export function palm(s: Stage, x: number, z: number, height: number, colour?: number): void {
+  const tall = height * 0.68;
   const key = (['airport.palmTall', 'airport.palmSlim', 'airport.palmPair'] as const)[Math.abs(Math.round(x + z)) % 3]!;
   if (colour === undefined && s.model(key, { x, z, tall, ry: x })) return;
   const lean = Math.sin(x * 3) * 0.08 * tall;
@@ -450,7 +451,7 @@ export function villaHouse(s: Stage, z: number): void {
   s.box(3, 3.1, 1.1, 0xdc9070, { x: 5.6, y: 1.55, z: z - 0.5 }, 0.35);
   for (let i = -2; i <= 2; i++) arch(s, i * 1.7, z - 0.08, 0.95, 1.7, i % 2 ? 0x4a7a92 : 0xffd596);
   for (const x of [-5.4, 5.6]) arch(s, x, z + 0.07, 0.7, 1.3, 0xffd596);
-  for (const side of [-3.6, 3.6]) for (let i = 0; i < 70; i++) s.ball(0.085 - (i % 3) * 0.015, i % 3 ? (i % 2 ? 0xd8407a : 0xe86090) : 0x4a8a48, { x: side + Math.sin(i * 2.7) * 0.3 + Math.sin(i * 0.31) * 0.2, y: 0.2 + (i / 70) * 2.1, z: z + 0.08 + (i % 4) * 0.03 }, 7);
+  for (const side of [-3.6, 3.6]) for (let i = 0; i < 120; i++) s.ball(0.06 - (i % 3) * 0.01, i % 3 ? (i % 2 ? 0xd8407a : 0xe86090) : 0x4a8a48, { x: side + Math.sin(i * 2.7) * 0.2 + Math.sin(i * 0.31) * 0.12, y: 0.2 + (i / 120) * 2.1, z: z + 0.08 + (i % 4) * 0.03 }, 7);
 }
 
 export function pool(s: Stage, x: number, z: number, w: number, d: number): void {

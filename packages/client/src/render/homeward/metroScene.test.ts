@@ -132,6 +132,80 @@ describe('the doors and the light', () => {
   });
 });
 
+describe('what reads in the picture', () => {
+  it('keeps every dot and the name of the line on the plate of the strip map', () => {
+    const scene = make();
+    run(scene, frame({ stopsDone: 1 }), 0.1);
+    const plate = new THREE.Box3().setFromObject(named(scene, 'map-plate'));
+    const dots = new THREE.Box3().setFromObject(named(scene, 'map-dots'));
+    const line = new THREE.Box3().setFromObject(named(scene, 'map-name'));
+    for (const box of [dots, line]) {
+      expect(box.min.x - plate.min.x).toBeGreaterThan(0.08);
+      expect(plate.max.x - box.max.x).toBeGreaterThan(0.08);
+    }
+    scene.dispose();
+  });
+
+  it('hangs the whole name in the open door, seen from the camera', () => {
+    for (const aspect of [16 / 9, PHONE]) {
+      const scene = make();
+      const f = frame({ phase: 'open', current: 'alexander', speed: 0, doors: 1 });
+      scene.update(f, 0.05, aspect);
+      scene.root.updateMatrixWorld(true);
+      const sign = new THREE.Box3().setFromObject(named(scene, 'sign'));
+      const onScreen = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).project(scene.camera);
+      for (const x of [sign.min.x, sign.max.x]) {
+        for (const y of [sign.min.y, sign.max.y]) {
+          const p = onScreen(x, y, sign.max.z);
+          expect(p.y).toBeLessThan(onScreen(0, 2.15, -1.6).y);
+          expect(Math.abs(p.x)).toBeLessThan(onScreen(0.95, 1, -1.6).x);
+        }
+      }
+      scene.dispose();
+    }
+  });
+
+  it('draws friends at one place on tracks of their own', () => {
+    const scene = make();
+    run(scene, frame({}, { figures: ALL.map((id) => ({ id, x: 3, yaw: 0, moving: false })) }), 0.1);
+    const depths = ALL.map((id) => named(scene, `friend-${id}`).position.z).sort((a, b) => a - b);
+    for (let i = 1; i < depths.length; i++) expect(depths[i]! - depths[i - 1]!).toBeGreaterThan(0.11);
+    scene.dispose();
+  });
+
+  it('lets nobody stand in front of the one who goes out', () => {
+    const scene = make();
+    const crowd = ALL.map((id, i) => ({ id, x: id === 'nandan' ? 3 : -0.5 + i * 0.2, yaw: 0, moving: false }));
+    for (let t = 0; t <= 2; t += 0.05) {
+      scene.update(frame({ phase: 'walking', current: 'nandan', speed: 0, doors: 1, t }, { figures: crowd }), 0.05, PHONE);
+      const me = named(scene, 'friend-nandan').position;
+      for (const id of ALL.filter((id) => id !== 'nandan')) {
+        const other = named(scene, `friend-${id}`).position;
+        if (t > 1.2 && other.z > me.z) expect(Math.abs(other.x - me.x), `${id} at ${t.toFixed(2)}`).toBeGreaterThan(0.55);
+      }
+    }
+    scene.dispose();
+  });
+
+  it('keeps everyone and his suitcase inside the view', () => {
+    for (const aspect of [16 / 9, PHONE]) {
+      const scene = make();
+      const edges = frame({}, { figures: ALL.map((id, i) => ({ id, x: i % 2 ? 5.5 : -5.5, yaw: 0, moving: false })) });
+      for (let i = 0; i < 4; i++) scene.update(edges, 0.05, aspect);
+      scene.root.updateMatrixWorld(true);
+      const cases = (named(scene, 'cases') as THREE.Group).children[0] as THREE.InstancedMesh;
+      cases.geometry.computeBoundingBox();
+      const at = new THREE.Matrix4();
+      for (let i = 0; i < ALL.length; i++) {
+        cases.getMatrixAt(i, at);
+        const box = cases.geometry.boundingBox!.clone().applyMatrix4(at);
+        for (const x of [box.min.x, box.max.x]) expect(Math.abs(new THREE.Vector3(x, box.min.y, box.max.z).project(scene.camera).x)).toBeLessThanOrEqual(1);
+      }
+      scene.dispose();
+    }
+  });
+});
+
 describe('who is drawn', () => {
   it('walks the lit friend out and then draws him no more', () => {
     const scene = make();

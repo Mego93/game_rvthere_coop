@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import type { WeekPicture } from '../../../../shared/src/story/homeward/types';
 import { haveModels, instantiate, loadModels } from '../models';
-import { Stage, type WeekDeps } from './weekKit';
+import { Stage, WEEK_PICTURE_ASPECT, type WeekDeps } from './weekKit';
 import { SETS, WEEK_SET_MODELS } from './weekSets';
 
-export { WEEK_SET_MODELS };
+export { WEEK_PICTURE_ASPECT, WEEK_SET_MODELS };
 export type { WeekDeps };
 
 export interface BuiltSet {
@@ -26,6 +26,7 @@ export function buildSet(picture: WeekPicture, deps: WeekDeps): BuiltSet {
   const stage = new Stage({ model: instantiate, ...deps }, set.h, set.cy, set.lift);
   set.build(stage, picture.friends);
   stage.finish();
+  if (picture.friends.length === 1) stage.closeUp(picture.friends[0]!);
   return { scene: stage.scene, camera: stage.camera, dispose: () => stage.dispose() };
 }
 
@@ -54,7 +55,7 @@ function draw(renderer: THREE.WebGLRenderer, target: THREE.WebGLRenderTarget, se
 }
 
 export function createWeekPictures(deps: WeekDeps): WeekPictures {
-  const width = deps.lite ? 1024 : 2048;
+  const width = deps.lite ? 1152 : 1920;
   let list: readonly WeekPicture[] = [];
   let targets: (THREE.WebGLRenderTarget | null)[] = [];
   const free = () => {
@@ -74,7 +75,7 @@ export function createWeekPictures(deps: WeekDeps): WeekPictures {
       if (index < 0) return false;
       if (!deps.model && !haveModels(WEEK_SET_MODELS)) return true;
       // An sRGB target keeps the dark tones smooth and reads back linear, for an unlit material.
-      const target = new THREE.WebGLRenderTarget(width, width / 4, { samples: 4, colorSpace: THREE.SRGBColorSpace });
+      const target = new THREE.WebGLRenderTarget(width, width / WEEK_PICTURE_ASPECT, { samples: 4, colorSpace: THREE.SRGBColorSpace });
       const set = buildSet(list[index]!, deps);
       draw(renderer, target, set);
       set.dispose();

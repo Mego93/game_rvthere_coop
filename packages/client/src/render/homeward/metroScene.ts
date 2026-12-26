@@ -1,10 +1,10 @@
 import { CHARACTER_IDS, CHARACTER_NAMES, PLAYER_COLOURS, type Appearance, type CharacterId, type Emote } from '@lodgy/shared';
 import * as THREE from 'three';
 import { instantiate } from '../models';
-import { HomewardBatch, PLAIN, createPen, disposeTree, rod, soft } from './homewardKit';
+import { HomewardBatch, PLAIN, at, createPen, disposeTree, pour, rod, soft } from './homewardKit';
 import { createFriends } from './homewardPeople';
 import { CARRIAGE, createCarriage, createTunnel } from './metroCarriage';
-import { lightSheet, softTexture, ROUND } from './metroParts';
+import { ROUND, flat, lightSheet, roundedShape, softTexture } from './metroParts';
 import { createPlatformSet } from './platformSet';
 import { METRO_WALK_SECONDS, type MetroEffect, type MetroView } from './shared';
 
@@ -58,6 +58,10 @@ const WHITE_SECONDS_REDUCED = 6;
 const OUTSIDE = { x: -0.28, z: -2.75 } as const;
 const BESIDE = { x: 0.4, z: -0.12 } as const;
 const CASE_TINTS = [0xff9a85, 0x8fe0e0, 0xffdc7a, 0xb6dc93, 0xcfa5ee, 0xffbfd8];
+const MAP = { y: 2.46, half: 1.08, from: 0.06, to: 0.9 } as const;
+// How far apart in depth the friends' tracks are, so that two at one x never merge.
+const TRACK = 0.13;
+const FRONT = 0.48;
 const LETTERS: Record<string, [number, number][][]> = {
   L: [[[0, 1], [0, 0], [1, 0]]],
   I: [[[0.5, 0], [0.5, 1]]],
@@ -70,13 +74,16 @@ const LETTERS: Record<string, [number, number][][]> = {
 const ease = (t: number) => t * t * (3 - 2 * t);
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
 
-// The strip map's board with "LINE 14" in our own strokes, and the light's case above the door.
+// The strip map's own plate with "LINE 14" in our strokes, and the light's case above the door.
 function createBoard(): THREE.Group {
+  const board = new THREE.Group();
   const batch = new HomewardBatch(() => [1, 1, 1]);
   const pen = createPen(batch);
-  soft(pen, PLAIN, 0, 2.45, FAR + 0.04, 2.6, 0.25, 0.04, 0xf4efe3, { radius: 0.018 });
-  soft(pen, PLAIN, 0, 2.23, FAR + 0.04, 0.92, 0.14, 0.05, 0x3b424d, { radius: 0.024 });
-  let x = -1.16;
+  pour(pen, PLAIN, flat(roundedShape(-MAP.half, MAP.y - 0.15, MAP.half, MAP.y + 0.15, 0.14), 2), at(0, 0, FAR + 0.1), 0x2b3444);
+  const plate = batch.group('map-plate');
+  const words = new HomewardBatch(() => [1, 1, 1]);
+  const ink = createPen(words);
+  let x = -0.93;
   for (const letter of 'LINE 14') {
     if (letter === ' ') {
       x += 0.07;
@@ -84,17 +91,24 @@ function createBoard(): THREE.Group {
     }
     const wide = letter === 'I' ? 0.04 : 0.075;
     for (const line of LETTERS[letter]!) {
-      for (let i = 1; i < line.length; i++) {
-        const [a, b] = [line[i - 1]!, line[i]!];
-        rod(pen, PLAIN, [x + a[0] * wide, 2.39 + a[1] * 0.12, FAR + 0.07], [x + b[0] * wide, 2.39 + b[1] * 0.12, FAR + 0.07], 0.012, 0x2c3442, 6);
-        soft(pen, PLAIN, x + b[0] * wide, 2.39 + b[1] * 0.12, FAR + 0.07, 0.024, 0.024, 0.02, 0x2c3442, { radius: 0.011 });
+      for (let i = 0; i < line.length; i++) {
+        const [a, b] = [line[Math.max(0, i - 1)]!, line[i]!];
+        const to = [x + b[0] * wide, MAP.y - 0.065 + b[1] * 0.13, FAR + 0.12] as const;
+        if (i > 0) rod(ink, PLAIN, [x + a[0] * wide, MAP.y - 0.065 + a[1] * 0.13, FAR + 0.12], to, 0.013, 0xf6f1e6, 6);
+        soft(ink, PLAIN, ...to, 0.026, 0.026, 0.02, 0xf6f1e6, { radius: 0.012 });
       }
     }
-    x += wide + 0.04;
+    x += wide + 0.042;
   }
-  soft(pen, PLAIN, 0.6, 2.45, FAR + 0.064, 1.18, 0.016, 0.008, 0x8b93a3, { radius: 0.004 });
-  const group = batch.group('board');
-  return group;
+  const name = words.group('map-name');
+  const rest = new HomewardBatch(() => [1, 1, 1]);
+  const other = createPen(rest);
+  soft(other, PLAIN, (MAP.from + MAP.to) / 2, MAP.y, FAR + 0.11, MAP.to - MAP.from, 0.016, 0.006, 0x6d7890, { radius: 0.003 });
+  soft(other, PLAIN, 0, 2.21, FAR + 0.06, 0.92, 0.11, 0.05, 0x3b424d, { radius: 0.024 });
+  plate.name = 'map-plate';
+  name.name = 'map-name';
+  board.add(plate, name, rest.group('lamp-case'));
+  return board;
 }
 
 // Each mesh of the suitcase instanced once for all friends, tinted by instance; a rounded case of our own where the model is missing.
@@ -166,7 +180,7 @@ export function createMetroScene(options: MetroSceneOptions): MetroScene {
   const spill = softTexture((u, v) => (1 - Math.abs(u * 2 - 1)) ** 0.8 * v ** 1.4);
   const lamp = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.72, 4, 12).rotateZ(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x6b7482, toneMapped: false }));
   lamp.name = 'lamp';
-  lamp.position.set(0, 2.23, FAR + 0.09);
+  lamp.position.set(0, 2.21, FAR + 0.11);
   const plane = (w: number, h: number, material: THREE.Material, x: number, y: number, z: number) => {
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), material);
     mesh.position.set(x, y, z);
@@ -189,7 +203,7 @@ export function createMetroScene(options: MetroSceneOptions): MetroScene {
   const dots = new THREE.InstancedMesh(new THREE.CircleGeometry(0.046, 20), new THREE.MeshBasicMaterial({ toneMapped: false }), CHARACTER_IDS.length);
   dots.name = 'map-dots';
   dots.frustumCulled = false;
-  const rims = new THREE.InstancedMesh(new THREE.CircleGeometry(0.063, 20), new THREE.MeshBasicMaterial({ color: 0x2c3442, toneMapped: false }), CHARACTER_IDS.length);
+  const rims = new THREE.InstancedMesh(new THREE.CircleGeometry(0.063, 20), new THREE.MeshBasicMaterial({ color: 0xaab6cc, toneMapped: false }), CHARACTER_IDS.length);
   rims.frustumCulled = false;
   train.add(rims, dots);
 
@@ -230,12 +244,13 @@ export function createMetroScene(options: MetroSceneOptions): MetroScene {
   };
 
   // Where the one who leaves is: from his place to the door, then through it.
-  const wayOut = (x0: number, p: number): { x: number; z: number; yaw: number } => {
-    const path = [[x0, 0], [0, -0.5], [0, FAR - 0.3], [OUTSIDE.x, OUTSIDE.z]] as const;
-    const lengths = [1, 2, 3].map((i) => Math.hypot(path[i]![0] - path[i - 1]![0], path[i]![1] - path[i - 1]![1]));
-    let left = p * (lengths[0]! + lengths[1]! + lengths[2]!);
+  const wayOut = (x0: number, z0: number, p: number): { x: number; z: number; yaw: number } => {
+    // In front of the others first, then through the door.
+    const path = [[x0, z0], [x0 * 0.7, FRONT], [0, FRONT - 0.1], [0, FAR - 0.3], [OUTSIDE.x, OUTSIDE.z]] as const;
+    const lengths = path.slice(1).map((b, i) => Math.hypot(b[0] - path[i]![0], b[1] - path[i]![1]));
+    let left = p * lengths.reduce((sum, l) => sum + l, 0);
     let leg = 0;
-    while (leg < 2 && left > lengths[leg]!) left -= lengths[leg++]!;
+    while (leg < lengths.length - 1 && left > lengths[leg]!) left -= lengths[leg++]!;
     const [a, b] = [path[leg]!, path[leg + 1]!];
     const t = lengths[leg]! > 0 ? clamp(left / lengths[leg]!) : 1;
     return { x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t, yaw: p >= 1 ? 0.15 : Math.atan2(b[0] - a[0], b[1] - a[1]) };
@@ -265,7 +280,7 @@ export function createMetroScene(options: MetroSceneOptions): MetroScene {
     platform.group.position.x = away;
     platform.group.visible = Math.abs(away) < 22;
     platform.vault.visible = gone;
-    tunnel.group.visible = !gone || goneFor < 5;
+    tunnel.group.visible = !gone;
     carriage.blinds.visible = gone;
     platform.breathe(seconds);
 
@@ -273,8 +288,8 @@ export function createMetroScene(options: MetroSceneOptions): MetroScene {
     const open = gone ? 0 : view.doors;
     carriage.doors.forEach((leaf, i) => (leaf.position.x = (i === 0 ? -1 : 1) * (CARRIAGE.door / 2 + CARRIAGE.door * open)));
     const breath = 0.92 + 0.08 * Math.sin(clock * 2.1);
-    (doorGlow.material as THREE.MeshBasicMaterial).opacity = open * 0.5 * breath;
-    (doorSpill.material as THREE.MeshBasicMaterial).opacity = open * 0.55 * breath;
+    (doorGlow.material as THREE.MeshBasicMaterial).opacity = open * 0.16 * breath;
+    (doorSpill.material as THREE.MeshBasicMaterial).opacity = open * 0.45 * breath;
     doorGlow.visible = doorSpill.visible = open > 0.01;
     fromDoor.intensity = gone ? 0 : open * 5 * breath;
 
@@ -294,11 +309,11 @@ export function createMetroScene(options: MetroSceneOptions): MetroScene {
     const total = Math.min(CHARACTER_IDS.length, view.stopsTotal);
     dots.count = rims.count = total;
     for (let i = 0; i < total; i++) {
-      const x = total === 1 ? 0.6 : 0.08 + (i * 1.04) / (total - 1);
+      const x = total === 1 ? (MAP.from + MAP.to) / 2 : MAP.from + (i * (MAP.to - MAP.from)) / (total - 1);
       const coming = i === view.stopsDone;
       const pulse = coming ? 1 + 0.28 * Math.sin(clock * 4) : 1;
-      dots.setMatrixAt(i, matrix.makeScale(pulse, pulse, 1).setPosition(x, 2.45, FAR + 0.085));
-      rims.setMatrixAt(i, matrix.makeScale(pulse, pulse, 1).setPosition(x, 2.45, FAR + 0.078));
+      dots.setMatrixAt(i, matrix.makeScale(pulse, pulse, 1).setPosition(x, MAP.y, FAR + 0.13));
+      rims.setMatrixAt(i, matrix.makeScale(pulse, pulse, 1).setPosition(x, MAP.y, FAR + 0.122));
       if (i < view.stopsDone) colour.setRGB(1, 1, 1);
       else if (coming) colour.set(0xffc766);
       else colour.set(0x8b93a3);
@@ -325,7 +340,7 @@ export function createMetroScene(options: MetroSceneOptions): MetroScene {
         return;
       }
       let x = figure?.x ?? 0;
-      let z = 0;
+      let z = (i - 2.5) * TRACK;
       let yaw = figure?.yaw ?? 0;
       let moving = figure?.moving ?? false;
       let outside = false;
@@ -339,33 +354,46 @@ export function createMetroScene(options: MetroSceneOptions): MetroScene {
       } else if (leaving) {
         if (!walkFrom.has(id)) walkFrom.set(id, x);
         const p = view.phase === 'walking' ? clamp(view.t / METRO_WALK_SECONDS) : 1;
-        ({ x, z, yaw } = wayOut(walkFrom.get(id)!, p));
+        ({ x, z, yaw } = wayOut(walkFrom.get(id)!, z, p));
         moving = p < 1;
         outside = z < FAR;
-      } else walkFrom.delete(id);
+      } else {
+        walkFrom.delete(id);
+        // Those by the door make way for the one who goes.
+        const goes = !gone && view.phase === 'walking' ? clamp(view.t / (METRO_WALK_SECONDS * 0.4)) : !gone && view.phase === 'closing' ? 1 - clamp(view.t / 0.8) : 0;
+        if (goes > 0 && Math.abs(x) < 1.1) {
+          const to = (x < 0 ? -1 : 1) * (1.1 + Math.abs(x) * 0.25);
+          x += (to - x) * ease(goes);
+        }
+      }
       friends.place(id, { x, y: 0, z, yaw, ground: 0 });
       friends.motion(id, moving ? 'walk' : 'idle');
       friends.label(id, !gone && !(leaving && outside));
       friend.root.rotation.z = reducedMotion || outside ? 0 : Math.sin(clock * 1.7 + i * 2.1) * 0.022 * view.speed - brake * 0.04;
       if (moving) putCase(i, x - Math.sin(yaw) * 0.46, z - Math.cos(yaw) * 0.46, yaw, 0.3, true);
-      else putCase(i, x + BESIDE.x, z + BESIDE.z, 0.25, 0, true);
+      else putCase(i, x + (x > 4.8 && !gone ? -BESIDE.x : BESIDE.x), z + BESIDE.z, 0.25, 0, true);
     });
     cases.done();
     friends.update(seconds, clock);
+    // Names of neighbours stand at two heights.
+    CHARACTER_IDS.forEach((id, i) => {
+      const name = friends.group.getObjectByName(`name-${id}`);
+      if (name) name.position.y += (i % 2) * 0.24;
+    });
 
-    // The camera: 13 m by 6 m on the carriage, looking down a little by moving the lens and never turning.
+    // The camera: 12 m wide on the carriage, looking down a little by moving the lens and never turning.
     const close = gone ? ease(clamp(goneFor / 6)) : 0;
-    const wide = 13 - 4.6 * close;
-    const tall = Math.max(6 - 2.4 * close, wide / aspect);
+    const wide = 12 - 5 * close;
+    const tall = Math.max(5.5 - 2.4 * close, wide / aspect);
     const distance = tall / 2 / TAN;
-    const lift = 1.25 - 0.45 * close;
+    const lift = 1.2 - 0.6 * close;
     thump *= Math.exp(-5 * seconds);
     const jolt = reducedMotion ? 0 : thump * 0.07 + view.speed * 0.006 * (gone ? 0 : 1);
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
     camera.projectionMatrix.elements[9] = -lift / (tall / 2);
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
-    camera.position.set(Math.sin(clock * 29) * jolt * 0.4, 1.38 - 0.1 * close + lift + Math.sin(clock * 41) * jolt, distance);
+    camera.position.set(Math.sin(clock * 29) * jolt * 0.4, 1.36 + 0.02 * close + lift + Math.sin(clock * 41) * jolt, distance);
     camera.updateMatrixWorld(true);
 
     white = gone ? clamp((goneFor - WHITE_AT) / (reducedMotion ? WHITE_SECONDS_REDUCED : WHITE_SECONDS)) : 0;

@@ -117,9 +117,10 @@ const rand = mulberry32(seed + 7);
 // Each friend's press of each beat, s off it; null for a miss.
 const presses = new Map(present.map((id) => [id, Array.from({ length: TURBULENCE_BEATS }, () => (rand() < 0.85 ? rand() * 0.24 - 0.12 : null))]));
 const tried = new Set<string>();
-const walkers = new Map(present.map((id, i) => [id, { x: -4.6 + i * (9.2 / Math.max(1, present.length - 1 || 1)), to: 0, wait: 2 + rand() * 6, yaw: 0, moving: false }]));
-if (present.length === 1) walkers.get(me)!.x = -1.5;
-for (const w of walkers.values()) w.to = w.x;
+// A place of his own for each, clear of the door; a stroll stays near enough to it that nobody comes within 0.8 m of another.
+const PLACES = [-1.75, 1.75, -3.1, 3.1, -4.45, 4.45];
+const STROLL = 0.25;
+const walkers = new Map(present.map((id, i) => [id, { home: PLACES[i]!, x: PLACES[i]!, to: PLACES[i]!, wait: 2 + rand() * 6, yaw: 0, moving: false }]));
 let stop = { id: null as CharacterId | null, speak: 0, leave: 0, spoken: false };
 
 const keys = new Set<string>();
@@ -137,6 +138,16 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
 
+// Just over Luiz's head and name, on the screen.
+function aboveLuiz(): { x: number; y: number } | undefined {
+  const luiz = cabin.root.getObjectByName('friend-luiz');
+  if (!luiz) return undefined;
+  const point = luiz.getWorldPosition(new THREE.Vector3());
+  point.y += 2.3;
+  point.project(cabin.camera);
+  return { x: (point.x + 1) / 2, y: (1 - point.y) / 2 };
+}
+
 function stepFlightBots(seconds: number, all: boolean) {
   if (flightView(flight).part === 'turbulence') {
     for (const id of present) {
@@ -152,7 +163,7 @@ function stepFlightBots(seconds: number, all: boolean) {
   const effects = stepFlight(flight, seconds, present);
   cabin.react(effects);
   for (const e of effects) {
-    if (e.kind === 'coffee') overlay.say(`Luiz: “${e.line}”`);
+    if (e.kind === 'coffee') overlay.say(`Luiz: “${e.line}”`, aboveLuiz());
     if (e.kind === 'part' && e.part === 'lookback' && JSON.stringify(flight.pictures) !== JSON.stringify(drawn)) {
       drawn = flightView(flight).pictures;
       pictures.prepare(drawn);
@@ -173,14 +184,14 @@ function stepMetroBots(seconds: number, all: boolean) {
       w.wait -= seconds;
       if (w.wait <= 0) {
         w.wait = 5 + rand() * 7;
-        w.to = Math.max(-5, Math.min(5, w.x + rand() * 3 - 1.5));
+        w.to = w.home + (rand() * 2 - 1) * STROLL;
       }
-      if (Math.abs(w.to - w.x) > 0.05) go = Math.sign(w.to - w.x);
+      if (Math.abs(w.to - w.x) > 0.02) go = Math.max(-1, Math.min(1, (w.to - w.x) / Math.max(seconds * 0.6, 1e-6)));
     }
-    const speed = played ? 2.2 : 1;
+    const speed = played ? 2.2 : 0.6;
     w.x = Math.max(-5.5, Math.min(5.5, w.x + go * speed * seconds));
     w.moving = go !== 0;
-    w.yaw = go === 0 ? 0 : (go * Math.PI) / 2;
+    w.yaw = (Math.sign(go) * Math.PI) / 2;
   }
   const effects = stepMetro(ride, seconds);
   metro.react(effects);

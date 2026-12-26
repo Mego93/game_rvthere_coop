@@ -5,7 +5,7 @@ import type { PictureId, WeekPicture } from '../../../../shared/src/story/homewa
 import type { HumanSources } from '../models';
 import { MODEL_MANIFEST, type ModelKey } from '../modelManifest';
 import { loadHumanSources, loadManifestModel } from '../modelTestHelper';
-import { buildSet, createWeekPictures, WEEK_SET_MODELS } from './weekPictures';
+import { buildSet, createWeekPictures, WEEK_PICTURE_ASPECT, WEEK_SET_MODELS } from './weekPictures';
 
 const human = vi.hoisted(() => ({ sources: null as unknown }));
 vi.mock('../models', async (original) => ({ ...(await original<typeof import('../models')>()), humanSources: () => human.sources as HumanSources | null }));
@@ -34,17 +34,27 @@ function cost(scene: THREE.Scene) {
   return { draws, triangles };
 }
 
-function headsInView(scene: THREE.Scene, camera: THREE.Camera, friends: readonly CharacterId[]) {
+// Each head in the middle of a window of its own, with air over it.
+function headsInWindows(scene: THREE.Scene, camera: THREE.PerspectiveCamera, friends: readonly CharacterId[]) {
   scene.updateMatrixWorld(true);
   camera.updateMatrixWorld(true);
+  const windows: number[] = [];
   for (const id of friends) {
     const found = scene.getObjectsByProperty('name', `friend-${id}`);
     expect(found, `${id} once`).toHaveLength(1);
-    const head = found[0]!.getObjectByName('Head')!.getWorldPosition(new THREE.Vector3()).project(camera);
-    expect(Math.abs(head.x), `${id} x`).toBeLessThan(0.97);
-    expect(Math.abs(head.y), `${id} y`).toBeLessThan(0.92);
+    const bone = found[0]!.getObjectByName('Head')!.getWorldPosition(new THREE.Vector3());
+    const head = bone.clone().project(camera);
+    const along = ((head.x + 1) / 2) * 6;
+    windows.push(Math.floor(along));
+    expect(Math.abs(along - Math.floor(along) - 0.5), `${id} off the middle of window ${Math.floor(along)}`).toBeLessThan(0.3);
+    // The crown is about 0.2 m over the bone.
+    const crown = bone.add(new THREE.Vector3(0, 0.2, 0)).project(camera);
+    expect(crown.y, `${id} crown`).toBeLessThan(0.93);
+    expect(head.y, `${id} chin`).toBeGreaterThan(-0.75);
     expect(head.z).toBeLessThan(1);
   }
+  expect(new Set(windows).size, `windows ${windows.join()}`).toBe(friends.length);
+  return windows;
 }
 
 function fakeRenderer() {
@@ -77,7 +87,7 @@ describe('week sets', () => {
   });
 
   describe.each(PICTURES)('%s', (id) => {
-    it.each([1, 6])('builds with %i friends, in view and within the phone budget', (count) => {
+    it.each([1, 2, 3, 4, 5, 6])('builds with %i friends, each in a window, within the phone budget', (count) => {
       for (const lite of [true, false]) {
         const friends = CHARACTER_IDS.slice(0, count) as CharacterId[];
         const set = buildSet(picture(id, friends), { lite, model });
@@ -85,7 +95,10 @@ describe('week sets', () => {
         if (lite) console.log(`week ${id} ${count}: ${draws} draws ${Math.round(triangles)} triangles`);
         expect(draws).toBeLessThanOrEqual(30);
         expect(triangles).toBeLessThanOrEqual(150_000);
-        headsInView(set.scene, set.camera, friends);
+        expect(set.camera.aspect).toBe(WEEK_PICTURE_ASPECT);
+        const windows = headsInWindows(set.scene, set.camera, friends);
+        // Alone or in pairs they have the middle of the row, but where a set also seats Luiz.
+        if (count === 1) expect([2, 3], `${id}`).toContain(windows[0]);
         set.dispose();
       }
     });
@@ -145,14 +158,14 @@ describe('createWeekPictures', () => {
     expect(pictures.texture(0)).toBeNull();
   });
 
-  it('draws a wide strip, smaller on phones', () => {
-    for (const [lite, width] of [[true, 1024], [false, 2048]] as const) {
+  it('draws the six windows\' strip, smaller on phones', () => {
+    for (const [lite, width] of [[true, 1152], [false, 1920]] as const) {
       const { renderer } = fakeRenderer();
       const pictures = createWeekPictures({ lite, model });
       pictures.prepare([week[0]!]);
       pictures.step(renderer);
       const image = pictures.texture(0)!.image as { width: number; height: number };
-      expect([image.width, image.height]).toEqual([width, width / 4]);
+      expect([image.width, image.height]).toEqual([width, width / 6]);
       expect(pictures.texture(0)!.colorSpace).toBe(THREE.SRGBColorSpace);
       pictures.dispose();
     }

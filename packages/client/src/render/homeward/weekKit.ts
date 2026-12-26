@@ -34,9 +34,12 @@ export interface SkyColours {
   top: number;
 }
 
-// Tan of half the camera's vertical angle.
-const HALF_TAN = Math.tan((11 * Math.PI) / 180);
-const SLOTS: readonly (readonly number[])[] = [[], [2], [1, 4], [1, 2, 4], [0, 2, 3, 5], [0, 1, 2, 4, 5], [0, 1, 2, 3, 4, 5]];
+// The cabin's six windows show the whole strip, each a sixth of it.
+export const WEEK_PICTURE_ASPECT = 6;
+// Tan of half the camera's vertical angle: narrow, so that the figures at the ends are not stretched.
+const HALF_TAN = Math.tan((6 * Math.PI) / 180);
+// The windows used by n friends, the middle ones first.
+export const WINDOWS: readonly (readonly number[])[] = [[], [2], [2, 3], [1, 2, 3], [1, 2, 3, 4], [0, 1, 2, 3, 4], [0, 1, 2, 3, 4, 5]];
 const UP = new THREE.Vector3(0, 1, 0);
 
 export interface Fig {
@@ -48,6 +51,8 @@ export class Stage {
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
   readonly width: number;
+  // m from the camera to the plane the friends stand on.
+  readonly away: number;
   private readonly still = new THREE.Group();
   private readonly humans: Human[] = [];
   private readonly made: THREE.BufferGeometry[] = [];
@@ -59,9 +64,10 @@ export class Stage {
   private readonly bright: THREE.MeshBasicMaterial;
 
   constructor(readonly deps: WeekDeps, readonly h: number, cy: number, lift = 0.4) {
-    this.width = h * 4;
-    this.camera = new THREE.PerspectiveCamera(22, 4, 0.2, 500);
-    this.camera.position.set(0, cy + lift, h / 2 / HALF_TAN);
+    this.width = h * WEEK_PICTURE_ASPECT;
+    this.away = h / 2 / HALF_TAN;
+    this.camera = new THREE.PerspectiveCamera(12, WEEK_PICTURE_ASPECT, 0.2, 500);
+    this.camera.position.set(0, cy + lift, this.away);
     this.camera.lookAt(0, cy, 0);
     this.scene.add(this.still);
     const size = 64;
@@ -79,13 +85,31 @@ export class Stage {
     this.bright = new THREE.MeshBasicMaterial({ ...veil, blending: THREE.AdditiveBlending, fog: false });
   }
 
-  // Where the n named friends stand along the strip: at the middles of the windows.
-  slots(n: number): number[] {
-    return SLOTS[Math.min(6, n)]!.map((i) => this.slot(i));
+  // The middle of window i where the friends stand.
+  slot(i: number): number {
+    return (i - 2.5) * this.h;
   }
 
-  slot(i: number): number {
-    return -this.width / 2 + ((i + 0.5) * this.width) / 6;
+  // The x that is seen in the middle of window i at another depth.
+  at(i: number, z: number): number {
+    return (this.slot(i) * (this.away - z)) / this.away;
+  }
+
+  // The yaw that turns a figure most of the way to the camera.
+  facing(x: number, z: number): number {
+    return Math.atan2(-x, this.away - z) * 0.6;
+  }
+
+  // One friend alone is drawn larger: the picture is cropped about the crown, which stays where it was.
+  closeUp(id: CharacterId, by = 0.8): void {
+    const head = this.scene.getObjectByName(`friend-${id}`)?.getObjectByName('Head');
+    if (!head) return;
+    this.scene.updateMatrixWorld(true);
+    this.camera.updateMatrixWorld(true);
+    const at = head.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.2, 0)).project(this.camera);
+    const [u, v] = [(at.x + 1) / 2, (1 - at.y) / 2];
+    const [w, h] = [WEEK_PICTURE_ASPECT * 100, 100];
+    this.camera.setViewOffset(w, h, u * (1 - by) * w, v * (1 - by) * h, w * by, h * by);
   }
 
   lights(key: number, sky: number, ground: number, rim: number, strength = 1): void {
@@ -180,8 +204,8 @@ export class Stage {
     const colours = new Float32Array(at.count * 3);
     for (let i = 0; i < at.count; i++) {
       const up = at.getY(i) / 200;
-      if (up < 0.055) out.copy(a).lerp(b, THREE.MathUtils.smoothstep(up, 0, 0.055));
-      else out.copy(b).lerp(c, THREE.MathUtils.smoothstep(up, 0.055, 0.16));
+      if (up < 0.028) out.copy(a).lerp(b, THREE.MathUtils.smoothstep(up, 0, 0.028));
+      else out.copy(b).lerp(c, THREE.MathUtils.smoothstep(up, 0.028, 0.08));
       colours.set([out.r, out.g, out.b], i * 3);
     }
     geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
@@ -230,7 +254,7 @@ export class Stage {
     }
     geometry.computeVertexNormals();
     geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
-    this.part(geometry, colour, { x, z, sx: w / 2, sy: h, sz: w / 4 });
+    this.part(geometry, colour, { x, z, sx: w / 2, sy: h * 0.6, sz: w / 4 });
   }
 
   // A model of the game stood on its spot, `size` metres on its longest side (or `tall` high); false when it is missing.
@@ -359,8 +383,8 @@ export type Gesture = 'idle' | 'cheer' | 'wave' | 'hips' | 'point' | 'startle' |
 export function gesture(f: Fig, kind: Gesture): void {
   switch (kind) {
     case 'cheer':
-      reach(f, 'Left', [0.3, 0.45, 0.08]);
-      reach(f, 'Right', [-0.3, 0.45, 0.08]);
+      reach(f, 'Left', [0.18, 0.34, 0.14], [1, -0.6, 0]);
+      reach(f, 'Right', [-0.18, 0.34, 0.14], [-1, -0.6, 0]);
       break;
     case 'wave':
       gesture(f, 'idle');
@@ -371,27 +395,27 @@ export function gesture(f: Fig, kind: Gesture): void {
       reach(f, 'Right', [-0.02, -0.42, 0.02], [-1, 0, -0.5]);
       break;
     case 'point':
-      reach(f, 'Right', [-0.5, 0.05, 0.2]);
+      reach(f, 'Right', [-0.28, 0.1, 0.34]);
       break;
     case 'startle':
       reach(f, 'Left', [0.22, 0.05, 0.3]);
       reach(f, 'Right', [-0.22, 0.05, 0.3]);
       break;
     case 'shout':
-      reach(f, 'Left', [-0.05, 0.14, 0.22], [1, -0.6, 0.2]);
-      reach(f, 'Right', [0.05, 0.14, 0.22], [-1, -0.6, 0.2]);
+      reach(f, 'Left', [0.01, 0.13, 0.25], [1, -0.7, 0]);
+      reach(f, 'Right', [-0.01, 0.13, 0.25], [-1, -0.7, 0]);
       break;
     case 'phone':
       reach(f, 'Left', [-0.1, -0.02, 0.4]);
       reach(f, 'Right', [0.1, 0.04, 0.42]);
       break;
     case 'dab':
-      reach(f, 'Right', [-0.45, 0.3, 0.05]);
-      reach(f, 'Left', [-0.35, 0.12, 0.28], [0.5, -1, 0]);
+      reach(f, 'Right', [-0.26, 0.26, 0.14]);
+      reach(f, 'Left', [-0.3, 0.06, 0.28], [0.5, -1, 0]);
       break;
     case 'clap':
-      reach(f, 'Left', [-0.15, -0.14, 0.34]);
-      reach(f, 'Right', [0.15, -0.14, 0.34]);
+      reach(f, 'Left', [-0.12, -0.18, 0.3]);
+      reach(f, 'Right', [0.12, -0.18, 0.3]);
       break;
     case 'hold':
       reach(f, 'Right', [0.02, -0.18, 0.38]);

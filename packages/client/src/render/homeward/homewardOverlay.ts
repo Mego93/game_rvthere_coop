@@ -13,8 +13,8 @@ export interface HomewardOverlay {
   flight(view: FlightView, seconds: number): void;
   metro(view: MetroView, card: WeekCard | null): void;
   hit(result: 'good' | 'miss'): void;
-  // A strip of speech, shown for a few seconds.
-  say(text: string): void;
+  // A strip of speech, shown for a few seconds: at the top, or standing on `at`, a point of the picture as fractions of it.
+  say(text: string, at?: { x: number; y: number }): void;
   white(amount: number): void;
   hide(): void;
   dispose(): void;
@@ -31,7 +31,7 @@ const RING_WIDE = 0.8;
 const FADE_IN_SECONDS = 0.9;
 const FADE_OUT_SECONDS = 0.7;
 const TAXI_SECONDS = 6;
-const SAY_SECONDS = 6;
+const SAY_SECONDS = 5.5;
 const HIT_SECONDS = 0.3;
 
 const beatTime = (beat: number) => TURBULENCE_LEAD + beat * TURBULENCE_PERIOD;
@@ -77,9 +77,9 @@ const CSS = `
 .hw-beat.good{background:#1f7a45}.hw-beat.miss{background:#8f3827}
 .hw-result{position:absolute;left:-30px;right:-30px;bottom:calc(100% + 56px);text-align:center;font:700 20px/1 var(--font-display,"Rubik Variable",system-ui,sans-serif);text-shadow:0 2px 6px #000;opacity:0}
 .hw-result.on{opacity:1}
-@media (pointer:coarse),(max-height:480px){.hw-beat{left:auto;right:calc(46px + var(--sr));bottom:calc(46px + var(--sb));width:112px;height:112px}.hw-beat kbd{display:none}}
-.hw-caption{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(14px + var(--sb));width:min(760px,calc(100% - 32px - var(--sl) - var(--sr)));text-align:center}
-.hw-caption p{margin:0 0 10px;font:600 clamp(20px,3.6vh,30px)/1.3 var(--font-display,"Rubik Variable",system-ui,sans-serif);color:#fff4df;text-shadow:0 1px 3px #000,0 0 14px rgba(0,0,0,.85);text-wrap:balance}
+@media (pointer:coarse),(max-height:480px){.hw-beat{left:auto;right:calc(30px + var(--sr));bottom:calc(14px + var(--sb));width:96px;height:96px;font-size:18px}.hw-beat kbd{display:none}}
+.hw-caption{position:absolute;left:0;right:0;bottom:0;padding:64px calc(16px + var(--sr)) calc(30px + var(--sb)) calc(16px + var(--sl));text-align:center;background:linear-gradient(rgba(10,8,16,0),rgba(10,8,16,.55) 45%,rgba(10,8,16,.82))}
+.hw-caption p{margin:0 auto 14px;max-width:820px;font:600 30px/1.3 var(--font-display,"Rubik Variable",system-ui,sans-serif);color:#fff4df;text-shadow:0 1px 3px #000,0 0 14px rgba(0,0,0,.85);text-wrap:balance}
 .hw-dots{display:flex;justify-content:center;gap:7px}
 .hw-dots i{width:7px;height:7px;border-radius:50%;background:#fff;opacity:.35;box-shadow:0 0 4px #000}
 .hw-dots i.on{opacity:1;transform:scale(1.35)}
@@ -106,17 +106,20 @@ const CSS = `
 .hw-row form button{flex:0 0 auto}
 .hw-mine .hw-off{grid-column:2;grid-row:1;align-self:stretch;width:124px;background:var(--glow);border-color:var(--glow);color:#1c1712;font:700 22px/1.15 var(--font-display,"Rubik Variable",system-ui,sans-serif)}
 .hw-off small{display:block;font:600 12px/1.6 var(--font-text,system-ui,sans-serif)}
-@media (max-height:480px){.hw-top{top:calc(6px + var(--st));gap:5px;width:min(400px,calc(100% - 24px - var(--sl) - var(--sr)))}.hw-card{padding:5px 14px 7px}.hw-card h2{font-size:18px;margin:2px 0 0}.hw-number{font-size:13px}.hw-time{margin-top:5px}.hw-strip{font-size:14px;padding:5px 12px}.hw-mine{padding:7px 10px;gap:6px 10px;bottom:calc(6px + var(--sb))}.hw-ways{gap:6px}.hw-mine .hw-phrase{font-size:14px}}
+@media (max-height:480px){.hw-caption{padding-top:34px;padding-bottom:calc(16px + var(--sb))}.hw-caption p{font-size:20px;margin-bottom:9px;max-width:620px}.hw-top{top:calc(6px + var(--st));gap:5px;width:min(400px,calc(100% - 24px - var(--sl) - var(--sr)))}.hw-card{padding:5px 14px 7px}.hw-card h2{font-size:18px;margin:2px 0 0}.hw-number{font-size:13px}.hw-time{margin-top:5px}.hw-strip{font-size:14px;padding:5px 12px}.hw-mine{padding:4px 8px;gap:4px 8px;bottom:calc(4px + var(--sb));width:min(740px,calc(100% - 24px - var(--sl) - var(--sr)));border-top-width:3px}.hw-ways{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 8px}.hw-emotes{grid-column:1/-1;grid-row:2}.hw-mine .hw-phrase{font-size:13px;line-height:1.2;padding:2px 8px}.hw-mine .hw-off{width:108px;font-size:19px}}
 @media (max-width:600px){.hw-mine{grid-template-columns:minmax(0,1fr)}.hw-mine .hw-off{grid-column:1;grid-row:auto;width:auto;min-height:52px}.hw-row{flex-wrap:wrap}}
+.hw-said.hw-at{position:absolute;width:max-content;max-width:min(360px,60vw);transform:translate(-50%,-100%)}
+.hw-said.hw-at::after{content:"";position:absolute;top:100%;left:50%;margin-left:-8px;border:8px solid transparent;border-top-color:rgba(255,246,228,.96);border-bottom:0}
 .hw-white{position:absolute;inset:0;background:#fff;opacity:0}
 `;
 
 const HTML = `
 <div class="hw-caption" hidden><p></p><div class="hw-dots" aria-hidden="true"></div></div>
 <div class="hw-top"><div class="hw-card" hidden><div class="hw-name"><i></i><span></span></div><h2></h2><div class="hw-number"></div><div class="hw-time"><span><i></i></span><b></b></div></div>
-<div class="hw-strip hw-word" role="status" hidden></div><div class="hw-strip hw-said" role="status" hidden></div><div class="hw-strip hw-taxi" hidden></div></div>
+<div class="hw-strip hw-word" role="status" hidden></div><div class="hw-strip hw-taxi" hidden></div></div>
+<div class="hw-strip hw-said" role="status" hidden></div>
 <button type="button" class="hw-beat" hidden><i></i><span></span><kbd>Space</kbd><em class="hw-result" style="font-style:normal" aria-live="polite"></em></button>
-<div class="hw-mine" role="group" aria-label="Your last word" hidden><div class="hw-ways"><button type="button" class="hw-phrase"></button><div class="hw-row hw-emotes"></div><div class="hw-row"><form><input type="text" aria-label="Your last words" placeholder="Say something" autocomplete="off" enterkeyhint="send"><button type="submit">Say</button></form></div></div><button type="button" class="hw-off">Get off<small>the train</small></button></div>
+<div class="hw-mine" role="group" aria-label="Your last word" hidden><div class="hw-ways"><button type="button" class="hw-phrase"></button><div class="hw-row hw-emotes"></div><div class="hw-row hw-chat"><form><input type="text" aria-label="Your last words" placeholder="Say something" autocomplete="off" enterkeyhint="send"><button type="submit">Say</button></form></div></div><button type="button" class="hw-off">Get off<small>the train</small></button></div>
 <div class="hw-white"></div>`;
 
 export function createHomewardOverlay(parent: HTMLElement, options: HomewardOverlayOptions): HomewardOverlay {
@@ -193,6 +196,13 @@ export function createHomewardOverlay(parent: HTMLElement, options: HomewardOver
   let spent = -1;
   let hitTimer: ReturnType<typeof setTimeout> | undefined;
   let sayTimer: ReturnType<typeof setTimeout> | undefined;
+  // In the game's own seconds as well, so that a strip does not outlive its moment when time runs fast.
+  let sayLeft = 0;
+  const hush = () => {
+    sayLeft = 0;
+    clearTimeout(sayTimer);
+    show(said, false);
+  };
 
   const hit = (kind: 'good' | 'miss') => {
     beat.classList.toggle('good', kind === 'good');
@@ -239,8 +249,9 @@ export function createHomewardOverlay(parent: HTMLElement, options: HomewardOver
   };
 
   return {
-    flight(view) {
+    flight(view, seconds) {
       metroOff();
+      if (sayLeft > 0 && (sayLeft -= seconds) <= 0) hush();
       const rough = view.part === 'turbulence' && !view.done;
       const shape = rough ? ringAt(view.t) : null;
       turbulence = rough ? { t: view.t, at: performance.now() } : null;
@@ -285,11 +296,18 @@ export function createHomewardOverlay(parent: HTMLElement, options: HomewardOver
       for (const button of emotes.children) button.classList.toggle('on', myTurn && view.lastWord?.kind === 'emote' && view.lastWord.emote === (button as HTMLElement).dataset.emote);
     },
     hit,
-    say(line) {
+    say(line, at) {
       text(said, line);
+      // Without a point it takes its place in the top column.
+      const home = at ? root : find('.hw-top');
+      if (said.parentElement !== home) home.insertBefore(said, at ? veil : taxi);
+      said.classList.toggle('hw-at', at !== undefined);
+      said.style.left = at ? `clamp(190px, ${(at.x * 100).toFixed(1)}%, calc(100% - 190px))` : '';
+      said.style.top = at ? `clamp(70px, ${(at.y * 100).toFixed(1)}%, 70%)` : '';
       show(said, true);
       clearTimeout(sayTimer);
-      sayTimer = setTimeout(() => show(said, false), SAY_SECONDS * 1000);
+      sayTimer = setTimeout(hush, SAY_SECONDS * 1000);
+      sayLeft = SAY_SECONDS;
     },
     white(amount) {
       styled(veil, 'opacity', clamp(amount).toFixed(2));
@@ -297,8 +315,7 @@ export function createHomewardOverlay(parent: HTMLElement, options: HomewardOver
     hide() {
       flightOff();
       metroOff();
-      clearTimeout(sayTimer);
-      show(said, false);
+      hush();
       input.value = '';
       spent = -1;
       styled(veil, 'opacity', '0.00');

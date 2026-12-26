@@ -8,13 +8,14 @@ import { at, createPen, createPour, cutOut, GLOW, HomewardBatch, PLAIN, pour, ro
 export const CABIN = {
   wall: -0.9,
   ceiling: 2.62,
-  pitch: 1.38,
+  pitch: 1.35,
   // The seats' middles, left to right.
-  seats: [-3.45, -2.07, -0.69, 0.69, 2.07, 3.45],
+  seats: [-3.5, -2.15, -0.8, 0.55, 1.9, 3.25],
+  // Each window stands a little ahead of its seat, so that no head covers its middle.
   windowOffset: 0.55,
-  windowY: 1.45,
-  windowW: 1.02,
-  windowH: 1.28,
+  windowY: 1.43,
+  windowW: 1.15,
+  windowH: 1.35,
   // The half of the pair of seats the friend sits on.
   seatZ: 0.22,
   end: 9,
@@ -53,7 +54,7 @@ export function windowPoint(t: number, grow = 0): [number, number] {
   const a = t * Math.PI * 2;
   const c = Math.cos(a);
   const s = Math.sin(a);
-  const power = 2 / 3.2;
+  const power = 2 / 3.8;
   return [Math.sign(c) * Math.abs(c) ** power * (CABIN.windowW / 2 + grow), Math.sign(s) * Math.abs(s) ** power * (CABIN.windowH / 2 + grow)];
 }
 
@@ -108,15 +109,15 @@ function windows(pen: Brush): void {
       const [x, y] = windowPoint(u, -0.035 * v);
       return [cx + x, CABIN.windowY + y, CABIN.wall - 0.2 * v];
     }, (_u, v) => (v > 0.5 ? 0x8d8478 : 0xd8cebd));
-    for (const [grow, radius, z, colour] of [[0.015, 0.062, CABIN.wall + 0.02, 0xfaf4e8], [0.11, 0.022, CABIN.wall + 0.005, 0xc9b9a2]] as const) {
+    for (const [grow, radius, z, colour] of [[0.012, 0.05, CABIN.wall + 0.02, 0xfaf4e8], [0.075, 0.018, CABIN.wall + 0.005, 0xc9b9a2]] as const) {
       const curve = new THREE.CatmullRomCurve3(Array.from({ length: 40 }, (_, k) => {
         const [x, y] = windowPoint(k / 40, grow);
         return new THREE.Vector3(cx + x, CABIN.windowY + y, z);
       }), true);
       pour(pen, TRIM, new THREE.TubeGeometry(curve, 72, radius, 8, true), new THREE.Matrix4(), colour);
     }
-    // The blind, pulled most of the way up, each a little differently.
-    const drop = [0.2, 0.14, 0.24, 0.12, 0.18, 0.22][i]!;
+    // The blind, pulled almost all the way up, so that no head in a picture is hidden.
+    const drop = [0.064, 0.055, 0.066, 0.052, 0.06, 0.065][i]!;
     const edge = CABIN.windowH / 2 - drop;
     const blind = new THREE.Shape();
     const points = Array.from({ length: 96 }, (_, k) => windowPoint(k / 96, -0.02)).filter(([, y]) => y >= edge);
@@ -125,8 +126,7 @@ function windows(pen: Brush): void {
     for (const [x, y] of points) blind.lineTo(x, y);
     blind.lineTo(-widest, edge);
     cutOut(pen, TRIM, blind, 0.05, at(cx, CABIN.windowY, CABIN.wall - 0.07), 0xe4d6bd, 0.012);
-    soft(pen, PLAIN, cx, CABIN.windowY + edge, CABIN.wall - 0.04, widest * 1.9, 0.05, 0.05, 0xc7b394, { radius: 0.022 });
-    soft(pen, PLAIN, cx, CABIN.windowY + edge - 0.04, CABIN.wall - 0.04, 0.14, 0.045, 0.04, 0xa8937a, { radius: 0.018 });
+    soft(pen, PLAIN, cx, CABIN.windowY + edge + 0.014, CABIN.wall - 0.04, widest * 1.9, 0.028, 0.05, 0xc7b394, { radius: 0.012 });
   });
 }
 
@@ -237,8 +237,8 @@ function ends(pen: Brush, galley: THREE.Object3D | null, pourOwn: ReturnType<typ
   };
   curtain(-5.75, -4.3);
   curtain(5.95, 7.0);
-  if (galley) pourModel(pourOwn, galley, at(5.4, 0, -0.55), 'shell', 'hall', { gain: 1.1 });
-  else soft(pen, PLAIN, 5.4, 1, -0.58, 1.1, 2, 0.55, 0xb9c0c6, { radius: 0.08 });
+  if (galley) pourModel(pourOwn, galley, at(5.35, 0, -0.55), 'shell', 'hall', { gain: 1.1 });
+  else soft(pen, PLAIN, 5.35, 1, -0.58, 1.1, 2, 0.55, 0xb9c0c6, { radius: 0.08 });
   // Beyond the curtains: a door with its little window.
   for (const x of [-7.2, 7.5]) {
     soft(pen, PLAIN, x, 1.08, CABIN.wall + 0.03, 1.05, 2.12, 0.08, 0xd3c7b2, { radius: 0.035 });

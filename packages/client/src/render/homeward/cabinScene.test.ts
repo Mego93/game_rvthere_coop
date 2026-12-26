@@ -8,9 +8,10 @@ import { setLiteHumans } from '../humanRig';
 import type { HumanSources } from '../models';
 import { loadHumanSources } from '../modelTestHelper';
 import type { TerminalAssets } from '../terminal/terminalAssets';
-import { createCabinScene, type CabinOptions, type CabinScene } from './cabinScene';
+import { createCabinScene, PICTURE_TINTS, type CabinOptions, type CabinScene } from './cabinScene';
 import { CABIN, WINDOW_X } from './cabinSet';
-import type { FlightView } from './shared';
+import type { FlightView, PictureId } from './shared';
+import { WEEK_PICTURE_ASPECT } from './weekPictures';
 
 const human = vi.hoisted(() => ({ sources: null as unknown }));
 vi.mock('../models', async (original) => ({ ...(await original<typeof import('../models')>()), humanSources: () => human.sources as HumanSources | null }));
@@ -110,7 +111,7 @@ describe('the cabin', () => {
   it.each([['16:9', WIDE], ['19.5:9', PHONE], ['4:3', 4 / 3]])('has every window and every friend in the picture at %s', (_name, aspect) => {
     const scene = made();
     for (const what of Object.values(PARTS)) {
-      run(scene, what, aspect as number, 20);
+      run(scene, what, aspect as number, 160);
       const seen = (x: number, y: number, z: number) => {
         const at = new THREE.Vector3(x, y, z).project(scene.camera);
         expect(Math.abs(at.x), `x of ${x}`).toBeLessThan(0.98);
@@ -159,24 +160,119 @@ describe('the cabin', () => {
     scene.dispose();
   });
 
-  it('never moves the camera for those who asked for less motion', () => {
+  it('never shakes or jumps for those who asked for less motion', () => {
     const still = made({ reducedMotion: true });
     const moving = made();
     const travel = (scene: CabinScene) => {
       const seen = new Set<string>();
+      let longest = 0;
+      const before = scene.camera.position.clone();
+      run(scene, PARTS['calm']!, PHONE, 1);
       for (const what of Object.values(PARTS)) {
         scene.react([{ kind: 'slipped', thing: 'bag' }, { kind: 'touchdown' }, { kind: 'missed', beat: 1, thing: 'water', share: 1 }]);
-        for (let i = 0; i < 10; i++) {
+        for (let i = 0; i < 200; i++) {
+          before.copy(scene.camera.position);
           scene.update(what, 0.05, PHONE);
-          seen.add(scene.camera.position.toArray().join());
+          longest = Math.max(longest, before.distanceTo(scene.camera.position));
+          if (what.part === 'turbulence') seen.add(scene.camera.position.toArray().join());
         }
       }
-      return seen.size;
+      return { seen: seen.size, longest };
     };
-    expect(travel(still)).toBe(1);
-    expect(travel(moving)).toBeGreaterThan(5);
+    const calm = travel(still);
+    expect(calm.seen).toBeLessThan(3);
+    expect(calm.longest).toBeLessThan(0.02);
+    expect(travel(moving).seen).toBeGreaterThan(5);
     still.dispose();
     moving.dispose();
+  });
+
+  it('comes in on the windows within 3 s of the look back, and goes out again for the landing', () => {
+    const scene = made();
+    // Metres of the row's wall across the picture.
+    const across = () => 2 * (scene.camera.position.z * Math.tan((scene.camera.fov * Math.PI) / 360)) * scene.camera.aspect;
+    run(scene, PARTS['calm']!, WIDE);
+    expect(across()).toBeCloseTo(9.8, 1);
+    run(scene, PARTS['look back']!, WIDE, 60);
+    expect(across()).toBeCloseTo(9, 1);
+    run(scene, PARTS['landing']!, WIDE, 60);
+    expect(across()).toBeCloseTo(9.8, 1);
+    scene.dispose();
+  });
+
+  it.each([['16:9', WIDE], ['19.5:9', PHONE]])('keeps every head and body, and every window, inside the closer view at %s', (_name, aspect) => {
+    const scene = made();
+    run(scene, PARTS['look back']!, aspect as number, 160);
+    const across = (x: number, y: number, z: number) => Math.abs(new THREE.Vector3(x, y, z).project(scene.camera).x);
+    for (const id of ALL) {
+      const bones: THREE.Vector3[] = [];
+      all(scene, `friend-${id}`).find(shown)!.traverse((o) => void (['Head', 'neck_01', 'spine_01', 'pelvis'].includes(o.name) && bones.push(o.getWorldPosition(new THREE.Vector3()))));
+      expect(bones).toHaveLength(4);
+      // 0.3 m round each bone is wider than a head or a chest.
+      for (const bone of bones) for (const side of [-0.3, 0.3]) expect(across(bone.x + side, bone.y, bone.z), id).toBeLessThan(0.99);
+    }
+    for (const x of WINDOW_X) for (const side of [-1, 1]) expect(across(x + (side * CABIN.windowW) / 2, CABIN.windowY, CABIN.wall)).toBeLessThan(0.99);
+    scene.dispose();
+  });
+
+  it('never lights a face greener than red over the week', () => {
+    const scene = made();
+    const lights = scene.root.children.filter((o): o is THREE.Light => (o as THREE.Light).isLight);
+    for (const set of Object.keys(PICTURE_TINTS) as PictureId[]) {
+      run(scene, view({ part: 'lookback', luiz: 'asleep', pictures: [{ id: set, picture: set, day: null, friends: [], caption: '', general: false }], picture: 0, through: 0.5, beat: null }), PHONE, 60);
+      for (const light of lights) expect(light.color.g, set).toBeLessThanOrEqual(light.color.r + 1e-6);
+    }
+    scene.dispose();
+  });
+
+  it('lays the picture exactly under the six windows, each with its own sixth', () => {
+    const scene = made();
+    for (const what of Object.values(PARTS)) {
+      run(scene, what, PHONE, 80);
+      const outside = scene.root.getObjectByName('outside') as THREE.Mesh;
+      const { width, height } = (outside.geometry as THREE.PlaneGeometry).parameters;
+      expect(width / height).toBeCloseTo(WEEK_PICTURE_ASPECT, 6);
+      const screen = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).project(scene.camera);
+      const left = WINDOW_X[0]! - CABIN.pitch / 2;
+      WINDOW_X.forEach((cx, i) => {
+        const slice = screen(outside.position.x + ((i + 0.5) / 6 - 0.5) * width * outside.scale.x, outside.position.y + (height / 2) * outside.scale.y, outside.position.z);
+        const window = screen(cx, CABIN.windowY + CABIN.windowH / 2, CABIN.wall);
+        expect(slice.x).toBeCloseTo(window.x, 4);
+        expect(slice.y).toBeCloseTo(window.y, 4);
+        expect(cx).toBeCloseTo(left + (i + 0.5) * CABIN.pitch, 6);
+      });
+    }
+    scene.dispose();
+  });
+
+  it('keeps every head off the middle of every window', () => {
+    const scene = made();
+    for (const what of [PARTS['calm']!, PARTS['look back']!, PARTS['landing']!]) {
+      run(scene, what, PHONE, 80);
+      const heads: THREE.Vector3[] = [];
+      for (const id of ALL) all(scene, `friend-${id}`).find(shown)!.traverse((o) => void (o.name === 'Head' && heads.push(o.getWorldPosition(new THREE.Vector3()))));
+      expect(heads).toHaveLength(6);
+      for (const x of WINDOW_X) {
+        const sight = new THREE.Ray(scene.camera.position, new THREE.Vector3(x, CABIN.windowY, CABIN.wall).sub(scene.camera.position).normalize());
+        heads.forEach((head, i) => expect(sight.distanceToPoint(head), `${what.part} ${ALL[i]} ${x.toFixed(2)} ${head.x.toFixed(2)},${head.y.toFixed(2)}`).toBeGreaterThan(0.25));
+      }
+    }
+    scene.dispose();
+  });
+
+  it('has no names over the week, and takes the colour of the set on show', () => {
+    const scene = made();
+    const names = () => ALL.flatMap((id) => all(scene, `name-${id}`)).filter(shown).length;
+    run(scene, PARTS['calm']!);
+    expect(names()).toBe(5);
+    const picture = (set: 'golf' | 'casino') => view({ part: 'lookback', luiz: 'asleep', pictures: [{ id: set, picture: set, day: null, friends: [], caption: '', general: false }], picture: 0, through: 0.5, beat: null });
+    const hemisphere = scene.root.children.find((o) => (o as THREE.HemisphereLight).isHemisphereLight) as THREE.HemisphereLight;
+    run(scene, picture('golf'), PHONE, 80);
+    expect(names()).toBe(0);
+    const golf = hemisphere.color.getHex();
+    run(scene, picture('casino'), PHONE, 80);
+    expect(hemisphere.color.getHex()).not.toBe(golf);
+    scene.dispose();
   });
 
   it('is drawn without its files, the seats and the galley plain ones', () => {

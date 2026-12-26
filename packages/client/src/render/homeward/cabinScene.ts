@@ -2,12 +2,12 @@ import type { Appearance, CharacterId, Emote } from '@lodgy/shared';
 import * as THREE from 'three';
 import type { HumanLook } from '../humanRig';
 import type { TerminalAssets } from '../terminal/terminalAssets';
-import { createOutside, type OutsideLayer } from './cabinOutside';
+import { createOutside, OUTSIDE_SIZE, type OutsideLayer } from './cabinOutside';
 import { buildCabinSet, CABIN, WINDOW_X } from './cabinSet';
 import { coffeeCup, createFlyers, glassOfWater, glowTexture, lapBlanket, paperBag, sleepBlanket, trayTable, zedTexture } from './cabinThings';
 import { createSideCamera, disposeTree } from './homewardKit';
 import { createFriends, type Friends } from './homewardPeople';
-import { FLIGHT_PART_SECONDS, type FlightEffect, type FlightView, type LuizThing } from './shared';
+import { FLIGHT_PART_SECONDS, type FlightEffect, type FlightView, type LuizThing, type PictureId } from './shared';
 
 // The flight seen from the side: give it the flight's view each frame, and draw `root` with `camera`.
 
@@ -36,16 +36,14 @@ export interface CabinScene {
   dispose(): void;
 }
 
-export const CABIN_VIEW = Object.freeze({ width: 10.2, height: 5.4, middle: 1.25 });
-// The middle of the row of seats and windows.
-const CABIN_MIDDLE = 0.22;
+export const CABIN_VIEW = Object.freeze({ width: 9.8, height: 4.4 });
 // Left to right.
 export const CABIN_SEATS: readonly CharacterId[] = ['huu', 'sounile', 'rafael', 'luiz', 'nandan', 'alexander'];
 const LUIZ_SEAT = 3;
 // Facing +x, turned toward the camera so that faces show; in the look back, round to the windows.
 const SEATED_YAW = Math.PI / 2 - 0.75;
 const luizYaw = SEATED_YAW + 0.1;
-const WINDOW_YAW = Math.PI / 2 - 0.05;
+const WINDOW_YAW = Math.PI / 2 + 0.3;
 const GREEN = new THREE.Color(0x7fbf4a);
 // A little larger than in the game, so that faces read from the side.
 const FIGURE_SCALE = 1.16;
@@ -55,31 +53,39 @@ const FADE_SECONDS = 1.4;
 const green = (_id: CharacterId, look: HumanLook): HumanLook => ({ ...look, skin: `#${new THREE.Color(look.skin).lerp(GREEN, 0.65).getHexString()}` });
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 
-// The light a picture throws back into the cabin: its average, or a warm evening where it cannot be read.
-function averageOf(texture: THREE.Texture): THREE.Color {
-  const out = WARM.clone();
-  if (typeof document === 'undefined' || !texture.image) return out;
-  try {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 1;
-    const context = canvas.getContext('2d');
-    if (!context) return out;
-    context.drawImage(texture.image as CanvasImageSource, 0, 0, 1, 1);
-    const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
-    out.setRGB(r! / 255, g! / 255, b! / 255, THREE.SRGBColorSpace);
-    const top = Math.max(out.r, out.g, out.b);
-    // A dark picture still lights the faces.
-    return top > 0.02 ? out.multiplyScalar(0.9 / top).lerp(WARM, 0.2) : WARM.clone();
-  } catch {
-    return out;
-  }
-}
+// The light each set throws back into the cabin, near the average of its picture.
+export const PICTURE_TINTS: Readonly<Record<PictureId, number>> = {
+  golf: 0xa9e08a, coffee: 0xe8a86a, buggy: 0xf29a52, tailor: 0xd9a878, souk: 0xf0a04a, dinner: 0xffa860, casino: 0xe89a6a, massage: 0xe6a0b8,
+  yell: 0xf28a5a, faint: 0xb99ae6, carReturn: 0x9ac4ee, lounge: 0xe0b48a, boarding: 0x8fc0f0, road: 0xf0c478, villa: 0x8fd6d0, medina: 0xf09a6a,
+  palms: 0xb6d878, mountains: 0x9fb4f0, sunset: 0xff8a5c,
+};
+
+// The camera's two framings, in metres shown on the wall of the row: `x` the middle, `y` the height of the picture's centre.
+const ROW = { x: 0.3, y: 1.25, width: CABIN_VIEW.width, height: CABIN_VIEW.height };
+// A little left of the windows' middle and wide enough to keep the friend in the first seat whole.
+const WINDOWS = { x: 0.2, y: 1.02, width: 9, height: 3.6 };
+// Seconds to go from one to the other.
+const ZOOM_SECONDS = 2.8;
+const ZOOM_SECONDS_CALM = 6;
 
 export function createCabinScene(options: CabinOptions): CabinScene {
   const root = new THREE.Group();
   root.name = 'cabin-scene';
   const { present, me } = options;
-  const eye = createSideCamera({ ...CABIN_VIEW, reducedMotion: options.reducedMotion });
+  // The camera reads these each frame, so changing them moves it.
+  const framing: Parameters<typeof createSideCamera>[0] = { width: ROW.width, height: ROW.height, middle: 0, reducedMotion: options.reducedMotion };
+  const eye = createSideCamera(framing);
+  // 0 the row .. 1 the windows.
+  let zoom = 0;
+  const aim = (seconds: number, aspect: number, part: FlightView['part']) => {
+    const step = seconds / (options.reducedMotion ? ZOOM_SECONDS_CALM : ZOOM_SECONDS);
+    zoom = clamp(zoom + (part === 'lookback' ? step : -step));
+    const k = zoom * zoom * (3 - 2 * zoom);
+    const mix = (key: 'x' | 'y' | 'width' | 'height') => ROW[key] + (WINDOWS[key] - ROW[key]) * k;
+    framing.width = mix('width');
+    framing.height = mix('height');
+    eye.update(mix('x'), mix('y'), seconds, aspect);
+  };
   const owned: { dispose(): void }[] = [];
 
   const sky = new THREE.HemisphereLight(0xfff1de, 0x6a5560, 1.9);
@@ -148,27 +154,19 @@ export function createCabinScene(options: CabinOptions): CabinScene {
 
   // The picture's colour thrown on the wall, the bins and the seats under each window.
   const spill = new THREE.InstancedMesh(
-    new THREE.PlaneGeometry(2.0, 1.3),
+    new THREE.PlaneGeometry(2.7, 0.95),
     new THREE.MeshBasicMaterial({ map: soft, color: 0xffb877, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, fog: false, blending: THREE.AdditiveBlending }),
     WINDOW_X.length,
   );
   spill.name = 'spill';
   spill.visible = false;
   spill.renderOrder = 4;
-  WINDOW_X.forEach((x, i) => spill.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, CABIN.windowY - CABIN.windowH / 2 - 0.5, CABIN.wall + 0.5)));
+  WINDOW_X.forEach((x, i) => spill.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, CABIN.windowY - CABIN.windowH / 2 - 0.34, CABIN.wall + 0.5)));
   owned.push(spill, spill.geometry, spill.material as THREE.Material);
   root.add(spill);
 
   let textureOf: (index: number) => THREE.Texture | null = () => null;
-  const colours = new WeakMap<THREE.Texture, THREE.Color>();
-  const colourOf = (texture: THREE.Texture | null) => {
-    if (!texture) return WARM;
-    let found = colours.get(texture);
-    if (!found) colours.set(texture, (found = averageOf(texture)));
-    return found;
-  };
-
-  let clock = 0;
+    let clock = 0;
   // 0 cabin lit .. 1 lights down.
   let low = 0;
   let look = 0;
@@ -177,7 +175,10 @@ export function createCabinScene(options: CabinOptions): CabinScene {
   let roll = 0;
   let speed = 0;
   let neck: THREE.Quaternion | null = null;
-  const tone = new THREE.Color();
+  const tone = new THREE.Color(WARM);
+  // The same light on the friends, never greener than red: only Luiz's illness is green.
+  const onFaces = new THREE.Color(WARM);
+  const tint = new THREE.Color();
   const hand = new THREE.Vector3();
   const head = new THREE.Vector3();
 
@@ -185,7 +186,11 @@ export function createCabinScene(options: CabinOptions): CabinScene {
     const still = options.reducedMotion === true;
     const cloud: OutsideLayer = { map: outside.cloud, colour: 0x2b3566, shift: still ? 0 : clock * 0.035, zoom: 1 };
     const drift = still ? 0 : 1;
-    const picture = (index: number, through: number): OutsideLayer => ({ map: textureOf(index), colour: [0x4a6fa0, 0xa0664a, 0x4d8a6a, 0x7a5a92][index % 4]!, shift: (through - 0.5) * 0.045 * drift });
+    // At most 4 cm sideways and 2 % nearer, from the middle, so that nothing in it is cut.
+    const picture = (index: number, through: number): OutsideLayer => ({
+      map: textureOf(index), colour: PICTURE_TINTS[view.pictures[index]?.picture ?? 'sunset'] ?? 0x7a5a92,
+      shift: ((through - 0.5) * 0.04 * drift) / OUTSIDE_SIZE.width, zoom: 1 / (1 + 0.02 * through * drift),
+    });
     if (view.part === 'turbulence') {
       // Two quick flashes now and then, far off in the cloud.
       const beat = (clock % 6.3) / 6.3;
@@ -202,7 +207,7 @@ export function createCabinScene(options: CabinOptions): CabinScene {
     } else {
       // The city slides and rises as the plane comes down, then the runway rushes by and slows.
       const down = clamp(view.t / 20);
-      const paris: OutsideLayer = { map: outside.paris, colour: 0x6a5a8a, shift: -0.06 + down * 0.12 * drift, rise: 0.2 - down * 0.3, zoom: 0.9 };
+      const paris: OutsideLayer = { map: outside.paris, colour: 0x6a5a8a, shift: -0.04 + down * 0.08 * drift, rise: 0.17 - down * 0.25, zoom: 0.92 };
       const before: OutsideLayer = { map: lastPicture, colour: 0x4a5a82, shift: 0 };
       const wanted = view.landed ? 0.25 : view.t > 16 ? 3.2 : 0;
       speed += (wanted - speed) * (1 - Math.exp(-(view.landed ? 0.45 : 1.5) * seconds));
@@ -228,7 +233,7 @@ export function createCabinScene(options: CabinOptions): CabinScene {
         friends.visible('luiz', view.luiz !== 'ill');
         ill.visible('luiz', view.luiz === 'ill');
       }
-      if (isLuiz && cured) group.place(id, { x: luizX + 0.2, y: 0, z: 0.82, yaw });
+      if (isLuiz && cured) group.place(id, { x: luizX + 0.14, y: 0, z: 0.82, yaw });
       else group.place(id, { x, y: 0, z: CABIN.seatZ, yaw });
       group.motion(id, isLuiz && cured ? 'idle' : 'sit');
       const friend = group.get(id)!;
@@ -269,22 +274,25 @@ export function createCabinScene(options: CabinOptions): CabinScene {
       const material = (child as THREE.Mesh).material as THREE.MeshBasicMaterial;
       if (material.name === 'sky') return;
       if (material.name === 'glow') material.color.setRGB(level * (1 - low * 0.3), level * (1 - low * 0.45), level * (1 - low * 0.55));
-      else material.color.setRGB(level * (1 - low * 0.1), level * (1 - low * 0.06), level * (1 + low * 0.06));
+      // The whole cabin takes a little of the picture's colour.
+      else material.color.setRGB(level, level, level).lerp(tint.copy(tone).multiplyScalar(level * 1.25), 0.36 * look);
     });
     for (const mesh of [tray, glass, blanket, bag, cover, ...flyers.group.children as THREE.Mesh[]]) (mesh.material as THREE.MeshBasicMaterial).color.setScalar(0.45 + 0.55 * level);
     sky.intensity = 1.9 * (1 - 0.6 * low) * flicker;
     lamp.intensity = 1.3 * (1 - 0.8 * low) * flicker;
 
-    const current = view.part === 'lookback' && view.picture !== null ? textureOf(view.picture) : null;
-    tone.lerp(view.part === 'lookback' ? colourOf(current) : WARM, ease(2.5));
-    screen.color.copy(tone);
-    screen.intensity = 7 * look;
-    rim.color.copy(tone);
-    rim.intensity = 2.6 * look;
+    const shownNow = view.part === 'lookback' && view.picture !== null ? view.pictures[view.picture]?.picture : undefined;
+    tone.lerp(shownNow ? tint.setHex(PICTURE_TINTS[shownNow]) : WARM, ease(2.5));
+    onFaces.copy(tone).g = Math.min(tone.g, tone.r);
+    sky.color.setHex(0xfff1de).lerp(onFaces, 0.6 * look);
+    screen.color.copy(onFaces);
+    screen.intensity = 9 * look;
+    rim.color.copy(onFaces);
+    rim.intensity = 3.2 * look;
     spill.visible = look > 0.02 && soft !== null;
     const paint = spill.material as THREE.MeshBasicMaterial;
     paint.color.copy(tone);
-    paint.opacity = 0.7 * look;
+    paint.opacity = 0.4 * look;
 
     showOutside(view, seconds);
 
@@ -343,9 +351,10 @@ export function createCabinScene(options: CabinOptions): CabinScene {
     zeds.forEach((z, i) => {
       z.visible = view.luiz === 'asleep';
       const k = ((still ? 0.4 : clock * 0.33) + i / 3) % 1;
-      head.set(luizX + 0.22, 1.45, CABIN.seatZ + 0.2);
-      z.position.set(head.x + k * 0.45 + Math.sin(k * 7) * 0.06, head.y + k * 0.8, head.z);
-      z.scale.setScalar(0.14 + k * 0.2);
+      // Up and to the left, over the wall between two windows, clear of his face.
+      head.set(luizX + 0.08, 1.5, CABIN.seatZ + 0.2);
+      z.position.set(head.x - k * 0.42 + Math.sin(k * 7) * 0.04, head.y + k * 0.75, head.z);
+      z.scale.setScalar(0.11 + k * 0.14);
       (z.material as THREE.SpriteMaterial).opacity = zed ? Math.sin(Math.min(1, k * 1.15) * Math.PI) : 0;
     });
     // No names over the week's pictures.
@@ -357,10 +366,12 @@ export function createCabinScene(options: CabinOptions): CabinScene {
     flyers.update(turbulent ? view.flying : 0, seconds, still ? clock * 0.35 : clock);
 
     if (turbulent) eye.shake(0.1 + (view.flying / 12) * 0.25);
-    eye.update(CABIN_MIDDLE, 0, seconds, aspect);
+    aim(seconds, aspect, view.part);
+    outside.follow(eye.camera.position);
   };
 
-  eye.update(CABIN_MIDDLE, 0, 0, 16 / 9);
+  aim(0, 16 / 9, 'turbulence');
+  outside.follow(eye.camera.position);
 
   return {
     root,
