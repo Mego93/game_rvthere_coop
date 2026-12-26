@@ -397,3 +397,9 @@ Wednesday's villa breakfast and the rainy street to the riad; phones load the `p
 - "Elegant umbrella" by araon (https://sketchfab.com/araon). Source: https://sketchfab.com/3d-models/elegant-umbrella-ca9bb8c8ffc640c6a9be8ad5f341c9c4 . Licence: CC BY 4.0. Used as `wednesday/near/umbrella.glb` and `wednesday/phone/umbrella.glb`. Modified: textures removed (tinted in the game), simplified.
 - "Scooter vespa pizza" by maxipub (https://sketchfab.com/maxipub). Source: https://sketchfab.com/3d-models/scooter-vespa-pizza-d3e6df9ed43045dcb0e8660255121cf7 . Licence: CC BY 4.0. Used as `wednesday/near/delivery-scooter.glb` and `wednesday/phone/delivery-scooter.glb`. Modified: the box's picture (a logo) removed, textures replaced by flat colours, simplified.
 - "Old Fruit Cart" by borcore (https://sketchfab.com/borcore). Source: https://sketchfab.com/3d-models/old-fruit-cart-d77e57b59be34c3ea0ee30b0b8fec82f . Licence: CC BY 4.0. Used as `wednesday/near/fruit-cart.glb` and `wednesday/phone/fruit-cart.glb`. Modified: brightened, normal maps removed, textures resized, simplified.
+
+## models/paris
+
+The Paris street of the walk home. It also reuses the suitcase and trees credited above.
+
+- "Fontaine Wallace" by mauricesvay (https://sketchfab.com/mauricesvay). Source: https://sketchfab.com/3d-models/fontaine-wallace-5be06c9f4f904e71a4a85da53812b8e9 . Licence: CC BY 4.0. Used as `paris/fountain.glb`. Modified: the scanned ground removed, simplified, texture replaced by one bronze-green colour, scaled to 2.7 m.

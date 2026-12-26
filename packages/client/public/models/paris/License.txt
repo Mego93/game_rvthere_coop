@@ -1,0 +1,3 @@
+The model is used under the Creative Commons Attribution 4.0 International licence (CC BY 4.0),
+https://creativecommons.org/licenses/by/4.0/. Author, source and changes are listed in public/CREDITS.md
+under "models/paris".
