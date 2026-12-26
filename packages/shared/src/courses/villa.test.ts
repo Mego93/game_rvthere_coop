@@ -40,6 +40,8 @@ const SPOTS_BEFORE = [
   'gate gate 0 27 7', 'atm atm -8 34 2', 'shop shop 8 34 2.5',
   // Step 41e-1.
   'gym-0 gym 22.5 13.35 0.8', 'gym-1 gym 25.1 13.35 0.8', 'gym-2 gym 25.9 15.4 0.8', 'gym-3 gym 31.6 17.05 0.8', 'gym-4 gym 20.5 18.2 0.8', 'gym-5 gym 30.2 14 0.8', 'pool pool 17 3 3',
+  // Step 41g-1.
+  ...Array.from({ length: 4 }, (_, i) => `lounger-${i} lounger ${(12.4 + 2.2 * i).toFixed(1)} -0.1 0.8`),
 ];
 
 describe('V1: the course', () => {
@@ -96,7 +98,7 @@ describe('V2: the spots', () => {
 
   test('counts per kind', () => {
     const counts = Object.fromEntries(SPOT_KINDS.map((kind) => [kind, ofKind(kind).length]));
-    expect(counts).toEqual({ kitchen: 1, chef: 1, laptop: 6, bed: 6, couch: 6, board: 1, atm: 1, shop: 1, gate: 1, tailor: 0, gym: 6, pool: 1 });
+    expect(counts).toEqual({ kitchen: 1, chef: 1, laptop: 6, bed: 6, couch: 6, board: 1, atm: 1, shop: 1, gate: 1, tailor: 0, gym: 6, pool: 1, lounger: 4 });
   });
 
   test('ids are unique and numbered per kind, the couch as couch-0 to couch-5', () => {
@@ -229,7 +231,7 @@ const inTheWay = villa.walls.filter((box) => box.center.y - box.halfExtents.y < 
 
 describe('43d: the dressed villa', () => {
   test('keeps every spot\'s id, kind, x, z and radius', () => {
-    const now = villa.spots!.map((s) => `${s.id} ${s.kind} ${s.kind === 'couch' || s.kind === 'laptop' || s.kind === 'bed' ? s.pos.x.toFixed(1) : s.pos.x} ${s.pos.z} ${s.radius}`);
+    const now = villa.spots!.map((s) => `${s.id} ${s.kind} ${s.kind === 'couch' || s.kind === 'laptop' || s.kind === 'bed' || s.kind === 'lounger' ? s.pos.x.toFixed(1) : s.pos.x} ${s.pos.z} ${s.radius}`);
     expect(now.sort()).toEqual([...SPOTS_BEFORE].sort());
   });
 

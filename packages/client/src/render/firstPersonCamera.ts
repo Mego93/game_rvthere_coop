@@ -28,7 +28,7 @@ export function saveFirstPerson(on: boolean, store: Store | null): void {
 // The buggy is open under a high roof: its riders look over the dash from their headrests, this far from the seat's own position.
 export const BUGGY_EYE = vec3(0, 0.313, 0.22);
 
-function aimDirection(yaw: number, pitch: number): Vec3 {
+export function aimDirection(yaw: number, pitch: number): Vec3 {
   const cosPitch = Math.cos(pitch);
   return vec3(-Math.sin(yaw) * cosPitch, Math.sin(pitch), -Math.cos(yaw) * cosPitch);
 }

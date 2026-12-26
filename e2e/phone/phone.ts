@@ -132,6 +132,14 @@ export async function audit(phone: Phone, minText = 11, minTarget = 44): Promise
     };
     // Reached by scrolling: not on the screen now, and not lost.
     const scrollsIn = (node: Element, r: DOMRect) => clippers(node).some(({ box, scrolls }) => scrolls && (r.bottom > Math.min(box.bottom, H) + 0.5 || r.top < Math.max(box.top, 0) - 0.5 || r.right > Math.min(box.right, W) + 0.5 || r.left < Math.max(box.left, 0) - 0.5));
+    const underBar = (node: Element, top: Element) => {
+      for (let up: Element | null = top; up; up = up.parentElement) {
+        if (getComputedStyle(up).position !== 'sticky') continue;
+        if (up.contains(node)) return false;
+        for (let scroller = up.parentElement; scroller; scroller = scroller.parentElement) if (['auto', 'scroll'].includes(getComputedStyle(scroller).overflowY)) return scroller.contains(node) && scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop > 0.5;
+      }
+      return false;
+    };
     const round = (r: DOMRect) => `${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)}`;
     for (const node of document.querySelectorAll('button, input, select, textarea, a[href], [role="button"], [role="radio"], [role="tab"]')) {
       if (!shown(node)) continue;
@@ -151,6 +159,8 @@ export async function audit(phone: Phone, minText = 11, minTarget = 44): Promise
         const y = r.y + r.height * fy!;
         const top = document.elementFromPoint(x, y);
         if (!top || node === top || node.contains(top) || top.contains(node) || top.closest('label')?.contains(node)) continue;
+        // Under a bar stuck to the foot of its own scroller: a scroll brings it out.
+        if (underBar(node, top)) continue;
         hidden += 1;
         over.add(name(top.closest('button, [id]') ?? top));
       }

@@ -17,6 +17,7 @@ import { casino } from './casino';
 import { palais } from './palais';
 import { quarter } from './quarter';
 import { jam } from './jam';
+import { lanes } from './lanes';
 import { riad } from './riad';
 import { camp } from './camp';
 import { souk } from './souk';
@@ -31,6 +32,7 @@ const COURSES: Record<string, BuiltCourse> = {
   [souk.id]: souk,
   [quarter.id]: quarter,
   [jam.id]: jam,
+  [lanes.id]: lanes,
   [riad.id]: riad,
   [palais.id]: palais,
   [casino.id]: casino,
@@ -39,7 +41,7 @@ const COURSES: Record<string, BuiltCourse> = {
 };
 
 // Courses that exist for the story and are not offered as a race.
-const STORY_ONLY = new Set([villa.id, camp.id, souk.id, quarter.id, jam.id, riad.id, palais.id, casino.id, 'agafay', primegolf.id, arrival.id, 'airport-home', 'storm-home']);
+const STORY_ONLY = new Set([villa.id, camp.id, souk.id, quarter.id, jam.id, lanes.id, riad.id, palais.id, casino.id, 'agafay', primegolf.id, arrival.id, 'airport-home', 'storm-home']);
 
 // Built on first use, so importing the package does not pay for the 22 km course.
 const LAZY: Record<string, () => CourseDef> = { ...stageDefs, agafay: agafayDef, [marrakech.id]: () => marrakech, 'airport-home': airportHomeDef, 'storm-home': stormHomeDef };

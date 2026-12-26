@@ -24,7 +24,7 @@ describe('synthSamples', () => {
   });
 
   it('covers Tuesday: the drive, the table and the casino', () => {
-    expect([...SYNTHESISED].sort()).toEqual(['alarm', 'ballDrop', 'beat', 'casinoMusic', 'chime', 'dinnerMusic', 'fanfare', 'finaleMusic', 'honk', 'laugh', 'shutter', 'splash', 'wheel', 'whoosh', 'roofRain', 'mumble', 'oranges', 'door', 'massageSoft', 'massageDrums', 'crack', 'aie', 'thunder'].sort());
+    expect([...SYNTHESISED].sort()).toEqual(['alarm', 'ballDrop', 'beat', 'casinoMusic', 'chime', 'dinnerMusic', 'fanfare', 'finaleMusic', 'honk', 'laugh', 'shutter', 'splash', 'wheel', 'whoosh', 'roofRain', 'mumble', 'oranges', 'door', 'massageSoft', 'massageDrums', 'crack', 'aie', 'thunder', 'cluck', 'clap', 'boo'].sort());
   });
 
   const RATE = 8000;

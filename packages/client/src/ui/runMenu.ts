@@ -64,6 +64,8 @@ const STYLE = `
   #run-menu { width: min(520px, calc(100vw - 32px)); grid-template-columns: 1fr 1fr; padding: 10px; }
   #run-menu h2 { grid-column: 1 / -1; }
 }
+/* A phone shows no scroll bar: say that there is more. */
+@media (pointer: coarse) { #run-menu.more::after { content: '▾ Scroll for more'; grid-column: 1 / -1; position: sticky; bottom: -10px; padding: 3px; text-align: center; font: 600 13px/1.2 var(--font-text); color: var(--ink); background: var(--saffron); border-radius: var(--radius-ctl); } }
 `;
 
 export function createRunMenu(doc: Document, handlers: RunMenuHandlers): RunMenu {
@@ -101,9 +103,13 @@ export function createRunMenu(doc: Document, handlers: RunMenuHandlers): RunMenu
     'Toggle infinite items': ['run-infinite', handlers.onInfinite],
   };
 
+  const hint = () => root.classList.toggle('more', root.scrollHeight - root.clientHeight - root.scrollTop > 24);
+  root.addEventListener('scroll', hint);
+
   return {
     setOpen(open) {
       root.hidden = !open;
+      if (open) hint();
     },
     setMuted(muted) {
       muteButton.textContent = muted ? 'Unmute sound' : 'Mute sound';
@@ -118,6 +124,7 @@ export function createRunMenu(doc: Document, handlers: RunMenuHandlers): RunMenu
       const items = runMenuItems(isAdmin, paused, checkpoints).map((label) => button(actions[label]![0], label, actions[label]![1], label === 'Resume' ? 'ui-btn-primary' : ''));
       const kicks = isAdmin ? kickable.map((entry) => button(`run-kick-${entry.playerId}`, `Kick ${entry.name}`, () => handlers.onKick(entry.playerId), 'run-kick')) : [];
       root.replaceChildren(style, title, ...items, muteButton, swayButton, helpButton, tutorialButton, ...kicks);
+      if (!root.hidden) hint();
     },
     dispose() {
       root.remove();

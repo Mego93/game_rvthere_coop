@@ -38,6 +38,8 @@ export const clock = (seconds: number) => {
 const fixed = (value: number, digits = 1) => value.toFixed(digits).padStart(7);
 
 export interface OverlayData {
+  // The car is not there to be boarded (Friday in the dark).
+  vehicleShut?: boolean;
   lobby: LobbyMessage;
   config: VehicleConfig;
   tick: number;
