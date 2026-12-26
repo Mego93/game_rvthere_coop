@@ -47,11 +47,11 @@ test('a race answers real touches: walk, sprint, board, drive, brake, leave the 
   await phone.context.close();
 });
 
-// A fault this check found; when it passes, its test.fail line goes.
-test('a thumb that lands on the eye button still moves the player', async ({ browser }) => {
+// The eye stood where the left thumb rests; it is out of the stick's half now.
+test('a thumb that lands where the eye button was still moves the player', async ({ browser }) => {
   const phone = await startRace(browser, 'iphone14', 'desert');
   await phone.page.waitForTimeout(3000);
   const eye = (await phone.page.locator('#touch-view').boundingBox())!;
-  test.fail(true, 'the eye button takes the touch');
-  expect(await push(phone, eye.x + eye.width / 2, eye.y + eye.height / 2, 1200)).toBeGreaterThan(0.5);
+  expect(eye.x).toBeGreaterThan(phone.size.width / 2);
+  expect(await push(phone, phone.insets.left + 142, 244, 1200)).toBeGreaterThan(0.5);
 });

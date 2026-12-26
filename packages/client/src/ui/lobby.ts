@@ -273,6 +273,14 @@ const STYLE = `${CHAT_FORM_STYLE}
 #lobby-reset-row[hidden], .lobby-row[hidden] { display: none; }
 #lobby-reset-row .ui-btn { flex: 1 1 0; }
 #lobby-error { margin: 0; min-height: 1.4em; color: var(--danger); font-size: 14px; font-weight: 600; }
+#lobby-bar { display: contents; }
+/* A phone on its side: Ready and Start stay at the bottom while the settings scroll. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  #lobby-bar { display: flex; flex-wrap: wrap; gap: 6px 8px; position: sticky; bottom: 0; z-index: 2; padding: 6px 8px max(6px, var(--safe-bottom)); background: var(--sand); border: 1px solid var(--glass-line-strong); border-radius: var(--radius-ctl); }
+  #lobby-bar .ui-btn { flex: 1 1 0; }
+  #lobby-bar #lobby-error { flex-basis: 100%; min-height: 0; }
+  #lobby-bar #lobby-error:empty { display: none; }
+}
 @keyframes lobby-drift-near { to { transform: translateX(-600px); } }
 @keyframes lobby-drift-far { to { transform: translateX(-800px); } }
 @keyframes lobby-cross { from { transform: translateX(-160px); } to { transform: translateX(calc(100vw + 40px)); } }
@@ -388,7 +396,9 @@ export function createLobby(doc: Document, handlers: LobbyHandlers, portrait: (a
   const tutorial = el('button', 'lobby-tutorial', 'Tutorial');
   tutorial.className = 'ui-btn';
   tutorial.type = 'button';
-  panel.append(title, linkRow, settingsBox, storyBox, players, picker, ready, start, error, tutorial, credits, osm);
+  const bar = el('div', 'lobby-bar');
+  bar.append(ready, start, error);
+  panel.append(title, linkRow, settingsBox, storyBox, players, picker, bar, tutorial, credits, osm);
   const background = el('div', 'lobby-bg');
   background.setAttribute('aria-hidden', 'true');
   for (const id of ['lobby-dunes-far', 'lobby-dunes-near']) {

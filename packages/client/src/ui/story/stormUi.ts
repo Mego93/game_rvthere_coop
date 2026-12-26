@@ -71,6 +71,8 @@ const STYLE = `
 #storm-ui.touch { font-size: 12px; }
 #storm-ui.touch #storm-card { top: calc(96px + var(--safe-top)); padding: 3px 10px; min-width: 150px; }
 #storm-ui.touch #storm-card b { font-size: 14px; }
+/* Friends side by side: in a column a full car would reach the gauges. */
+#storm-ui.touch #storm-lines { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 10px; max-width: 340px; }
 /* The car carries nothing on the way home. */
 body.storm-road #hud-slots, body.storm-road #touch-slots { display: none !important; }
 `;
@@ -90,7 +92,7 @@ export function createStormUi(doc: Document, opts: { touch: boolean }): StormUi 
   const steam = el('span', card);
   const bar = el('div', card, 'storm-bar');
   const fill = el('i', bar);
-  const lines = el('div', card);
+  const lines = el('div', card, 'storm-lines');
   const hint = el('b', card);
   card.hidden = true;
   doc.body.append(root);

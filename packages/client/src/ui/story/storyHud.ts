@@ -25,7 +25,7 @@ const STYLE = `
 #story-hud #story-buttons { position: absolute; top: calc(92px + var(--safe-top)); left: 50%; transform: translateX(-50%); display: flex; gap: 8px; }
 #story-buttons button { pointer-events: auto; touch-action: none; -webkit-tap-highlight-color: transparent; box-sizing: border-box; width: 44px; height: 44px; padding: 0; color: var(--on-glass); background: var(--hud-box); border: 0; border-bottom: 2px solid var(--hud); font: 600 11px/1 var(--font-text); text-shadow: var(--glass-text-shadow); }
 #story-buttons button:active { background: var(--glass-press); }
-#story-hud.touch #story-needs { left: calc(8px + var(--safe-left)); bottom: auto; top: calc(124px + var(--safe-top)); gap: 6px; }
+#story-hud.touch #story-needs { left: calc(8px + var(--safe-left)); bottom: auto; top: calc(132px + var(--safe-top)); gap: 6px; }
 #story-hud.touch #story-needs .bar { width: 16px; }
 #story-hud.touch #story-needs .need { gap: 3px; }
 #story-hud.touch #story-needs svg.ico { width: 12px; height: 12px; }

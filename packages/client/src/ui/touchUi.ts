@@ -32,14 +32,29 @@ const STYLE = `
 #touch-ui #touch-menu svg, #touch-ui #touch-chat svg, #touch-ui #touch-emote svg, #touch-ui #touch-view svg { width: 22px; height: 22px; }
 #touch-ui button.down { background: var(--glass-press); }
 #touch-ui button.on { border-color: var(--glass-accent); box-shadow: 0 0 0 2px var(--glass-accent); }
-#touch-actions { position: absolute; right: calc(12px + var(--safe-right)); bottom: calc(12px + var(--safe-bottom)); display: grid; grid-template-columns: repeat(2, 64px); gap: 10px; }
+/* Every button has its own cell, so that none moves when another comes or goes. */
+#touch-actions { position: absolute; right: calc(12px + var(--safe-right)); bottom: calc(12px + var(--safe-bottom)); display: grid; grid-template-columns: repeat(2, 64px); grid-template-rows: repeat(4, 64px); gap: 10px; }
 #touch-actions button { width: 64px; height: 64px; }
-#touch-actions #touch-fire { width: 56px; height: 56px; grid-column: 2; justify-self: center; align-self: center; }
+#touch-actions #touch-fire { width: 56px; height: 56px; justify-self: center; align-self: center; }
+#touch-reel-out { grid-area: 1 / 1; }
+#touch-reset { grid-area: 1 / 2; }
+#touch-reel-in { grid-area: 2 / 1; }
+#touch-use { grid-area: 2 / 2; }
+#touch-sprint { grid-area: 3 / 1; }
+#touch-interact { grid-area: 3 / 2; }
+#touch-jump { grid-area: 4 / 1; }
+#touch-fire { grid-area: 4 / 2; }
+/* Four rows of 64 reach under Emote and Menu on a screen this short. */
+@media (max-height: 360px) {
+  #touch-actions { grid-template-columns: repeat(2, 56px); grid-template-rows: repeat(4, 56px); gap: 8px; }
+  #touch-actions button { width: 56px; height: 56px; }
+}
 #touch-ui #touch-menu, #touch-ui #touch-chat, #touch-ui #touch-emote { position: absolute; top: calc(8px + var(--safe-top)); width: 44px; height: 44px; border-radius: 12px; font-size: 11px; }
 #touch-menu { right: calc(12px + var(--safe-right)); }
 #touch-chat { right: calc(12px + 52px + var(--safe-right)); }
 #touch-emote { right: calc(12px + 2 * 52px + var(--safe-right)); }
-#touch-ui #touch-view { position: absolute; left: calc(8px + 104px + 8px + var(--safe-left)); top: calc(222px + var(--safe-top)); width: 44px; height: 44px; border-radius: 12px; font-size: 11px; }
+/* Right of the middle: a thumb on the left half is the stick's. */
+#touch-ui #touch-view { position: absolute; right: calc(12px + 148px + var(--safe-right)); top: calc(60px + var(--safe-top)); width: 44px; height: 44px; border-radius: 12px; font-size: 11px; }
 #touch-slots { position: absolute; left: 50%; bottom: calc(12px + var(--safe-bottom)); transform: translateX(-50%); display: flex; gap: 8px; }
 #touch-ui #touch-slots button { width: 56px; height: 56px; border-radius: 12px; font-size: 12px; }
 #touch-slots button.selected { border-color: var(--glass-accent); box-shadow: 0 0 0 2px var(--glass-accent); }

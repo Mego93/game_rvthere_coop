@@ -12,7 +12,7 @@ const STYLE = `
 #race-hud #race-box.bronze #race-timer { color: var(--item-tajine); }
 #race-hud.touch #race-box { top: calc(10px + var(--safe-top)); width: 52px; gap: 2px; }
 #race-hud.touch #race-timer { font-size: 16px; }
-#race-hud.touch #race-target { font-size: 8px; white-space: normal; }
+#race-hud.touch #race-target { font-size: 11.5px; line-height: 1.05; white-space: normal; }
 `;
 
 export interface RaceHud {
@@ -76,6 +76,11 @@ const RESULT_STYLE = `
 #race-results button { justify-self: end; min-height: 32px; padding: 4px 14px; font: 600 13px/1 var(--font-text); color: var(--on-glass); background: var(--glass); border: 2px solid var(--glass-line-strong); border-radius: 10px; cursor: pointer; }
 @keyframes race-results-in { from { opacity: 0; transform: translate(-50%, -46%); } to { opacity: 1; transform: translate(-50%, -50%); } }
 @media (max-height: 420px) { #race-results { padding: 8px 12px; gap: 3px; } #race-results .medal { width: 34px; height: 34px; font-size: 16px; border-width: 3px; } #race-results h2 { font-size: 17px; } #race-results .time { font-size: 20px; } #race-results button { min-height: 28px; } }
+@media (pointer: coarse) {
+  #race-results { background: var(--hud-box-solid); }
+  #race-results button { min-width: 72px; min-height: 44px; }
+  body:has(#race-results:not([hidden])) :is(#hud-message, #stage-banner) { display: none; }
+}
 @media (prefers-reduced-motion: reduce) { #race-results { animation: none; } }
 `;
 

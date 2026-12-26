@@ -495,6 +495,8 @@ export function createGame(
   // A loop is silent while the world stands still.
   const setLoop: typeof audio.setLoop = (name, on, options) => audio.setLoop(name, on && !halted(), options);
   const anyOpen = () => menuState.open || runState.open || controlsOpen || chatOpen || emoteOpen;
+  // The open chat stands on the HUD's bottom row, so the HUD stays under it.
+  const hudCovered = () => menuState.open || runState.open || controlsOpen || emoteOpen;
   const frozen = () => inputFrozen(anyOpen(), lobby.phase);
   // The lock change this causes is not the player's Esc.
   let releasedByGame = false;
@@ -1368,7 +1370,7 @@ export function createGame(
       },
       board: boardData(board.open, seconds),
     });
-    hud.setVisible(lobby.phase === 'playing' && !anyOpen() && !driveEnded);
+    hud.setVisible(lobby.phase === 'playing' && !hudCovered() && !driveEnded);
     if (isSouk) {
       const feet = local?.pos ?? null;
       const people = sampled?.sellers ?? [];
@@ -1376,12 +1378,12 @@ export function createGame(
       const around = feet ? people.filter((s) => Math.hypot(s.x - feet.x, s.z - feet.z) <= CROWD_RADIUS).length : 0;
       setLoop('crowd', around > 0 && lobby.phase === 'playing', { volume: Math.min(1, around / CROWD_FULL) * 0.3 });
     }
-    storyHud?.setVisible(lobby.phase === 'playing' && !anyOpen() && golfScene === null && !driveEnded && !jamArrived);
+    storyHud?.setVisible(lobby.phase === 'playing' && !hudCovered() && golfScene === null && !driveEnded && !jamArrived);
     if (raceHud) {
       raceHud.update(raceHudView(buffer.latestStatus()?.elapsed ?? 0, course.targetTime));
-      raceHud.setVisible(lobby.phase === 'playing' && !anyOpen());
+      raceHud.setVisible(lobby.phase === 'playing' && !hudCovered());
     }
-    golfHud?.setVisible(lobby.phase === 'playing' && !anyOpen());
+    golfHud?.setVisible(lobby.phase === 'playing' && !hudCovered());
     if (view.touchUi) {
       const touch = touchView({ config: vehicleConfig, vehicle, players, localId: playerId, aim, cable: latestCable });
       // Near a spot the Use button is shown, since a use press is how a spot is worked.
