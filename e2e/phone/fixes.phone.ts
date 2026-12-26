@@ -142,3 +142,27 @@ test('the menu says that it scrolls, and the help tells a phone what to touch', 
   await expect(list).not.toContainText('Space');
   await phone.context.close();
 });
+
+for (const name of ['iphone14', 'se'] as const) {
+  test(`${name}: the storm's card with five friends at the glass stays off the gauges and the buttons`, async ({ browser }) => {
+    const phone = await startStory(browser, name, 4, 450, ['breakfast', 'vibeTogether', 'riad', 'massage']);
+    await takeGate(phone, 'storm-home');
+    await expect(phone.page.locator('#storm-card')).toBeVisible({ timeout: 20_000 });
+    // As a passenger would see it: one player cannot fill the car. The copy is left alone by the game.
+    await phone.page.evaluate(() => {
+      const card = document.getElementById('storm-card')!;
+      const copy = card.cloneNode(true) as HTMLElement;
+      card.replaceWith(copy);
+      const [steam, bar, lines, hint] = copy.children as never as HTMLElement[];
+      steam!.hidden = bar!.hidden = hint!.hidden = copy.hidden = false;
+      steam!.textContent = 'Steam 80 %';
+      lines!.innerHTML = ['Sounile is wiping', 'Chams is wiping', 'Badr is wiping', 'Alexander: arm tired', 'Huu: arm tired'].map((text) => `<div>${text}</div>`).join('');
+      hint!.textContent = 'Rest your arm';
+    });
+    const card = await box(phone, '#storm-card');
+    const gauges = await box(phone, '#hud-dashboard');
+    expect(card.y + card.height).toBeLessThan(gauges.y);
+    expect((await audit(phone)).filter((f) => /storm|touch/.test(f.what))).toEqual([]);
+    await phone.context.close();
+  });
+}
