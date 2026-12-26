@@ -2,6 +2,7 @@ import { CHARACTER_IDS, type CharacterId } from '../characters';
 import { PLAYER_MAX_HEALTH } from '../constants';
 import { BASKET_SPOTS, FLIGHT_STOPS, levelY, liftSpots, placeAt, placeOf, placePos, type FlightStop } from '../courses/balloonLayout';
 import { liftOffset, parachuteAt } from '../courses/balloonMotion';
+import { skyHeight, type SkyState } from '../balloonSky';
 import { vec3, type Vec3 } from '../math';
 import {
   BAG_SIZE, BASKET, BOARD_SECONDS, BURN_MOVE, BURN_WARN, BURNER_RANGE, CHUTE_SECONDS, FALL_HEALTH, FALL_LINE, GARMENTS, GAS_SECONDS, GRAB_RANGE,
@@ -138,11 +139,6 @@ const isStop = (f: Flight): boolean => f.part.startsWith('stop');
 // From the sunrise on nothing can go wrong.
 const isCalm = (f: Flight): boolean => f.part === 'sunrise' || f.part === 'board';
 
-const ease = (t: number): number => {
-  const u = Math.max(0, Math.min(1, t));
-  return u * u * (3 - 2 * u);
-};
-
 export function newFlight(opts: { missing: readonly MissingThing[]; late?: boolean; rand: () => number }): Flight {
   const shuffled = [...opts.missing];
   for (let i = shuffled.length - 1; i > 0; i--) {
@@ -162,10 +158,19 @@ export function newFlight(opts: { missing: readonly MissingThing[]; late?: boole
   };
 }
 
-export function basketY(f: Flight): number {
-  if (f.part.startsWith('ride') || f.part === 'sunrise') return f.glide.from + (f.glide.to - f.glide.from) * ease(f.t / RIDE_SECONDS);
+export const basketY = (f: Flight): number => skyHeight(skyOf(f));
+
+export function skyOf(f: Flight): SkyState {
+  const riding = f.part.startsWith('ride') || f.part === 'sunrise';
+  const landed = f.part === 'board' || (f.part === 'sunrise' && f.t >= TOUCHDOWN_AT - EPS);
   const y = levelY(f.level);
-  return f.burn ? y + f.burn.way * (levelY(1) * ease((f.burn.t - BURN_WARN) / BURN_MOVE)) : y;
+  const motion = riding ? { ...f.glide, t: f.t, wait: 0, move: RIDE_SECONDS }
+    : f.burn ? { from: y, to: y + f.burn.way * levelY(1), t: f.burn.t, wait: BURN_WARN, move: BURN_MOVE }
+    : { from: y, to: y, t: 0, wait: 0, move: 1 };
+  return {
+    ...motion,
+    ...(isStop(f) ? { stop: f.stop, ...(f.present.some((id) => f.friends[id]!.state === 'lift') ? { lift: true as const } : {}) } : landed ? { landed: true as const } : { shut: true as const }),
+  };
 }
 
 const spotOf = (f: Flight, id: CharacterId): Vec3 => {

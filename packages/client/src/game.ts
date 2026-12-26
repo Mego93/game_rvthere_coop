@@ -1561,6 +1561,7 @@ export function createGame(
       predictor.setVehicle(snapshot.vehicle.pos, snapshot.vehicle.rot);
       const held = new Set(snapshot.players.flatMap((player) => (player.hands === null || player.hands === 'hook' ? [] : [player.hands])));
       predictor.setProps(buffer.latestProps().filter((prop) => !held.has(prop.id)));
+      predictor.setSky(snapshot.sky);
       const entry = snapshot.players.find((player) => player.playerId === playerId);
       latestLocal = entry ?? null;
       const golfBefore = golfNow;
