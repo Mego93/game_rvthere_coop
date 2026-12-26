@@ -1,6 +1,7 @@
 import { journeyAt, type CharacterId, type ClientMessage, type LobbyMessage, type PlayerSnapshot, type SkyState, type StoryStateMessage, type Vec3 } from '@lodgy/shared';
 import * as THREE from 'three';
 import type { GameAudio } from '../../audio/audio';
+import { createStopTurn, edgeMarks } from '../../ui/story/friday/flightAid';
 import { createFlightControl } from '../../ui/story/friday/flightControl';
 import { createFlightUi } from '../../ui/story/friday/flightUi';
 import type { lookFor } from '../humanRig';
@@ -15,12 +16,17 @@ export interface FlightGameDeps {
   calm: boolean;
   send(message: ClientMessage): void;
   audio: Pick<GameAudio, 'setLoop'>;
+  aim(): { yaw: number; pitch: number };
+  turn(yaw: number, pitch: number): void;
 }
 
 export function createFlightGame(deps: FlightGameDeps) {
   const stage = createFlightStage({ lite: deps.lite, calm: deps.calm });
+  const ui = createFlightUi(deps.doc, { touch: deps.touch }, { act: (down) => control.act(down), burn: (way) => control.burn(way) });
+  const turn = createStopTurn({ calm: deps.calm });
+  const forward = new THREE.Vector3();
   const control = createFlightControl({
-    ui: createFlightUi(deps.doc, { touch: deps.touch }, { act: (down) => control.act(down), burn: (way) => control.burn(way) }),
+    ui,
     send: deps.send,
   });
   let lobby: LobbyMessage | null = null;
@@ -66,6 +72,11 @@ export function createFlightGame(deps: FlightGameDeps) {
         else if (id) others[id] = player.pos;
       }
       control.frame(me ? view : null, { me: me!, pos, others }, args.playing);
+      const by = args.playing ? turn.step(view, me ?? null, pos, deps.aim(), args.dt) : null;
+      if (by) deps.turn(by.yaw, by.pitch);
+      args.camera.getWorldDirection(forward);
+      const half = Math.atan(Math.tan((args.camera.fov * Math.PI) / 360) * args.camera.aspect);
+      ui.marks(view && me && args.playing && !shot ? edgeMarks(view, me, args.camera.position, Math.atan2(-forward.x, -forward.z), half) : []);
       // The higher, the more wind.
       const climb = view ? journeyAt(view.part, view.drift.t).climb / 85 : 0;
       deps.audio.setLoop('wind', view !== null && args.playing, { volume: 0.08 + 0.3 * climb, rate: 0.8 + 0.3 * climb });

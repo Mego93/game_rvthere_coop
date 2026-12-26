@@ -13,7 +13,7 @@ function make() {
   const sent: ClientMessage[] = [];
   let shown: FlightModel | null = null;
   const captions: string[] = [];
-  const control = createFlightControl({ ui: { update: (m) => (shown = m), caption: (t) => captions.push(t), setVisible() {}, dispose() {} }, send: (m) => sent.push(m) });
+  const control = createFlightControl({ ui: { update: (m) => (shown = m), caption: (t) => captions.push(t), marks() {}, setVisible() {}, dispose() {} }, send: (m) => sent.push(m) });
   return { control, sent, shown: () => shown, captions };
 }
 

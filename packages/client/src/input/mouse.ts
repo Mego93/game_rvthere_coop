@@ -5,6 +5,7 @@ export interface MouseLook {
   yaw(): number;
   pitch(): number;
   locked(): boolean;
+  turn(yaw: number, pitch: number): void;
   // The left button is down, or was pressed since the last call; only with the pointer locked and the gate open.
   fire(): boolean;
   dispose(): void;
@@ -51,6 +52,7 @@ export function createMouseLook(canvas: HTMLElement, doc: Document, gate: { bloc
     yaw: look.yaw,
     pitch: look.pitch,
     locked,
+    turn: (yaw, pitch) => look.apply(-yaw, -pitch, 1),
     fire() {
       const pressed = (held || tapped) && !gate.blocked;
       tapped = false;

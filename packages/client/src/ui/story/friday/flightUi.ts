@@ -1,7 +1,10 @@
+import type { EdgeMark } from './flightAid';
 import type { FlightModel } from './flightModel';
 
 export interface FlightUi {
   update(model: FlightModel | null): void;
+  // One's missing things that are out of view.
+  marks(marks: EdgeMark[]): void;
   // What was just heard, in words, for a few seconds.
   caption(text: string): void;
   setVisible(visible: boolean): void;
@@ -26,6 +29,10 @@ const STYLE = `
 #flight-ui button:active { background: var(--glass-press); }
 #flight-ui button:disabled { opacity: 0.4; }
 #flight-ui kbd { display: block; font: 700 11px/1 var(--font-mono); opacity: 0.75; }
+#flight-marks-left, #flight-marks-right { position: absolute; top: 38%; display: grid; gap: 4px; }
+#flight-marks-left { left: calc(8px + var(--safe-left)); justify-items: start; }
+#flight-marks-right { right: calc(8px + var(--safe-right)); justify-items: end; }
+.flight-mark { padding: 2px 10px; font-size: 13px; }
 #flight-arrows { position: absolute; right: calc(172px + var(--safe-right)); bottom: calc(12px + var(--safe-bottom)); display: grid; gap: 8px; }
 #flight-arrows button { min-height: 64px !important; font-size: 18px !important; }
 #flight-ui:not(.touch) #flight-arrows { right: calc(24px + var(--safe-right)); bottom: 45%; }
@@ -73,6 +80,7 @@ export function createFlightUi(doc: Document, opts: { touch: boolean }, press: {
   const caption = el('div', top, 'flight-caption', 'flight-box');
   const buttons = el('div', root, 'flight-buttons');
   const arrows = el('div', root, 'flight-arrows');
+  const sides = { left: el('div', root, 'flight-marks-left'), right: el('div', root, 'flight-marks-right') };
   const board = el('div', root, 'flight-board', 'flight-box');
   const photo = el('div', root, 'flight-photo');
   el('span', photo, '', '', 'Friday, sunrise');
@@ -99,6 +107,7 @@ export function createFlightUi(doc: Document, opts: { touch: boolean }, press: {
   doc.body.append(root);
 
   let shown = '';
+  let marked = '';
   let captioned: ReturnType<typeof setTimeout> | null = null;
   return {
     update(model) {
@@ -135,6 +144,15 @@ export function createFlightUi(doc: Document, opts: { touch: boolean }, press: {
       tr(['', 'Fetched', 'Falls', 'Still missing'], 'th');
       for (const r of model.board.rows) tr([r.name, r.fetched, r.falls, r.missing]);
       for (const text of model.board.titles) el('p', board, '', '', text);
+    },
+    marks(list) {
+      const key = JSON.stringify(list);
+      if (key === marked) return;
+      marked = key;
+      for (const [side, box] of Object.entries(sides)) {
+        box.replaceChildren();
+        for (const mark of list.filter((entry) => entry.side === side)) el('div', box, '', 'flight-box flight-mark', side === 'left' ? `◀ ${mark.label}` : `${mark.label} ▶`);
+      }
     },
     caption(text) {
       caption.textContent = text;

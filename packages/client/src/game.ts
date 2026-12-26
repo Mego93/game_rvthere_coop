@@ -402,7 +402,7 @@ export function createGame(
   // Friday's balloon: its scene, its screen and its keys.
   let latestSky: SnapshotMessage['sky'];
   const flight = view.story !== undefined && course.id === 'balloon'
-    ? createFlightGame({ doc: document, touch: view.touchUi !== null, lite: view.touchUi !== null, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, send, audio: view.audio })
+    ? createFlightGame({ doc: document, touch: view.touchUi !== null, lite: view.touchUi !== null, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, send, audio: view.audio, aim: () => input.aim(), turn: (yaw, pitch) => input.turn?.(yaw, pitch) })
     : null;
   // The look at this moment: the weather's, on its way to the sunset's once the villa's evening has begun.
   // Friday: the clothes, the torches and the demo screen at the villa; the lanes and the ride.
