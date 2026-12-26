@@ -153,11 +153,15 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
   const roof = hasModel('airport.concourse') ? modelAt('airport.concourse', fit.center.x, fit.lift, fit.center.z, fit.size) : null;
   if (roof) {
     group.add(clippedTo(roof, [new THREE.Plane(new THREE.Vector3(0, 1, 0), -fit.clipY)]));
-    // Seen from the forecourt only its underside and rim show, and they are black in the shade: a soft glow keeps the metal readable.
+    // A white canopy: seen from the forecourt only its underside and rim show, and a soft glow keeps them white in the shade.
     roof.traverse((object) => {
       const mesh = object as THREE.Mesh;
       if (!mesh.isMesh) return;
-      for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) (material as THREE.MeshStandardMaterial).emissive?.set(0x3a4654);
+      for (const material of (Array.isArray(mesh.material) ? mesh.material : [mesh.material]) as THREE.MeshStandardMaterial[]) {
+        material.map = null;
+        material.color?.setHex(0xeeece6);
+        material.emissive?.set(0x56585a);
+      }
     });
     roofParts.push(roof);
   }

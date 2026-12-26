@@ -28,18 +28,19 @@ const PANELS = ['poster-atlas', 'poster-koutoubia', 'poster-desert', 'poster-maj
 
 export type PosterCell = (name: string) => [number, number, number, number];
 
-function counterFront(p: Piece, h: number, body: number): void {
+// Only the café's counter keeps its zellige.
+function counterFront(p: Piece, h: number, body: number, tiled = false): void {
   p.box(p.s.plain, 0, 0.05, 0, p.w - 0.12, 0.1, p.d - 0.16, PALETTE.frame);
   p.box(p.s.wood, 0, h / 2, 0, p.w - 0.04, h - 0.16, p.d - 0.1, body);
-  p.box(p.s.plain, 0, h - 0.04, 0, p.w, 0.08, p.d, PALETTE.cream);
-  p.box(p.s.plain, 0, h - 0.11, 0, p.w - 0.02, 0.04, p.d - 0.04, PALETTE.brass);
-  for (const side of [-1, 1]) p.box(p.s.zellige, 0, h * 0.45, side * (p.d / 2 - 0.045), p.w - 0.16, 0.34, 0.02);
+  p.box(p.s.plain, 0, h - 0.04, 0, p.w, 0.08, p.d, PALETTE.white);
+  p.box(p.s.plain, 0, h - 0.11, 0, p.w - 0.02, 0.04, p.d - 0.04, PALETTE.steel);
+  for (const side of [-1, 1]) p.box(tiled ? p.s.zellige : p.s.plain, 0, h * 0.45, side * (p.d / 2 - 0.045), p.w - 0.16, 0.34, 0.02, tiled ? undefined : PALETTE.white);
 }
 
 function headed(p: Piece, name: BoardName, colour: number): void {
   counterFront(p, 1.1, colour);
-  for (const side of [-1, 1]) p.box(p.s.plain, side * (p.w / 2 - 0.08), p.h / 2, -p.d / 2 + 0.1, 0.1, p.h, 0.1, PALETTE.brass);
-  p.box(p.s.wood, 0, p.h - 0.3, -p.d / 2 + 0.1, p.w, 0.6, 0.12, 0xb08a68);
+  for (const side of [-1, 1]) p.box(p.s.plain, side * (p.w / 2 - 0.08), p.h / 2, -p.d / 2 + 0.1, 0.1, p.h, 0.1, PALETTE.steel);
+  p.box(p.s.plain, 0, p.h - 0.3, -p.d / 2 + 0.1, p.w, 0.6, 0.12, PALETTE.slate);
   for (const side of [1, -1]) board(p.pen, name, ...p.put(0, p.h - 0.3, -p.d / 2 + 0.1 + side * 0.07), p.w - 0.2, 0.5, p.yaw + (side > 0 ? 0 : Math.PI));
   for (const x of [-p.w / 4, p.w / 4]) {
     p.box(p.s.plain, x, 1.3, -0.1, 0.46, 0.32, 0.05, PALETTE.frame);
@@ -52,15 +53,16 @@ const BUILDERS: Record<string, (p: Piece, n: number) => void> = {
   kiosk(p) {
     p.box(p.s.plain, 0, 0.03, 0, p.w, 0.06, p.d, PALETTE.frame);
     p.box(p.s.plain, 0, 0.55, -0.04, p.w - 0.14, 1, p.d - 0.22, PALETTE.teal);
-    p.box(p.s.plain, 0, 1.3, -0.06, p.w - 0.04, 0.54, 0.2, PALETTE.cream);
+    p.box(p.s.plain, 0, 1.3, -0.06, p.w - 0.04, 0.54, 0.2, PALETTE.white);
     panel(p.pen, p.s.glow, ...p.put(0, 1.31, 0.045), p.w - 0.14, 0.38, p.yaw, { colour: 0x8fd0e0 });
-    p.box(p.s.plain, 0, 1.0, 0.14, p.w - 0.1, 0.05, 0.2, PALETTE.brass);
+    p.box(p.s.plain, 0, 1.0, 0.14, p.w - 0.1, 0.05, 0.2, PALETTE.steel);
     p.box(p.s.glow, 0, p.h - 0.05, -0.06, p.w - 0.1, 0.09, 0.22, 0xffd27a);
     p.box(p.s.plain, 0, 0.7, p.d / 2 - 0.14, 0.2, 0.06, 0.03, PALETTE.frame);
   },
   planter(p, n) {
-    p.box(p.s.zellige, 0, 0.25, 0, p.w - 0.04, 0.5, p.d - 0.04);
-    p.box(p.s.plain, 0, 0.53, 0, p.w, 0.08, p.d, PALETTE.cream);
+    p.box(p.s.plain, 0, 0.04, 0, p.w - 0.14, 0.08, p.d - 0.14, PALETTE.slate);
+    p.box(p.s.plain, 0, 0.29, 0, p.w - 0.04, 0.42, p.d - 0.04, PALETTE.white);
+    p.box(p.s.plain, 0, 0.53, 0, p.w, 0.08, p.d, PALETTE.white);
     p.box(p.s.plain, 0, 0.575, 0, p.w - 0.2, 0.02, p.d - 0.2, 0x4a3424);
     for (let i = 0; i < 18; i++) {
       const x = -p.w / 2 + 0.25 + ((p.w - 0.5) * (i % 9)) / 8;
@@ -82,22 +84,22 @@ const BUILDERS: Record<string, (p: Piece, n: number) => void> = {
     }
   },
   'ad-pillar'(p, n) {
-    p.box(p.s.plain, 0, 0.08, 0, p.w, 0.16, p.d, PALETTE.clay);
-    p.box(p.s.zellige, 0, 0.4, 0, p.w - 0.08, 0.48, p.d - 0.08);
+    p.box(p.s.plain, 0, 0.08, 0, p.w, 0.16, p.d, PALETTE.slate);
+    p.box(p.s.plain, 0, 0.4, 0, p.w - 0.08, 0.48, p.d - 0.08, PALETTE.white);
     p.box(p.s.plain, 0, 1.6, 0, p.w - 0.16, 1.96, p.d - 0.16, PALETTE.frame);
     for (let i = 0; i < 4; i++) {
       const turn = (i * Math.PI) / 2;
       p.poster(Math.sin(turn) * (p.w / 2 - 0.07), 1.6, Math.cos(turn) * (p.d / 2 - 0.07), p.w - 0.24, 1.75, turn, n + i);
     }
-    p.box(p.s.plain, 0, 2.64, 0, p.w - 0.04, 0.12, p.d - 0.04, PALETTE.brass);
+    p.box(p.s.plain, 0, 2.64, 0, p.w - 0.04, 0.12, p.d - 0.04, PALETTE.steel);
     p.box(p.s.glow, 0, 2.76, 0, p.w - 0.3, 0.12, p.d - 0.3, 0xffd27a);
-    tube(p.pen, p.s.plain, ...p.put(0, p.h - 0.09, 0), p.w * 0.42, 0.18, PALETTE.brass, 8, 0.03);
+    tube(p.pen, p.s.plain, ...p.put(0, p.h - 0.09, 0), p.w * 0.42, 0.18, PALETTE.steel, 8, 0.03);
   },
   'rug-display'(p, n) {
     p.box(p.s.wood, 0, 0.18, 0, p.w, 0.36, p.d, 0xb08a68);
-    p.box(p.s.plain, 0, 0.37, 0, p.w - 0.06, 0.02, p.d - 0.06, PALETTE.cream);
-    for (const side of [-1, 1]) p.box(p.s.plain, side * (p.w / 2 - 0.1), 1.3, 0, 0.09, 1.86, 0.09, PALETTE.brass);
-    p.box(p.s.plain, 0, p.h - 0.04, 0, p.w, 0.08, 0.1, PALETTE.brass);
+    p.box(p.s.plain, 0, 0.37, 0, p.w - 0.06, 0.02, p.d - 0.06, PALETTE.white);
+    for (const side of [-1, 1]) p.box(p.s.plain, side * (p.w / 2 - 0.1), 1.3, 0, 0.09, 1.86, 0.09, PALETTE.steel);
+    p.box(p.s.plain, 0, p.h - 0.04, 0, p.w, 0.08, 0.1, PALETTE.steel);
     for (let i = 0; i < 3; i++) {
       const x = -p.w / 2 + 0.75 + i * 1.25;
       for (const side of [1, -1]) panel(p.pen, p.s.rug, ...p.put(x, 1.3, side * 0.035), 1.05, 1.65, p.yaw + (side > 0 ? 0 : Math.PI));
@@ -120,36 +122,36 @@ const BUILDERS: Record<string, (p: Piece, n: number) => void> = {
   },
   'info-board'(p, n) {
     for (const side of [-1, 1]) {
-      p.box(p.s.plain, side * (p.w / 2 - 0.08), 0.6, 0, 0.08, 1.2, 0.08, PALETTE.brass);
+      p.box(p.s.plain, side * (p.w / 2 - 0.08), 0.6, 0, 0.08, 1.2, 0.08, PALETTE.steel);
       p.box(p.s.plain, side * (p.w / 2 - 0.08), 0.02, 0, 0.14, 0.04, p.d, PALETTE.frame);
     }
     p.box(p.s.plain, 0, 1.55, 0, p.w, 1.1, 0.1, PALETTE.frame);
     for (const side of [1, -1]) board(p.pen, n % 2 ? 'screen' : 'departures', ...p.put(0, 1.55, side * 0.056), p.w - 0.1, n % 2 ? 1 : 0.76, p.yaw + (side > 0 ? 0 : Math.PI));
   },
   partition(p, n) {
-    p.box(p.s.zellige, 0, 0.2, 0, p.w, 0.4, p.d - 0.06);
-    p.box(p.s.plain, 0, 0.42, 0, p.w, 0.05, p.d, PALETTE.cream);
-    for (let i = 0; i <= 14; i++) p.box(p.s.wood, -p.w / 2 + 0.04 + ((p.w - 0.08) * i) / 14, 0.73, 0, 0.045, 0.6, 0.05, 0xc9a684);
-    for (const y of [0.62, 0.84]) p.box(p.s.wood, 0, y, 0, p.w - 0.04, 0.04, 0.035, 0xc9a684);
-    p.box(p.s.wood, 0, 1.07, 0, p.w, 0.08, p.d, 0xb08a68);
+    p.box(p.s.plain, 0, 0.2, 0, p.w, 0.4, p.d - 0.06, PALETTE.white);
+    p.box(p.s.plain, 0, 0.42, 0, p.w, 0.05, p.d, PALETTE.steel);
+    for (let i = 0; i <= 14; i++) p.box(p.s.plain, -p.w / 2 + 0.04 + ((p.w - 0.08) * i) / 14, 0.73, 0, 0.045, 0.6, 0.05, PALETTE.white);
+    for (const y of [0.62, 0.84]) p.box(p.s.plain, 0, y, 0, p.w - 0.04, 0.04, 0.035, PALETTE.white);
+    p.box(p.s.plain, 0, 1.07, 0, p.w, 0.08, p.d, PALETTE.steel);
     for (let i = 0; i < 7; i++) ball(p.pen, p.s.plain, ...p.put(-p.w / 2 + 0.3 + i * 0.4, 1.17, 0), 0.09 + (i % 2) * 0.02, LEAF[(i + n) % 3]);
   },
   'pastry-case'(p) {
-    counterFront(p, 0.8, 0xb99a80);
+    counterFront(p, 0.8, 0xb99a80, true);
     for (const [y, row] of [[0.82, 0], [1.05, 1]] as const) {
-      p.box(p.s.plain, 0, y, -0.05 * row, p.w - 0.1, 0.02, p.d - 0.2, PALETTE.brass);
+      p.box(p.s.plain, 0, y, -0.05 * row, p.w - 0.1, 0.02, p.d - 0.2, PALETTE.steel);
       for (let i = 0; i < 18; i++) ball(p.pen, p.s.plain, ...p.put(-p.w / 2 + 0.16 + (i % 9) * 0.185, y + 0.06, (i < 9 ? -0.14 : 0.14) - 0.05 * row), 0.055, [0xc98a3f, 0xa8652a, 0xe5c07a, 0x8a4a28][(i + row) % 4]);
     }
     panel(p.pen, p.s.glass, ...p.put(0, 1.04, p.d / 2 - 0.04), p.w - 0.04, 0.5, p.yaw, { colour: 0xcfe8ee });
-    p.box(p.s.plain, 0, p.h - 0.015, 0, p.w, 0.03, p.d, PALETTE.brass);
-    for (const x of [-1, 1]) p.box(p.s.plain, x * (p.w / 2 - 0.02), 1.04, p.d / 2 - 0.04, 0.03, 0.5, 0.03, PALETTE.brass);
+    p.box(p.s.plain, 0, p.h - 0.015, 0, p.w, 0.03, p.d, PALETTE.steel);
+    for (const x of [-1, 1]) p.box(p.s.plain, x * (p.w / 2 - 0.02), 1.04, p.d / 2 - 0.04, 0.03, 0.5, 0.03, PALETTE.steel);
   },
   column(p) {
-    p.box(p.s.zellige, 0, 0.55, 0, p.w, 1.1, p.d);
-    p.box(p.s.plain, 0, 1.14, 0, p.w, 0.08, p.d, PALETTE.brass);
-    tube(p.pen, p.s.plaster, ...p.put(0, (p.h + 1.18) / 2, 0), p.w * 0.4, p.h - 1.18, 0xf6ead0, 14);
-    tube(p.pen, p.s.plain, ...p.put(0, p.h - 0.42, 0), p.w * 0.46, 0.08, PALETTE.brass, 14);
-    tube(p.pen, p.s.plaster, ...p.put(0, p.h - 0.2, 0), p.w * 0.4, 0.4, 0xfff4de, 14, p.w * 0.66);
+    p.box(p.s.plain, 0, 0.55, 0, p.w, 1.1, p.d, PALETTE.stone);
+    p.box(p.s.plain, 0, 1.14, 0, p.w, 0.08, p.d, PALETTE.steel);
+    tube(p.pen, p.s.plain, ...p.put(0, (p.h + 1.18) / 2, 0), p.w * 0.4, p.h - 1.18, 0xf7f6f2, 18);
+    tube(p.pen, p.s.plain, ...p.put(0, p.h - 0.42, 0), p.w * 0.46, 0.08, PALETTE.steel, 14);
+    tube(p.pen, p.s.plain, ...p.put(0, p.h - 0.2, 0), p.w * 0.4, 0.4, PALETTE.white, 18, p.w * 0.66);
   },
   'case-pile'(p, n) {
     p.box(p.s.wood, 0, 0.05, 0, p.w, 0.1, p.d, 0x9a7458);
@@ -167,7 +169,7 @@ const BUILDERS: Record<string, (p: Piece, n: number) => void> = {
       for (const side of [-1, 1]) {
         if ((i + n) % 4 === 1 && side > 0) continue;
         tube(p.pen, p.s.plain, ...p.put(x, 0.62, side * 0.2), 0.14, 0.07, PALETTE.clay, 10);
-        tube(p.pen, p.s.plain, ...p.put(x, 0.3, side * 0.2), 0.025, 0.6, PALETTE.brass, 6);
+        tube(p.pen, p.s.plain, ...p.put(x, 0.3, side * 0.2), 0.025, 0.6, PALETTE.steel, 6);
       }
       // A phone left charging on its lead.
       if (i % 2 === n % 2) {

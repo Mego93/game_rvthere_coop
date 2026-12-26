@@ -46,7 +46,7 @@ export function createTerminal(options: TerminalOptions): Terminal {
   const lamps: THREE.PointLight[] = [];
   if (!options.lite) {
     for (let i = 0; i < REAL_LAMPS; i++) {
-      const light = new THREE.PointLight(0xffd9a6, 0, 9, 1.6);
+      const light = new THREE.PointLight(0xfff2e0, 0, 9, 1.6);
       light.name = 'terminal-lamp';
       lamps.push(light);
       group.add(light);
@@ -119,7 +119,7 @@ export function createTerminal(options: TerminalOptions): Terminal {
     buildStaging(pour, options.lite, signs);
     cabinEnds(pour);
     buildSigns(batch, surfaces, signs);
-    buildDressing(pour, assets ? game : null, options.lite);
+    buildDressing(pour, assets ? game : null, options.lite, signs);
     buildApron(pour);
     contactShadows(pour);
     groups = batch.build({ shadows: !options.lite });

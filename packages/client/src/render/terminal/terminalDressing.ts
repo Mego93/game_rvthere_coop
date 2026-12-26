@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { ModelKey } from '../modelManifest';
 import { suitcase } from './terminalGoods';
 import { boundsOf, pourModel, type Pour } from './terminalModels';
+import { posterCell, type SignSurfaces } from './terminalSigns';
 import { at, ball, block, panel, tube, type Brush } from './terminalShapes';
 import { CEILING, PALETTE } from './terminalShell';
 import { zoneAt } from './terminalZones';
@@ -118,7 +119,9 @@ export const DRESSING: readonly Dress[] = [
   d('clock', 13, 2.75, 3.82, BACK),
 ];
 
-export function buildDressing(p: Pour, game: ((key: ModelKey) => THREE.Object3D | null) | null, lite: boolean): void {
+const PHOTOS = ['poster-atlas', 'poster-koutoubia', 'poster-desert', 'poster-majorelle', 'poster-palms'];
+
+export function buildDressing(p: Pour, game: ((key: ModelKey) => THREE.Object3D | null) | null, lite: boolean, signs: SignSurfaces): void {
   const { s } = p;
   for (const item of DRESSING) {
     if (lite && !KEPT_ON_PHONES.includes(item.kind)) continue;
@@ -191,25 +194,23 @@ export function buildDressing(p: Pour, game: ((key: ModelKey) => THREE.Object3D 
       panelFlat(pen, p, x, y + 0.03, z, item.w!, item.d!, yaw);
     } else if (item.kind === 'wall-rug' || item.kind === 'banner') {
       if (!item.w) continue;
-      panel(pen, s.rug, x, y, z, item.w, item.d!, yaw);
-      const top = y + item.d! / 2;
-      block(pen, s.plain, x, top + 0.04, z, item.w + 0.24, 0.07, 0.07, PALETTE.brass, yaw);
       if (item.kind === 'banner') {
-        for (const side of [-1, 1]) tube(pen, s.plain, x + side * (item.w / 2 - 0.1), (top + CEILING) / 2, z, 0.012, CEILING - top, PALETTE.frame, 5);
+        // A ring of light hung from the hall's ceiling.
+        tube(pen, s.plain, x, (y + CEILING) / 2, z, 0.012, CEILING - y, PALETTE.steel, 5);
+        tube(pen, s.plain, x, y + 0.06, z, 0.95, 0.1, PALETTE.white, 28);
+        tube(pen, s.glow, x, y, z, 0.84, 0.03, 0xfffaf0, 28);
+        continue;
       }
+      // A big photograph in a slim dark frame.
+      panel(pen, signs.posters, x, y, z, item.w, item.d!, yaw, { cell: posterCell(PHOTOS[n % PHOTOS.length]!) });
+      put(s.plain, 0, 0, -0.025, item.w + 0.14, item.d! + 0.14, 0.03, PALETTE.slate);
     } else if (item.kind === 'sconce') {
-      put(s.plain, 0, 0, 0.02, 0.18, 0.34, 0.03, PALETTE.brass);
-      put(s.plain, 0, -0.02, 0.09, 0.04, 0.04, 0.12, PALETTE.brass);
-      const [wx, wz] = off(0, 0.14);
-      tube(pen, s.glow, wx, y + 0.02, wz, 0.07, 0.2, 0xffd27a, 6, 0.09);
-      tube(pen, s.plain, wx, y + 0.16, wz, 0.1, 0.08, PALETTE.brass, 6, 0.01);
-      tube(pen, s.plain, wx, y - 0.11, wz, 0.02, 0.07, PALETTE.brass, 6, 0.07);
+      put(s.plain, 0, 0, 0.02, 0.16, 0.62, 0.03, PALETTE.steel);
+      put(s.glow, 0, 0, 0.045, 0.07, 0.54, 0.02, 0xfffaf0);
     } else if (item.kind === 'clock') {
-      panel(pen, s.plain, x, y, z, 1.1, 1.1, yaw, { colour: PALETTE.brass });
-      const [wx, wz] = off(0, 0.02);
-      panel(pen, s.zellige, wx, y, wz, 1, 1, yaw);
+      panel(pen, s.plain, x, y, z, 1.1, 1.1, yaw, { colour: PALETTE.slate });
       const [fx, fz] = off(0, 0.04);
-      panel(pen, s.plain, fx, y, fz, 0.68, 0.68, yaw, { colour: PALETTE.cream });
+      panel(pen, s.plain, fx, y, fz, 0.96, 0.96, yaw, { colour: PALETTE.white });
       const [hx, hz] = off(0, 0.05);
       block(pen, s.plain, hx, y + 0.12, hz, 0.045, 0.26, 0.01, PALETTE.frame, yaw);
       const [mx, mz] = off(0.09, 0.055);
@@ -222,7 +223,7 @@ export function buildDressing(p: Pour, game: ((key: ModelKey) => THREE.Object3D 
 function panelFlat(pen: Brush, p: Pour, x: number, y: number, z: number, w: number, depth: number, yaw: number): void {
   const geometry = new THREE.PlaneGeometry(w, depth, 6, 6);
   geometry.rotateX(-Math.PI / 2);
-  p.batch.add(pen.group, pen.zone, p.s.rug, geometry, { matrix: at(x, y, z, yaw) });
+  p.batch.add(pen.group, pen.zone, p.s.mat, geometry, { matrix: at(x, y, z, yaw) });
   geometry.dispose();
 }
 
