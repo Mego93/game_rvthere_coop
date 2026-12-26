@@ -30,7 +30,8 @@ const STYLE = `
 #friday-ui button.lit { background: var(--hud); color: var(--hud-ink); text-shadow: none; }
 #friday-ui kbd { display: block; font: 700 11px/1 var(--font-mono); opacity: 0.75; }
 #friday-ui #friday-drop { position: absolute; right: calc(172px + var(--safe-right)); bottom: calc(12px + var(--safe-bottom)); min-width: 96px; min-height: 76px; font-size: 18px; }
-#friday-board { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 16px); overflow: auto; padding: 8px 16px; text-align: center; }
+/* At the bottom, so that the title on the screen behind stays in sight. */
+#friday-board { position: absolute; left: 50%; bottom: calc(12px + var(--safe-bottom)); transform: translateX(-50%); width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 16px); overflow: auto; padding: 8px 16px; text-align: center; }
 #friday-board h2 { margin: 0 0 4px; font-size: 20px; color: var(--hud); }
 #friday-board table { width: 100%; border-collapse: collapse; }
 #friday-board th { font-size: 11px; font-weight: 600; text-transform: uppercase; opacity: 0.75; }
