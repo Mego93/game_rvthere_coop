@@ -14,7 +14,7 @@ Playable result: the ride from the lanes ends at the take-off instead of "The fl
 6. `lost` loses the day, by the existing rule and as the design says: a line that says why, then Friday starts again from the alarm.
 7. Messages from a client: `flightBurner { take }`, `flightBurn { way }`, `flightGrab { what }`, `flightHelp { id }`. Each goes through the existing rate limit and is ignored when untimely or malformed.
 8. `storyState.flight` is `flightView(f, viewer)` for each friend, sent on change and at least twice a second; times in it are whole or rounded to 0.1 s.
-9. After `done`: the ending line, the villa by day at clock 120, everyone in what he has won back. What was not fetched stays lost and shows for the rest of the day. Tiredness +30 stays once.
+9. After `done`: the ending line, the villa by day at clock 120, everyone dressed from his own wardrobe, as 41g-1 does. What was not fetched shows on him for the whole morning: on the flight, in the photo, on the board and on the sand. Tiredness +30 stays once.
 10. Reloading brings a friend back where the flight has him. Joining and leaving follow F14 and F16. The admin's pause stops everything, the burner and the clocks included.
 11. Saving: nothing before the return, as today. A week saved by 41g-1 on a Friday afternoon opens with `flight` counted as done.
 12. The four moments worth remembering (falls, things won back by whom, late, the photo) go into the day's summary; Saturday's list of moments is not built here.
