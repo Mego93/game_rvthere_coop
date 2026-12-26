@@ -34,6 +34,13 @@ describe('spots', () => {
     expect(markerShown(kitchen, { ...kitchen.pos })).toBe(true);
   });
 
+  it('takes the sign of the lounger one lies on out of the picture', () => {
+    const lounger = at('lounger-0');
+    expect(markerShown(lounger, { x: lounger.pos.x, y: lounger.pos.y + 0.43, z: lounger.pos.z - 1.5 })).toBe(false);
+    expect(markerShown(lounger, { x: lounger.pos.x, y: lounger.pos.y, z: lounger.pos.z + 2.5 })).toBe(true);
+    expect(markerShown(at('lounger-1'), { x: lounger.pos.x, y: lounger.pos.y + 0.43, z: lounger.pos.z - 1.5 })).toBe(true);
+  });
+
   it('finds the spot a use press would reach, as the world does', () => {
     const laptop = at('laptop-0');
     expect(usableSpot(spots, { ...laptop.pos })?.id).toBe('laptop-0');

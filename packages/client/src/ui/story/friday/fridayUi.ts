@@ -37,6 +37,8 @@ const STYLE = `
 #friday-board th, #friday-board td { padding: 1px 6px; text-align: right; white-space: nowrap; }
 #friday-board th:first-child, #friday-board td:first-child { text-align: left; }
 #friday-ui.touch kbd { display: none; }
+/* The eye stands right of the middle at the top. */
+#friday-ui.touch:not(.day):not(.demo) #friday-top { max-width: calc(100vw - 420px); }
 #friday-ui.touch #friday-head b { font-size: 14px; }
 #friday-ui.touch #friday-top { font-size: 12px; }
 #friday-ui.day #friday-top { top: calc(62px + var(--safe-top)); }
