@@ -1488,6 +1488,8 @@ export function createGame(
     }
     massage?.frame({ now: now / 1000, seconds: frameSeconds, state: story?.state() ?? null, lobby, players, camera, playing: lobby.phase === 'playing' && !anyOpen(), halted: halted() });
     if (isRiad && viewHands) viewHands.group.visible = false;
+    // Sat watching the show, the hands hold nothing.
+    if (local && onSofa(local) && viewHands) viewHands.group.visible = false;
     // The driver starts with the view from inside; the saved choice of view is left as it was.
     if (isStorm && !insideGiven && local?.seat === 'driver') {
       insideGiven = true;

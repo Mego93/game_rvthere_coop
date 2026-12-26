@@ -49,6 +49,12 @@ body.friday-morning #hud-clock, body.friday-morning #story-buttons, body.friday-
 /* The ride is watched, not played. */
 body.friday-ride #hud-minimap, body.friday-ride #hud-place, body.friday-ride #hud-health, body.friday-ride #touch-actions, body.friday-ride #touch-view, body.friday-ride #touch-joystick { display: none !important; }
 /* Sat on the sofa: nothing to walk with and nowhere to go. */
+/* On a phone the show's card keeps to one line at the very top, clear of the screen on the wall. */
+body.friday-demo #hud.touch #hud-team { display: none !important; }
+#friday-ui.demo.touch #friday-top { top: calc(2px + var(--safe-top)); gap: 2px; }
+#friday-ui.demo.touch #friday-head { display: flex; gap: 8px; align-items: baseline; padding: 1px 10px; white-space: nowrap; }
+#friday-ui.demo.touch #friday-head b { display: inline; font-size: 12px; }
+#friday-ui.demo.touch #friday-note, #friday-ui.demo.touch #friday-caption { font-size: 11px; padding: 0 8px; }
 body.friday-demo #hud-clock, body.friday-demo #hud-minimap, body.friday-demo #hud-goal, body.friday-demo #hud-goal-notch, body.friday-demo #hud-vehicle, body.friday-demo #hud-dashboard, body.friday-demo #hud-place, body.friday-demo #hud-emblem, body.friday-demo #story-buttons, body.friday-demo #story-needs, body.friday-demo #hud-health, body.friday-demo #hud-cash, body.friday-demo #hud-slots, body.friday-demo #hud-ammo, body.friday-demo #hud-crosshair, body.friday-demo #touch-actions, body.friday-demo #touch-slots, body.friday-demo #touch-view, body.friday-demo #touch-joystick { display: none !important; }
 `;
 
@@ -96,6 +102,7 @@ export function createFridayUi(doc: Document, opts: { touch: boolean }, press: (
     doc.body.classList.toggle('friday-ride', part === 'ride');
     doc.body.classList.toggle('friday-demo', part === 'demo');
     root.classList.toggle('day', part === 'day');
+    root.classList.toggle('demo', part === 'demo');
   };
   const fill = (model: FridayModel) => {
     const made: { id: string; text: string; key: string; on: string; action: FridayAction }[] = [];
