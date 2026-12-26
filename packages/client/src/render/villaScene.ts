@@ -10,6 +10,7 @@ import { BAKED, bakeRooms } from './villaBake';
 import { createGroundPatchMeshes } from './groundPatchMesh';
 import type { SceneOptions } from './groundTextures';
 import { atlasPictures, mergeStatic } from './mergeStatic';
+import { createCuller, type Cull } from './villaCull';
 import { fitted, hasModel, instantiate, instantiateFar, shadowed, type FitSize } from './models';
 import { createPlayerMesh, disposePlayerMesh, seatPlayerMesh } from './playerMesh';
 import { PATH_LAMPS, buildGrounds, groundAt } from './villaGrounds';
@@ -24,8 +25,8 @@ export interface VillaScene {
   group: THREE.Group;
   // Moves the markers' visibility, bobs them, and seats the absent friends on the couch.
   // `wednesday` lays the breakfast and opens the six screens.
-  // `dark` is Friday at five: the lamps off, the moon at the doors and only the gate's lantern.
-  update(args: { feet: Vec3 | null; absent: readonly CharacterId[]; now: number; night: boolean; rain?: boolean; sunset?: boolean; wednesday?: boolean; dark?: boolean }): void;
+  // `dark` is Friday at five: the lamps off, the moon at the doors and only the gate's lantern. `seated` is demo night: only what the sofa sees.
+  update(args: { feet: Vec3 | null; absent: readonly CharacterId[]; now: number; night: boolean; rain?: boolean; sunset?: boolean; wednesday?: boolean; dark?: boolean; seated?: boolean }): void;
   dispose(): void;
 }
 
@@ -312,6 +313,14 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
   const moon = moonlit(course);
   group.add(moon);
 
+  const architecture: THREE.Mesh[] = [];
+  group.traverse((object) => {
+    const mesh = object as THREE.Mesh & { isInstancedMesh?: boolean };
+    if (mesh.isMesh && !mesh.isInstancedMesh && (mesh.name.startsWith('villa-') || mesh.name === 'outdoor-merged')) architecture.push(mesh);
+  });
+  let culler: ReturnType<typeof createCuller> | null = null;
+  let cull: Cull = 'none';
+
   // Spot markers: a pill with the spot's job above it, shown within range.
   const markers: { spot: Spot; sprite: THREE.Sprite }[] = [];
   for (const spot of course.spots ?? []) {
@@ -378,7 +387,7 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
   let unlit: boolean | null = null;
   return {
     group,
-    update({ feet, absent, now, night, rain = false, sunset = false, wednesday = false, dark = false }) {
+    update({ feet, absent, now, night, rain = false, sunset = false, wednesday = false, dark = false, seated = false }) {
       const time: SkyTime = night || dark ? 'night' : rain ? 'rain' : sunset ? 'sunset' : 'day';
       breakfast.group.visible = wednesday && breakfastSeen(feet, lite);
       screens.group.visible = false;
@@ -418,6 +427,8 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
           for (const material of furnishings) material.emissiveIntensity = 0;
         }
       }
+      const wanted: Cull = seated ? 'seated' : dark ? 'dark' : 'none';
+      if (wanted !== cull) (culler ??= createCuller(architecture)).set((cull = wanted));
       ripples?.offset.set((now * 0.031) % 1, (now * 0.019) % 1);
       const seconds = last === null ? 0 : Math.max(0, now - last);
       last = now;
