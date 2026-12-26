@@ -422,7 +422,8 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
       const seconds = last === null ? 0 : Math.max(0, now - last);
       last = now;
       for (const { spot, sprite } of markers) {
-        const shown = markerShown(spot, feet);
+        // In the dark of Friday morning nothing is used but what lies about.
+        const shown = !dark && markerShown(spot, feet);
         sprite.visible = shown;
         if (shown) sprite.position.y = spot.pos.y + (spot.kind === 'laptop' ? 1.3 : 2.1) + Math.sin(now * 3 + spot.pos.x) * 0.05;
       }

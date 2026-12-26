@@ -140,7 +140,7 @@ export function createFridayLook(course: BuiltCourse, options: SceneOptions = {}
       });
     },
     look() {
-      if (inLanes) return state?.ride ? lanesLook(80) : lanesLook(state?.search?.dawn ?? 0);
+      if (inLanes) return state?.ride ? lanesLook(58) : lanesLook(state?.search?.dawn ?? 0);
       return state?.dressing ? DARK_LOOK : null;
     },
     dark: () => !inLanes && state?.dressing !== undefined,

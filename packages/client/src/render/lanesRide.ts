@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { balloonGeometry } from './balloon';
 import { grain } from './lanesLand';
+import { painted } from './villaKit';
 import { fitted, hasModel, instantiate } from './models';
 
 // The cut after the search: the shuttle's lamps on a dirt track, then the balloons on the flying field, lit one after another by their burners.
@@ -86,7 +87,19 @@ export function createLanesRide(lite: boolean): LanesRide {
   });
   const flames = new THREE.BufferGeometry().setFromPoints(FIELD.map((spot) => new THREE.Vector3(spot.x, 3.4, spot.z)));
   flames.setAttribute('color', new THREE.BufferAttribute(new Float32Array(FIELD.length * 3), 3));
-  const fire = new THREE.Points(flames, new THREE.PointsMaterial({ size: 4.5, vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }));
+  const flame = painted(
+    64,
+    9,
+    (c, size) => {
+      const fade = c.createRadialGradient(size / 2, size / 2, 1, size / 2, size / 2, size / 2);
+      fade.addColorStop(0, 'rgba(255,255,255,1)');
+      fade.addColorStop(1, 'rgba(255,150,60,0)');
+      c.fillStyle = fade;
+      c.fillRect(0, 0, size, size);
+    },
+    false,
+  );
+  const fire = new THREE.Points(flames, new THREE.PointsMaterial({ size: 4.5, map: flame, vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }));
   group.add(fire);
   let ended: number | null = null;
 
@@ -100,8 +113,8 @@ export function createLanesRide(lite: boolean): LanesRide {
       const track = elapsed < TRACK_SECONDS;
       shuttle.position.set(track ? -62 + elapsed * 11 : 26, 0.02 + Math.abs(Math.sin(now * 11)) * (track ? 0.05 : 0), 0);
       if (track) {
-        camera.position.set(RIDE_AT.x + shuttle.position.x - 8, 3.3, RIDE_AT.z + 3.6);
-        camera.lookAt(RIDE_AT.x + shuttle.position.x + 9, 0.6, RIDE_AT.z - 0.5);
+        camera.position.set(RIDE_AT.x + shuttle.position.x - 12, 4.6, RIDE_AT.z + 6);
+        camera.lookAt(RIDE_AT.x + shuttle.position.x + 7, 0.6, RIDE_AT.z - 0.5);
       } else {
         const t = Math.min(1, (elapsed - TRACK_SECONDS) / (RIDE_SECONDS - TRACK_SECONDS));
         const ease = t * t * (3 - 2 * t);
@@ -113,7 +126,7 @@ export function createLanesRide(lite: boolean): LanesRide {
         // They catch one after the other, then breathe.
         const lit = elapsed - TRACK_SECONDS - 0.2 - i * 0.7;
         const roar = lit < 0 ? 0 : 0.55 + 0.45 * Math.max(0, Math.sin(lit * 2.6 + i)) ** 3;
-        flare.value = roar * (0.75 + 0.1 * Math.sin(now * 23 + i));
+        flare.value = roar * (1.15 + 0.15 * Math.sin(now * 23 + i));
         colour.setXYZ(i, roar, roar * 0.6, roar * 0.2);
       });
       colour.needsUpdate = true;
@@ -131,6 +144,7 @@ export function createLanesRide(lite: boolean): LanesRide {
       }
       flames.dispose();
       fire.material.dispose();
+      flame?.dispose();
     },
   };
 }

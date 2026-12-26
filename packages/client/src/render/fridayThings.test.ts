@@ -69,3 +69,24 @@ describe('the clothes as models', () => {
     things.dispose();
   });
 });
+
+test('cloth is shaded smoothly, not facet by facet', () => {
+  const geometry = thingGeometry('jacket', '#556677');
+  const at = geometry.getAttribute('position');
+  const normal = geometry.getAttribute('normal');
+  const seen = new Map<string, THREE.Vector3>();
+  let shared = 0;
+  let sharp = 0;
+  for (let i = 0; i < at.count; i++) {
+    const key = [at.getX(i), at.getY(i), at.getZ(i)].map((v) => v.toFixed(4)).join();
+    const own = new THREE.Vector3().fromBufferAttribute(normal, i);
+    const first = seen.get(key);
+    if (!first) seen.set(key, own);
+    else {
+      shared++;
+      if (own.angleTo(first) > 0.05) sharp++;
+    }
+  }
+  expect(shared).toBeGreaterThan(500);
+  expect(sharp / shared).toBeLessThan(0.3);
+});

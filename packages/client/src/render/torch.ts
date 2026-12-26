@@ -42,6 +42,21 @@ function pool(radius: number): THREE.BufferGeometry {
 
 const OTHERS = 5;
 
+// A round soft dot, so that a point is not drawn as a square. Data, so it needs no page.
+function dot(): THREE.DataTexture {
+  const size = 32;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const fade = Math.max(0, 1 - Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2) / (size / 2));
+      data.set([255, 255, 255, Math.round(255 * fade)], (y * size + x) * 4);
+    }
+  const texture = new THREE.DataTexture(data, size, size);
+  texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 // One real light, for one's own phone; the others' are soft glows on the ground and a bright point at the phone.
 export function createTorches(): Torches {
   const group = new THREE.Group();
@@ -58,7 +73,8 @@ export function createTorches(): Torches {
   group.add(pools);
   const points = new THREE.BufferGeometry();
   points.setAttribute('position', new THREE.BufferAttribute(new Float32Array(OTHERS * 3), 3));
-  const spark = new THREE.PointsMaterial({ color: 0xfff6dc, size: 0.16, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false });
+  const round = dot();
+  const spark = new THREE.PointsMaterial({ color: 0xfff6dc, size: 0.24, map: round, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false });
   const phones = new THREE.Points(points, spark);
   phones.frustumCulled = false;
   group.add(phones);
@@ -97,6 +113,7 @@ export function createTorches(): Torches {
       glow.dispose();
       points.dispose();
       spark.dispose();
+      round.dispose();
       light.dispose();
     },
   };

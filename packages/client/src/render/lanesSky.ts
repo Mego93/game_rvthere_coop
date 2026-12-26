@@ -92,7 +92,7 @@ void main() {
   float dot_ = 1.0 - smoothstep(0.18, 0.5, length(fract(d * 170.0) - 0.5));
   if (pick > 0.987) colour += vec3(0.9, 0.93, 1.0) * dot_ * stars * smoothstep(0.02, 0.2, up) * (0.35 + 0.65 * fract(pick * 91.0));
   float band = smoothstep(0.34, 0.0, abs(dot(d, normalize(vec3(0.5, 0.45, 0.74)))));
-  colour += vec3(0.05, 0.055, 0.09) * band * stars * (0.6 + 0.4 * hash(floor(d * 60.0)));
+  colour += vec3(0.05, 0.055, 0.09) * band * stars * (0.75 + 0.25 * sin(d.x * 23.0 + sin(d.z * 17.0) * 2.0) * sin(d.y * 29.0 + d.z * 11.0));
   float a = atan(d.z, d.x);
   float ridge = 0.075 + 0.05 * sin(a * 3.0 + 1.0) + 0.022 * sin(a * 7.0) + 0.012 * sin(a * 19.0 + 2.0) + 0.006 * sin(a * 43.0);
   float peak = ridge * (0.45 + 0.55 * smoothstep(-1.0, 0.6, cos(a)));

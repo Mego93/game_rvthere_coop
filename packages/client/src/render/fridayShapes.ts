@@ -1,6 +1,6 @@
 import type { ClothingKind } from '@lodgy/shared';
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Soft cloth and shoes, built lying on y = 0 with their length along z, the colours in the vertices.
 
@@ -38,8 +38,10 @@ function cloth(outline: Outline, hex: string, thick: number, seed: number, shade
     const fold = Math.sin(x * 23 + seed + z * 9) * Math.sin(z * 19 - seed * 1.7) + 0.5 * Math.sin((x - z) * 37 + seed * 2.3);
     at.setY(i, y + Math.max(0, fold) * 0.028 * (0.35 + y / thick));
   }
-  geometry.computeVertexNormals();
-  return tinted(geometry, hex, shade);
+  // Smooth over the folds, creased only where the cloth turns right back.
+  const smooth = toCreasedNormals(geometry, 1.25);
+  if (smooth !== geometry) geometry.dispose();
+  return tinted(smooth, hex, shade);
 }
 
 // Splits every edge longer than `edge` once or more, so that a flat face can fold.
