@@ -2,12 +2,14 @@ import { BUZZ_SECONDS, DARK_SECONDS, GROUP_SECONDS, LAST_WORDS, WORDS_SECONDS, t
 
 // The phone, the black and the last words; all of it follows from the phase and its time, so a pause or a reconnect shows the right thing.
 
-const RISE = 0.5;
+// Until then the man himself is seen taking it out.
+const RISE_AT = 1.3;
+const RISE = 0.45;
 const WAKE = 0.4;
 const GROW = 0.5;
 const LOWER = 0.6;
-const BUZZES = [0.7, 1.45] as const;
-const BUZZ_LENGTH = 0.35;
+const BUZZES = [1.55, 2.1] as const;
+const BUZZ_LENGTH = 0.3;
 
 const unit = (value: number) => Math.max(0, Math.min(1, value));
 const ease = (value: number) => unit(value) * unit(value) * (3 - 2 * unit(value));
@@ -18,7 +20,7 @@ export function overlayLook(phase: WalkPhase, seconds: number, reducedMotion: bo
   const look = { lift: 0, grow: 0, photo: 0, glow: 0, shake: 0, buzzing: false, black: 0, words: 0 };
   if (phase === 'buzz') {
     const start = BUZZES.find((at) => s >= at && s < at + BUZZ_LENGTH);
-    look.lift = ease(s / RISE);
+    look.lift = ease((s - RISE_AT) / RISE);
     look.buzzing = start !== undefined;
     look.glow = s < BUZZES[0] || s >= BUZZ_SECONDS ? 0 : 0.55 + 0.45 * Math.cos(((s - BUZZES[0]) / (BUZZES[1] - BUZZES[0])) * Math.PI * 2);
     if (start !== undefined && !reducedMotion) look.shake = Math.sin((s - start) * Math.PI * 44) * Math.sin(((s - start) / BUZZ_LENGTH) * Math.PI);

@@ -10,9 +10,10 @@ describe('what each phase puts over the street', () => {
   });
 
   it('raises a small dark phone that shakes twice as it buzzes', () => {
-    expect(look('buzz', 0).lift).toBe(0);
-    expect(look('buzz', 1)).toMatchObject({ lift: 1, grow: 0, photo: 0, black: 0 });
-    expect(look('buzz', 1).glow).toBeGreaterThan(0);
+    // The man is seen taking his own out first.
+    for (const s of [0, 0.7, 1.3]) expect(look('buzz', s)).toMatchObject({ lift: 0, shake: 0 });
+    expect(look('buzz', 2)).toMatchObject({ lift: 1, grow: 0, photo: 0, black: 0 });
+    expect(look('buzz', 2).glow).toBeGreaterThan(0);
     const shaking = Array.from({ length: 251 }, (_, i) => look('buzz', (i / 250) * BUZZ_SECONDS).shake !== 0);
     expect(shaking.filter((now, i) => now && !shaking[i - 1]).length).toBeGreaterThan(1);
     const bursts = shaking.map((_, i) => i / 100).filter((s) => look('buzz', s).buzzing);
