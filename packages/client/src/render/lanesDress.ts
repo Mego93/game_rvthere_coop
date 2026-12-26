@@ -126,11 +126,11 @@ export function buildLanesDress(course: BuiltCourse, lite: boolean): LanesDress 
     door: (p, _f, s) => {
       p.box('#d9b48c', 1.34, 0.2, 0.16, 0, 2.06, FACE, 0.07);
       for (const x of [-0.6, 0.6]) p.box('#d9b48c', 0.18, 2.1, 0.14, x, -0.05, FACE, 0.06);
-      p.add(new THREE.TorusGeometry(0.56, 0.085, 8, 18, Math.PI), '#d9b48c', 0, 2.18, FACE + 0.03);
+      p.add(new THREE.TorusGeometry(0.56, 0.085, lite ? 5 : 8, lite ? 10 : 18, Math.PI), '#d9b48c', 0, 2.18, FACE + 0.03);
       p.add(new THREE.CircleGeometry(0.52, 18, 0, Math.PI), s.door, 0, 2.2, FACE + 0.06);
       for (let k = 0; k < 5; k++) p.box(s.door, 0.19, 2.02, 0.07, -0.4 + k * 0.2, 0, FACE + 0.02, 0.025);
-      for (const y of [0.45, 1.05, 1.65]) for (let k = 0; k < 5; k++) p.add(new THREE.SphereGeometry(0.022, 6, 4), '#c9b48a', -0.4 + k * 0.2, y, FACE + 0.075);
-      p.add(new THREE.TorusGeometry(0.07, 0.016, 6, 12), '#c9b48a', 0.12, 1.2, FACE + 0.08);
+      for (const y of [0.45, 1.05, 1.65]) for (let k = 0; k < 5; k++) p.add(new THREE.SphereGeometry(0.022, 5, 3), '#c9b48a', -0.4 + k * 0.2, y, FACE + 0.075);
+      p.add(new THREE.TorusGeometry(0.07, 0.016, lite ? 4 : 6, lite ? 8 : 12), '#c9b48a', 0.12, 1.2, FACE + 0.08);
       p.box('#a8876a', 1.4, 0.16, 0.3, 0, -0.07, FACE + 0.1, 0.05);
     },
     window: (p, f, s) => {
@@ -158,7 +158,7 @@ export function buildLanesDress(course: BuiltCourse, lite: boolean): LanesDress 
     },
     bougainvillea: (p, _f, s) => {
       const flower = new THREE.Color(s.flower);
-      const count = lite ? 110 : 260;
+      const count = lite ? 90 : 260;
       for (let i = 0; i < count; i++) {
         const t = random();
         const over = random() < 0.35;
@@ -171,7 +171,7 @@ export function buildLanesDress(course: BuiltCourse, lite: boolean): LanesDress 
       }
       for (const x of [-0.3, 0.15]) {
         const stem = new THREE.CatmullRomCurve3([new THREE.Vector3(x, -0.05, FACE), new THREE.Vector3(x * 0.4, 0.9, FACE + 0.03), new THREE.Vector3(x * 1.3, 1.8, FACE), new THREE.Vector3(x * 0.5, 2.8, FACE + 0.02)]);
-        p.add(new THREE.TubeGeometry(stem, 10, 0.022, 4), '#4a3524', 0, 0, 0);
+        p.add(new THREE.TubeGeometry(stem, lite ? 6 : 10, 0.022, lite ? 3 : 4), '#4a3524', 0, 0, 0);
       }
     },
     pear: (_p, f) => {
@@ -200,7 +200,7 @@ export function buildLanesDress(course: BuiltCourse, lite: boolean): LanesDress 
       for (let row = 0; row < 6; row++)
         for (let k = 0; k < 5 - Math.floor(row / 2); k++)
           p.box(['#b5522f', '#c2603a', '#a5482c'][(row + k) % 3]!, 0.28, 0.12, 0.26, -0.6 + k * 0.3 + (row % 2) * 0.14 + (random() - 0.5) * 0.04, row * 0.125 - 0.02, FACE + 0.12, 0.012, euler(0, (random() - 0.5) * 0.14));
-      p.add(new THREE.SphereGeometry(0.3, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.5, 0.55, 0.55), '#a89a82', 0.9, -0.02, FACE + 0.1);
+      p.add(new THREE.SphereGeometry(0.3, lite ? 7 : 10, lite ? 4 : 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.5, 0.55, 0.55), '#a89a82', 0.9, -0.02, FACE + 0.1);
     },
     bicycle: (_p, f) => copy(f, 'souk.bicycle', 1.7, 0, 0, FACE + 0.15, 0, 0.3),
     moped: (_p, f) => copy(f, 'decor.moped', 1.65, 0, 0, FACE + 0.17, 0, 0.34),
@@ -237,7 +237,7 @@ export function buildLanesDress(course: BuiltCourse, lite: boolean): LanesDress 
     },
     dog: (p) => {
       // Curled up asleep, nose to tail.
-      const ball = (hex: string, r: number, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1) => p.add(new THREE.SphereGeometry(r, 14, 10).scale(sx, sy, sz), hex, x, y, z);
+      const ball = (hex: string, r: number, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1) => p.add(new THREE.SphereGeometry(r, lite ? 9 : 14, lite ? 6 : 10).scale(sx, sy, sz), hex, x, y, z);
       const [coat, dark] = ['#b98a52', '#6e4a2c'];
       ball(coat, 0.2, -0.08, 0.14, FACE + 0.14, 1.45, 0.75, 0.9);
       ball(coat, 0.15, -0.28, 0.15, FACE + 0.13, 1, 0.95, 0.95);
@@ -245,8 +245,8 @@ export function buildLanesDress(course: BuiltCourse, lite: boolean): LanesDress 
       ball('#d8b488', 0.06, 0.36, 0.08, FACE + 0.22, 1.3, 0.8, 0.85);
       ball('#1d1a18', 0.024, 0.43, 0.085, FACE + 0.225);
       for (const z of [0.12, 0.27]) p.add(new THREE.ConeGeometry(0.045, 0.11, 7).scale(1, 1, 0.5), dark, 0.2, 0.2, FACE + z, euler(0, 0, 0.9));
-      p.add(new THREE.TorusGeometry(0.17, 0.035, 8, 14, 2.4), coat, -0.14, 0.05, FACE + 0.14, euler(Math.PI / 2, 0, -0.4));
-      for (const x of [0.12, 0.22]) p.add(new THREE.CapsuleGeometry(0.033, 0.16, 4, 8), coat, x, 0.035, FACE + 0.27, euler(0, 0, Math.PI / 2));
+      p.add(new THREE.TorusGeometry(0.17, 0.035, lite ? 5 : 8, lite ? 8 : 14, 2.4), coat, -0.14, 0.05, FACE + 0.14, euler(Math.PI / 2, 0, -0.4));
+      for (const x of [0.12, 0.22]) p.add(new THREE.CapsuleGeometry(0.033, 0.16, lite ? 2 : 4, lite ? 5 : 8), coat, x, 0.035, FACE + 0.27, euler(0, 0, Math.PI / 2));
     },
     cat: (_p, f) => copy(f, 'souk.cat-asleep', 0.6, (random() - 0.5) * 0.7, WALL_TOP - 0.05, 0.02, random() * 6.3, 0.6),
     plaster: (p) => {
@@ -282,8 +282,8 @@ export function buildLanesDress(course: BuiltCourse, lite: boolean): LanesDress 
     const pieces = quarter(slot.x, slot.z).within(frame);
     build[feature](pieces, frame, stretch, slot);
     // Stones at the foot of the wall, here and there.
-    for (let i = 0; i < (lite ? 2 : 4); i++)
-      pieces.within(frame).add(new THREE.IcosahedronGeometry(0.04 + random() * 0.07, 1).scale(1.3, 0.6, 1), random() < 0.5 ? '#8a6f58' : '#a18a70', (random() - 0.5) * SLOT, 0.02, FACE + 0.02 + random() * 0.18, euler(0, random() * 6, 0));
+    for (let i = 0; i < (lite ? 1 : 4); i++)
+      pieces.within(frame).add(new THREE.IcosahedronGeometry(0.04 + random() * 0.07, 0).scale(1.3, 0.6, 1), random() < 0.5 ? '#8a6f58' : '#a18a70', (random() - 0.5) * SLOT, 0.02, FACE + 0.02 + random() * 0.18, euler(0, random() * 6, 0));
   });
 
   // Ruts and puddles down the middle of each stretch, following the ground.

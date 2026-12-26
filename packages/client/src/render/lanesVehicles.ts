@@ -199,7 +199,7 @@ export function createLanesVehicles(course: BuiltCourse, lite: boolean): LanesVe
   const group = new THREE.Group();
   group.name = 'lanes-vehicles';
   const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0, emissive: 0x000000 });
-  const glow = (opacity: number) => new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
+  const glow = (opacity: number) => new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
   const beamGlow = glow(0.075);
   const shuttleGlow = glow(0.075);
   const badge = balloonBadge();

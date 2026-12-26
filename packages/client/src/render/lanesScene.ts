@@ -6,7 +6,7 @@ import { createLanesRide } from './lanesRide';
 import { createLanesSky } from './lanesSky';
 import { createLanesVehicles, type Reaction } from './lanesVehicles';
 import { mergeStatic } from './mergeStatic';
-import { fitted, hasModel, instantiate } from './models';
+import { fitted, hasModel, instantiate, instantiateFar } from './models';
 import type { SceneOptions } from './groundTextures';
 import { seeded } from './villaKit';
 
@@ -44,14 +44,16 @@ export function createLanesScene(course: BuiltCourse, options: SceneOptions = {}
 
   const groves = new THREE.Group();
   if (hasModel('decor.tree.olive'))
-    for (const tree of scenicTrees(course, lite ? 80 : 150)) {
-      const olive = fitted(instantiate('decor.tree.olive')!, { y: tree.size }, tree.yaw);
+    scenicTrees(course, lite ? 70 : 130).forEach((tree, index) => {
+      // A phone draws in full only the trees one can walk among; those behind the walls are the flat far ones.
+      const far = lite && index >= LANES_TREES.length ? instantiateFar('decor.tree.olive') : null;
+      const olive = fitted(far ?? instantiate('decor.tree.olive')!, { y: tree.size }, tree.yaw);
       olive.position.set(tree.x, tree.y, tree.z);
       olive.traverse((object) => (object.receiveShadow = true));
       groves.add(olive);
-    }
+    });
   group.add(groves);
-  mergeStatic(group, [groves], 45);
+  mergeStatic(group, [groves], 100);
 
   const sky = createLanesSky();
   group.add(sky.mesh);

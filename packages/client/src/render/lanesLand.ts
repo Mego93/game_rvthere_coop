@@ -139,7 +139,7 @@ function walls(course: BuiltCourse): THREE.Mesh[] {
     const flat = geometry.toNonIndexed();
     geometry.dispose();
     flat.computeVertexNormals();
-    const square = `${Math.floor(wall.x / 50)},${Math.floor(wall.z / 50)}`;
+    const square = `${Math.floor(wall.x / 100)},${Math.floor(wall.z / 100)}`;
     (squares.get(square) ?? squares.set(square, []).get(square)!).push(flat);
   }
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, map: rammed(), roughness: 1, metalness: 0, side: THREE.DoubleSide });
