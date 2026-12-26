@@ -337,3 +337,9 @@ Wednesday's villa breakfast and the rainy street to the riad; phones load the `p
 - "Elegant umbrella" by araon (https://sketchfab.com/araon). Source: https://sketchfab.com/3d-models/elegant-umbrella-ca9bb8c8ffc640c6a9be8ad5f341c9c4 . Licence: CC BY 4.0. Used as `wednesday/near/umbrella.glb` and `wednesday/phone/umbrella.glb`. Modified: textures removed (tinted in the game), simplified.
 - "Scooter vespa pizza" by maxipub (https://sketchfab.com/maxipub). Source: https://sketchfab.com/3d-models/scooter-vespa-pizza-d3e6df9ed43045dcb0e8660255121cf7 . Licence: CC BY 4.0. Used as `wednesday/near/delivery-scooter.glb` and `wednesday/phone/delivery-scooter.glb`. Modified: the box's picture (a logo) removed, textures replaced by flat colours, simplified.
 - "Old Fruit Cart" by borcore (https://sketchfab.com/borcore). Source: https://sketchfab.com/3d-models/old-fruit-cart-d77e57b59be34c3ea0ee30b0b8fec82f . Licence: CC BY 4.0. Used as `wednesday/near/fruit-cart.glb` and `wednesday/phone/fruit-cart.glb`. Modified: brightened, normal maps removed, textures resized, simplified.
+
+## models/walkHome
+
+The walk home. Licensed CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/).
+
+- "Vintage Upright Piano" by Zack_Hawley (https://sketchfab.com/Zack_Hawley). Source: https://sketchfab.com/3d-models/vintage-upright-piano-535d2c6465d243c4a17dd87650fa2c88 . Licence: CC BY 4.0. Used as `walkHome/upright-piano.glb`. Modified: floor removed, meshes joined, only the colour textures kept at 512 px.
