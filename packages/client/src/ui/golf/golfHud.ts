@@ -31,9 +31,13 @@ const STYLE = `
 #golf-board .ball.hit { background: var(--glass-track); }
 #golf-board .ball.zero { opacity: 0.5; }
 #golf-board .total { text-align: right; font-weight: 700; }
-#golf-hud.touch #golf-board { left: auto; right: calc(12px + var(--safe-right)); transform: none; top: calc(118px + var(--safe-top)); padding: 6px 8px; gap: 2px; }
+/* Left of the buttons' column, which always has its four rows. */
+#golf-hud.touch #golf-board { left: auto; right: calc(158px + var(--safe-right)); transform: none; top: calc(118px + var(--safe-top)); padding: 6px 8px; gap: 2px; }
 #golf-hud.touch #golf-board .line { height: 18px; grid-template-columns: 64px auto 36px; gap: 5px; }
 #golf-hud.touch #golf-board .ball { width: 22px; height: 15px; font-size: 10px; }
+@media (max-width: 700px) {
+  #golf-hud.touch #golf-board .ball { width: 18px; }
+}
 #hud.golf-world #hud-minimap, #hud.golf-world #hud-place, #hud.golf-world #hud-team, #hud.golf-world #hud-feed, #hud.golf-world #hud-cash, #hud.golf-world #hud-health, #hud.golf-world #hud-combat, #hud.golf-world #hud-emblem, #hud.golf-world #hud-ammo, #hud.golf-world #hud-vehicle, #hud.golf-world #hud-dashboard, #hud.golf-world #hud-slots, #hud.golf-world #hud-crosshair, #hud.golf-world #hud-prompt, #hud.golf-world #hud-seat-toast, #hud.golf-world #hud-shade-top, #hud.golf-world #hud-shade-bottom { display: none !important; }
 body.golf-world #touch-slots, body.golf-world #touch-view { display: none !important; }
 @keyframes golf-pop { from { opacity: 0; transform: translateX(-50%) scale(0.8); } to { opacity: 1; transform: translateX(-50%) scale(1); } }
@@ -183,6 +187,7 @@ const RESULTS_STYLE = `
 #golf-results button { justify-self: end; min-height: 32px; padding: 4px 14px; font: 600 13px/1 var(--font-text); color: var(--on-glass); background: var(--glass); border: 2px solid var(--glass-line-strong); border-radius: 10px; cursor: pointer; }
 @keyframes golf-results-in { from { opacity: 0; transform: translate(-50%, -46%); } to { opacity: 1; transform: translate(-50%, -50%); } }
 @media (max-height: 420px) { #golf-results { padding: 8px 12px; gap: 4px; font-size: 12px; } #golf-results h2 { font-size: 16px; } #golf-results .lines { font-size: 12px; gap: 1px; } #golf-results button { min-height: 28px; } }
+@media (pointer: coarse) { #golf-results button { min-width: 72px; min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { #golf-results { animation: none; } }
 `;
 

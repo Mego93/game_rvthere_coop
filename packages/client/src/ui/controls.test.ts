@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { KEY_BINDINGS } from '../input/keyboard';
 import { FINAL_RESTART_PENALTY } from '@lodgy/shared';
-import { CONTROLS, EXTRA_CODES, createControlsPanel, isHelpKey, isViewKey, keyLabel, keyLabels, missingFromControls } from './controls';
+import { CONTROLS, EXTRA_CODES, TOUCH_CONTROLS, createControlsPanel, isHelpKey, isViewKey, keyLabel, keyLabels, missingFromControls } from './controls';
 
 const plain = { code: 'KeyH', repeat: false, ctrlKey: false, metaKey: false, altKey: false };
 
@@ -102,4 +102,12 @@ test('V toggles the camera view, is listed as an extra code, and ignores fields 
   expect(isViewKey({ ...v, repeat: true }, null)).toBe(false);
   expect(isViewKey({ ...v, ctrlKey: true }, null)).toBe(false);
   expect(isViewKey(plain, null)).toBe(false);
+});
+
+test('a phone is told what to touch, and no key', () => {
+  const words = TOUCH_CONTROLS.map((entry) => `${entry.group}: ${entry.control}: ${entry.action}`).join('\n');
+  for (const needed of [/left half/, /right half/, /Jump/, /Sprint/, /Act/, /hand/, /Brake/, /Fire/, /Reel in/, /Reset/, /Menu/, /Chat/, /Emote/, /eye/, /faces/]) expect(words).toMatch(needed);
+  expect(words).not.toMatch(/\b(Space|Shift|Escape|Tab|press [A-Z]\b)/);
+  // Crouch and slide have no button.
+  expect(words).not.toMatch(/crouch|slide/i);
 });

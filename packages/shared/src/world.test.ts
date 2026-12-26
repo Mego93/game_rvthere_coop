@@ -101,6 +101,15 @@ test('a passenger who joined first does not drive: only the driver seat does', (
   expect(Math.abs(world.debug().forwardSpeed)).toBeLessThan(0.01);
 });
 
+test('a shut vehicle takes nobody in', () => {
+  const world = createWorld(RAPIER, { courseId: 'test', vehicleId: 'lodgy' });
+  world.addPlayer('p0');
+  run(world, 30, new Map());
+  world.shutVehicle();
+  seat(world, 'p0');
+  expect(seatOf(world, 'p0')).toBeNull();
+});
+
 test('step returns an event list and debug reports wheel surfaces', () => {
   const world = createWorld(RAPIER, { courseId: 'test', vehicleId: 'lodgy' });
   expect(world.step(new Map())).toEqual([]);

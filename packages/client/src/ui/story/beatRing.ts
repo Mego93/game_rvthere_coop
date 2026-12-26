@@ -72,7 +72,7 @@ const STYLE = `
 #beat-ring.open i { border-color: var(--glass-good); }
 #beat-ring.hit { background: var(--glass-press); }
 #beat-ring.miss { border-color: var(--glass-bad); }
-#beat-ring.touch { left: auto; right: calc(30px + var(--safe-right)); bottom: calc(184px + var(--safe-bottom)); transform: none; width: 84px; height: 84px; }
+#beat-ring.touch { left: auto; right: calc(158px + var(--safe-right)); top: calc(134px + var(--safe-top)); bottom: auto; transform: none; width: 84px; height: 84px; }
 `;
 
 export function createBeatRing(doc: Document, opts: BeatRingOptions): BeatRing {
