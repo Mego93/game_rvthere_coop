@@ -44,19 +44,19 @@ Spec: `docs/superpowers/specs/2026-12-24-saturday-design.md`, "The flight" and "
 ## Rules: cards (`cards.ts`)
 
 15. `cardsFor(ids, moments, facts, seed)` gives each friend a card: an id, a title, a number, its unit. No two cards have the same id or title.
-16. A title is a row of a table: it says for a friend how strongly it suits him, with the true number, or that it does not apply. "The most" needs more than each of the other five, and more than 0. "Every" needs all of it. Nothing that did not happen is named, and nothing unkind: a fall or a loss is told as style.
+16. A title is a row of a table: it says for a friend how strongly it suits him, with the true number, or that it does not apply. "The most", "champion" and "star" need more than each of the other five, and more than 0. A thing that happened twice counts twice. "Every" needs all of it. Nothing that did not happen is named, and nothing unkind: a fall or a loss is told as style.
 17. At least 6 titles are true for anybody, whatever the numbers, so six friends always get six. The strongest pairs of friend and title are taken first.
 18. `cardLine(card)` writes the number: "300 dh", "1 time", "2 times".
 
 ## Rules: metro (`metro.ts`)
 
-19. The order: Luiz first when he is there, the others by the seed. `metroView` never tells who is next, nor the order or the seed.
+19. The order: Luiz first when he is there, then Huu, who needs time at his piano (the spec's change of 2026-12-25), then the others by the seed. `metroView` never tells who is next, nor the order or the seed.
 20. The first stop opens 10 s in, the next ones every 24 s. The doors are open for 15 s at most. `leaveTrain(metro, id)` works only for the friend whose colour is lit, with the doors open.
 21. He then walks 2 s out to the platform, and the doors close in 1 s. If he has not gone after 15 s, he is walked out. If he goes early the train rides longer: the next stop keeps its time.
 22. Until the doors have closed he is seen and heard; from then on `canMeet(a, b)` is false between him and anybody, for good. It is true only between two who are still on the train or at its open doors.
 23. `lastWord(metro, id, word)`: his last emote, phrase or line, only while his doors are open; the last one is kept and shown.
 24. The instruments left are the friends still aboard less one, at most 5: none for the last friend.
-25. Who disconnects before his stop has no stop. Who disconnects at his stop is gone when the doors close, which happens at once. Who comes back or joins is given a place at random among those to come; who has left the train is never let back in. `joinMetro` says 'train' or 'street'. With the carriage empty, always 'street'.
+25. Who disconnects before his stop has no stop, but his place is kept: if he comes back before it, he has it again; if it has passed, he is given a new one among those to come. Who disconnects at his stop is gone when the doors close, which happens at once. A newcomer is given a place at random among those to come, Luiz the first and Huu the first after him; who has left the train is never let back in. When the last ones aboard disconnect, the train waits 30 s for them (`METRO_GRACE_SECONDS`), then is done. `joinMetro` says 'train' or 'street'. With the carriage empty, always 'street'.
 26. Without Luiz's player: `TAXI_LINE` at the start. Alone: one stop. When the carriage is empty and the doors are closed: done, once.
 27. A large step passes every event in order.
 
