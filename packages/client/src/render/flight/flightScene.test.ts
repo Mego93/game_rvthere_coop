@@ -247,6 +247,18 @@ describe('the flight’s picture', () => {
     expect(freed.size).toBe(own.length);
   });
 
+  it('draws and names both bottles where an earlier one has been left beside this stop’s', () => {
+    const scene = createFlightScene({ lite: true });
+    show(scene, view('stop2', { friends: everyone(), gas: [{ place: 'a', level: 0 }, { place: 'g', level: 0 }] }));
+    const spots = named(scene, 'gas-bottle').map((bottle) => bottle.position.toArray());
+    expect(spots).toHaveLength(2);
+    expect(spots[0]).not.toEqual(spots[1]);
+    expect(named(scene, 'tag-gas')).toHaveLength(2);
+    // One is taken, the other stays.
+    show(scene, view('stop2', { friends: { ...everyone(), huu: friend({ bag: ['gas'] }) }, gas: [{ place: 'g', level: 0 }] }));
+    expect(named(scene, 'gas-bottle').map((bottle) => bottle.position.toArray())).toEqual([spots[1]]);
+  });
+
   it('draws this stop’s bottle while somebody still carries an earlier one', () => {
     const scene = createFlightScene({ lite: true });
     const carrying = { ...everyone(), huu: friend({ bag: ['gas'] }) };

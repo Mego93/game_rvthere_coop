@@ -167,7 +167,7 @@ export function createFlightScene(options: SceneOptions & { calm?: boolean }): F
 
   // The things that have been seen, by id: a tourist keeps them on until they are carried off or home.
   const seen = new Map<string, MissingThing & { place: string }>();
-  let gasSeen: string | null = null;
+  const gasSeen = new Set<string>();
   let gasCarried = 0;
   let memoryOf = 0;
 
@@ -177,15 +177,15 @@ export function createFlightScene(options: SceneOptions & { calm?: boolean }): F
     if (view.stop !== memoryOf) {
       memoryOf = view.stop;
       seen.clear();
-      gasSeen = null;
+      gasSeen.clear();
       // What is carried already is from an earlier stop.
       gasCarried = bottles;
     }
     for (const thing of view.things) seen.set(thing.id, thing);
     // One more in a bag than before is this stop's, taken; a bottle in sight is lying there whatever is carried.
-    if (bottles > gasCarried) gasSeen = null;
+    if (bottles > gasCarried) gasSeen.clear();
     gasCarried = bottles;
-    if (view.gas[0]) gasSeen = view.gas[0].place;
+    for (const gas of view.gas) gasSeen.add(gas.place);
     const carried = new Set(bags.map((item) => (item === 'gas' ? '' : item.id)));
     for (const [id, thing] of seen) {
       const owner = view.friends[thing.owner];
@@ -215,10 +215,15 @@ export function createFlightScene(options: SceneOptions & { calm?: boolean }): F
   const flat = own(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false, transparent: true, depthWrite: false }));
   const gold = own(new THREE.MeshBasicMaterial({ color: 0xffd45a, toneMapped: false, fog: false, depthTest: false, transparent: true, side: THREE.DoubleSide }));
 
-  const bottle = new THREE.Mesh(own(gasBottleGeometry()), leather);
-  bottle.name = 'gas-bottle';
-  bottle.visible = false;
-  group.add(bottle);
+  // One of this stop's, and one left by a friend who carried it here.
+  const bottleShape = own(gasBottleGeometry());
+  const bottles = [0, 1].map(() => {
+    const bottle = new THREE.Mesh(bottleShape, leather);
+    bottle.name = 'gas-bottle';
+    bottle.visible = false;
+    group.add(bottle);
+    return bottle;
+  });
 
   // One of each prop per friend, made when first needed.
   const props = new Map<string, THREE.Mesh>();
@@ -335,15 +340,15 @@ export function createFlightScene(options: SceneOptions & { calm?: boolean }): F
       entry.sprite.visible = false;
       if (entry.model) entry.model.visible = false;
     }
-    bottle.visible = false;
+    for (const bottle of bottles) bottle.visible = false;
     if (!view.part.startsWith('stop')) return;
     const places = FLIGHT_STOPS[view.stop - 1]!.places;
     const at = (id: string) => places.find((p) => p.id === id)!;
-    if (gasSeen) {
-      const top = at(gasSeen);
-      bottle.visible = true;
-      bottle.position.set(top.x, levelY(top.level), top.z);
-    }
+    [...gasSeen].slice(0, bottles.length).forEach((id, i) => {
+      const top = at(id);
+      bottles[i]!.visible = true;
+      bottles[i]!.position.set(top.x, levelY(top.level), top.z);
+    });
     const ranks = new Map<string, number>();
     for (const thing of view.things) {
       if (!seen.has(thing.id)) continue;
@@ -354,9 +359,9 @@ export function createFlightScene(options: SceneOptions & { calm?: boolean }): F
       const entry = tag(thing.id, `${CHARACTER_NAMES[thing.owner]}'s ${GARMENT_WORDS[thing.garment]}`, colour, () => garmentGeometry(thing.garment, garmentColour(thing.owner, thing.garment)));
       hang(entry, deck.x, levelY(deck.level) + 1.75, deck.z, args.camera, rank, args.seconds);
     }
-    for (const gas of view.gas) {
+    for (const [i, gas] of view.gas.entries()) {
       const top = at(gas.place);
-      hang(tag('gas', 'Spare gas +20 s', '#3f86a8', () => gasBottleGeometry().scale(0.8, 0.8, 0.8).translate(0, -0.26, 0)), top.x, levelY(top.level) + 0.9, top.z, args.camera, 0, args.seconds);
+      hang(tag(i === 0 ? 'gas' : `gas${i + 1}`, 'Spare gas +20 s', '#3f86a8', () => gasBottleGeometry().scale(0.8, 0.8, 0.8).translate(0, -0.26, 0)), top.x, levelY(top.level) + 0.9, top.z, args.camera, 0, args.seconds);
     }
   };
 
