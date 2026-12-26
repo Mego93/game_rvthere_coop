@@ -758,7 +758,7 @@ export function createStoryDirector(host: StoryHost) {
     sendState();
   };
 
-  const dayLost = () => {
+  const dayLost = (current: World) => {
     week = loseDay(week!);
     kept = null;
     tuesday.newDay();
@@ -773,6 +773,8 @@ export function createStoryDirector(host: StoryHost) {
       swapToVilla(false);
       newWorldState();
       startMorningIfDue();
+      // Who was in the villa keeps it, and will not say `loaded` again.
+      if (current.course.id === VILLA_ID) for (const player of host.connected()) friday.loaded(player.playerId);
     }
     host.broadcast({ type: 'toast', text: 'Day lost' });
     // The morning's clothes are back on.
@@ -996,7 +998,7 @@ export function createStoryDirector(host: StoryHost) {
     }
     for (const [playerId, since] of downedAt) {
       if (tuesday.holdsLoss() || wednesday.holdsLoss()) break;
-      if (downClock() - since >= STORY_DOWN_LOSE_SECONDS - 1e-6 && character(playerId)) return dayLost();
+      if (downClock() - since >= STORY_DOWN_LOSE_SECONDS - 1e-6 && character(playerId)) return dayLost(world);
     }
     if (away?.kind === 'souk' && ticks % NEEDS_EVERY_TICKS === 0 && soukLeaveIn === null) checkSouk(world);
     if (away?.kind === 'golf') {
@@ -1036,7 +1038,7 @@ export function createStoryDirector(host: StoryHost) {
       if (casino.step(world)) return eveningNext(world);
     } else if (away?.kind === 'massage') {
       const result = massage.step(world);
-      if (result === 'lost') return dayLost();
+      if (result === 'lost') return dayLost(world);
       if (result === 'done') return eveningNext(world);
     } else if (away?.kind === 'storm') {
       if (storm.step(world, inputs)) return endEvening(world);

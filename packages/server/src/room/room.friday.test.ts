@@ -472,6 +472,27 @@ describe('demo night', () => {
 });
 
 describe('leaving, joining and reloading', () => {
+  test('a day lost after the return dresses again without anybody loading again', async () => {
+    const ctx = await friday({ characters: ['luiz', 'huu'] });
+    ctx.morning();
+    ctx.world().debugHurt(ctx.players[1]!.playerId, 100);
+    ctx.seconds(61);
+    expect(ctx.toasts()).toContain('Day lost');
+    expect(ctx.state().dressing).toBeDefined();
+    ctx.seconds(DRESS_SECONDS + 1);
+    expect(ctx.world().course.id).toBe('lanes');
+    ctx.room.dispose();
+  });
+  test('six friends reach the lanes each on their own spot', async () => {
+    const ctx = await friday({ characters: CHARACTER_IDS });
+    ctx.dress();
+    const at = ctx.players.map((player) => ctx.snapOf(player).pos);
+    for (let i = 0; i < at.length; i++) {
+      for (let j = i + 1; j < at.length; j++) expect(Math.hypot(at[i]!.x - at[j]!.x, at[i]!.z - at[j]!.z)).toBeGreaterThanOrEqual(0.6);
+    }
+    ctx.room.dispose();
+  });
+
   const alone = async (ctx: Awaited<ReturnType<typeof friday>>) => {
     for (const player of ctx.players.slice(1)) ctx.room.hold(player, 100);
     ctx.run(10);

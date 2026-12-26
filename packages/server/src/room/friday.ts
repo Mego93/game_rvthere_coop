@@ -274,6 +274,8 @@ export function createFriday(ctx: EveningContext) {
     arriveLanes() {
       const m = morning!;
       m.search = newSearch(present().length, nearestPlace(), host.random);
+      // Everybody is put at the start together, so nobody is moved again beside another.
+      for (const player of host.connected()) m.arrived.add(player.playerId);
       down.clear();
     },
     // What the flight needs of the morning, once the villa has been left.
