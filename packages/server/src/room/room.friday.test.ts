@@ -100,6 +100,7 @@ async function friday(options: Options = {}) {
   const friend = (id: CharacterId) => week_().friends[id];
   const status = (goalId: string) => week_().goals.find((goal) => goal.id === goalId)!.status;
   const state = () => lastOf('storyState');
+  const messagesBefore = (message: ServerMessage) => messages.slice(0, messages.lastIndexOf(message));
   const toasts = () => ofType('toast').map((message) => message.text);
   const events = () => ofType('event').map((message) => message.kind);
   const saved = async () => parseWeek((await store.load('dawn'))!)!;
@@ -112,7 +113,7 @@ async function friday(options: Options = {}) {
     holding.set(player.playerId, {});
     run(6);
   };
-  room.configure(admin, { courseId: 'desert', vehicleId: 'lodgy', timeOfDay: 'night', weather: 'sandstorm', chain: false, mode: 'story' });
+  room.configure(admin, { courseId: 'desert', vehicleId: 'lodgy', timeOfDay: 'midday', weather: 'sandstorm', chain: false, mode: 'story' });
   await flush();
   for (const player of players.slice(1)) room.setReady(player, true);
   run(2);
@@ -168,7 +169,7 @@ async function friday(options: Options = {}) {
     run(32);
   };
 
-  return { room, store, players, admin, join, run, seconds, ofType, lastOf, world, snapOf, week: week_, friend, status, state, toasts, events, saved, useSpot, tp, press, holding, load, take, dress, useVehicle, rightPlace, catchShuttle, fly, morning };
+  return { room, store, players, admin, join, run, seconds, ofType, lastOf, world, snapOf, week: week_, friend, status, state, messagesBefore, toasts, events, saved, useSpot, tp, press, holding, load, take, dress, useVehicle, rightPlace, catchShuttle, fly, morning };
 }
 
 describe('getting to Friday', () => {
@@ -290,6 +291,11 @@ describe('the search', () => {
     expect(ctx.state().ride).toBeDefined();
     expect(ctx.status('shuttle')).toBe('done');
     ctx.fly();
+    expect(ctx.world().course.id).toBe('villa');
+    // The client builds the villa from the stage and the last lobby heard by then, which must not still say night.
+    const stage = ctx.lastOf('stage');
+    const heard = ctx.messagesBefore(stage).filter((message) => message.type === 'lobby').at(-1)!;
+    expect(stage.timeOfDay ?? heard.timeOfDay).toBe('midday');
     expect(ctx.week().clock).toBeGreaterThanOrEqual(120);
     expect(ctx.week().clock).toBeLessThan(125);
     // The shuttle's and the flight's goals, and no happiness for the shuttle itself.
@@ -475,6 +481,37 @@ describe('demo night', () => {
 });
 
 describe('leaving, joining and reloading', () => {
+  test('nobody gets into the car in the dark', async () => {
+    const ctx = await friday();
+    ctx.load();
+    const car = ctx.world().snapshot().vehicle!.pos;
+    ctx.tp(ctx.admin, { x: car.x - 1.8, y: car.y + 0.5, z: car.z });
+    ctx.seconds(2);
+    ctx.press(ctx.admin, { interact: true });
+    expect(ctx.snapOf(ctx.admin).seat).toBeNull();
+    ctx.room.dispose();
+  });
+  test('a day lost after the return dresses again without anybody loading again', async () => {
+    const ctx = await friday({ characters: ['luiz', 'huu'] });
+    ctx.morning();
+    ctx.world().debugHurt(ctx.players[1]!.playerId, 100);
+    ctx.seconds(61);
+    expect(ctx.toasts()).toContain('Day lost');
+    expect(ctx.state().dressing).toBeDefined();
+    ctx.seconds(DRESS_SECONDS + 1);
+    expect(ctx.world().course.id).toBe('lanes');
+    ctx.room.dispose();
+  });
+  test('six friends reach the lanes each on their own spot', async () => {
+    const ctx = await friday({ characters: CHARACTER_IDS });
+    ctx.dress();
+    const at = ctx.players.map((player) => ctx.snapOf(player).pos);
+    for (let i = 0; i < at.length; i++) {
+      for (let j = i + 1; j < at.length; j++) expect(Math.hypot(at[i]!.x - at[j]!.x, at[i]!.z - at[j]!.z)).toBeGreaterThanOrEqual(0.6);
+    }
+    ctx.room.dispose();
+  });
+
   const alone = async (ctx: Awaited<ReturnType<typeof friday>>) => {
     for (const player of ctx.players.slice(1)) ctx.room.hold(player, 100);
     ctx.run(10);

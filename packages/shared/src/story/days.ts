@@ -120,6 +120,9 @@ export function startGoals(day: DayDef, present: readonly CharacterId[]): GoalSt
   return day.goals.map((goal) => ({ id: goal.id, status: skipped(goal) ? 'skipped' : 'pending' }));
 }
 
+// What is charged at the day's end; a goal may have been marked missed before it.
+export const missedGoals = (states: readonly GoalState[]): string[] => states.filter((state) => state.status === 'pending' || state.status === 'missed').map((state) => state.id);
+
 export function goalReady(day: DayDef, states: readonly GoalState[], goalId: string): boolean {
   const goal = day.goals.find((g) => g.id === goalId);
   if (!goal) return false;
