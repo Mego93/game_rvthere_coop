@@ -56,6 +56,8 @@ import { createSnapshotBuffer } from './net/snapshotBuffer';
 import { predictionActive } from './prediction/gate';
 import { createReconciler } from './prediction/reconciler';
 import { BUGGY_OFFSET, updateFollowCamera } from './render/followCamera';
+import { createSaturday } from './ui/story/saturday/saturdayControl';
+import { caseHud, type SaturdayModel } from './ui/story/saturday/saturdayModel';
 import { createFridayLook, lyingPose, sofaPose, type FridayLook } from './render/fridayLook';
 import { createPlayerMesh, disposePlayerMesh, LABEL_RANGE, placePlayerMesh, playEmote, playGetUp, playGolfStroke, playShot, seatPlayerMesh, setFigureDistance, setGolfClub, setNameVisible, posePlayerMesh } from './render/playerMesh';
 import { setLiteHumans, lookFor as figureLookFor } from './render/humanRig';
@@ -751,6 +753,13 @@ export function createGame(
       })
     : null;
   let fridayNow: FridayModel | null = null;
+  // Saturday: the suitcases at the villa and in the car, and the return bay at the end of the road.
+  let saturday: ReturnType<typeof createSaturday> | null = null;
+  let saturdayNow: SaturdayModel | null = null;
+  if (story && (course.id === 'villa' || course.id === 'airport-road')) withScenery(() => {
+    saturday = createSaturday(document, course, { lite: view.touchUi !== null, touch: view.touchUi !== null });
+    scene.add(saturday.group);
+  });
   const night = story && isNight
     ? createNightRoom({ doc: document, course, scene, lite: view.touchUi !== null, touch: view.touchUi !== null, playerId, send, audio: view.audio, friend: () => story.friend(), releasePointer: releaseLock })
     : null;
@@ -1242,7 +1251,7 @@ export function createGame(
     // In the souk the compass points back to the parked car.
     const goalCourse = isSouk && overlayData.vehicle ? { checkpoints: [], finish: { ...course.finish, center: overlayData.vehicle.pos } } : course;
     let hudModel = buildHudModel(overlayData, { checkpoints: goalCourse.checkpoints, finish: goalCourse.finish }, sampled?.enemies ?? []);
-    if (raceHud || night || isRiad) hudModel = { ...hudModel, timerHidden: true };
+    if (raceHud || night || isRiad || (saturday && course.id === 'airport-road')) hudModel = { ...hudModel, timerHidden: true };
     // Nobody gets out in the storm.
     if (isStorm && hudModel.prompt) hudModel = { ...hudModel, prompt: hudModel.prompt.split('   ').filter((part) => !part.endsWith('leave the seat')).join('   ') || null };
     let spotAt: ReturnType<typeof usableSpot> = null;
@@ -1252,7 +1261,7 @@ export function createGame(
       const feet = local ? local.pos : null;
       const state = story.state();
       story.setPlace(feet, course.spots ?? []);
-      villa?.update({ feet, absent: buffer.latestAbsent(), now: now / 1000, night: state?.night === true, dark: fridayLook?.dark() === true, seated: fridayLook?.seated() === true, sunset: firstLobby.timeOfDay === 'sunset' || sunsetSkyShown, rain: rainOn(weatherTracker.weather()), wednesday: state ? STORY_DAYS[state.day]?.goals.some((goal) => goal.kind === 'jam') === true : false });
+      villa?.update({ feet, absent: buffer.latestAbsent(), now: now / 1000, night: state?.night === true, dark: fridayLook?.dark() === true, seated: fridayLook?.seated() === true, leaving: state?.saturday !== undefined, sunset: firstLobby.timeOfDay === 'sunset' || sunsetSkyShown, rain: rainOn(weatherTracker.weather()), wednesday: state ? STORY_DAYS[state.day]?.goals.some((goal) => goal.kind === 'jam') === true : false });
       seenPlayers = players;
       fridayLook?.frame({
         state: state ?? null,
@@ -1267,6 +1276,16 @@ export function createGame(
         now: now / 1000,
       });
       if (fridayLook?.hidesCar()) vehicleMesh.visible = false;
+      saturdayNow = saturday?.frame(state ?? null, {
+        friends: players.flatMap((player) => {
+          const info = lobby.players.find((candidate) => candidate.playerId === player.playerId);
+          return info ? [{ id: info.appearance.characterId as CharacterId, player: player.playerId === playerId && local ? { ...player, pos: local.pos, yaw: aim.yaw } : player }] : [];
+        }),
+        me: localCharacter() ?? null,
+        present: lobby.players.filter((entry) => entry.connected).map((entry) => entry.appearance.characterId as CharacterId),
+        car: vehicle ? { pos: vehicle.pos, rot: vehicle.rot } : null,
+        playing: lobby.phase === 'playing' && !anyOpen(),
+      }) ?? null;
       camp?.update({ feet, now: now / 1000 });
       quarter?.update({ camera, now: now / 1000, parked: state?.drive?.parked === true, signal: state?.drive?.signal ?? null }, vehicle ? { x: vehicle.pos.x, z: vehicle.pos.z, speed: Math.hypot(vehicle.linvel.x, vehicle.linvel.z) } : null);
       const traffic = isJam ? withFlankers(sampled?.traffic ?? []) : (sampled?.traffic ?? []);
@@ -1352,6 +1371,11 @@ export function createGame(
         dayHud?.setVisible(playing);
         villaSplash?.update(now / 1000);
       }
+    }
+    hudModel = caseHud(hudModel, { mark: saturdayNow?.mark ?? null, from: local?.pos ?? null });
+    if (saturdayNow?.prompt) {
+      const shown = view.touchUi ? touchWording(saturdayNow.prompt) : saturdayNow.prompt;
+      hudModel = { ...hudModel, prompt: hudModel.prompt ? `${hudModel.prompt}   ${shown}` : shown };
     }
     if (quarterData) hudModel = quarterHud(hudModel, { help: story?.state()?.drive?.help === true, bay: { x: quarterData.bay.center.x, z: quarterData.bay.center.z }, from: vehicle ? vehicle.pos : null, traffic: sampled?.traffic ?? [] });
     if (isLanes) hudModel = fridayHud(hudModel, { mark: shuttleMark(story?.state() ?? null), from: local?.pos ?? null });
@@ -1443,6 +1467,7 @@ export function createGame(
           ? { ...touch, useVisible: false, reelVisible: false, resetVisible: false, sprintVisible: false, fireVisible: golfAimNow, slots: [null, null, null] }
           : driveEnded || jamArrived ? { ...touch, useVisible: false, reelVisible: false, resetVisible: false, sprintVisible: false, fireVisible: false, slots: [null, null, null] }
           : beatRing?.visible() ? { ...touch, useVisible: false }
+          : saturdayNow?.prompt?.startsWith('F to') ? { ...touch, useVisible: true }
           : calmOffered || fridayNow?.part === 'dress' || fridayNow?.part === 'search' ? { ...touch, useVisible: true }
           : spotAt && spotPrompt(spotAt.kind, story?.state()?.night === true, gateLabel) !== null ? { ...touch, useVisible: true } : touch,
       );
@@ -1693,6 +1718,7 @@ export function createGame(
       night?.dispose();
       massage?.dispose();
       friday?.dispose();
+      saturday?.dispose();
       storm?.dispose();
       villaSplash?.dispose();
       quarterUi?.dispose();

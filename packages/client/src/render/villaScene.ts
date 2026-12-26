@@ -25,8 +25,8 @@ export interface VillaScene {
   group: THREE.Group;
   // Moves the markers' visibility, bobs them, and seats the absent friends on the couch.
   // `wednesday` lays the breakfast and opens the six screens.
-  // `dark` is Friday at five: the lamps off, the moon at the doors and only the gate's lantern. `seated` is demo night: only what the sofa sees.
-  update(args: { feet: Vec3 | null; absent: readonly CharacterId[]; now: number; night: boolean; rain?: boolean; sunset?: boolean; wednesday?: boolean; dark?: boolean; seated?: boolean }): void;
+  // `leaving` is Saturday, the suitcases put away; `dark` is Friday at five: the lamps off, the moon at the doors and only the gate's lantern. `seated` is demo night: only what the sofa sees.
+  update(args: { feet: Vec3 | null; absent: readonly CharacterId[]; now: number; night: boolean; rain?: boolean; sunset?: boolean; wednesday?: boolean; dark?: boolean; seated?: boolean; leaving?: boolean }): void;
   dispose(): void;
 }
 
@@ -264,12 +264,14 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
   const still = new THREE.Group();
   // Furniture has no cut-out leaves, so its pictures can share one sheet; the plants keep their own.
   const furniture = new THREE.Group();
+  // The open suitcases lying about, which are put away on Saturday.
+  const luggage = new THREE.Group();
   const lamps = PATH_LAMPS.map(([x, z]) => ({ key: 'villa.gardenLight' as const, x, y: groundAt(course, x, z), z, yaw: 0, size: { y: 0.6 } }));
   for (const placement of [...PLACEMENTS, ...TABLE_LAPTOPS, ...lamps]) {
     if (lite && PHONE_SKIPS.has(placement.key)) continue;
     const model = modelAt(placement.key, placement.x, placement.y, placement.z, placement.size, placement.yaw);
     if (!model) continue;
-    (placement.key === 'airport.hedge' ? still : furniture).add(model);
+    (placement.key === 'airport.hedge' ? still : placement.key === 'villa.suitcase' ? luggage : furniture).add(model);
   }
   const stand = (key: string, x: number, z: number, size: FitSize, yaw: number, shadow = true) => {
     // Phones take a tree's or a house's far version where it has one.
@@ -286,11 +288,11 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
   for (const shrub of SHRUBS) stand(shrub.key, shrub.x, shrub.z, { y: shrub.height }, shrub.x * 3 + shrub.z, false);
   for (const house of NEIGHBOURS) stand(house.key, house.x, house.z, {}, house.yaw, false);
   for (const palm of OUTSIDE_PALMS) stand(palm.key, palm.x, palm.z, {}, palm.x, false);
-  group.add(still, furniture);
-  atlasPictures([furniture], lite ? 128 : 256);
+  group.add(still, furniture, luggage);
+  atlasPictures([furniture, luggage], lite ? 128 : 256);
   // The furniture gives a little of its own colour back after dark, on its own copies of the materials.
   const copies = new Map<THREE.Material, THREE.MeshStandardMaterial>();
-  furniture.traverse((object) => {
+  for (const root of [furniture, luggage]) root.traverse((object) => {
     if (!(object instanceof THREE.Mesh) || !(object.material instanceof THREE.MeshStandardMaterial)) return;
     let copy = copies.get(object.material);
     if (!copy) {
@@ -305,6 +307,7 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
   });
   const furnishings = [...copies.values()];
   mergeStatic(group, [still, furniture]);
+  const suitcases = mergeStatic(group, [luggage]);
   // The town and the Atlas beyond the wall.
   group.add(createBackdrop(17, lite).group);
 
@@ -387,7 +390,8 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
   let unlit: boolean | null = null;
   return {
     group,
-    update({ feet, absent, now, night, rain = false, sunset = false, wednesday = false, dark = false, seated = false }) {
+    update({ feet, absent, now, night, rain = false, sunset = false, wednesday = false, dark = false, seated = false, leaving = false }) {
+      for (const mesh of suitcases) mesh.visible = !leaving;
       const time: SkyTime = night || dark ? 'night' : rain ? 'rain' : sunset ? 'sunset' : 'day';
       breakfast.group.visible = wednesday && breakfastSeen(feet, lite);
       screens.group.visible = false;
