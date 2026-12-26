@@ -4,7 +4,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FRIDAY_CLOTHES } from './fridayClothes';
 import { nameTexture } from './fridayThings';
-import { mergeStatic } from './mergeStatic';
+import { atlasPictures, mergeStatic } from './mergeStatic';
 import type { ModelKey } from './modelManifest';
 import { fitted, hasModel, instantiate, shadowed } from './models';
 import { canvasTexture } from './signTexture';
@@ -14,6 +14,8 @@ import { canvasTexture } from './signTexture';
 export const CASE_COLOURS: Readonly<Record<CharacterId, number>> = { sounile: 0xe4642e, rafael: 0x1f9fb0, nandan: 0xf2bb16, alexander: 0x2f8a45, luiz: 0x7a58b8, huu: 0xd3306a };
 // The rental company, a name of our own.
 export const RENTAL_NAME = 'AVIDE';
+// m from which the return bay is drawn.
+const BAY_SEEN = 450;
 
 export interface SaturdayFriend {
   id: CharacterId;
@@ -102,50 +104,71 @@ function stickerSheet(): THREE.Texture | null {
 interface CaseArt {
   root: THREE.Group;
   label: THREE.Sprite;
+  // The case itself in one piece, in its own frame.
+  body: THREE.BufferGeometry;
+}
+
+// Positions and normals in plain floats with one colour, so that pieces of any make go into one mesh.
+function piece(from: THREE.BufferGeometry, colour: THREE.Color, matrix?: THREE.Matrix4): THREE.BufferGeometry {
+  const flat = from.index ? from.toNonIndexed() : from;
+  const out = new THREE.BufferGeometry();
+  for (const name of ['position', 'normal']) {
+    const read = flat.getAttribute(name);
+    const values = new Float32Array(read.count * 3);
+    for (let i = 0; i < read.count; i++) values.set([read.getX(i), read.getY(i), read.getZ(i)], i * 3);
+    out.setAttribute(name, new THREE.BufferAttribute(values, 3));
+  }
+  const count = out.getAttribute('position').count;
+  const colours = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) colours.set([colour.r, colour.g, colour.b], i * 3);
+  out.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+  if (matrix) out.applyMatrix4(matrix);
+  if (flat !== from) flat.dispose();
+  return out;
 }
 
 function createCases() {
   const owned: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(thing: T): T => (owned.push(thing), thing);
-  const rubber = keep(new THREE.MeshStandardMaterial({ color: 0x23211f, roughness: 0.8 }));
+  const shell = keep(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0 }));
   const sheet = stickerSheet();
   if (sheet) keep(sheet);
-  const sticker = keep(new THREE.MeshStandardMaterial({ map: sheet, transparent: false, alphaTest: 0.5, roughness: 0.6 }));
+  const sticker = keep(new THREE.MeshStandardMaterial({ map: sheet, alphaTest: 0.5, roughness: 0.6 }));
+  const rubber = new THREE.Color(0x23211f);
   const cases = new Map<CharacterId, CaseArt>();
   for (const id of CHARACTER_IDS) {
     const root = new THREE.Group();
     root.name = `case-${id}`;
+    const pieces: THREE.BufferGeometry[] = [];
     const model = instantiate('airport.suitcaseRolling');
-    let size = new THREE.Vector3(0.4, 0.75, 0.28);
+    let w = 0.4;
+    let d = 0.28;
     if (model) {
       const body = fitted(model, { y: 0.74 });
       body.position.y = 0.05;
-      const tinted = new Map<THREE.Material, THREE.Material>();
+      body.updateMatrixWorld(true);
       body.traverse((object) => {
         const mesh = object as THREE.Mesh;
         if (!mesh.isMesh) return;
-        const from = mesh.material as THREE.MeshStandardMaterial;
-        let to = tinted.get(from);
-        if (!to) {
-          const copy = keep(from.clone());
-          copy.userData = {};
-          copy.color.multiply(new THREE.Color(CASE_COLOURS[id]));
-          tinted.set(from, (to = copy));
-        }
-        mesh.material = to;
+        const own = (mesh.material as THREE.MeshStandardMaterial).color.clone().multiply(new THREE.Color(CASE_COLOURS[id]));
+        pieces.push(piece(mesh.geometry, own, mesh.matrixWorld));
       });
-      root.add(body);
-      size = new THREE.Box3().setFromObject(body).getSize(new THREE.Vector3());
+      const size = new THREE.Box3().setFromObject(body).getSize(new THREE.Vector3());
+      [w, d] = [size.x, size.z];
     }
-    const w = size.x;
-    const d = size.z;
     // Four small wheels and a strap round the middle.
     const parts: THREE.BufferGeometry[] = [];
     for (const x of [-1, 1]) for (const z of [-1, 1]) parts.push(new THREE.CylinderGeometry(0.032, 0.032, 0.035, 10).rotateZ(Math.PI / 2).translate(x * (w / 2 - 0.055), 0.033, z * (d / 2 - 0.06)));
     parts.push(new RoundedBoxGeometry(w + 0.012, 0.045, d - 0.02, 1, 0.012).translate(0, 0.3, 0));
-    const trim = keep(mergeGeometries(parts.map((part) => (part.index ? part.toNonIndexed() : part)))!);
-    for (const part of parts) part.dispose();
-    root.add(new THREE.Mesh(trim, rubber));
+    for (const part of parts) {
+      pieces.push(piece(part, rubber));
+      part.dispose();
+    }
+    const body = keep(mergeGeometries(pieces)!);
+    for (const one of pieces) one.dispose();
+    const solid = new THREE.Mesh(body, shell);
+    solid.castShadow = solid.receiveShadow = true;
+    root.add(solid);
     const faces: THREE.BufferGeometry[] = [];
     for (const [x, y, side, tilt] of [[-w * 0.18, 0.43, 0, -0.18], [w * 0.2, 0.19, 1, 0.22]] as const) {
       const face = new THREE.PlaneGeometry(0.13, 0.13);
@@ -155,19 +178,45 @@ function createCases() {
     }
     if (sheet) root.add(new THREE.Mesh(keep(mergeGeometries(faces)!), sticker));
     for (const face of faces) face.dispose();
-    shadowed(root);
     const map = nameTexture(CHARACTER_NAMES[id], FRIDAY_CLOTHES[id].pyjamas);
     if (map) keep(map);
     const label = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map, depthWrite: false })));
     label.scale.set(0.7, 0.175, 1);
     label.visible = false;
-    cases.set(id, { root, label });
+    cases.set(id, { root, label, body });
   }
-  return { cases, dispose: () => owned.forEach((thing) => thing.dispose()) };
+
+  // The loaded ones, drawn as one mesh.
+  const boot = new THREE.Mesh(new THREE.BufferGeometry(), shell);
+  boot.visible = false;
+  let loaded = '';
+  const load = (ids: readonly CharacterId[]) => {
+    boot.visible = ids.length > 0;
+    if (ids.join() === loaded) return;
+    loaded = ids.join();
+    if (ids.length === 0) return;
+    const lying = ids.map((id, i) => {
+      // On its back, its handle toward the seats.
+      const place = bootPlace(i);
+      return cases.get(id)!.body.clone().rotateX(-Math.PI / 2).translate(place.x, place.y, place.z + 0.36);
+    });
+    boot.geometry.dispose();
+    boot.geometry = mergeGeometries(lying)!;
+    for (const one of lying) one.dispose();
+  };
+  return {
+    cases,
+    boot,
+    load,
+    dispose() {
+      boot.geometry.dispose();
+      owned.forEach((thing) => thing.dispose());
+    },
+  };
 }
 
 // A round leather pouffe, which stands where the villa's open suitcases stood.
-function pouffes(): { group: THREE.Group; dispose(): void } {
+function pouffes(): { group: THREE.Object3D; dispose(): void } {
   const profile = [[0, 0], [0.3, 0], [0.39, 0.09], [0.41, 0.2], [0.38, 0.32], [0.29, 0.39], [0.1, 0.43], [0, 0.43]].map(([x, y]) => new THREE.Vector2(x, y));
   const geometry = new THREE.LatheGeometry(profile, 28);
   const colours = [0xa9522c, 0xc98d3e, 0x7d3b34];
@@ -191,21 +240,25 @@ function pouffes(): { group: THREE.Group; dispose(): void } {
       c.stroke();
     }
   });
-  const materials = colours.map((color) => new THREE.MeshStandardMaterial({ color, map: leather, roughness: 0.65 }));
-  const group = new THREE.Group();
-  VILLA_SOLIDS.filter((s) => s.key === 'villa.suitcase').forEach((s, i) => {
-    const pouffe = new THREE.Mesh(geometry, materials[i % materials.length]);
-    pouffe.position.set(s.x, s.floor, s.z);
-    pouffe.rotation.y = i;
-    group.add(pouffe);
+  const material = new THREE.MeshStandardMaterial({ map: leather, roughness: 0.65 });
+  const spots = VILLA_SOLIDS.filter((s) => s.key === 'villa.suitcase');
+  const group = new THREE.InstancedMesh(geometry, material, spots.length);
+  const place = new THREE.Object3D();
+  spots.forEach((s, i) => {
+    place.position.set(s.x, s.floor, s.z);
+    place.rotation.y = i;
+    place.updateMatrix();
+    group.setMatrixAt(i, place.matrix);
+    group.setColorAt(i, new THREE.Color(colours[i % colours.length]!));
   });
-  shadowed(group);
+  group.receiveShadow = true;
   return {
     group,
     dispose() {
       geometry.dispose();
       leather?.dispose();
-      for (const material of materials) material.dispose();
+      material.dispose();
+      group.dispose();
     },
   };
 }
@@ -350,7 +403,6 @@ function returnBayScene(lite: boolean): { group: THREE.Group; dispose(): void } 
   if (small) small.rotation.y = Math.PI / 2;
 
   // The prop library's own: the booth and office, the cars back before this one, lamps, urns, barriers.
-  // The cars are left out of the merge, which loses their paint.
   const stand = (key: ModelKey, x: number, z: number, yaw: number, into: THREE.Group = still) => {
     const model = hasModel(key) ? instantiate(key) : null;
     if (!model) return;
@@ -366,7 +418,7 @@ function returnBayScene(lite: boolean): { group: THREE.Group; dispose(): void } 
     const car = new THREE.Group();
     stand(key, x, z, yaw, car);
     paintCar(car, colour, owned);
-    group.add(car);
+    still.add(car);
   };
   parked('airport.carSedan', 8.9, -6.2, Math.PI / 2, 0xb8322a);
   parked('airport.carHatch', 8.9, -0.4, Math.PI / 2, 0x2f6fb0);
@@ -380,7 +432,8 @@ function returnBayScene(lite: boolean): { group: THREE.Group; dispose(): void } 
   for (const [x, z] of [[-4.9, -10.2], [4.9, -10.2], [-4.9, 10.4], [4.9, 10.4]] as const) stand('airport.trafficCone', x, z, 0);
   stand('airport.palmSlim', -11.6, 11.5, 0);
   stand('airport.palmSlim', 11.6, -12, 1.7);
-  mergeStatic(group, [still], 60);
+  atlasPictures([still], lite ? 128 : 256);
+  mergeStatic(group, [still]);
   return { group, dispose: () => owned.forEach((thing) => thing.dispose()) };
 }
 
@@ -392,6 +445,7 @@ export function createSaturdayLook(course: BuiltCourse, options: { lite?: boolea
   // In the car: its own group, moved with it.
   const boot = new THREE.Group();
   group.add(boot);
+  boot.add(luggage.boot);
   for (const art of luggage.cases.values()) group.add(art.label);
   const seats = atVilla ? pouffes() : null;
   if (seats) group.add(seats.group);
@@ -434,22 +488,14 @@ export function createSaturdayLook(course: BuiltCourse, options: { lite?: boolea
       }
       if (seats) seats.group.visible = cases !== null;
       const me = friends.find((friend) => friend.id === self);
-      let loaded = 0;
+      luggage.load(CHARACTER_IDS.filter((id) => cases?.[id] === 'car'));
+      // The bay is 3 km down the road: not drawn until it is near.
+      if (bay) bay.group.visible = !car || Math.hypot(car.pos.x - bay.group.position.x, car.pos.z - bay.group.position.z) < BAY_SEEN;
       for (const id of CHARACTER_IDS) {
         const { root, label } = luggage.cases.get(id)!;
         const at = cases?.[id];
         const holder = at === 'hand' ? friends.find((friend) => friend.id === id) : undefined;
         label.visible = false;
-        if (at === 'car') {
-          // Lying on its back, its handle toward the seats.
-          const place = bootPlace(loaded++);
-          if (root.parent !== boot) boot.add(root);
-          root.position.set(place.x, place.y, place.z + 0.36);
-          root.rotation.set(-Math.PI / 2, 0, 0);
-          root.visible = true;
-          continue;
-        }
-        if (root.parent !== group) group.add(root);
         root.visible = (at === 'bed' && atVilla) || holder !== undefined;
         if (holder) {
           // Rolled along at the right side, tipped back on two wheels.
