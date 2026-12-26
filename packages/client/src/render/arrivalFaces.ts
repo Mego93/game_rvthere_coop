@@ -160,7 +160,7 @@ const yawOut = (wall: Wall) => (wall.alongX ? (wall.out === 1 ? 0 : Math.PI) : w
 
 const GLASS_FOOT = 0.9;
 const PILLAR_SPACING = 5.5;
-const MULLION_SPACING = 2;
+const BAY_SPACING = 2;
 
 function terminalFaces(course: BuiltCourse, faces: Faces): void {
   const t = buildingOf('terminal');
@@ -232,7 +232,7 @@ function terminalFaces(course: BuiltCourse, faces: Faces): void {
     if (!wall.alongX || wall.out !== -1 || Math.abs(wall.across - front.center.z) > 0.2) continue;
     const glassHalf = wall.halfLength - 0.5;
     const bays: number[] = [];
-    for (let s = -glassHalf; s + MULLION_SPACING <= glassHalf + 1e-6; s += MULLION_SPACING) bays.push(s + MULLION_SPACING / 2);
+    for (let s = -glassHalf; s + BAY_SPACING <= glassHalf + 1e-6; s += BAY_SPACING) bays.push(s + BAY_SPACING / 2);
     const free = bays.filter((s) => !pillars.some((p) => p.wall === wall && Math.abs(p.s - s) < 1.1));
     const want = wall.halfLength > 5 ? [0.25, 0.75] : [0.2];
     for (const share of want) {

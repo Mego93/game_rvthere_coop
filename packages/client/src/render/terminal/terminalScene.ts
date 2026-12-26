@@ -28,6 +28,8 @@ export interface Terminal {
   group: THREE.Group;
   // Draws everything again with the files that loaded; null draws the building alone.
   build(assets: TerminalAssets | null): void;
+  // The patches the sun lays through the lattice.
+  setSun(shines: boolean): void;
   // Hides what cannot be seen from the zone the camera is in; the zone the player stands in is always drawn.
   update(camera: { x: number; y?: number; z: number }, player?: { x: number; y: number; z: number }): void;
   dispose(): void;
@@ -68,6 +70,7 @@ export function createTerminal(options: TerminalOptions): Terminal {
   const textured: Pour['textured'] = new Map();
   let groups = new Map<GroupName, THREE.Group>();
   let disposed = false;
+  let sun = true;
   let last: { x: number; y?: number; z: number } | null = null;
 
   const clear = () => {
@@ -80,6 +83,11 @@ export function createTerminal(options: TerminalOptions): Terminal {
     });
     for (const material of materials) material.dispose();
     meshes.clear();
+  };
+
+  const setSun = (shines: boolean) => {
+    sun = shines;
+    for (const child of groups.values()) for (const mesh of child.children) if (mesh.name.endsWith(':sun')) mesh.visible = shines;
   };
 
   const update = (camera: { x: number; y?: number; z: number }, player?: { x: number; y: number; z: number }) => {
@@ -108,7 +116,6 @@ export function createTerminal(options: TerminalOptions): Terminal {
     if (disposed) return;
     clear();
     textured.clear();
-    surfaces.plaster.map = assets?.textures.plaster ?? null;
     surfaces.zellige.map = assets?.textures.zellige ?? null;
     const batch = new TerminalBatch();
     const pour: Pour = { batch, s: surfaces, textured };
@@ -124,6 +131,7 @@ export function createTerminal(options: TerminalOptions): Terminal {
     contactShadows(pour);
     groups = batch.build({ shadows: !options.lite });
     for (const child of groups.values()) meshes.add(child);
+    setSun(sun);
     if (last) update(last);
   };
 
@@ -131,6 +139,7 @@ export function createTerminal(options: TerminalOptions): Terminal {
   return {
     group,
     build,
+    setSun,
     update,
     dispose: () => {
       disposed = true;

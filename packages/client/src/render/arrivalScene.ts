@@ -1,4 +1,4 @@
-import { ARRIVAL_WALL_BOXES, type Box, type BuiltCourse, type TimeOfDay } from '@lodgy/shared';
+import { ARRIVAL_WALL_BOXES, type Box, type BuiltCourse, type TimeOfDay, type Weather } from '@lodgy/shared';
 import * as THREE from 'three';
 import { DECK_TOP, BACKDROPS, BACKDROP_SINK, PARAPET_COLOUR, PODIUM_COLOUR, RENTAL_SIGN, buildingOf, coverPieces, officeContainers, terminalRoof, roofBlocks, HALL_WALL_COLOUR, type CoverKind } from './arrivalLayout';
 import { createBackdrop } from './arrivalBackdrop';
@@ -7,7 +7,7 @@ import { groupPlacements } from './arrivalGroups';
 import { CAR_PAINTS, createDeck, createDepot, createGardens } from './arrivalYards';
 import { OCHRE, createStreet, streetBoxes, streetPlacements } from './arrivalStreet';
 import { createGroundDetail } from './arrivalGround';
-import { signsLit } from './arrivalLighting';
+import { signsLit, sunShines } from './arrivalLighting';
 import { atlasPictures, flattenPictures, mergeStatic } from './mergeStatic';
 import { PROP_BUDGET } from './dressMap';
 import { mergeBoxes, toGeometry } from './groundMerge';
@@ -23,7 +23,7 @@ import { sees, zoneAt } from './terminal/terminalZones';
 export interface ArrivalScene {
   group: THREE.Group;
   // Each frame: hides the dressing beyond the draw distance of the camera, what the camera's zone cannot see, and the hall's roof while the camera is over the hall inside it.
-  update(camera: { x: number; y?: number; z: number }, player?: { x: number; y: number; z: number }): void;
+  update(camera: { x: number; y?: number; z: number }, player?: { x: number; y: number; z: number }, weather?: Weather): void;
   props: PropLayer | null;
   terminal: Terminal;
   dispose(): void;
@@ -124,6 +124,8 @@ function paintBody(car: THREE.Object3D, colour: number): void {
 }
 
 const PHONE_CAR_DISTANCE = 60;
+// The white canopy's own soft light, with the sun and without.
+const ROOF_GLOW = { sun: 0x56585a, dim: 0x1c1d1f };
 
 // The airport district the friends arrive at, drawn over the shared course's boxes: the plain walls inside, the painted ground and the building faces, the terminal, the car park and the rental office as models, a real model on every cover box, the fountain, flags and palms by hand, and the rest dressed by the rules of dressMap. Purely visual; the shared course owns every collision.
 export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOptions = {}): ArrivalScene {
@@ -160,7 +162,7 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
       for (const material of (Array.isArray(mesh.material) ? mesh.material : [mesh.material]) as THREE.MeshStandardMaterial[]) {
         material.map = null;
         material.color?.setHex(0xeeece6);
-        material.emissive?.set(0x56585a);
+        material.emissive?.set(ROOF_GLOW.sun);
       }
     });
     roofParts.push(roof);
@@ -245,7 +247,8 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
 
   // The paving, the painted ground, the kerbs and the contact shadows (phones), then the faces of the buildings.
   group.add(createGroundDetail(course, { phone, flat: options.flat === true, seed: ARRIVAL_SEED, placements }).group);
-  group.add(createFaceMeshes(course, { phone, lit: signsLit(options.timeOfDay, phone) }).group);
+  const faces = createFaceMeshes(course, { phone, lit: signsLit(options.timeOfDay, phone) });
+  group.add(faces.group);
   // Everything so far is out of doors and is left out where the camera cannot see out. Lights stay: hiding one rebuilds every shader.
   const outdoors: THREE.Object3D[] = [];
   const collect = (object: THREE.Object3D) => {
@@ -262,11 +265,30 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
   const terminal = createTerminal({ lite: phone });
   group.add(terminal.group);
   if (typeof window !== 'undefined') void loadTerminalAssets().then((assets) => terminal.build(assets));
+  const canopy: THREE.MeshStandardMaterial[] = [];
+  for (const part of roofParts) {
+    part.traverse((object) => {
+      const mesh = object as THREE.Mesh;
+      if (mesh.isMesh) canopy.push(...([mesh.material].flat() as THREE.MeshStandardMaterial[]));
+    });
+  }
+  let sun = true;
+  const setSun = (shines: boolean) => {
+    if (shines === sun) return;
+    sun = shines;
+    terminal.setSun(shines);
+    faces.setSun(shines);
+    for (const material of canopy) material.emissive?.set(shines ? ROOF_GLOW.sun : ROOF_GLOW.dim);
+  };
+  const time = options.timeOfDay ?? 'midday';
+  setSun(sunShines(time, 'clear'));
+
   return {
     group,
     props,
     terminal,
-    update: (camera, player) => {
+    update: (camera, player, weather = 'clear') => {
+      setSun(sunShines(time, weather));
       props.update(camera);
       for (const mesh of squares) {
         const sphere = mesh.geometry.boundingSphere!;

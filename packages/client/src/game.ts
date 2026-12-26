@@ -1501,7 +1501,7 @@ export function createGame(
       }
     }
     storm?.frame({ now: now / 1000, state: story?.state() ?? null, lobby, players, vehicle: vehicle ?? null, camera, playing: lobby.phase === 'playing' && !anyOpen(), halted: halted() });
-    arrivalScene?.update(camera.position, local?.pos);
+    arrivalScene?.update(camera.position, local?.pos, weatherTracker.weather());
     const shownLook = conditions.setLook(lookNow(weatherTracker.weather(), now / 1000), sunsetSince === null ? weatherTracker.blend(now / 1000) : 1);
     renderer.toneMappingExposure = shownLook.exposure;
     backdrop?.update(shownLook, frameSeconds);

@@ -4,7 +4,7 @@ import { canvasTexture } from '../signTexture';
 import type { TerminalAssets } from './terminalAssets';
 import type { Surface } from './terminalBatch';
 
-// The terminal's materials. The pictures are drawn in code but for the zellige and the carved plaster (the trolley run's too); without a canvas (tests) a surface shows its flat colour.
+// The terminal's materials. The pictures are drawn in code but for the zellige; without a canvas (tests) a surface shows its flat colour.
 
 type Draw = (context: CanvasRenderingContext2D, width: number, height: number, rand: () => number) => void;
 
@@ -308,7 +308,7 @@ const rug: Draw = (context, w, h) => {
 };
 
 export type SurfaceName =
-  | 'plain' | 'plaster' | 'zellige' | 'stone' | 'carpet' | 'rubber' | 'wood' | 'medallion' | 'rug' | 'mat' | 'panel' | 'glazing' | 'sun' | 'blob' | 'paint' | 'glass' | 'glow' | 'lit' | 'shell' | 'concrete';
+  | 'plain' | 'zellige' | 'stone' | 'carpet' | 'rubber' | 'wood' | 'medallion' | 'rug' | 'mat' | 'panel' | 'glazing' | 'sun' | 'blob' | 'paint' | 'glass' | 'glow' | 'lit' | 'shell' | 'concrete';
 
 export type Surfaces = Record<SurfaceName, Surface>;
 
@@ -321,13 +321,12 @@ function glazing(): Surface {
 function sunSurface(): Surface {
   const map = drawn(256, 512, 16, sun);
   if (map) map.wrapT = THREE.ClampToEdgeWrapping;
-  return { key: 'sun', kind: 'decal', map, layer: 3, opacity: map ? 1 : 0, fallback: 0xfff2d4 };
+  return { key: 'sun', kind: 'decal', map, layer: 3, opacity: map ? 1 : 0, fallback: 0xfff2d4, doubleSide: true };
 }
 
 export function createSurfaces(assets: TerminalAssets | null): Surfaces {
   return {
     plain: { key: 'plain', kind: 'baked', map: null },
-    plaster: { key: 'plaster', kind: 'baked', map: assets?.textures.plaster ?? null, repeat: 1.1, fallback: 0xdccfb4 },
     zellige: { key: 'zellige', kind: 'baked', map: assets?.textures.zellige ?? null, repeat: 1.1, fallback: 0x2f7d7a, layer: 1 },
     stone: { key: 'stone', kind: 'baked', map: drawn(512, 512, 5, stone), repeat: 4.8, fallback: 0xc9c5bc },
     panel: { key: 'panel', kind: 'baked', map: drawn(256, 256, 13, panels), repeat: 2.4, fallback: 0xf2f2f0 },

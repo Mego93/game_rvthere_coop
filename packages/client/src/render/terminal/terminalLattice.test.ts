@@ -4,6 +4,7 @@ import { TerminalBatch } from './terminalBatch';
 import { LATTICE_BAR, LATTICE_CELL, LATTICE_DEPTH, lattice, latticeBars, type LatticeBar, type LatticeHole, type LatticeRect } from './terminalLattice';
 import { glassLattices } from './terminalShell';
 import { SIGNS } from './terminalSigns';
+import { createSurfaces } from './terminalSurfaces';
 
 const rect: LatticeRect = { x: 0, y: 4, z: -24, w: 19.2, h: 6.4, yaw: 0 };
 const hole: LatticeHole = { u0: -3, u1: 3, y0: 0, y1: 3.6 };
@@ -67,7 +68,11 @@ describe('the diamond lattice', () => {
     }
   });
 
-  it('5. names no real airport or operator on a sign', () => {
+  it('5. names no real airport or operator on a sign indoors', () => {
     for (const s of SIGNS) expect(`${s.fr} ${s.en} ${s.ar}`, s.id).not.toMatch(/menara|onda|المنارة/i);
+  });
+
+  it('6. lays sun patches that show from above and from both sides of the hall', () => {
+    expect(createSurfaces(null).sun.doubleSide).toBe(true);
   });
 });

@@ -81,7 +81,7 @@ function shutterPiece(p: Pour, id: string, x: number): THREE.Group {
     const { s } = p;
     const slats = 20;
     const h = (SHUTTER_TOP - SHUTTER_GAP - 0.2) / slats;
-    for (let i = 0; i < slats; i++) soft(pen, s.plain, x, SHUTTER_GAP + 0.2 + h * (i + 0.5), -2.5, 0.2, h * 0.94, 8, i % 5 === 4 ? 0x7f9198 : 0xa9b8bc, { radius: 0.07 });
+    for (let i = 0; i < slats; i++) soft(pen, s.plain, x, SHUTTER_GAP + 0.2 + h * (i + 0.5), -2.5, 0.2, h * 0.94, 8, i % 5 === 4 ? 0x5f717b : 0x879aa4, { radius: 0.07 });
     // The bottom bar in warning stripes.
     for (let i = 0; i < 16; i++) soft(pen, s.plain, x, SHUTTER_GAP + 0.1, 1.25 - i * 0.5, 0.29, 0.2, 0.51, i % 2 ? 0x23282b : 0xf0bd35, { radius: 0.05 });
   });
@@ -136,7 +136,7 @@ export function createMovers(p: Pour, game: ((key: ModelKey) => THREE.Object3D |
   const angle = Math.atan2(floorAt(LANE_RAMP.x1) - floorAt(LANE_RAMP.x0), LANE_RAMP.x1 - LANE_RAMP.x0);
   const plate = Math.hypot(RUN, floorAt(LANE_RAMP.x0) / 4);
   const plates = geometryOf(p, (pen) => {
-    soft(pen, s.plain, 0, -0.04, 0, plate, 0.08, 3.1, 0x9aa9ae, { radius: 0.035 });
+    soft(pen, s.plain, 0, -0.04, 0, plate, 0.08, 3.1, 0x74868f, { radius: 0.035 });
     for (let i = 0; i < 6; i++) block(pen, s.plain, -plate / 2 + (plate * (i + 0.5)) / 6, 0.005, 0, 0.07, 0.012, 2.7, 0x56646a);
     for (const z of [-1.5, 1.5]) block(pen, s.plain, 0, 0.03, z, plate, 0.08, 0.1, 0xf0bd35);
   });
@@ -172,7 +172,7 @@ export function createMovers(p: Pour, game: ((key: ModelKey) => THREE.Object3D |
   cases.forEach((_, i) => caseMesh.setColorAt(i, colour.setHex([0xffffff, 0xe8875a, 0x5fb3ae, 0xd9a23c][i]!)));
 
   const water = geometryOf(p, (pen) => {
-    turned(pen, s.plain, 0, 0, 0, [[0, 0], [0.085, 0], [0.095, 0.03], [0.095, 0.12], [0.08, 0.15], [0.095, 0.18], [0.095, 0.27], [0.035, 0.35], [0.032, 0.38]], 0x8fd6f2, 12);
+    turned(pen, s.plain, 0, 0, 0, [[0, 0], [0.085, 0], [0.095, 0.03], [0.095, 0.12], [0.08, 0.15], [0.095, 0.18], [0.095, 0.27], [0.035, 0.35], [0.032, 0.38]], 0x45b4ea, 12);
     tube(pen, s.plain, 0, 0.405, 0, 0.042, 0.05, 0x2467a8, 10);
     turned(pen, s.plain, 0, 0, 0, [[0.099, 0.08], [0.099, 0.15]], 0xffffff, 12);
   });
@@ -186,7 +186,7 @@ export function createMovers(p: Pour, game: ((key: ModelKey) => THREE.Object3D |
   // The arrow over what has to be opened next, filling as it is held.
   const cone = new THREE.ConeGeometry(0.17, 0.3, 20);
   cone.rotateX(Math.PI);
-  const hint = new THREE.Mesh(cone, new THREE.MeshBasicMaterial({ color: 0xffc93c, toneMapped: false, fog: false }));
+  const hint = new THREE.Mesh(cone, new THREE.MeshBasicMaterial({ color: 0xf59a0c, toneMapped: false, fog: false }));
   hint.name = 'hint';
   const ringGeometry = new THREE.RingGeometry(0.24, 0.33, 40, 1, Math.PI / 2, -Math.PI * 2);
   const ring = new THREE.Mesh(ringGeometry, new THREE.MeshBasicMaterial({ color: 0x7ff0a8, side: THREE.DoubleSide, toneMapped: false, fog: false, depthTest: false }));

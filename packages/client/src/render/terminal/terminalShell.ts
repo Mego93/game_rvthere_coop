@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { GroupName, Surface, TerminalBatch } from './terminalBatch';
 import { LATTICE_CELL, LATTICE_DEPTH, lattice, type LatticeHole, type LatticeRect } from './terminalLattice';
 import { LAMPS } from './terminalLight';
-import { at, block, panel, shape, slab, tube, type Brush } from './terminalShapes';
+import { at, block, panel, slab, tube, type Brush } from './terminalShapes';
 import type { Surfaces } from './terminalSurfaces';
 import { zoneAt } from './terminalZones';
 

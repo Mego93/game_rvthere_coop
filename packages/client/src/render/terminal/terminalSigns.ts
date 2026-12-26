@@ -66,7 +66,7 @@ export const SIGNS: readonly Sign[] = [
   sign('door-duty', DUTY, 26, 3.3, 3.55, SOUTHWARD, 3.4),
   sign('stairs-lounge', LOUNGE, -36, 3.3, -5.2, SOUTHWARD, 3, { to: [-36, 4], from: CEILING }),
   sign('escalator-lounge', LOUNGE, 36, 3.3, -5.2, SOUTHWARD, 3, { to: [36, 4], from: CEILING }),
-  ...([-8, -16] as const).flatMap((z) => [sign(`checkin-${z}`, CHECKIN, -18, 2.9, z, NORTHWARD, 3.6, { from: CEILING }), sign(`checkin-back-${z}`, CHECKIN, -18, 2.9, z - 0.04, SOUTHWARD, 3.6)]),
+  ...([-8, -16] as const).flatMap((z) => [sign(`checkin-${z}`, CHECKIN, -18, 2.9, z, NORTHWARD, 3.6, { from: CEILING }), sign(`checkin-back-${z}`, CHECKIN, -18, 2.9, z - 0.07, SOUTHWARD, 3.6)]),
   sign('cafe', CAFE, 21.8, 2.95, -4.5, SOUTHWARD, 3.8, { from: CEILING }),
   // Baggage hall and duty-free.
   sign('baggage-lounge', GATE, -13.6, 3.1, 19, EASTWARD, 3, { to: [-36, 22], from: 3.7 }),
@@ -204,6 +204,11 @@ export function buildSigns(batch: TerminalBatch, s: Surfaces, surfaces: SignSurf
     const h = item.w / SIGN_HEIGHT_RATIO;
     panel(pen, surfaces.way, item.x, item.y, item.z, item.w, h, item.yaw, { cell: uvOf(signCell(i), WAY_ATLAS.width, WAY_ATLAS.height), gain: 0.95 });
     block(pen, s.plain, item.x - Math.sin(item.yaw) * 0.035, item.y, item.z - Math.cos(item.yaw) * 0.035, item.w + 0.08, h + 0.08, 0.05, 0x566878, item.yaw);
+    // A thin white frame line, so that the plain back does not read as a slab.
+    const [bx, bz] = [item.x - Math.sin(item.yaw) * 0.062, item.z - Math.cos(item.yaw) * 0.062];
+    const [wide, high] = [item.w - 0.16, h - 0.14];
+    for (const dy of [-high / 2, high / 2]) block(pen, s.plain, bx, item.y + dy, bz, wide, 0.022, 0.004, PALETTE.white, item.yaw);
+    for (const end of [-wide / 2, wide / 2]) block(pen, s.plain, bx + Math.cos(item.yaw) * end, item.y, bz - Math.sin(item.yaw) * end, 0.022, high, 0.004, PALETTE.white, item.yaw);
     if (item.from === undefined) return;
     const top = item.from - (item.y + h / 2);
     for (const side of [-1, 1]) {
