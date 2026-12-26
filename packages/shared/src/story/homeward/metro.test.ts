@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CHARACTER_IDS, type CharacterId } from '../../characters';
+import { METRO_GRACE_SECONDS } from './constants';
 import { canMeet, joinMetro, LAST_PHRASES, lastWord, leaveTrain, metroView, newMetro, quitMetro, stepMetro, type Metro } from './metro';
 import type { MetroEffect } from './types';
 
@@ -19,10 +20,10 @@ const current = (metro: Metro) => metroView(metro).current!;
 const start = (present: CharacterId[] = all, seed = 1) => newMetro({ seed, present });
 
 describe('line 14', () => {
-  it('lets Luiz out first and the others by the seed, telling nobody', () => {
+  it('lets Luiz out first, then Huu, and the others by the seed, telling nobody', () => {
     const orders = [1, 2, 3, 4].map((seed) => ride(start(all, seed)).order);
     for (const order of orders) {
-      expect(order[0]).toBe('luiz');
+      expect(order.slice(0, 2)).toEqual(['luiz', 'huu']);
       expect([...order].sort()).toEqual([...all].sort());
     }
     expect(new Set(orders.map(String)).size).toBeGreaterThan(1);
@@ -133,19 +134,112 @@ describe('line 14', () => {
     }
   });
 
-  it('gives who comes back or joins a place among those to come', () => {
+  it('keeps the place of who comes back before the stop', () => {
+    const plain = ride(start(all, 4)).order;
+    const metro = start(all, 4);
+    stepMetro(metro, 10);
+    for (const id of plain.slice(1)) quitMetro(metro, id);
+    quitMetro(metro, 'sounile');
+    expect(metroView(metro).stopsTotal).toBe(1);
+    for (const id of plain.slice(1)) expect(joinMetro(metro, id)).toBe('train');
+    expect(metroView(metro).stopsTotal).toBe(6);
+    expect(ride(metro).order).toEqual(plain.slice(1));
+  });
+
+  it('gives the stop of who is away to the next one aboard, and a new place afterwards', () => {
     const places = new Set<number>();
-    for (let seed = 0; seed < 30; seed++) {
-      const metro = start(['luiz', 'huu', 'nandan', 'rafael'], seed);
-      stepMetro(metro, 10);
-      quitMetro(metro, 'huu');
-      expect(joinMetro(metro, 'huu')).toBe('train');
-      expect(joinMetro(metro, 'huu')).toBe('train');
+    for (let seed = 0; seed < 40; seed++) {
+      const metro = start(all, seed);
+      const plain = ride(start(all, seed)).order;
+      const gone = plain[2]!;
+      stepMetro(metro, 40);
+      quitMetro(metro, gone);
+      expect(stepMetro(metro, 18).filter((e) => e.kind === 'arrive')).toEqual([{ kind: 'arrive', id: plain[3] }]);
+      expect(joinMetro(metro, gone)).toBe('train');
       const rest = ride(metro).order;
-      expect([...rest].sort()).toEqual(['huu', 'nandan', 'rafael']);
-      places.add(rest.indexOf('huu'));
+      expect([...rest].sort()).toEqual([gone, ...plain.slice(4)].sort());
+      places.add(rest.indexOf(gone));
     }
     expect(places.size).toBe(3);
+  });
+
+  it('seats a newcomer: Luiz first, Huu first after Luiz, others never before them', () => {
+    const luiz = start(['huu', 'nandan', 'rafael']);
+    joinMetro(luiz, 'luiz');
+    expect(ride(luiz).order.slice(0, 2)).toEqual(['luiz', 'huu']);
+    const huu = start(['luiz', 'nandan', 'rafael']);
+    joinMetro(huu, 'huu');
+    expect(ride(huu).order.slice(0, 2)).toEqual(['luiz', 'huu']);
+    const late = start(['luiz', 'nandan', 'rafael']);
+    stepMetro(late, 10);
+    joinMetro(late, 'huu');
+    expect(ride(late).order[0]).toBe('huu');
+    for (let seed = 0; seed < 40; seed++) {
+      const metro = start(['luiz', 'huu', 'nandan'], seed);
+      joinMetro(metro, 'rafael');
+      expect(ride(metro).order.slice(0, 2)).toEqual(['luiz', 'huu']);
+    }
+  });
+
+  it('waits 30 s for the last ones who disconnect, and 10 s after a return before the next stop', () => {
+    expect(METRO_GRACE_SECONDS).toBe(30);
+    const metro = start(['luiz', 'huu']);
+    stepMetro(metro, 5);
+    quitMetro(metro, 'luiz');
+    quitMetro(metro, 'huu');
+    expect(stepMetro(metro, 29.9)).toEqual([]);
+    expect(metroView(metro)).toMatchObject({ phase: 'ride', aboard: [], stopsTotal: 0 });
+    expect(joinMetro(metro, 'nandan')).toBe('street');
+    expect(joinMetro(metro, 'huu')).toBe('train');
+    expect(stepMetro(metro, 9.9)).toEqual([]);
+    expect(stepMetro(metro, 0.1)).toEqual([{ kind: 'arrive', id: 'huu' }]);
+    const lost = start(['luiz', 'huu']);
+    quitMetro(lost, 'luiz');
+    quitMetro(lost, 'huu');
+    expect(stepMetro(lost, 29.9)).toEqual([]);
+    expect(stepMetro(lost, 0.1)).toEqual([{ kind: 'done' }]);
+    expect(joinMetro(lost, 'huu')).toBe('street');
+  });
+
+  it('waits when the one at the doors disconnects and only the away are left', () => {
+    const metro = start(['luiz', 'huu']);
+    stepMetro(metro, 10);
+    quitMetro(metro, 'huu');
+    quitMetro(metro, 'luiz');
+    expect(stepMetro(metro, DT).map((e) => e.kind)).toEqual(['cut', 'instruments']);
+    expect(joinMetro(metro, 'luiz')).toBe('street');
+    expect(joinMetro(metro, 'huu')).toBe('train');
+    expect(ride(metro).order).toEqual(['huu']);
+  });
+
+  it('is done at once when the last one aboard gets off, those away to the street', () => {
+    const metro = start(['luiz', 'huu']);
+    stepMetro(metro, 10);
+    quitMetro(metro, 'huu');
+    stepMetro(metro, 17.5);
+    expect(metroView(metro).phase).toBe('closing');
+    expect(joinMetro(metro, 'huu')).toBe('street');
+    expect(stepMetro(metro, 0.5).map((e) => e.kind)).toEqual(['cut', 'instruments', 'done']);
+    expect(joinMetro(metro, 'huu')).toBe('street');
+  });
+
+  it('agrees between large and small steps with friends away', () => {
+    for (const present of [all, ['luiz', 'huu'] as CharacterId[]]) {
+      const make = () => {
+        const metro = start(present, 8);
+        stepMetro(metro, 12);
+        quitMetro(metro, 'huu');
+        return metro;
+      };
+      expect(stepMetro(make(), 1000)).toEqual(ride(make()).effects.map(({ at, ...e }) => (void at, e)));
+      const empty = () => {
+        const metro = make();
+        for (const id of present) if (id !== 'luiz') quitMetro(metro, id);
+        quitMetro(metro, 'luiz');
+        return metro;
+      };
+      expect(stepMetro(empty(), 1000)).toEqual(ride(empty()).effects.map(({ at, ...e }) => (void at, e)));
+    }
   });
 
   it('says "street" once the carriage is empty, even while the last one is closing out', () => {
@@ -191,7 +285,8 @@ describe('line 14', () => {
     stepMetro(metro, 12);
     quitMetro(metro, 'huu');
     quitMetro(metro, 'luiz');
-    expect(stepMetro(metro, DT).map((e) => e.kind)).toEqual(['cut', 'instruments', 'done']);
+    expect(stepMetro(metro, DT).map((e) => e.kind)).toEqual(['cut', 'instruments']);
+    expect(stepMetro(metro, 100)).toEqual([{ kind: 'done' }]);
     expect(stepMetro(metro, 100)).toEqual([]);
   });
 

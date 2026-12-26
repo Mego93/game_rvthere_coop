@@ -64,6 +64,10 @@ describe('moments', () => {
     expect(momentCaption({ ...sample.outfits, friends: ['huu', 'luiz', 'nandan'] })).toContain('Huu, Luiz and Nandan');
   });
 
+  it('claims no rank in a caption', () => {
+    expect(momentCaption(golf)).toBe('Huu at PrimeGolf: 12 points. Bow.');
+  });
+
   it('keeps one-friend captions short with the longest name and the largest numbers', () => {
     for (const [kind, moment] of Object.entries(sample) as [MomentKind, WeekMoment][]) {
       const numbers = Object.fromEntries(Object.entries(MOMENT_KINDS[kind].numbers).map(([key, [, max]]) => [key, max]));

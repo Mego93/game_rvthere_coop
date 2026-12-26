@@ -24,4 +24,7 @@ export const METRO_DOORS_SECONDS = 15;
 export const METRO_WALK_SECONDS = 2;
 export const METRO_CLOSE_SECONDS = 1;
 export const METRO_INSTRUMENTS_MAX = 5;
+// s the train waits when the last ones aboard disconnect, and at least before a stop after one comes back.
+export const METRO_GRACE_SECONDS = 30;
+export const METRO_RETURN_SECONDS = 10;
 export const TAXI_LINE = 'Luiz took a taxi from the airport. The taxi was terrible.';

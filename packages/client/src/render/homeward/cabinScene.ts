@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { HumanLook } from '../humanRig';
 import type { TerminalAssets } from '../terminal/terminalAssets';
 import { createOutside, OUTSIDE_SIZE, type OutsideLayer } from './cabinOutside';
-import { buildCabinSet, CABIN, WINDOW_X } from './cabinSet';
+import { buildCabinSet, CABIN, createFolded, WINDOW_X } from './cabinSet';
 import { coffeeCup, createFlyers, glassOfWater, glowTexture, lapBlanket, paperBag, sleepBlanket, trayTable, zedTexture } from './cabinThings';
 import { createSideCamera, disposeTree } from './homewardKit';
 import { createFriends, type Friends } from './homewardPeople';
@@ -28,6 +28,8 @@ export interface CabinScene {
   // Draws the cabin again with the files that loaded; until then the seats and galley are plain ones.
   build(assets: TerminalAssets | null): void;
   // The week's picture of each index of the look back; null until it is drawn. The scene does not free them.
+  // Who is on board now; `options.present` is who was at the start.
+  setPresent(ids: readonly CharacterId[]): void;
   setPictures(textureOf: (index: number) => THREE.Texture | null): void;
   update(view: FlightView, seconds: number, aspect: number): void;
   react(effects: readonly FlightEffect[]): void;
@@ -71,7 +73,7 @@ const ZOOM_SECONDS_CALM = 6;
 export function createCabinScene(options: CabinOptions): CabinScene {
   const root = new THREE.Group();
   root.name = 'cabin-scene';
-  const { present, me } = options;
+  const { me } = options;
   // The camera reads these each frame, so changing them moves it.
   const framing: Parameters<typeof createSideCamera>[0] = { width: ROW.width, height: ROW.height, middle: 0, reducedMotion: options.reducedMotion };
   const eye = createSideCamera(framing);
@@ -102,24 +104,48 @@ export function createCabinScene(options: CabinOptions): CabinScene {
   root.add(outside.mesh);
 
   let set: THREE.Group | null = null;
+  let disposed = false;
   const build = (assets: TerminalAssets | null) => {
+    if (disposed) return;
     if (set) {
       root.remove(set);
       disposeTree(set);
     }
-    set = buildCabinSet(assets, CABIN_SEATS.map((id) => id !== 'luiz' && !present.includes(id)));
+    set = buildCabinSet(assets);
     root.add(set);
   };
   build(options.model ?? null);
 
-  const seated = CABIN_SEATS.filter((id) => id === 'luiz' || present.includes(id));
-  const friends = createFriends(seated, { appearances: options.appearances, lite: options.lite });
+  const friends = createFriends(['luiz'], { appearances: options.appearances, lite: options.lite });
   const ill = createFriends(['luiz'], { appearances: options.appearances, lite: options.lite, look: green });
   root.add(friends.group, ill.group);
-  for (const id of seated) friends.get(id)?.root.scale.setScalar(FIGURE_SCALE);
-  ill.get('luiz')?.root.scale.setScalar(FIGURE_SCALE);
-  friends.label(me, false);
-  ill.label(me, false);
+  friends.get('luiz')!.root.scale.setScalar(FIGURE_SCALE);
+  ill.get('luiz')!.root.scale.setScalar(FIGURE_SCALE);
+
+  const folded = createFolded();
+  root.add(folded);
+  // Who sits in the row now; a figure is made the first time its friend is there, and Luiz's seat is never empty.
+  let seated: CharacterId[] = [];
+  const setPresent = (ids: readonly CharacterId[]) => {
+    if (disposed) return;
+    seated = CABIN_SEATS.filter((id) => id === 'luiz' || ids.includes(id));
+    let blankets = 0;
+    CABIN_SEATS.forEach((id, i) => {
+      const here = seated.includes(id);
+      if (!here) folded.setMatrixAt(blankets++, new THREE.Matrix4().makeTranslation(CABIN.seats[i]!, 0, 0));
+      if (here && !friends.get(id)) {
+        friends.add(id);
+        friends.get(id)!.root.scale.setScalar(FIGURE_SCALE);
+      }
+      if (id !== 'luiz') friends.visible(id, here);
+    });
+    folded.count = blankets;
+    folded.visible = blankets > 0;
+    folded.instanceMatrix.needsUpdate = true;
+    friends.label(me, false);
+    ill.label(me, false);
+  };
+  setPresent(options.present);
 
   const luizX = CABIN.seats[LUIZ_SEAT]!;
   const tray = trayTable();
@@ -246,6 +272,7 @@ export function createCabinScene(options: CabinOptions): CabinScene {
   };
 
   const update = (view: FlightView, seconds: number, aspect: number) => {
+    if (disposed) return;
     clock += seconds;
     const still = options.reducedMotion === true;
     const ease = (rate: number) => 1 - Math.exp(-rate * seconds);
@@ -270,13 +297,13 @@ export function createCabinScene(options: CabinOptions): CabinScene {
     // Lights: flickering in the cloud, down for the look back, half up over Paris.
     const flicker = turbulent && !still && Math.sin(clock * 2.3) > 0.93 && Math.sin(clock * 37) > 0 ? 0.72 : 1;
     const level = (1 - 0.66 * low) * flicker;
-    set?.children.forEach((child) => {
+    for (const child of [...(set?.children ?? []), folded]) {
       const material = (child as THREE.Mesh).material as THREE.MeshBasicMaterial;
-      if (material.name === 'sky') return;
+      if (material.name === 'sky') continue;
       if (material.name === 'glow') material.color.setRGB(level * (1 - low * 0.3), level * (1 - low * 0.45), level * (1 - low * 0.55));
       // The whole cabin takes a little of the picture's colour.
       else material.color.setRGB(level, level, level).lerp(tint.copy(tone).multiplyScalar(level * 1.25), 0.36 * look);
-    });
+    }
     for (const mesh of [tray, glass, blanket, bag, cover, ...flyers.group.children as THREE.Mesh[]]) (mesh.material as THREE.MeshBasicMaterial).color.setScalar(0.45 + 0.55 * level);
     sky.intensity = 1.9 * (1 - 0.6 * low) * flicker;
     lamp.intensity = 1.3 * (1 - 0.8 * low) * flicker;
@@ -377,12 +404,14 @@ export function createCabinScene(options: CabinOptions): CabinScene {
     root,
     camera: eye.camera,
     build,
+    setPresent,
     setPictures(next) {
       textureOf = next;
     },
     update,
     emote: (id, emote) => friends.emote(id, emote, clock),
     react(effects) {
+      if (disposed) return;
       for (const effect of effects) {
         if (effect.kind === 'missed') eye.shake(0.25 + effect.share * 0.45);
         else if (effect.kind === 'slipped') eye.shake(0.55);
@@ -390,6 +419,9 @@ export function createCabinScene(options: CabinOptions): CabinScene {
       }
     },
     dispose() {
+      disposed = true;
+      disposeTree(folded);
+      folded.dispose();
       if (set) disposeTree(set);
       for (const mesh of things) disposeTree(mesh);
       flyers.dispose();

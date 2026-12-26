@@ -186,3 +186,16 @@ describe('createWeekPictures', () => {
     freed.mockRestore();
   });
 });
+
+describe('after dispose', () => {
+  it('draws and keeps nothing, however late it is asked', () => {
+    const { renderer, state } = fakeRenderer();
+    const pictures = createWeekPictures({ lite: true, model });
+    pictures.prepare([picture('golf', ['huu'])]);
+    pictures.dispose();
+    pictures.prepare([picture('golf', ['huu'])]);
+    expect(pictures.step(renderer)).toBe(false);
+    expect(state.renders).toBe(0);
+    expect(pictures.texture(0)).toBeNull();
+  });
+});

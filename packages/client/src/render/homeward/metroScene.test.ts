@@ -87,6 +87,38 @@ describe('the budget', () => {
   });
 });
 
+describe('who comes late', () => {
+  it('draws a friend first seen after the scene was made, with his suitcase', () => {
+    const scene = make({ present: ['huu'] });
+    run(scene, frame({ aboard: ['huu'] }, { figures: figures(['huu']) }), 0.1);
+    expect(drawn(scene)).toEqual(['huu']);
+    const cases = () => {
+      const mesh = named(scene, 'cases').children[0] as THREE.InstancedMesh;
+      const at = new THREE.Matrix4();
+      return CHARACTER_IDS.filter((_, i) => {
+        mesh.getMatrixAt(i, at);
+        return at.getMaxScaleOnAxis() > 0.5;
+      });
+    };
+    expect(cases()).toEqual(['huu']);
+    run(scene, frame({ aboard: ['huu', 'nandan'] }, { figures: figures(['huu', 'nandan']) }), 0.1);
+    expect(drawn(scene).sort()).toEqual(['huu', 'nandan']);
+    expect(cases().sort()).toEqual(['huu', 'nandan']);
+    scene.dispose();
+  });
+
+  it('does nothing once disposed', () => {
+    const scene = make();
+    scene.dispose();
+    expect(() => {
+      scene.update(frame(), 0.05, PHONE);
+      scene.react([{ kind: 'arrive', id: 'huu' }]);
+      scene.emote('huu', 'wave');
+    }).not.toThrow();
+    expect(scene.root.children).toHaveLength(0);
+  });
+});
+
 describe('the doors and the light', () => {
   it('opens a gap of 1.9 m as the doors do', () => {
     const scene = make();

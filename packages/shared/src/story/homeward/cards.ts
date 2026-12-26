@@ -1,7 +1,7 @@
 import { mulberry32 } from '../../ambient';
 import { CHARACTER_IDS, CHARACTER_NAMES, type CharacterId } from '../../characters';
 import { deepFreeze } from '../../math';
-import { validMoments } from './moments';
+import { isMoment } from './moments';
 import type { FriendFacts, MomentKind, WeekCard, WeekMoment } from './types';
 
 interface Week {
@@ -53,6 +53,9 @@ const bestOf = (kind: MomentKind, key: string, strength = OWN) => (week: Week, i
   return mine.length > 0 ? { number: best(mine, key), strength } : null;
 };
 
+const bestAlone = (kind: MomentKind, key: string, strength: number) => (week: Week, id: CharacterId) =>
+  most((who) => Math.max(0, ...of(week, kind, who).map((m) => m.numbers[key]!)), id, strength);
+
 const always = (value: (week: Week, id: CharacterId) => number, strength: (number: number) => number) => (week: Week, id: CharacterId): Fit => {
   const number = value(week, id);
   return { number, strength: strength(number) };
@@ -73,8 +76,8 @@ export const CARD_TITLES: readonly CardRow[] = deepFreeze<CardRow[]>([
   { id: 'faintedBest', title: 'Fainted with the most style', unit: ['time', 'times'], fit: mostOf('faints', 'times') },
   { id: 'casinoFriend', title: 'Biggest friend of the casino', unit: ['dh donated', 'dh donated'], fit: mostOf('casinoLost', 'dh') },
   { id: 'casinoWinner', title: 'The casino is still upset', unit: ['dh won', 'dh won'], fit: sumOf('casinoWon', 'dh') },
-  { id: 'golfChampion', title: 'Champion of PrimeGolf', unit: ['point', 'points'], fit: bestOf('golfBest', 'points', OWN + 0.5) },
-  { id: 'coffeeSponsor', title: 'Official sponsor of the coffee', unit: ['dh', 'dh'], fit: sumOf('coffeePaid', 'dh') },
+  { id: 'golfChampion', title: 'Champion of PrimeGolf', unit: ['point', 'points'], fit: bestAlone('golfBest', 'points', OWN + 0.5) },
+  { id: 'coffeeSponsor', title: 'A generous coffee sponsor', unit: ['dh', 'dh'], fit: sumOf('coffeePaid', 'dh') },
   {
     id: 'buggyMedal', title: 'Proud owner of a buggy medal', unit: ['second on the track', 'seconds on the track'],
     fit: (week, id) => {
@@ -83,7 +86,7 @@ export const CARD_TITLES: readonly CardRow[] = deepFreeze<CardRow[]>([
     },
   },
   {
-    id: 'souvenirKeeper', title: 'Keeper of the souvenirs', unit: ['souvenir', 'souvenirs'],
+    id: 'souvenirKeeper', title: 'Collector of fine souvenirs', unit: ['souvenir', 'souvenirs'],
     // A group's count does not say who got what.
     fit: (week, id) => {
       const mine = of(week, 'souvenirs', id).filter((m) => m.friends.length === 1);
@@ -98,7 +101,7 @@ export const CARD_TITLES: readonly CardRow[] = deepFreeze<CardRow[]>([
     },
   },
   { id: 'steadyBack', title: 'Unshakeable on the massage table', unit: ['move in a row', 'moves in a row'], fit: bestOf('longestRun', 'moves') },
-  { id: 'loungeStar', title: 'Star of the lounge', unit: ['like', 'likes'], fit: bestOf('video', 'likes') },
+  { id: 'loungeStar', title: 'Star of the lounge', unit: ['like', 'likes'], fit: bestAlone('video', 'likes', OWN) },
   {
     id: 'carPassed', title: 'Got the car past the inspector', unit: ['dh to pay', 'dh to pay'],
     fit: (week, id) => (of(week, 'carCost', id).some((m) => m.numbers.dh === 0) ? { number: 0, strength: LEVEL } : null),
@@ -119,7 +122,7 @@ export const CARD_TITLES: readonly CardRow[] = deepFreeze<CardRow[]>([
 ]);
 
 export function cardsFor(ids: readonly CharacterId[], moments: readonly unknown[], facts: Record<CharacterId, FriendFacts>, seed: number): WeekCard[] {
-  const week: Week = { moments: validMoments(moments), facts };
+  const week: Week = { moments: moments.filter(isMoment), facts };
   const rand = mulberry32(seed);
   const pairs = ids.flatMap((friend) =>
     CARD_TITLES.flatMap((row) => {

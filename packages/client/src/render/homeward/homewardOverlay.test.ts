@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { captionOpacity, emoteLine, holdLabel, pressAt, ringAt, taxiShown, wordLine } from './homewardOverlay';
+import { captionOpacity, cardShown, emoteLine, holdLabel, pressAt, ringAt, taxiShown, wordLine } from './homewardOverlay';
 
 describe('the ring', () => {
   it('is closed and open exactly on a beat', () => {
@@ -68,5 +68,25 @@ describe('the words', () => {
     expect(taxiShown({ ...start, t: 6.5 })).toBe(false);
     expect(taxiShown({ ...start, stopsDone: 1 })).toBe(false);
     expect(taxiShown({ ...start, taxi: false })).toBe(false);
+  });
+});
+
+describe('the card', () => {
+  const open = { phase: 'open' as const, current: 'nandan' as const, left: 9.2 };
+  const card = { friend: 'nandan' as const, id: 'x', title: 'Golden putter', number: 2, unit: ['time', 'times'] as const };
+
+  it('has the name, the title and the seconds', () => {
+    expect(cardShown(open, card, 'huu')).toEqual({ friend: 'nandan', name: 'Nandan', title: 'Golden putter', number: '2 times', seconds: 10 });
+    expect(cardShown(open, card, 'nandan')!.name).toBe('Nandan (you)');
+  });
+
+  it('still has the name and the seconds without a card of his own', () => {
+    for (const held of [null, { ...card, friend: 'huu' as const }]) expect(cardShown(open, held, 'huu')).toEqual({ friend: 'nandan', name: 'Nandan', title: null, number: null, seconds: 10 });
+  });
+
+  it('counts no seconds once he walks, and is not there between the stops', () => {
+    expect(cardShown({ ...open, phase: 'walking' }, card, 'huu')!.seconds).toBeNull();
+    expect(cardShown({ ...open, phase: 'ride', current: null }, card, 'huu')).toBeNull();
+    expect(cardShown({ ...open, current: null }, card, 'huu')).toBeNull();
   });
 });

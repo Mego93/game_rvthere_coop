@@ -58,12 +58,14 @@ export function createWeekPictures(deps: WeekDeps): WeekPictures {
   const width = deps.lite ? 1152 : 1920;
   let list: readonly WeekPicture[] = [];
   let targets: (THREE.WebGLRenderTarget | null)[] = [];
+  let disposed = false;
   const free = () => {
     for (const target of targets) target?.dispose();
     targets = [];
   };
   return {
     prepare(pictures) {
+      if (disposed) return;
       free();
       list = [...pictures];
       targets = list.map(() => null);
@@ -84,6 +86,7 @@ export function createWeekPictures(deps: WeekDeps): WeekPictures {
     },
     texture: (index) => targets[index]?.texture ?? null,
     dispose() {
+      disposed = true;
       free();
       list = [];
     },

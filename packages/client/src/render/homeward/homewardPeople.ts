@@ -25,6 +25,8 @@ export interface Friend {
 
 export interface Friends {
   group: THREE.Group;
+  // Makes the figure of a friend who was not there before; does nothing for one who is.
+  add(id: CharacterId): void;
   get(id: CharacterId): Friend | undefined;
   place(id: CharacterId, pose: FriendPose): void;
   motion(id: CharacterId, base: ClipName, upper?: ClipName | null): void;
@@ -92,7 +94,8 @@ export function createFriends(ids: readonly CharacterId[], options: FriendsOptio
   const owned: { dispose(): void }[] = [];
   const members = new Map<CharacterId, Member>();
 
-  for (const id of ids) {
+  const add = (id: CharacterId) => {
+    if (members.has(id)) return;
     const colour = PLAYER_COLOURS[CHARACTER_IDS.indexOf(id) % PLAYER_COLOURS.length]!;
     const root = new THREE.Group();
     root.name = `friend-${id}`;
@@ -116,13 +119,14 @@ export function createFriends(ids: readonly CharacterId[], options: FriendsOptio
     if (map) owned.push(map);
     group.add(root, name);
     members.set(id, { id, root, human, animator: human ? createAnimator(human) : null, base: 'idle', upper: null, ground: 0, name, named: true });
-  }
+  };
+  for (const id of ids) add(id);
 
   const blob = drawBlob();
   const shadows = new THREE.InstancedMesh(
     new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ map: blob, color: blob ? 0xffffff : 0x000000, transparent: true, opacity: blob ? 0.6 : 0.2, depthWrite: false, toneMapped: false, fog: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }),
-    Math.max(1, ids.length),
+    CHARACTER_IDS.length,
   );
   shadows.name = 'friend-shadows';
   shadows.frustumCulled = false;
@@ -140,6 +144,7 @@ export function createFriends(ids: readonly CharacterId[], options: FriendsOptio
 
   return {
     group,
+    add,
     get: (id) => members.get(id),
     place(id, pose) {
       const m = members.get(id);

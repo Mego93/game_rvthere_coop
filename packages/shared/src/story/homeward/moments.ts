@@ -25,7 +25,7 @@ const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n =
 
 // In the order of the week: this order is also the order within a day.
 export const MOMENT_KINDS: Readonly<Record<MomentKind, MomentRow>> = deepFreeze({
-  golfBest: { day: 'sunday', friends: ONE, numbers: { points: [1, 100_000] }, weight: 6, picture: 'golf', caption: (who, n) => `${who} ruled PrimeGolf: ${plural(n.points!, 'point')}. Bow.` },
+  golfBest: { day: 'sunday', friends: ONE, numbers: { points: [1, 100_000] }, weight: 6, picture: 'golf', caption: (who, n) => `${who} at PrimeGolf: ${plural(n.points!, 'point')}. Bow.` },
   coffeePaid: { day: 'sunday', friends: ONE, numbers: { dh: DH }, weight: 3, picture: 'coffee', caption: (who, n) => `${who} paid the coffee: ${n.dh} dh. A true hero.` },
   buggyMedal: { day: 'monday', friends: ANY, numbers: { medal: [1, 3], seconds: [1, SECONDS] }, weight: 7, picture: 'buggy', caption: (who, n) => `${MEDALS[n.medal! - 1]} for ${who}: ${plural(n.seconds!, 'second')} of buggy.` },
   outfits: { day: 'monday', friends: ANY, numbers: {}, weight: 5, picture: 'tailor', caption: (who) => `${who} dressed up. Marrakech may never recover.` },

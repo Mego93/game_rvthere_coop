@@ -218,6 +218,7 @@ export function createMetroScene(options: MetroSceneOptions): MetroScene {
   fromDoor.position.set(0, 1.9, -1.9);
   root.add(hemisphere, sun, fromDoor);
 
+  let disposed = false;
   let clock = 0;
   let travel = 0;
   let lastSpeed: number | null = null;
@@ -257,6 +258,7 @@ export function createMetroScene(options: MetroSceneOptions): MetroScene {
   };
 
   const update = (frame: MetroFrame, seconds: number, aspect: number) => {
+    if (disposed) return;
     const { view, gone } = frame;
     clock += seconds;
     goneFor = gone ? goneFor + seconds : 0;
@@ -407,6 +409,7 @@ export function createMetroScene(options: MetroSceneOptions): MetroScene {
     },
     update,
     react(effects) {
+      if (disposed) return;
       for (const effect of effects) {
         if (effect.kind === 'cut') thump = 1;
         else if (effect.kind === 'arrive') flare = 1;
@@ -414,6 +417,7 @@ export function createMetroScene(options: MetroSceneOptions): MetroScene {
     },
     emote: (id, emote) => friends.emote(id, emote, clock),
     dispose() {
+      disposed = true;
       friends.dispose();
       cases.dispose();
       tunnel.dispose();

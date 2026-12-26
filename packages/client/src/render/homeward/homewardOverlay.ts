@@ -63,6 +63,20 @@ export const wordLine = (name: string, word: LastWord): string => (word.kind ===
 export const taxiShown = (view: Pick<MetroView, 'taxi' | 'phase' | 'stopsDone' | 't'>): boolean =>
   view.taxi && view.phase === 'ride' && view.stopsDone === 0 && view.t < TAXI_SECONDS;
 
+// What the card says at a stop: his name and the seconds even without a card of his own.
+export function cardShown(view: Pick<MetroView, 'phase' | 'current' | 'left'>, held: WeekCard | null, me: CharacterId) {
+  const id = view.phase === 'open' || view.phase === 'walking' || view.phase === 'closing' ? view.current : null;
+  if (id === null) return null;
+  const own = held?.friend === id ? held : null;
+  return {
+    friend: id,
+    name: id === me ? `${CHARACTER_NAMES[id]} (you)` : CHARACTER_NAMES[id],
+    title: own?.title ?? null,
+    number: own ? cardLine(own) : null,
+    seconds: view.phase === 'open' ? Math.ceil(view.left) : null,
+  };
+}
+
 const CSS = `
 .hw{position:absolute;inset:0;z-index:5;pointer-events:none;overflow:hidden;font-family:var(--font-text,"Inter Variable",system-ui,sans-serif);color:#fff;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
 --sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--glow:var(--hud,#ffb84a);--dark:var(--glass-strong,rgba(20,16,12,.82))}
@@ -275,15 +289,17 @@ export function createHomewardOverlay(parent: HTMLElement, options: HomewardOver
       flightOff();
       show(taxi, taxiShown(view));
       const current = view.phase === 'open' || view.phase === 'walking' || view.phase === 'closing' ? view.current : null;
-      const shown = current !== null && held !== null && held.friend === current;
-      show(card, shown);
-      if (shown) {
-        card.style.setProperty('--who', PLAYER_COLOURS[CHARACTER_IDS.indexOf(current)]!);
-        text(cardName, current === options.me ? `${CHARACTER_NAMES[current]} (you)` : CHARACTER_NAMES[current]);
-        text(cardTitle, held.title);
-        text(cardNumber, cardLine(held));
-        show(time, view.phase === 'open');
-        text(timeText, `${Math.ceil(view.left)} s`);
+      const stop = cardShown(view, held, options.me);
+      show(card, stop !== null);
+      if (stop) {
+        card.style.setProperty('--who', PLAYER_COLOURS[CHARACTER_IDS.indexOf(stop.friend)]!);
+        text(cardName, stop.name);
+        show(cardTitle, stop.title !== null);
+        show(cardNumber, stop.number !== null);
+        text(cardTitle, stop.title ?? '');
+        text(cardNumber, stop.number ?? '');
+        show(time, stop.seconds !== null);
+        text(timeText, `${stop.seconds ?? 0} s`);
         styled(timeBar, 'transform', `scaleX(${clamp(view.left / METRO_DOORS_SECONDS).toFixed(2)})`);
       }
       const last = current !== null ? view.lastWord : null;

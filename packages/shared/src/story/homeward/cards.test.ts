@@ -24,6 +24,7 @@ function check(card: WeekCard, moments: WeekMoment[], f: Record<CharacterId, Fri
   };
   const some = (kind: MomentKind, key: string) => expect(own(kind).map((x) => x.numbers[key])).toContain(card.number);
   const me = f[id];
+  const top = (kind: MomentKind, key: string) => (who: CharacterId) => Math.max(0, ...own(kind, who).map((x) => x.numbers[key]!));
   const rows: Record<string, () => void> = {
     paidEveryTip: () => {
       expect(card.number).toBe(sum('tipsPaid', 'dh'));
@@ -34,13 +35,13 @@ function check(card: WeekCard, moments: WeekMoment[], f: Record<CharacterId, Fri
     faintedBest: () => most((who) => sum('faints', 'times', who)),
     casinoFriend: () => most((who) => sum('casinoLost', 'dh', who)),
     casinoWinner: () => expect(card.number).toBe(sum('casinoWon', 'dh')),
-    golfChampion: () => some('golfBest', 'points'),
+    golfChampion: () => most(top('golfBest', 'points')),
     coffeeSponsor: () => expect(card.number).toBe(sum('coffeePaid', 'dh')),
     buggyMedal: () => some('buggyMedal', 'seconds'),
     souvenirKeeper: () => expect(card.number).toBe(own('souvenirs').filter((x) => x.friends.length === 1).reduce((t, x) => t + x.numbers.count!, 0)),
     dressedUp: () => expect(card.number).toBe(own('outfits').length),
     steadyBack: () => some('longestRun', 'moves'),
-    loungeStar: () => some('video', 'likes'),
+    loungeStar: () => most(top('video', 'likes')),
     carPassed: () => some('carCost', 'dh'),
     madePlane: () => some('planeOnTime', 'seconds'),
     fashionablyLate: () => some('planeLate', 'seconds'),
@@ -116,10 +117,20 @@ describe('the cards', () => {
     expect(cardLine({ ...card, number: 80, unit: ['% full', '% full'] })).toBe('80% full');
   });
 
-  it('ignores what is not a moment and counts the same one once', () => {
+  it('ignores what is not a moment and counts a thing that happened twice, twice', () => {
     const yell = m('yells', ['huu'], { times: 3 });
     const cards = cardsFor(['huu'], [null, yell, { ...yell }], facts(), 1);
-    expect(cards[0]).toMatchObject({ id: 'yelledLoudest', number: 3 });
+    expect(cards[0]).toMatchObject({ id: 'yelledLoudest', number: 6 });
+  });
+
+  it('gives champion and star only to a clear leader', () => {
+    for (const [kind, key, id] of [['golfBest', 'points', 'golfChampion'], ['video', 'likes', 'loungeStar']] as const) {
+      const tie = cardsFor(all, [m(kind, ['huu'], { [key]: 9 }), m(kind, ['luiz'], { [key]: 9 })], facts(), 1);
+      expect(tie.map((c) => c.id)).not.toContain(id);
+      const lead = cardsFor(all, [m(kind, ['huu'], { [key]: 9 }), m(kind, ['luiz'], { [key]: 8 })], facts(), 1);
+      expect(titleOf(lead, 'huu')).toBe(id);
+      expect(titleOf(lead, 'luiz')).not.toBe(id);
+    }
   });
 
   it('gives six different, true titles over 500 random weeks', () => {
@@ -134,13 +145,13 @@ describe('the cards', () => {
         const friends = Array.from({ length: row.friends[0] + int(row.friends[1] - row.friends[0] + 1) }, () => pool.splice(int(pool.length), 1)[0]!);
         return m(kind, friends, Object.fromEntries(Object.entries(row.numbers).map(([key, [min]]) => [key, min + int(3)])));
       }).filter(isMoment);
-      const unique = [...new Map(moments.map((x) => [JSON.stringify([x.kind, [...x.friends].sort(), x.numbers]), x])).values()];
+      moments.push(...moments.filter(() => rand() < 0.2));
       const f = facts(Object.fromEntries(all.map((id) => [id, { health: int(101), food: int(101), happiness: int(101), tiredness: int(101), cash: int(4) * 100, bank: int(3) * 100 }])));
       const cards = cardsFor(all, moments, f, seed);
       expect(cards.map((c) => c.friend)).toEqual(all);
       expect(new Set(cards.map((c) => c.id)).size).toBe(6);
       expect(new Set(cards.map((c) => c.title)).size).toBe(6);
-      for (const card of cards) check(card, unique, f);
+      for (const card of cards) check(card, moments, f);
       expect(cardsFor(all, moments, f, seed)).toEqual(cards);
     }
   });

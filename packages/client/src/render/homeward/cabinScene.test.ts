@@ -275,6 +275,54 @@ describe('the cabin', () => {
     scene.dispose();
   });
 
+  it('seats whoever joins and empties the seat of whoever leaves', () => {
+    const scene = made({ present: ['huu', 'nandan'] });
+    const blankets = () => (scene.root.getObjectByName('folded') as THREE.InstancedMesh).count;
+    const here = (id: CharacterId) => all(scene, `friend-${id}`).filter(shown).length;
+    run(scene, view(), PHONE, 5);
+    expect(blankets()).toBe(3);
+    scene.setPresent(['huu', 'rafael']);
+    for (const what of Object.values(PARTS)) {
+      run(scene, what, PHONE, 5);
+      expect([here('huu'), here('rafael'), here('nandan'), here('luiz')]).toEqual([1, 1, 0, 1]);
+      expect(blankets()).toBe(3);
+      expect(all(scene, 'name-nandan').filter(shown)).toHaveLength(0);
+    }
+    scene.setPresent(ALL);
+    run(scene, view({ flying: 12 }), PHONE, 5);
+    expect(ALL.map(here)).toEqual([1, 1, 1, 1, 1, 1]);
+    expect(blankets()).toBe(0);
+    for (const id of ALL) expect(all(scene, `friend-${id}`).filter(shown)).toHaveLength(1);
+    expect(cost(scene).draws).toBeLessThanOrEqual(80);
+    scene.setPresent([]);
+    run(scene, view(), PHONE, 5);
+    expect(ALL.map(here)).toEqual([0, 0, 0, 1, 0, 0]);
+    expect(blankets()).toBe(5);
+    scene.dispose();
+  });
+
+  it('frees the first building when built again, and does nothing once disposed', () => {
+    const scene = made();
+    const first: (THREE.BufferGeometry | THREE.Material)[] = [];
+    scene.root.getObjectByName('cabin')!.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (mesh.isMesh) first.push(mesh.geometry, mesh.material as THREE.Material);
+    });
+    const left = new Set(first);
+    for (const item of first) (item as THREE.Material).addEventListener('dispose', () => left.delete(item));
+    scene.build(assets);
+    expect(first.length).toBeGreaterThan(3);
+    expect(left.size).toBe(0);
+    expect(all(scene, 'cabin')).toHaveLength(1);
+    scene.dispose();
+    scene.build(assets);
+    scene.setPresent(ALL);
+    scene.emote('huu', 'wave');
+    scene.react([{ kind: 'touchdown' }]);
+    scene.update(view(), 0.05, PHONE);
+    expect(scene.root.children).toHaveLength(0);
+  });
+
   it('is drawn without its files, the seats and the galley plain ones', () => {
     const bare = createCabinScene({ lite: true, me: 'huu', present: ALL });
     run(bare, view());

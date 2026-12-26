@@ -2,7 +2,7 @@ import { mulberry32 } from '../../ambient';
 import { CHARACTER_IDS, type CharacterId } from '../../characters';
 import { CHAT_MAX_LENGTH, EMOTES } from '../../constants';
 import { deepFreeze } from '../../math';
-import { METRO_CLOSE_SECONDS, METRO_DOORS_SECONDS, METRO_FIRST_STOP_AT, METRO_INSTRUMENTS_MAX, METRO_STOP_EVERY, METRO_WALK_SECONDS } from './constants';
+import { METRO_CLOSE_SECONDS, METRO_DOORS_SECONDS, METRO_FIRST_STOP_AT, METRO_GRACE_SECONDS, METRO_INSTRUMENTS_MAX, METRO_RETURN_SECONDS, METRO_STOP_EVERY, METRO_WALK_SECONDS } from './constants';
 import type { LastWord, MetroEffect, MetroPhase, MetroView } from './types';
 
 export const LAST_PHRASES: Readonly<Record<CharacterId, string>> = deepFreeze({
@@ -17,6 +17,8 @@ export const LAST_PHRASES: Readonly<Record<CharacterId, string>> = deepFreeze({
 const EPSILON = 1e-6;
 const DOORS_OPENING_SECONDS = 0.6;
 const EASE_SECONDS = 3;
+// Luiz was brought home; Huu needs time at his piano.
+const FIRST: readonly CharacterId[] = ['luiz', 'huu'];
 
 export interface Metro {
   seed: number;
@@ -28,8 +30,15 @@ export interface Metro {
   clock: number;
   nextAt: number;
   openedAt: number;
+  // Stops to come, in order; who is away keeps the place until the stop comes.
   queue: CharacterId[];
   aboard: CharacterId[];
+  // Disconnected, and may come back.
+  away: CharacterId[];
+  // s of `clock` at which a train emptied by disconnections gives up.
+  until: number;
+  // The last one aboard has got off.
+  over: boolean;
   // Gone for good.
   gone: CharacterId[];
   current: CharacterId | null;
@@ -47,11 +56,11 @@ function draw(metro: Metro, count: number): number {
 export function newMetro({ seed, present }: { seed: number; present: readonly CharacterId[] }): Metro {
   const aboard = CHARACTER_IDS.filter((id) => present.includes(id));
   const metro: Metro = {
-    seed, draws: 0, phase: 'ride', t: 0, clock: 0, nextAt: METRO_FIRST_STOP_AT, openedAt: 0, queue: [], aboard, gone: [],
+    seed, draws: 0, phase: 'ride', t: 0, clock: 0, nextAt: METRO_FIRST_STOP_AT, openedAt: 0, queue: [], aboard, away: [], until: 0, over: false, gone: [],
     current: null, walked: false, stopsDone: 0, lastWord: null, taxi: !present.includes('luiz'),
   };
-  const others = aboard.filter((id) => id !== 'luiz');
-  if (aboard.includes('luiz')) metro.queue.push('luiz');
+  const others = aboard.filter((id) => !FIRST.includes(id));
+  metro.queue.push(...FIRST.filter((id) => aboard.includes(id)));
   while (others.length > 0) metro.queue.push(...others.splice(draw(metro, others.length), 1));
   return metro;
 }
@@ -68,7 +77,10 @@ function go(metro: Metro, phase: MetroPhase) {
 
 // s until the phase ends by itself.
 function wait(metro: Metro): number {
-  if (metro.phase === 'ride') return metro.aboard.length === 0 ? 0 : Math.max(0, metro.nextAt - metro.clock);
+  if (metro.phase === 'ride') {
+    if (metro.aboard.length > 0) return Math.max(0, metro.nextAt - metro.clock);
+    return metro.away.length === 0 ? 0 : Math.max(0, metro.until - metro.clock);
+  }
   if (metro.phase === 'done') return Infinity;
   const length = metro.phase === 'open' ? METRO_DOORS_SECONDS : metro.phase === 'walking' ? METRO_WALK_SECONDS : METRO_CLOSE_SECONDS;
   return Math.max(0, length - metro.t);
@@ -81,6 +93,8 @@ function turn(metro: Metro, out: MetroEffect[]) {
       out.push({ kind: 'done' });
       return;
     }
+    // A stop that comes while its friend is away is dropped.
+    while (!metro.aboard.includes(metro.queue[0]!)) metro.queue.shift();
     metro.current = metro.queue.shift()!;
     metro.lastWord = null;
     metro.openedAt = metro.clock;
@@ -93,6 +107,7 @@ function turn(metro: Metro, out: MetroEffect[]) {
   } else if (metro.phase === 'walking') {
     const id = metro.current!;
     metro.aboard = metro.aboard.filter((other) => other !== id);
+    metro.over = metro.aboard.length === 0;
     go(metro, 'closing');
     out.push({ kind: 'out', id, walked: metro.walked });
   } else {
@@ -103,7 +118,7 @@ function turn(metro: Metro, out: MetroEffect[]) {
     metro.stopsDone += 1;
     go(metro, 'ride');
     out.push({ kind: 'cut', id, aboard: CHARACTER_IDS.filter((other) => metro.aboard.includes(other)) }, { kind: 'instruments', left: instruments(metro) });
-    if (metro.aboard.length === 0) {
+    if (metro.aboard.length === 0 && (metro.over || metro.away.length === 0)) {
       go(metro, 'done');
       out.push({ kind: 'done' });
     }
@@ -148,21 +163,38 @@ export function lastWord(metro: Metro, id: CharacterId, word: LastWord): boolean
   return true;
 }
 
+// Luiz goes first among those to come, Huu first after him, anybody else at random after both.
+function seat(metro: Metro, id: CharacterId) {
+  const after = metro.queue.reduce((last, other, i) => (FIRST.includes(other) ? i + 1 : last), 0);
+  const place = id === 'luiz' ? 0 : id === 'huu' ? (metro.queue[0] === 'luiz' ? 1 : 0) : after + draw(metro, metro.queue.length - after + 1);
+  metro.queue.splice(place, 0, id);
+}
+
 export function joinMetro(metro: Metro, id: CharacterId): 'train' | 'street' {
-  if (metro.phase === 'done' || metro.gone.includes(id) || metro.aboard.length === 0) return 'street';
+  if (metro.phase === 'done' || metro.over || metro.gone.includes(id)) return 'street';
   if (metro.phase === 'closing' && metro.current === id) return 'street';
   if (near(metro, id)) return 'train';
+  const back = metro.away.includes(id);
+  if (metro.aboard.length === 0) {
+    if (!back) return 'street';
+    metro.nextAt = Math.max(metro.nextAt, metro.clock + METRO_RETURN_SECONDS);
+  }
+  metro.away = metro.away.filter((other) => other !== id);
   metro.aboard.push(id);
-  metro.queue.splice(draw(metro, metro.queue.length + 1), 0, id);
-  if (id === 'luiz') metro.taxi = false;
+  if (!metro.queue.includes(id)) seat(metro, id);
+  if (id === 'luiz' && !back) metro.taxi = false;
   return 'train';
 }
 
 export function quitMetro(metro: Metro, id: CharacterId): void {
   if (!near(metro, id)) return;
+  const was = metro.aboard.includes(id);
   metro.aboard = metro.aboard.filter((other) => other !== id);
-  metro.queue = metro.queue.filter((other) => other !== id);
-  if (metro.current !== id) return;
+  if (was && metro.aboard.length === 0) metro.until = metro.clock + METRO_GRACE_SECONDS;
+  if (metro.current !== id) {
+    metro.away.push(id);
+    return;
+  }
   // Gone at once; the next step closes the doors.
   metro.gone.push(id);
   go(metro, 'closing');
@@ -198,7 +230,7 @@ export function metroView(metro: Metro): MetroView {
     doors: doors(metro),
     speed: speed(metro),
     stopsDone: metro.stopsDone,
-    stopsTotal: metro.stopsDone + metro.queue.length + (metro.current === null ? 0 : 1),
+    stopsTotal: metro.stopsDone + metro.queue.filter((id) => metro.aboard.includes(id)).length + (metro.current === null ? 0 : 1),
     lastWord: metro.lastWord && { ...metro.lastWord },
     instruments: instruments(metro),
     taxi: metro.taxi,

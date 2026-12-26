@@ -263,8 +263,18 @@ function folded(pen: Brush, x: number): void {
   for (const off of [-0.09, 0.09]) soft(pen, PLAIN, x + off, 0.678, CABIN.seatZ, 0.035, 0.012, 0.345, 0xf0d2a8, { radius: 0.005, smooth: 1 });
 }
 
-// `empty` says for each seat whether nobody sits in it.
-export function buildCabinSet(assets: TerminalAssets | null, empty: readonly boolean[]): THREE.Group {
+// The blankets of the seats nobody took, one mesh for all: place an instance at each empty seat's x.
+export function createFolded(): THREE.InstancedMesh {
+  const batch = new HomewardBatch(cabinLight);
+  folded(createPen(batch), 0);
+  const mesh = batch.group('folded').children[0] as THREE.Mesh;
+  const blankets = new THREE.InstancedMesh(mesh.geometry, mesh.material, CABIN.seats.length);
+  blankets.name = 'folded';
+  blankets.frustumCulled = false;
+  return blankets;
+}
+
+export function buildCabinSet(assets: TerminalAssets | null): THREE.Group {
   const batch = new HomewardBatch(cabinLight);
   const own = createPour(batch);
   const pen = createPen(batch);
@@ -277,12 +287,11 @@ export function buildCabinSet(assets: TerminalAssets | null, empty: readonly boo
   ends(pen, assets?.model('galley') ?? null, own);
   const model = assets?.model('plane-seats') ?? null;
   const box = model ? boundsOf(model) : null;
-  CABIN.seats.forEach((x, i) => {
+  CABIN.seats.forEach((x) => {
     if (model && box) {
       const matrix = at(x - 0.08, -box.min.y * SEAT_SCALE, 0, Math.PI / 2).multiply(new THREE.Matrix4().makeScale(SEAT_SCALE, SEAT_SCALE, SEAT_SCALE));
       pourModel(own, model, matrix, 'shell', 'hall', { gain: 1.08 });
     } else fallbackSeat(pen, x - 0.08);
-    if (empty[i]) folded(pen, x);
     // Its foot rail on the floor.
     turned(pen, PLAIN, x - 0.1, 0, -0.2, [[0, 0], [0.16, 0], [0.14, 0.025], [0, 0.03]], 0x3d3a40, 12);
   });
