@@ -472,6 +472,16 @@ describe('demo night', () => {
 });
 
 describe('leaving, joining and reloading', () => {
+  test('nobody gets into the car in the dark', async () => {
+    const ctx = await friday();
+    ctx.load();
+    const car = ctx.world().snapshot().vehicle!.pos;
+    ctx.tp(ctx.admin, { x: car.x - 1.8, y: car.y + 0.5, z: car.z });
+    ctx.seconds(2);
+    ctx.press(ctx.admin, { interact: true });
+    expect(ctx.snapOf(ctx.admin).seat).toBeNull();
+    ctx.room.dispose();
+  });
   test('a day lost after the return dresses again without anybody loading again', async () => {
     const ctx = await friday({ characters: ['luiz', 'huu'] });
     ctx.morning();

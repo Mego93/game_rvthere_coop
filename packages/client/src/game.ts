@@ -1251,6 +1251,7 @@ export function createGame(
       touch: view.touchUi !== null,
       weather: weatherTracker.weather(),
       ...(local && onFoot ? { eye: eyeHeight } : {}),
+      ...(fridayLook?.dark() ? { vehicleShut: true } : {}),
     };
     overlay.textContent = overlayText(overlayData);
     // In the souk the compass points back to the parked car.
@@ -1482,7 +1483,7 @@ export function createGame(
       const state = story?.state() ?? null;
       const me = localCharacter();
       const present = lobby.players.filter((entry) => entry.connected).map((entry) => entry.appearance.characterId);
-      fridayNow = me ? friday.frame(state, { me, present, touch: view.touchUi !== null, playing: lobby.phase === 'playing' && !anyOpen() && !halted() }) : null;
+      fridayNow = me ? friday.frame(state, { me, present, touch: view.touchUi !== null, playing: lobby.phase === 'playing' && !anyOpen() && !halted(), halted: halted() }) : null;
       const engine = isLanes && local && state?.search && lobby.phase === 'playing' && !halted() ? nearestVehicle(local.pos) : null;
       if (isLanes) setLoop('traffic', engine !== null, engine ? { at: engine, volume: 0.25, rate: 0.7 } : undefined);
     }

@@ -68,6 +68,8 @@ const REPAIR_ITEMS: readonly (string | null | undefined)[] = ['jerrycan', 'toolb
 
 const seconds = (left: number) => Math.ceil(left - 1e-9);
 
+const shutOut = (hint: string | null, data: OverlayData): string | null => (data.vehicleShut && hint === 'E to board' ? null : hint);
+
 export function buildHudModel(data: OverlayData, course: { checkpoints: readonly Checkpoint[]; finish: Box }, enemies: readonly EnemySnapshot[] = []): HudModel {
   const { lobby, config, vehicle, players, localId, predicted, aim, propPoses, cable, anchors, status, stops } = data;
   const local = players.find((player) => player.playerId === localId);
@@ -88,7 +90,7 @@ export function buildHudModel(data: OverlayData, course: { checkpoints: readonly
   const canReset = !!vehicle && seated && local.downed === null && vehicle.resetReady === true;
   if (vehicle && local && local.downed === null) {
     const hints = [
-      interactHint(config, vehicle, local, players, aim.yaw, aim.pitch, propPoses, cable, anchors, stops),
+      shutOut(interactHint(config, vehicle, local, players, aim.yaw, aim.pitch, propPoses, cable, anchors, stops), data),
       useHint(data),
       canReset ? RESET_HINT : null,
     ];
