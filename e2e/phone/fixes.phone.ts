@@ -189,3 +189,36 @@ for (const name of ['iphone14', 'se'] as const) {
     await phone.context.close();
   });
 }
+
+test('the open chat keeps its newest line in view when it gets less room', async ({ browser }) => {
+  const phone = await openPhone(browser, 'iphone14');
+  await createRoom(phone.page);
+  await phone.page.locator('#lobby-start').tap();
+  await phone.page.locator('#touch-chat').waitFor({ timeout: 90_000 });
+  const panel = phone.page.locator('#chat-panel');
+  const open = () =>
+    expect(async () => {
+      if (!(await panel.isVisible())) await press(phone, '#touch-chat');
+      await expect(panel).toBeVisible({ timeout: 2000 });
+    }).toPass({ timeout: 30_000 });
+  for (const text of ['Left at the fork!', 'Watch the camel', 'On my way']) {
+    await open();
+    await panel.locator('input').fill(text);
+    await phone.page.keyboard.press('Enter');
+    await expect(panel).toBeHidden();
+  }
+  await open();
+  const history = () => phone.page.evaluate(() => {
+    const lines = document.querySelector('#chat-panel .chat-line')!.parentElement!;
+    return { height: lines.clientHeight, below: lines.scrollHeight - lines.clientHeight - lines.scrollTop };
+  });
+  await expect.poll(async () => (await history()).below).toBeLessThanOrEqual(4);
+  const before = (await history()).height;
+  // What the space above a tall keyboard leaves.
+  await panel.evaluate((node) => {
+    node.style.maxHeight = '128px';
+  });
+  await expect.poll(async () => (await history()).height).toBeLessThan(before);
+  await expect.poll(async () => (await history()).below).toBeLessThanOrEqual(4);
+  await phone.context.close();
+});

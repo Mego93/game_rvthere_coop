@@ -44,7 +44,7 @@ export const SOUK_STYLE = `
 /* A card up: the slots and the eye under it make way. */
 body.souk-offer #touch-slots, body.souk-offer #touch-view { visibility: hidden; }
 #souk-ui.touch .souk-actions button { min-height: 44px; }
-#souk-ui.touch .souk-chip { right: calc(160px + var(--safe-right)); top: calc(96px + var(--safe-top)); max-width: 200px; min-height: 44px; }
+#souk-ui.touch .souk-chip { right: calc(160px + var(--safe-right)); top: calc(112px + var(--safe-top)); max-width: 200px; min-height: 44px; }
 #souk-ui.touch .souk-list { left: calc(8px + var(--safe-left)); top: calc(148px + var(--safe-top)); }
 #souk-ui.touch .souk-list ul { display: flex; gap: 4px; }
 #souk-ui.touch .souk-list li { font-size: 0; gap: 0; }

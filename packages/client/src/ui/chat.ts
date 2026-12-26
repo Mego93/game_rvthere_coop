@@ -293,6 +293,11 @@ export function createChatPanel(doc: Document, handlers: ChatPanelHandlers): Cha
   let currentToasts: readonly ChatLine[] = [];
   const colours = new Map<string, string>();
   const view = doc.defaultView;
+  // A panel that loses height fires no scroll event, so this still says where the reader was.
+  let atEnd = true;
+  lines.addEventListener('scroll', () => {
+    atEnd = lines.scrollTop + lines.clientHeight >= lines.scrollHeight - 4;
+  });
   // Stands the chat on whatever is in that corner now.
   function place(): void {
     const element = root.hidden ? toasts : root;
@@ -304,6 +309,7 @@ export function createChatPanel(doc: Document, handlers: ChatPanelHandlers): Cha
     const keyboard = !root.hidden && visual ? Math.max(0, view.innerHeight - visual.height - visual.offsetTop) : 0;
     const bottom = `${Math.round(chatBottom(blocks.map((block) => block.getBoundingClientRect()), column, view.innerHeight, 0, keyboard))}px`;
     if (element.style.getPropertyValue('--chat-bottom') !== bottom) element.style.setProperty('--chat-bottom', bottom);
+    if (!root.hidden && atEnd) lines.scrollTop = lines.scrollHeight;
   }
   // The HUD's rows come and go without a word to the chat; with no lines up this reads nothing.
   view?.setInterval(place, 200);
@@ -341,6 +347,7 @@ export function createChatPanel(doc: Document, handlers: ChatPanelHandlers): Cha
     if (open) {
       // Synchronously, inside the user's gesture, so iOS shows the keyboard.
       form.input.focus();
+      atEnd = true;
       lines.scrollTop = lines.scrollHeight;
     } else {
       form.input.blur();

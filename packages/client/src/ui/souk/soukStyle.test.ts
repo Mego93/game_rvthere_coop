@@ -30,6 +30,12 @@ describe('the area name on a phone', () => {
   });
 });
 
+describe('the haggle chip on a phone', () => {
+  test('starts below the eye button, which ends at 104 px', () => {
+    expect(SOUK_STYLE).toContain('#souk-ui.touch .souk-chip { right: calc(160px + var(--safe-right)); top: calc(112px + var(--safe-top));');
+  });
+});
+
 describe('the offer card on a narrow phone', () => {
   test('its column never grows past the card', () => {
     expect(SOUK_STYLE).toMatch(/\.souk-card \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
