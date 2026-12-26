@@ -67,12 +67,13 @@ export function createLanesScene(course: BuiltCourse, options: SceneOptions = {}
   return {
     group,
     update({ search, ride, feet, camera, now }) {
+      dress.update(now);
       // Whatever stands in the lanes is put away during the cut.
       for (const child of group.children) child.visible = ride === null || child === sky.mesh;
       if (ride) cut.frame({ ...ride, camera, now });
       else {
         cut.hide();
-        vehicles.update({ vehicles: search?.vehicles ?? null, called: search?.called === true, feet, now });
+        vehicles.update({ vehicles: search?.vehicles ?? null, called: search?.called === true, feet, eye: camera.position, now });
       }
       // By the ride the pink has come.
       sky.update(ride ? Math.max(75, dawn) : (search?.dawn ?? 0), camera.position);

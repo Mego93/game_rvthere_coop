@@ -155,6 +155,9 @@ function walls(course: BuiltCourse): THREE.Mesh[] {
 // Rounded, coloured pieces of woodwork and plaster, gathered into one mesh.
 export class Pieces {
   private readonly list: THREE.BufferGeometry[] = [];
+  // With `sways`, every piece carries how far the wind moves each of its points, none unless it says so.
+  constructor(private readonly sways = false) {}
+
   private readonly matrix = new THREE.Matrix4();
   private at = new THREE.Matrix4();
 
@@ -179,6 +182,8 @@ export class Pieces {
     flat.deleteAttribute('uv');
     const colour = new THREE.Color(hex);
     colourAttribute(flat, (_i, _at, out) => out.copy(colour));
+    if (!this.sways) flat.deleteAttribute('sway');
+    else if (!flat.getAttribute('sway')) flat.setAttribute('sway', new THREE.BufferAttribute(new Float32Array(flat.getAttribute('position').count), 1));
     this.list.push(flat);
   }
 

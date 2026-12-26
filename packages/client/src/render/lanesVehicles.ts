@@ -17,6 +17,45 @@ const CALL_SECONDS = 6;
 // Half the gap between the lamps, their height and how far forward of the middle they sit.
 const LAMP = { x: 0.68, y: 0.78, z: 2.45 };
 const BEAM = 9;
+const BEAM_OPACITY = 0.36;
+
+// How much of a beam is left for someone at `p`, in the vehicle's own frame: none inside it or close by, all of it a few steps off.
+export function beamClear(p: { x: number; z: number }): number {
+  const along = Math.max(0, Math.min(1, (-p.z - LAMP.z) / BEAM));
+  const nearest = -LAMP.z - along * BEAM;
+  const off = Math.hypot(Math.max(0, Math.abs(p.x) - LAMP.x), p.z - nearest) - (0.09 + 1.26 * along);
+  const t = Math.max(0, Math.min(1, (off - 0.5) / 2.5));
+  return t * t * (3 - 2 * t);
+}
+
+// Light in dusty air: faint where the cone is seen edge on, so that it never shows an edge, and gone close to the eye.
+function beamMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { strength: { value: BEAM_OPACITY } },
+    vertexColors: true,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    forceSinglePass: true,
+    vertexShader: `varying vec3 shade, way, face;
+void main() {
+  shade = color;
+  face = normalMatrix * normal;
+  vec4 seen = modelViewMatrix * vec4(position, 1.0);
+  way = -seen.xyz;
+  gl_Position = projectionMatrix * seen;
+}`,
+    fragmentShader: `uniform float strength;
+varying vec3 shade, way, face;
+void main() {
+  float turned = abs(dot(normalize(face), normalize(way)));
+  float soft = turned * sqrt(turned) * smoothstep(1.0, 4.0, length(way));
+  gl_FragColor = vec4(shade, strength * soft);
+  #include <colorspace_fragment>
+}`,
+  });
+}
 
 interface Body {
   model: string;
@@ -56,7 +95,7 @@ interface Waiting {
   kind: LaneVehicle;
   body: THREE.Object3D | null;
   people: Person[];
-  beams: THREE.Mesh;
+  beams: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   extras: THREE.Object3D[];
 }
 
@@ -189,7 +228,7 @@ function beam(x: number): THREE.BufferGeometry {
 
 export interface LanesVehicles {
   group: THREE.Group;
-  update(args: { vehicles: readonly LaneVehicle[] | null; called: boolean; feet: Vec3 | null; now: number }): void;
+  update(args: { vehicles: readonly LaneVehicle[] | null; called: boolean; feet: Vec3 | null; eye: Vec3 | null; now: number }): void;
   // Somebody at `pos` used the vehicle there.
   react(kind: Reaction, pos: Vec3, now: number): void;
   dispose(): void;
@@ -199,9 +238,6 @@ export function createLanesVehicles(course: BuiltCourse, lite: boolean): LanesVe
   const group = new THREE.Group();
   group.name = 'lanes-vehicles';
   const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0, emissive: 0x000000 });
-  const glow = (opacity: number) => new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
-  const beamGlow = glow(0.075);
-  const shuttleGlow = glow(0.075);
   const badge = balloonBadge();
   const badgeMaterial = new THREE.MeshStandardMaterial({ map: badge, transparent: true, roughness: 0.5, emissive: 0xffffff, emissiveMap: badge, emissiveIntensity: 0.04, color: 0xb8b8b8, polygonOffset: true, polygonOffsetFactor: -2 });
   const bubbles = new Map(['!', '?!', 'Zz'].map((words) => [words, new THREE.SpriteMaterial({ map: bubble(words), transparent: true, depthWrite: false })]));
@@ -282,7 +318,7 @@ export function createLanesVehicles(course: BuiltCourse, lite: boolean): LanesVe
       extras.push(object);
       return object;
     };
-    const beams = new THREE.Mesh(join([beam(-LAMP.x), beam(LAMP.x)]), kind === 'shuttle' ? shuttleGlow : beamGlow);
+    const beams = new THREE.Mesh(join([beam(-LAMP.x), beam(LAMP.x)]), beamMaterial());
     beams.name = 'beams';
     beams.renderOrder = 4;
     holder.add(beams);
@@ -341,6 +377,7 @@ export function createLanesVehicles(course: BuiltCourse, lite: boolean): LanesVe
         if (object instanceof THREE.Mesh && each.extras.includes(object) && object.material === paint) object.geometry.dispose();
       });
       each.beams.geometry.dispose();
+      each.beams.material.dispose();
     }
     waiting = [];
   };
@@ -361,7 +398,7 @@ export function createLanesVehicles(course: BuiltCourse, lite: boolean): LanesVe
 
   return {
     group,
-    update({ vehicles, called: now_called, feet, now }) {
+    update({ vehicles, called: now_called, feet, eye, now }) {
       const seconds = last === null ? 0 : Math.max(0, now - last);
       last = now;
       group.visible = vehicles !== null;
@@ -393,13 +430,15 @@ export function createLanesVehicles(course: BuiltCourse, lite: boolean): LanesVe
       if (now_called && !called) flashing = now;
       called = now_called;
       const flash = flashing !== null && now - flashing < CALL_SECONDS && Math.floor((now - flashing) * 4) % 2 === 0;
-      shuttleGlow.opacity = flash ? 0.55 : 0.075;
       lamps.material.size = 1.15;
 
       const since = reaction ? now - reaction.start : Infinity;
       if (since > REACT_SECONDS) reaction = null;
       let sprite = 0;
       waiting.forEach((each, i) => {
+        let clear = 1;
+        for (const who of [eye, feet]) if (who) clear = Math.min(clear, beamClear(each.group.worldToLocal(local.set(who.x, who.y, who.z))));
+        each.beams.material.uniforms.strength!.value = BEAM_OPACITY * clear * (flash && each.kind === 'shuttle' ? 3 : 1);
         const active = reaction?.place === i ? reaction : null;
         // The engine runs: a shiver.
         if (each.body) each.body.position.y = Math.sin(now * 37 + i) * 0.006;
@@ -478,7 +517,7 @@ export function createLanesVehicles(course: BuiltCourse, lite: boolean): LanesVe
         cloud.geometry.dispose();
         cloud.material.dispose();
       }
-      for (const material of [paint, beamGlow, shuttleGlow, badgeMaterial, ...bubbles.values()]) material.dispose();
+      for (const material of [paint, badgeMaterial, ...bubbles.values()]) material.dispose();
       for (const material of bubbles.values()) material.map?.dispose();
       badge?.dispose();
       lampGlow?.dispose();

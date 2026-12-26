@@ -8,7 +8,7 @@ export type Cull = 'none' | 'dark' | 'seated';
 // m² from which a triangle is taken for the building or the ground, which is always drawn when everyone sits.
 const STRUCTURE = 1.5;
 // The living room and the kitchen behind it, as the sofa sees them.
-const ROOM = { x0: -14.5, x1: -2, z0: -18, z1: -1.5 };
+export const ROOM = { x0: -14.5, x1: -2, z0: -18, z1: -1.5 };
 // The villa's plot: what lies outside is beyond the garden wall.
 const PLOT = { x0: -36, x1: 36, z0: -26, z1: 24 };
 const COURT = { x0: -34, x1: -16, z0: 8, z1: 24 };
