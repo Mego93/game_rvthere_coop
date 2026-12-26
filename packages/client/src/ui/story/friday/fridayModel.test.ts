@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LANES_VEHICLES, type DemoView, type SearchView, type StoryStateMessage, type Thing } from '@lodgy/shared';
-import { bugClock, fridayCues, fridayHud, fridayKey, fridayModel, heardLine, nearestVehicle, shuttleMark, spotsShut } from './fridayModel';
+import { bugClock, fridayCues, fridayHud, fridayKey, fridayModel, heardLine, nearestVehicle, shuttleMark, spotsShut, takesSpot } from './fridayModel';
 
 const state = (more: Partial<StoryStateMessage>): StoryStateMessage =>
   ({ day: 6, clock: 0, dayLength: 600, night: false, friends: {}, goals: [{ id: 'nap', label: 'Take a nap', status: 'pending' }, { id: 'ownGame', label: 'Vibecode your own game', status: 'pending' }, { id: 'demo', label: 'Demo night', status: 'pending' }], ...more }) as StoryStateMessage;
@@ -170,5 +170,19 @@ describe('spots', () => {
     expect(spotsShut(state({ demo: demo({ phase: 'notice' }) }))).toBe(false);
     expect(spotsShut(state({}))).toBe(false);
     expect(spotsShut(null)).toBe(false);
+  });
+});
+
+describe('the board at demo night', () => {
+  const goals = [{ id: 'demo', label: 'Demo night', status: 'pending' as const }];
+  it('starts the show instead of opening the goals', () => {
+    expect(takesSpot('board', state({ sunset: true, goals }))).toBe(true);
+    expect(takesSpot('board', state({ goals }))).toBe(false);
+    expect(takesSpot('board', state({ sunset: true, goals: [{ ...goals[0]!, status: 'done' }] }))).toBe(false);
+    expect(takesSpot('shop', state({ sunset: true, goals }))).toBe(false);
+  });
+  it('and nothing opens in the morning', () => {
+    expect(takesSpot('shop', state({ dressing: { left: 60, waiting: true, things: [] } }))).toBe(true);
+    expect(takesSpot('board', null)).toBe(false);
   });
 });

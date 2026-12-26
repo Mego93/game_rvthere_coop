@@ -33,6 +33,7 @@ import { worldLobby } from './ui/story/worldLobby';
 import { WARM_BUDGET_DESKTOP_MS, WARM_BUDGET_TOUCH_MS, cancelWarm, warmCourse, warmTarget } from './render/warm';
 import { installTheme } from './ui/theme';
 import { createTouchUi } from './ui/touchUi';
+import { takesSpot } from './ui/story/friday/fridayModel';
 import { createStoryUi } from './ui/story/storyUi';
 import { createSoukUi } from './ui/souk/soukUi';
 import { createGolfResults } from './ui/golf/golfHud';
@@ -427,7 +428,7 @@ function onMessage(message: ServerMessage) {
       return;
     case 'event':
       if (message.kind === 'spot' && message.spotKind && message.playerId === playerId) {
-        storyUi.onSpot(message.spotKind);
+        if (!takesSpot(message.spotKind, storyUi.state())) storyUi.onSpot(message.spotKind);
         soukUi.onSpot(message.spotKind);
       }
       if ((message.kind === 'sellerGone' || message.kind === 'sellerHostile') && message.sellerId) soukUi.onSellerGone(message.sellerId);

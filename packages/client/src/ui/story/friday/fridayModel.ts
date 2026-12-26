@@ -171,3 +171,7 @@ export function heardLine(kind: string, name: string | undefined, state: StorySt
 // The morning and the show take no spot; during the notice the board still calls it off.
 export const spotsShut = (state: StoryStateMessage | null | undefined): boolean =>
   !!(state?.dressing || state?.search || state?.ride || (state?.demo && state.demo.phase !== 'notice'));
+
+// Whether Friday has its own use for this spot, so that the usual menu stays shut.
+export const takesSpot = (kind: string, state: StoryStateMessage | null | undefined): boolean =>
+  spotsShut(state) || (kind === 'board' && state?.sunset === true && state.goals.some((goal) => goal.id === 'demo' && goal.status === 'pending'));
