@@ -4,6 +4,7 @@ import {
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { STRETCHES, stretchAt } from './lanesStretches';
 import { painted, seeded } from './villaKit';
 
 // The ground, the earth walls, the gates, the grocery and the houses far off.
@@ -42,7 +43,7 @@ const speckle = () =>
 // The beaten earth: two pale ruts' worth of dust in the middle of a lane, stones and dry grass toward the walls.
 function ground(course: BuiltCourse, lite: boolean): THREE.Mesh {
   const { x0, x1, z0, z1 } = LANES_BOUNDS;
-  const cell = lite ? 1.6 : 1.1;
+  const cell = lite ? 2 : 1.4;
   const geometry = new THREE.PlaneGeometry(x1 - x0, z1 - z0, Math.round((x1 - x0) / cell), Math.round((z1 - z0) / cell));
   geometry.rotateX(-Math.PI / 2);
   const at = geometry.getAttribute('position') as THREE.BufferAttribute;
@@ -95,6 +96,7 @@ const rammed = () =>
 function walls(course: BuiltCourse): THREE.Mesh[] {
   const [base, body, cap] = [new THREE.Color('#7a3f26'), new THREE.Color('#b8704a'), new THREE.Color('#c98a5e')];
   const squares = new Map<string, THREE.BufferGeometry[]>();
+  const washed = new THREE.Color();
   for (const wall of LANES_WALLS) {
     const [dx, dz] = [Math.sin(wall.yaw), Math.cos(wall.yaw)];
     const rings = Math.max(1, Math.ceil(wall.length / 1.1));
@@ -115,6 +117,9 @@ function walls(course: BuiltCourse): THREE.Mesh[] {
         positions.push(x + dz * bulge, floor + y + top, z - dx * bulge);
         uvs.push((cx * dx + cz * dz) / 2.6, y / 2.6);
         tint.copy(base).lerp(body, smooth(0.1, 0.9, y + grain(x, z) * 0.35)).lerp(cap, smooth(2.35, 2.75, y));
+        // Each stretch washes the foot of its walls its own colour, worn and ragged at the top.
+        const wash = STRETCHES[stretchAt(cx, cz)]!.wash;
+        if (wash !== null) tint.lerp(washed.set(wash), 0.8 * (1 - smooth(0.85, 1.55, y + grain(x * 2.2, z * 2.2) * 0.45)));
         tint.multiplyScalar(1 + grain(x * 0.35 - 5, z * 0.35 + y) * 0.14);
         colours.push(tint.r, tint.g, tint.b);
         if (r === 0 || k === 0) return;
@@ -134,7 +139,7 @@ function walls(course: BuiltCourse): THREE.Mesh[] {
     const flat = geometry.toNonIndexed();
     geometry.dispose();
     flat.computeVertexNormals();
-    const square = `${Math.floor(wall.x / 50)},${Math.floor(wall.z / 50)}`;
+    const square = `${Math.floor(wall.x / 100)},${Math.floor(wall.z / 100)}`;
     (squares.get(square) ?? squares.set(square, []).get(square)!).push(flat);
   }
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, map: rammed(), roughness: 1, metalness: 0, side: THREE.DoubleSide });
@@ -148,13 +153,23 @@ function walls(course: BuiltCourse): THREE.Mesh[] {
 }
 
 // Rounded, coloured pieces of woodwork and plaster, gathered into one mesh.
-class Pieces {
+export class Pieces {
   private readonly list: THREE.BufferGeometry[] = [];
   private readonly matrix = new THREE.Matrix4();
   private at = new THREE.Matrix4();
 
   stand(course: BuiltCourse, place: LanesPlace): void {
     this.at = new THREE.Matrix4().makeRotationY(place.yaw).setPosition(place.x, terrainHeightAt(course, place.x, place.z) ?? 0, place.z);
+  }
+
+  // What follows is placed in this frame.
+  within(frame: THREE.Matrix4): this {
+    this.at = frame;
+    return this;
+  }
+
+  get empty(): boolean {
+    return this.list.length === 0;
   }
 
   add(geometry: THREE.BufferGeometry, hex: string, x: number, y: number, z: number, euler = new THREE.Euler()): void {
@@ -168,7 +183,8 @@ class Pieces {
   }
 
   box(hex: string, w: number, h: number, d: number, x: number, y: number, z: number, round = 0.03, euler?: THREE.Euler): void {
-    this.add(new RoundedBoxGeometry(w, h, d, 2, Math.min(round, w / 3, h / 3, d / 3)), hex, x, y + h / 2, z, euler);
+    // An edge rounded by a few centimetres is not seen, and costs ten times the triangles.
+    this.add(round <= 0.035 ? new THREE.BoxGeometry(w, h, d) : new RoundedBoxGeometry(w, h, d, 1, Math.min(round, w / 3, h / 3, d / 3)), hex, x, y + h / 2, z, euler);
   }
 
   mesh(material: THREE.Material, name: string): THREE.Mesh {
@@ -249,11 +265,17 @@ function houses(course: BuiltCourse): THREE.Mesh[] {
     const place = { x, z, yaw: Math.floor(random() * 4) * (Math.PI / 2) + random() * 0.3 };
     mass.stand(course, place);
     windows.stand(course, place);
+    const dish = random() < 0.55;
     const [w, h, d] = [5 + random() * 4, 3 + random() * 2.2, 4 + random() * 3];
     const hex = ['#b8765a', '#c98f6a', '#a86650', '#d0a17c'][placed.length % 4]!;
     mass.box(hex, w, h, d, 0, -0.3, 0, 0.18);
     mass.box(hex, w + 0.2, 0.45, d + 0.2, 0, h - 0.45, 0, 0.12);
     mass.box(hex, w * 0.4, 1.3, d * 0.45, w * 0.25, h - 0.2, 0, 0.16);
+    // A satellite dish on the flat roof.
+    if (dish) {
+      mass.add(new THREE.SphereGeometry(0.62, 14, 4, 0, Math.PI * 2, 0, 0.9), '#d9d4cc', -w * 0.28, h + 1.0, d * 0.2, new THREE.Euler(-2.2, random() * 2, 0));
+      mass.add(new THREE.CylinderGeometry(0.035, 0.035, 0.9, 6), '#4a4640', -w * 0.28, h + 0.45, d * 0.2);
+    }
     for (let k = 0; k < 4; k++) {
       if (random() > 0.55) continue;
       const side = k % 2 ? 1 : -1;
@@ -264,7 +286,7 @@ function houses(course: BuiltCourse): THREE.Mesh[] {
     }
   }
   return [
-    mass.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 }), 'lanes-houses'),
+    mass.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, side: THREE.DoubleSide }), 'lanes-houses'),
     windows.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }), 'lanes-windows'),
   ];
 }

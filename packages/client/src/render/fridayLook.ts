@@ -79,6 +79,10 @@ export interface FridayLook {
   look(): Look | null;
   // Friday at five in the villa: the villa's lamps are off.
   dark(): boolean;
+  // Everyone is on the sofa for demo night.
+  seated(): boolean;
+  // The car outside is not looked at in the dark or from the sofa, and costs some thirty draws.
+  hidesCar(): boolean;
   wear(id: CharacterId, appearance: Parameters<typeof lookFor>[0]): FigureWear | null;
   event(kind: EventKind, playerId: string | undefined, friends: readonly FridayFriend[], now: number): void;
   dispose(): void;
@@ -112,6 +116,7 @@ export function createFridayLook(course: BuiltCourse, options: SceneOptions = {}
     return new THREE.Mesh(geometry, shoeMaterial);
   };
   const holders = new Map<CharacterId, Holder>();
+  const seated = () => !inLanes && state?.demo !== undefined && state.demo.phase !== 'notice';
 
   return {
     group,
@@ -144,6 +149,8 @@ export function createFridayLook(course: BuiltCourse, options: SceneOptions = {}
       return state?.dressing ? DARK_LOOK : null;
     },
     dark: () => !inLanes && state?.dressing !== undefined,
+    seated,
+    hidesCar: () => !inLanes && (state?.dressing !== undefined || seated()),
     wear(id, appearance) {
       const things = state?.dressing?.things;
       if (!things || inLanes) return null;
