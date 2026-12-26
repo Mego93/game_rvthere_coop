@@ -12,7 +12,7 @@ function setup() {
   const send = vi.fn();
   const play = vi.fn();
   const control = createFridayControl({ ui, send, play, now: () => time });
-  const frame = (next: StoryStateMessage | null, more: Partial<{ me: 'rafael' | 'huu'; playing: boolean }> = {}) =>
+  const frame = (next: StoryStateMessage | null, more: Partial<{ me: 'rafael' | 'huu'; playing: boolean; halted: boolean }> = {}) =>
     control.frame(next, { me: 'rafael', present: ['rafael', 'huu'], touch: false, playing: true, ...more });
   return { ui, send, play, control, frame, at: (s: number) => void (time = s) };
 }
@@ -36,6 +36,22 @@ describe('friday on the screen', () => {
     at(11.25);
     control.press({ type: 'excuse', choice: 'phone' });
     expect(send).toHaveBeenCalledWith({ type: 'excuse', choice: 'phone', took: 1.25 });
+  });
+
+  it('leaves a pause out of the time the excuse took', () => {
+    const { send, control, frame, at } = setup();
+    const up = state({ demo: demo({ bug: { id: 1, excuse: 'phone' } }) });
+    at(10);
+    frame(up);
+    at(10.5);
+    frame(up, { playing: false, halted: true });
+    at(40);
+    frame(up, { playing: false, halted: true });
+    at(40.1);
+    frame(up);
+    at(40.5);
+    control.press({ type: 'excuse', choice: 'phone' });
+    expect(send).toHaveBeenCalledWith({ type: 'excuse', choice: 'phone', took: expect.closeTo(0.9, 5) });
   });
 
   it('takes its keys, and nothing while paused', () => {

@@ -15,6 +15,8 @@ export interface FridayScreen {
   present: readonly CharacterId[];
   touch: boolean;
   playing: boolean;
+  // The game is paused: the world stands still.
+  halted?: boolean;
 }
 
 // The phones ring again every so often until the minute is this far gone.
@@ -33,7 +35,7 @@ export function createFridayControl({ ui, send, play, now }: FridayControlDeps) 
       model = state ? fridayModel(state, screen.me, screen.present, screen.touch) : null;
       playing = screen.playing;
       const time = now();
-      clock.see(state?.demo?.bug?.id ?? null, time);
+      clock.see(state?.demo?.bug?.id ?? null, time, screen.halted);
       if (state) {
         const cues = fridayCues(before, state);
         const dressing = state.dressing;

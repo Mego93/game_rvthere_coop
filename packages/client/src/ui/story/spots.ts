@@ -54,8 +54,16 @@ export function spotPrompt(kind: SpotKind, night: boolean, gateLabel: string | n
   return PROMPTS[kind];
 }
 
-// Whether a spot's marker is drawn: not for the couch seats, and only within range.
-export const markerShown = (spot: Spot, feet: Vec3 | null): boolean => spot.kind !== 'couch' && feet !== null && Math.hypot(spot.pos.x - feet.x, spot.pos.z - feet.z) <= SPOT_MARKER_RANGE;
+// m from a lounger's spot to the middle of one lying on it.
+const LYING = 1.6;
+
+// Whether a spot's marker is drawn: not for the couch seats, only within range, and not over the laptop or lounger one is at.
+export const markerShown = (spot: Spot, feet: Vec3 | null): boolean => {
+  if (spot.kind === 'couch' || feet === null) return false;
+  const distance = Math.hypot(spot.pos.x - feet.x, spot.pos.z - feet.z);
+  const own = spot.kind === 'laptop' ? spot.radius : spot.kind === 'lounger' ? LYING : 0;
+  return distance <= SPOT_MARKER_RANGE && !(own > 0 && distance <= own);
+};
 
 // The spot a use press would reach: the nearest whose radius holds the feet, as the world picks it.
 export function usableSpot(spots: readonly Spot[], feet: Vec3 | null, reachHeight = 1.5): Spot | null {

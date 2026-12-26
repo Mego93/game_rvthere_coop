@@ -411,6 +411,23 @@ describe('the drive', () => {
     ctx.room.dispose();
   });
 
+  test('a day lost at the villa starts the packing again too, without anybody loading again', async () => {
+    const ctx = await saturday();
+    const [luiz, huu] = [ctx.admin, ctx.players[1]!];
+    ctx.take(luiz);
+    ctx.load(luiz);
+    ctx.take(huu);
+    ctx.world().debugHurt(huu.playerId, 100);
+    ctx.seconds(62);
+    expect(ctx.toasts()).toContain('Day lost');
+    expect(ctx.world().course.id).toBe('villa');
+    expect(ctx.cases()).toMatchObject({ luiz: 'bed', huu: 'bed' });
+    expect(ctx.snapOf(huu).hands).toBeNull();
+    ctx.take(huu);
+    expect(ctx.cases().huu).toBe('hand');
+    ctx.room.dispose();
+  });
+
   test('puts a friend alone back on his feet after 5 s', async () => {
     const ctx = await saturday({ characters: ['luiz'] });
     ctx.leave();
@@ -454,6 +471,30 @@ describe('the whole of Saturday', () => {
       ctx.room.dispose();
     });
   }
+});
+
+test('six friends never start on one spot: at the start, on the road, back at the villa and after a lost day', async () => {
+  const ctx = await saturday({ characters: CHARACTER_IDS });
+  const apart = () => {
+    const at = ctx.players.map((player) => ctx.snapOf(player).pos);
+    for (let i = 0; i < at.length; i++) {
+      for (let j = i + 1; j < at.length; j++) expect(Math.hypot(at[i]!.x - at[j]!.x, at[i]!.z - at[j]!.z), `${i} and ${j}`).toBeGreaterThanOrEqual(0.6);
+    }
+  };
+  apart();
+  ctx.leave();
+  ctx.seconds(1);
+  expect(new Set(ctx.players.map((player) => ctx.snapOf(player).seat)).size).toBe(6);
+  ctx.arrive();
+  apart();
+  ctx.leave();
+  const fallen = ctx.players[1]!;
+  ctx.press(fallen, { interact: true });
+  ctx.world().debugHurt(fallen.playerId, 100);
+  ctx.seconds(62);
+  expect(ctx.toasts()).toContain('Day lost');
+  apart();
+  ctx.room.dispose();
 });
 
 describe('saving', () => {
