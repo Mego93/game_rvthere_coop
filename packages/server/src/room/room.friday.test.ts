@@ -101,6 +101,7 @@ async function friday(options: Options = {}) {
   const friend = (id: CharacterId) => week_().friends[id];
   const status = (goalId: string) => week_().goals.find((goal) => goal.id === goalId)!.status;
   const state = () => lastOf('storyState');
+  const messagesBefore = (message: ServerMessage) => messages.slice(0, messages.lastIndexOf(message));
   const toasts = () => ofType('toast').map((message) => message.text);
   const events = () => ofType('event').map((message) => message.kind);
   const saved = async () => parseWeek((await store.load('dawn'))!)!;
@@ -113,7 +114,7 @@ async function friday(options: Options = {}) {
     holding.set(player.playerId, {});
     run(6);
   };
-  room.configure(admin, { courseId: 'desert', vehicleId: 'lodgy', timeOfDay: 'night', weather: 'sandstorm', chain: false, mode: 'story' });
+  room.configure(admin, { courseId: 'desert', vehicleId: 'lodgy', timeOfDay: 'midday', weather: 'sandstorm', chain: false, mode: 'story' });
   await flush();
   for (const player of players.slice(1)) room.setReady(player, true);
   run(2);
@@ -160,7 +161,7 @@ async function friday(options: Options = {}) {
     run(32);
   };
 
-  return { room, store, players, admin, join, run, seconds, ofType, lastOf, world, snapOf, week: week_, friend, status, state, toasts, events, saved, useSpot, tp, press, holding, load, take, dress, useVehicle, rightPlace, catchShuttle, morning };
+  return { room, store, players, admin, join, run, seconds, ofType, lastOf, world, snapOf, week: week_, friend, status, state, messagesBefore, toasts, events, saved, useSpot, tp, press, holding, load, take, dress, useVehicle, rightPlace, catchShuttle, morning };
 }
 
 describe('getting to Friday', () => {
@@ -283,6 +284,10 @@ describe('the search', () => {
     expect(ctx.status('shuttle')).toBe('done');
     ctx.seconds(RIDE_SECONDS + RIDE_ENDING_SECONDS);
     expect(ctx.world().course.id).toBe('villa');
+    // The client builds the villa from the stage and the last lobby heard by then, which must not still say night.
+    const stage = ctx.lastOf('stage');
+    const heard = ctx.messagesBefore(stage).filter((message) => message.type === 'lobby').at(-1)!;
+    expect(stage.timeOfDay ?? heard.timeOfDay).toBe('midday');
     expect(ctx.week().clock).toBeGreaterThanOrEqual(120);
     expect(ctx.week().clock).toBeLessThan(125);
     expect(ctx.friend('luiz').happiness).toBeLessThanOrEqual(before + GOAL_DONE_HAPPINESS);
