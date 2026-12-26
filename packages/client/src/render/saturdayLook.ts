@@ -28,6 +28,35 @@ export interface SaturdayLook {
   dispose(): void;
 }
 
+// Paints a library car's body. The phone's copy is one mesh whose bodywork is white, to be coloured; the other names it.
+export function paintCar(car: THREE.Object3D, colour: number, owned: { dispose(): void }[]): void {
+  const paint = new THREE.Color(colour);
+  car.traverse((object) => {
+    const mesh = object as THREE.Mesh;
+    if (!mesh.isMesh || Array.isArray(mesh.material) || mesh.material.name !== 'Chassis') return;
+    const from = mesh.geometry.getAttribute('color');
+    if (from) {
+      const geometry = mesh.geometry.clone();
+      const colours = new Float32Array(from.count * 3);
+      for (let i = 0; i < from.count; i++) {
+        const own = [from.getX(i), from.getY(i), from.getZ(i)] as const;
+        const body = own.every((part) => part > 0.99);
+        colours.set(body ? [paint.r, paint.g, paint.b] : own, i * 3);
+      }
+      geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+      geometry.userData = {};
+      owned.push(geometry);
+      mesh.geometry = geometry;
+    } else {
+      const material = (mesh.material as THREE.MeshStandardMaterial).clone();
+      material.userData = {};
+      material.color.copy(paint);
+      owned.push(material);
+      mesh.material = material;
+    }
+  });
+}
+
 // Where a loaded suitcase lies in the car, in the car's own frame: two side by side, three high, at the back.
 export const bootPlace = (i: number): { x: number; y: number; z: number } => ({ x: i % 2 === 0 ? -0.36 : 0.36, y: -0.15 + Math.floor(i / 2) * 0.25, z: 1.6 });
 
@@ -333,9 +362,17 @@ function returnBayScene(lite: boolean): { group: THREE.Group; dispose(): void } 
   stand('airport.boothGuard', -8.2, -3, Math.PI / 2);
   stand('airport.rentalOffice', -10.2, -10, Math.PI / 2);
   // Nose out from under the canopy.
-  [['airport.carSedan', -6.2], ['airport.carHatch', -0.4], ['airport.carSedan', 5.6]].forEach(([key, z]) => stand(key as ModelKey, 8.9, z as number, Math.PI / 2, group));
-  stand('airport.carHatch', -9, 4.2, -Math.PI / 2, group);
-  stand('airport.carSedan', -9, 7.6, -Math.PI / 2, group);
+  const parked = (key: ModelKey, x: number, z: number, yaw: number, colour: number) => {
+    const car = new THREE.Group();
+    stand(key, x, z, yaw, car);
+    paintCar(car, colour, owned);
+    group.add(car);
+  };
+  parked('airport.carSedan', 8.9, -6.2, Math.PI / 2, 0xb8322a);
+  parked('airport.carHatch', 8.9, -0.4, Math.PI / 2, 0x2f6fb0);
+  parked('airport.carSedan', 8.9, 5.6, Math.PI / 2, 0xe0a52c);
+  parked('airport.carHatch', -9, 4.2, -Math.PI / 2, 0x2f7d5a);
+  parked('airport.carSedan', -9, 7.6, -Math.PI / 2, 0x6d747c);
   for (const z of [-9.5, 9.5]) stand('airport.lampPost', -6.1, z, 0);
   stand('airport.lampPost', 6.1, 11, 0);
   for (const [x, z] of [[-6.3, -6.4], [-6.3, 0.4]] as const) stand('airport.planterUrn', x, z, 0);
