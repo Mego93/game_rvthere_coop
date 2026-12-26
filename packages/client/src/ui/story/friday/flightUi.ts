@@ -53,7 +53,7 @@ const STYLE = `
 @media (prefers-reduced-motion: reduce) { #flight-photo { animation: none; } }
 
 /* Nothing to shoot, buy, ring, eat or drive up here. */
-body.friday-flight #hud-clock, body.friday-flight #story-needs, body.friday-flight #hud-goal, body.friday-flight #hud-goal-notch, body.friday-flight #hud-vehicle, body.friday-flight #hud-dashboard, body.friday-flight #hud-cash, body.friday-flight #hud-emblem, body.friday-flight #hud-slots, body.friday-flight #touch-slots, body.friday-flight #hud-ammo, body.friday-flight #hud-crosshair, body.friday-flight #hud-minimap, body.friday-flight #hud-place, body.friday-flight #story-phone-btn, body.friday-flight #story-goals-btn, body.friday-flight #touch-use { display: none !important; }
+body.friday-flight #hud-clock, body.friday-flight #story-needs, body.friday-flight #hud-goal, body.friday-flight #hud-goal-notch, body.friday-flight #hud-vehicle, body.friday-flight #hud-dashboard, body.friday-flight #hud-cash, body.friday-flight #hud-emblem, body.friday-flight #hud-slots, body.friday-flight #touch-slots, body.friday-flight #hud-ammo, body.friday-flight #hud-crosshair, body.friday-flight #hud-minimap, body.friday-flight #hud-place, body.friday-flight #story-phone-btn, body.friday-flight #story-goals-btn, body.friday-flight #touch-use, body.friday-flight #touch-interact { display: none !important; }
 /* The photo and the board are looked at. */
 body.friday-flight-still #hud-health, body.friday-flight-still #hud-team, body.friday-flight-still #touch-actions, body.friday-flight-still #touch-joystick, body.friday-flight-still #touch-view { display: none !important; }
 `;
