@@ -505,6 +505,41 @@ function downed(f: Flight, someoneLeft: boolean, out: FlightEffect[]) {
   out.push({ kind: 'lost' });
 }
 
+export interface FlightStash {
+  id: CharacterId;
+  part: FlightPart;
+  friend: Friend;
+  items: FlightItem[];
+}
+
+// What the flight has of a friend whose page is going, to give it back if he returns.
+export function stashFriend(f: Flight, id: CharacterId): FlightStash | null {
+  const friend = f.friends[id];
+  if (!friend) return null;
+  return { id, part: f.part, friend: { ...friend, pos: { ...friend.pos }, bag: [], helping: null, help: 0 }, items: f.items.filter((i) => i.owner === id).map((i) => ({ ...i })) };
+}
+
+// Where to set him down, or null for the basket; a friend who was never taken off the flight is left alone.
+export function restoreFriend(f: Flight, stash: FlightStash): Vec3 | null {
+  const { id } = stash;
+  if (f.friends[id]) return null;
+  // Stops before this one have been left.
+  const behind = isCalm(f) ? FLIGHT_STOPS.length : f.part === 'takeoff' || isStop(f) ? f.stop : f.stop + 1;
+  for (const item of stash.items) {
+    const state = item.state === 'back' ? 'back' : item.stop < behind ? 'lost' : 'lying';
+    f.items.push({ ...item, state });
+  }
+  const same = stash.part === f.part;
+  const kept = stash.friend;
+  const down = !isCalm(f) && kept.state === 'down';
+  const friend: Friend = { ...kept, pos: { ...kept.pos }, bag: [], state: down ? 'down' : same ? kept.state : 'up', out: 0 };
+  if (!same) Object.assign(friend, { t: 0, doomed: false });
+  f.friends[id] = friend;
+  f.present.push(id);
+  if (friend.state === 'up' && !same) friend.pos = spotOf(f, id);
+  return flightPose(f, id)?.pos ?? (same ? friend.pos : null);
+}
+
 export function stepFlight(f: Flight, dt: number, friends: readonly FlightFriend[]): FlightEffect[] {
   const out: FlightEffect[] = [];
   if (f.over) return out;
