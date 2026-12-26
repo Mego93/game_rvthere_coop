@@ -56,6 +56,7 @@ import { createSnapshotBuffer } from './net/snapshotBuffer';
 import { predictionActive } from './prediction/gate';
 import { createReconciler } from './prediction/reconciler';
 import { BUGGY_OFFSET, updateFollowCamera } from './render/followCamera';
+import { createDemoView, DEMO_FOV } from './render/demoView';
 import { createFridayLook, lyingPose, sofaPose, type FridayLook } from './render/fridayLook';
 import { createPlayerMesh, disposePlayerMesh, LABEL_RANGE, placePlayerMesh, playEmote, playGetUp, playGolfStroke, playShot, seatPlayerMesh, setFigureDistance, setGolfClub, setNameVisible, posePlayerMesh } from './render/playerMesh';
 import { setLiteHumans, lookFor as figureLookFor } from './render/humanRig';
@@ -97,7 +98,7 @@ import { createCampScene, type CampScene } from './render/campScene';
 import { soukLook } from './render/soukLook';
 import { createSoukScene, stripPlainGround, type SoukScene } from './render/soukScene';
 import { createVillaScene, type VillaScene } from './render/villaScene';
-import { VILLA_CAMERA_BOXES, VILLA_WATER_Y } from './render/villaLayout';
+import { SOFA_SEATS, VILLA_CAMERA_BOXES, VILLA_WATER_Y } from './render/villaLayout';
 import { createVillaSplash } from './render/villaSplash';
 import { createPauseOverlay } from './ui/pause/pauseOverlay';
 import { createPauseClock, pauseView } from './ui/pause/pauseView';
@@ -634,13 +635,18 @@ export function createGame(
     // His own back is shown at once; the others' as the server tells it.
     return player.playerId === playerId ? floating : story?.state()?.pool?.floating?.includes(characterId as CharacterId) === true;
   };
+  const onSofa = (player: PlayerSnapshot): boolean => {
+    const demo = story?.state()?.demo;
+    return atVilla && demo !== undefined && demo.phase !== 'notice' && (course.spots ?? []).some((spot) => spot.kind === 'couch' && Math.hypot(spot.pos.x - player.pos.x, spot.pos.z - player.pos.z) < 0.15);
+  };
+  const demoView = createDemoView();
   // A friend at an exercise or on his back in the water is drawn there instead of standing.
   const villaPose = (player: PlayerSnapshot, characterId: string, clock: number): Parameters<typeof posePlayerMesh>[1] | null => {
     if (!atVilla) return null;
     const today = story?.state();
     if (today?.lying?.includes(characterId as CharacterId)) return lyingPose(player.pos);
     // Seated for demo night: drawn on the sofa, not on the spot in front of it that the server holds him at.
-    if (today?.demo && today.demo.phase !== 'notice' && (course.spots ?? []).some((spot) => spot.kind === 'couch' && Math.hypot(spot.pos.x - player.pos.x, spot.pos.z - player.pos.z) < 0.15)) return sofaPose(CHARACTER_IDS.indexOf(characterId as CharacterId));
+    if (onSofa(player)) return sofaPose(CHARACTER_IDS.indexOf(characterId as CharacterId));
     if (floats(player, characterId)) {
       const back = PLAYER_HEIGHT / 2;
       return { x: player.pos.x - Math.sin(player.yaw) * back, y: VILLA_WATER_Y - 0.06 + Math.sin(clock * 1.7 + player.pos.x) * 0.02, z: player.pos.z - Math.cos(player.yaw) * back, yaw: player.yaw, base: 'idle', lie: true, arms: -0.25, spine: 0 };
@@ -1165,7 +1171,15 @@ export function createGame(
       const eyeTarget = isCrouchedStance(drawnStance) ? PLAYER_CROUCH_EYE_HEIGHT : PLAYER_EYE_HEIGHT;
       eyeHeight += (eyeTarget - eyeHeight) * (1 - Math.exp(-frameSeconds / EYE_EASE_SECONDS));
       const head = vec3(local.pos.x, local.pos.y + eyeHeight, local.pos.z);
-      const placement = firstPerson ? onFootPose(local.pos, eyeHeight, aim.yaw, aim.pitch) : cameraPlacement(head, aim.yaw, aim.pitch, cameraBoxes);
+      // On the sofa for demo night one looks at the screen, closer in.
+      const mine = onSofa(local) ? lobby.players.find((candidate) => candidate.playerId === playerId)?.appearance.characterId : undefined;
+      const watching = demoView.update(mine ? SOFA_SEATS[CHARACTER_IDS.indexOf(mine as CharacterId)]! : null, aim, firstPerson);
+      const fov = watching ? DEMO_FOV : firstPerson ? FIRST_PERSON_FOV : THIRD_PERSON_FOV;
+      if (atVilla && camera.fov !== fov) {
+        camera.fov = fov;
+        camera.updateProjectionMatrix();
+      }
+      const placement = watching ?? (firstPerson ? onFootPose(local.pos, eyeHeight, aim.yaw, aim.pitch) : cameraPlacement(head, aim.yaw, aim.pitch, cameraBoxes));
       camera.position.set(placement.position.x, placement.position.y, placement.position.z);
       camera.lookAt(placement.target.x, placement.target.y, placement.target.z);
     } else if (vehicle) {
