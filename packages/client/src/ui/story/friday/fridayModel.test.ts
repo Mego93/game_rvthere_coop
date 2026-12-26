@@ -59,10 +59,16 @@ describe('the search', () => {
   it('finds the nearest engine', () => expect(nearestVehicle({ x: 61, y: 2, z: 9 })).toMatchObject({ x: LANES_VEHICLES[5]!.x, z: LANES_VEHICLES[5]!.z }));
 });
 
+describe('the flight', () => {
+  it('shuts every spot and menu', () => {
+    expect(spotsShut({ flight: {} } as never)).toBe(true);
+  });
+});
+
 describe('the ride', () => {
-  it('says the flight is coming at the end', () => {
+  it('says where the group is bound, to the end', () => {
     expect(model({ ride: { left: 9, ending: false } })?.head).toMatchObject({ title: '6:30', line: 'On the way to the balloons' });
-    expect(model({ ride: { left: 4, ending: true } })?.head?.line).toBe('The flight is coming soon');
+    expect(model({ ride: { left: 4, ending: true } })?.head?.line).toBe('On the way to the balloons');
   });
 });
 
