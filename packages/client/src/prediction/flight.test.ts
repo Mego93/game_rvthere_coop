@@ -45,16 +45,17 @@ function ride(delay: number) {
   const served: Tick['server'][] = [];
   let shown = me().pos;
   let grounded = true;
-  let jumped = false;
+  // The basket to the balloon beside it, then on to the deck of the one beyond.
+  let leg = 0;
   const script = (n: number): InputFields => {
-    // Walks about while the basket goes down and up, then takes a run at the balloon beside it.
+    // Walks about while the basket goes down and up, then takes a run.
     if (n < 620) return { ...NEUTRAL_INPUT, moveX: Math.floor(n / 25) % 2 === 0 ? 0.4 : -0.4 };
-    const running = !jumped || shown.x < 6.3;
-    const jump: boolean = !jumped && shown.x > 1.15 && grounded;
-    jumped ||= jump;
+    const jump = grounded && ((leg === 0 && shown.x > 1.15) || (leg === 1 && shown.x > 7.8));
+    if (jump) leg += 1;
+    const running = leg === 2 ? shown.x < 12.2 : true;
     return { ...NEUTRAL_INPUT, yaw: -Math.PI / 2, moveY: running ? 1 : 0, sprint: running, jump };
   };
-  for (let n = 1; n <= 820; n++) {
+  for (let n = 1; n <= 900; n++) {
     if (n === 40) expect(takeBurner(flight, 'huu') && burn(flight, 'huu', -1)).toBe(true);
     if (n === 340) expect(burn(flight, 'huu', 1)).toBe(true);
     const arriving = snapshots.get(n - delay);
@@ -85,12 +86,14 @@ describe.each([['50 ms each way', 3], ['100 ms each way', 6]])('a rider with %s'
     ticks = ride(delay);
   });
 
-  test('is where the server has him through a burn down, a burn up and a jump to a balloon', () => {
+  test('is where the server has him through a burn down, a burn up, a jump to a balloon and one on to the next', () => {
     expect(ticks.length).toBeGreaterThan(750);
     expect(Math.max(...ticks.map((tick) => apart(tick.predicted.pos, tick.server.pos)))).toBeLessThan(0.05);
     const end = ticks.at(-1)!.server;
     expect(end.grounded).toBe(true);
-    expect(end.pos.x).toBeGreaterThan(4.8);
+    // On the far balloon's deck, past a second gap.
+    expect(end.pos.x).toBeGreaterThan(12.1);
+    expect(ticks.filter((tick) => !tick.predicted.grounded).length).toBeGreaterThan(60);
     expect(end.pos.y).toBeCloseTo(levelY(1), 1);
   });
 

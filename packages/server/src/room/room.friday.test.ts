@@ -9,7 +9,6 @@ import {
   WINNER_HAPPINESS,
   LANES_VEHICLES,
   NEUTRAL_INPUT,
-  RIDE_ENDING_SECONDS,
   RIDE_SECONDS,
   STORY_DAY_SECONDS,
   TICK_DT,
@@ -152,15 +151,24 @@ async function friday(options: Options = {}) {
     for (const player of players) useVehicle(player, place);
     run(6);
   };
+  // The flight has its own tests: here the ride ends at its take-off, and it is put straight down.
+  const fly = () => {
+    seconds(RIDE_SECONDS + 0.5);
+    expect(world().course.id).toBe('balloon');
+    run(6);
+    const flight = room.debugFlight()!;
+    Object.assign(flight, { part: 'board', t: flight.length, over: false });
+    run(6);
+    expect(world().course.id).toBe('villa');
+  };
   const morning = () => {
     dress();
     catchShuttle();
-    seconds(RIDE_SECONDS + RIDE_ENDING_SECONDS + 0.5);
-    expect(world().course.id).toBe('villa');
+    fly();
     run(32);
   };
 
-  return { room, store, players, admin, join, run, seconds, ofType, lastOf, world, snapOf, week: week_, friend, status, state, toasts, events, saved, useSpot, tp, press, holding, load, take, dress, useVehicle, rightPlace, catchShuttle, morning };
+  return { room, store, players, admin, join, run, seconds, ofType, lastOf, world, snapOf, week: week_, friend, status, state, toasts, events, saved, useSpot, tp, press, holding, load, take, dress, useVehicle, rightPlace, catchShuttle, fly, morning };
 }
 
 describe('getting to Friday', () => {
@@ -281,11 +289,11 @@ describe('the search', () => {
     ctx.seconds(181);
     expect(ctx.state().ride).toBeDefined();
     expect(ctx.status('shuttle')).toBe('done');
-    ctx.seconds(RIDE_SECONDS + RIDE_ENDING_SECONDS);
-    expect(ctx.world().course.id).toBe('villa');
+    ctx.fly();
     expect(ctx.week().clock).toBeGreaterThanOrEqual(120);
     expect(ctx.week().clock).toBeLessThan(125);
-    expect(ctx.friend('luiz').happiness).toBeLessThanOrEqual(before + GOAL_DONE_HAPPINESS);
+    // The shuttle's and the flight's goals, and no happiness for the shuttle itself.
+    expect(ctx.friend('luiz').happiness).toBeLessThanOrEqual(before + 2 * GOAL_DONE_HAPPINESS);
     expect(ctx.friend('huu').tiredness).toBeCloseTo(40, 0);
     await flush();
     expect((await ctx.saved()).clock).toBeGreaterThanOrEqual(120);
@@ -516,8 +524,7 @@ describe('leaving, joining and reloading', () => {
     ctx.catchShuttle();
     expect(ctx.status('shuttle')).toBe('done');
     await alone(ctx);
-    ctx.seconds(RIDE_SECONDS + RIDE_ENDING_SECONDS + 1);
-    expect(ctx.world().course.id).toBe('villa');
+    ctx.fly();
     ctx.room.dispose();
   });
   test('in the afternoon the goals are done by whoever is left', async () => {
@@ -555,7 +562,7 @@ describe('leaving, joining and reloading', () => {
     const ctx = await friday({ characters: ['luiz', 'huu'] });
     ctx.morning();
     ctx.seconds(STORY_DAY_SECONDS);
-    expect(ctx.lastOf('daySummary')).toMatchObject({ day: 6, done: ['shuttle'] });
+    expect(ctx.lastOf('daySummary')).toMatchObject({ day: 6, done: ['shuttle', 'flight'] });
     ctx.room.dispose();
   });
 });

@@ -270,6 +270,26 @@ export function createRoomServer(deps: RoomDeps, options: RoomServerOptions = {}
           room.gesture(player, message.choice, message.took);
           return null;
         });
+      case 'flightBurner':
+        return command(session, (room, player) => {
+          room.flightBurner(player, message.take);
+          return null;
+        });
+      case 'flightBurn':
+        return command(session, (room, player) => {
+          room.flightBurn(player, message.way);
+          return null;
+        });
+      case 'flightGrab':
+        return command(session, (room, player) => {
+          room.flightGrab(player, message.what);
+          return null;
+        });
+      case 'flightHelp':
+        return command(session, (room, player) => {
+          room.flightHelp(player, message.id);
+          return null;
+        });
       case 'excuse':
         return command(session, (room, player) => {
           room.excuse(player, message.choice, message.took);

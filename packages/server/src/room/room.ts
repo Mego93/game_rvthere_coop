@@ -24,6 +24,7 @@ import {
   corridorOf,
   createTrafficFeed,
   createWorld,
+  type Flight,
   defaultAppearance,
   firstFreeCharacter,
   getCourse,
@@ -65,6 +66,7 @@ import { CASINO_ID } from './casino';
 import { PALAIS_ID } from './dinner';
 import { RIAD_ID } from './massage';
 import { STORM_ID } from './storm';
+import { BALLOON_ID } from './flight';
 import { LANES_ID } from './friday';
 import { createStoryDirector, VILLA_ID, type Look } from './story';
 import type { Connection, WeekStore } from './types';
@@ -150,6 +152,10 @@ export interface Room {
   // The player's game has drawn the world it was sent.
   loaded(player: RoomPlayer): void;
   // Demo night.
+  flightBurner(player: RoomPlayer, take: boolean): void;
+  flightBurn(player: RoomPlayer, way: 1 | -1): void;
+  flightGrab(player: RoomPlayer, what: string): void;
+  flightHelp(player: RoomPlayer, id: CharacterId | null): void;
   excuse(player: RoomPlayer, choice: TipGesture, took: number): void;
   clap(player: RoomPlayer): void;
   boo(player: RoomPlayer): void;
@@ -184,6 +190,8 @@ export interface Room {
   debugWorld(): World | null;
   // Tests only: the story week, or null before it has loaded.
   debugWeek(): Week | null;
+  // Tests only.
+  debugFlight(): Flight | null;
   dispose(): void;
 }
 
@@ -377,7 +385,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
   // A world for the room's configuration, with every player in it and cp-0 recorded.
   const createRunWorld = (run: number, courseId: string = settings.courseId, story = false, holdDowned = false, vehicleId: string = settings.vehicleId, race = false, weather: RoomSettings['weather'] = settings.weather): World => {
     const course = config.courses?.[courseId] ?? getCourse(courseId);
-    const next = createWorld(rapier, { courseId, vehicleId, weather, ambient: course.ambient !== undefined, itemDrops: course.ambient !== undefined, enemies: !story && !race, itemSeed: mixSeed(hashSeed(course.id), run), ...(story ? { story: true } : {}), ...(holdDowned ? { holdDowned: true } : {}), ...(courseId === PALAIS_ID || courseId === CASINO_ID || courseId === RIAD_ID || courseId === LANES_ID ? { harmless: true } : {}), ...(courseId === STORM_ID ? { lockedSeats: true } : {}), ...(race ? { freeFuel: true, startOnMove: true } : {}) }, course);
+    const next = createWorld(rapier, { courseId, vehicleId, weather, ambient: course.ambient !== undefined, itemDrops: course.ambient !== undefined, enemies: !story && !race, itemSeed: mixSeed(hashSeed(course.id), run), ...(story ? { story: true } : {}), ...(holdDowned ? { holdDowned: true } : {}), ...(courseId === PALAIS_ID || courseId === CASINO_ID || courseId === RIAD_ID || courseId === LANES_ID || courseId === BALLOON_ID ? { harmless: true } : {}), ...(courseId === STORM_ID ? { lockedSeats: true } : {}), ...(race ? { freeFuel: true, startOnMove: true } : {}) }, course);
     try {
       // Held slots join the world when they rejoin.
       for (const player of players) if (player.connected) next.addPlayer(player.playerId);
@@ -502,6 +510,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       inputs.set(player.playerId, next.input);
       if (next.lost) lost.add(player.playerId);
     }
+    if (storyCourse !== null) director.beforeStep(current);
     const events = current.step(inputs, lost);
     if (events.some((event) => event.kind === 'vehicleLost')) restarted = true;
     for (const event of events) {
@@ -671,7 +680,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       if (phase === 'results' && lastResults) player.connection.send(JSON.stringify(lastResults));
       if (phase === 'playing') player.connection.send(JSON.stringify(tallyMessage()));
       // A paused story sends no state of its own.
-      if (phase === 'playing' && paused && storyCourse !== null) player.connection.send(JSON.stringify(director.state()));
+      if (phase === 'playing' && paused && storyCourse !== null) player.connection.send(JSON.stringify(director.state(player.playerId)));
       for (const line of chatHistory) player.connection.send(JSON.stringify({ ...line, replay: true }));
     },
     setReady(player, ready) {
@@ -877,6 +886,18 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
     loaded(player) {
       if (storyCourse !== null && player.connected) director.arrived(player.playerId);
     },
+    flightBurner(player, take) {
+      if (inStory(player)) director.flightBurner(player.playerId, take);
+    },
+    flightBurn(player, way) {
+      if (inStory(player)) director.flightBurn(player.playerId, way);
+    },
+    flightGrab(player, what) {
+      if (inStory(player)) director.flightGrab(player.playerId, what);
+    },
+    flightHelp(player, id) {
+      if (inStory(player)) director.flightHelp(player.playerId, id);
+    },
     excuse(player, choice, took) {
       if (inStory(player)) director.excuse(player.playerId, choice, took);
     },
@@ -938,7 +959,8 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
           for (const player of players) player.queue.clear();
           broadcastLobby();
           // The countdowns in the story state start again from here.
-          if (storyCourse !== null) broadcast(director.state());
+          // Each friend's own: the flight shows him what he can see.
+          if (storyCourse !== null) for (const player of players) if (player.connected) player.connection.send(JSON.stringify(director.state(player.playerId)));
         }
         // As for an empty room, no time is owed for the pause.
         startTime = now - tick * TICK_DT;
@@ -960,6 +982,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
     emptySince: () => emptySince,
     everJoinedByOthers: () => joinedByOthers,
     debugWorld: () => world,
+    debugFlight: () => director.debugFlight(),
     debugWeek: () => director.debugWeek(),
     dispose() {
       if (director.active()) director.abandon();
