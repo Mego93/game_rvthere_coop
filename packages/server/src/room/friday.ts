@@ -7,7 +7,6 @@ import {
   LANES_START,
   LANES_VEHICLES,
   RETURN_CLOCK,
-  RIDE_ENDING_SECONDS,
   RIDE_SECONDS,
   SHUTTLE_HAPPINESS,
   STORY_DAY_SECONDS,
@@ -69,7 +68,7 @@ const LOUNGER_TOP = 0.43;
 const LOUNGER_MIDDLE = 1.5;
 
 interface Morning {
-  part: 'dress' | 'search' | 'ride';
+  part: 'dress' | 'search' | 'ride' | 'flight';
   dressing: Dressing;
   search: Search | null;
   ride: number;
@@ -130,8 +129,9 @@ export function createFriday(ctx: EveningContext) {
   const morningView = (m: Morning): Pick<StoryStateMessage, 'dressing' | 'search' | 'ride'> => {
     if (m.part === 'dress') return { dressing: dressingView(m.dressing) };
     if (m.part === 'search') return m.search ? { search: searchView(m.search) } : {};
-    const ending = m.ride >= RIDE_SECONDS;
-    return { ride: { left: Math.max(0, Math.ceil((ending ? RIDE_SECONDS + RIDE_ENDING_SECONDS : RIDE_SECONDS) - m.ride - 1e-6)), ending } };
+    // The flight's view is each friend's own: the director adds it.
+    if (m.part === 'flight') return {};
+    return { ride: { left: Math.max(0, Math.ceil(RIDE_SECONDS - m.ride - 1e-6)), ending: false } };
   };
 
   const dress = (m: Morning, world: World, inputs: ReadonlyMap<string, InputFields>): 'lanes' | null => {
@@ -283,15 +283,21 @@ export function createFriday(ctx: EveningContext) {
       morning?.loaded.add(playerId);
     },
 
-    // Every tick of the morning. 'lanes' to leave the villa, 'home' when the ride is over.
-    morningStep(world: World, inputs: ReadonlyMap<string, InputFields>): 'lanes' | 'home' | null {
+    // The flight has landed.
+    flown: () => done('flight'),
+
+    // Every tick of the morning before the flight. 'lanes' to leave the villa, 'balloon' when the ride is over.
+    morningStep(world: World, inputs: ReadonlyMap<string, InputFields>): 'lanes' | 'balloon' | null {
       const m = morning!;
       if (m.part === 'dress') {
         if (dress(m, world, inputs) === 'lanes') return 'lanes';
       } else if (m.part === 'search') search(m, world, inputs);
       else {
         m.ride += TICK_DT;
-        if (m.ride >= RIDE_SECONDS + RIDE_ENDING_SECONDS - 1e-6) return 'home';
+        if (m.ride >= RIDE_SECONDS - 1e-6) {
+          m.part = 'flight';
+          return 'balloon';
+        }
       }
       tellIfChanged(morningView(m));
       return null;
