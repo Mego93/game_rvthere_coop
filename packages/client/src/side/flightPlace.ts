@@ -1,4 +1,4 @@
-import { TURBULENCE_LEAD, type Appearance, type BeatPress, type CharacterId, type FlightSideView, type HomeFlightEffect } from '@lodgy/shared';
+import { CHARACTER_NAMES, TURBULENCE_LEAD, type Appearance, type BeatPress, type CharacterId, type FlightSideView, type HomeFlightEffect } from '@lodgy/shared';
 import * as THREE from 'three';
 import { loadModels, preloadAssets } from '../render/models';
 import { createCabinScene, type CabinScene } from '../render/homeward/cabinScene';
@@ -102,7 +102,7 @@ export function createFlightPlace({ parent, renderer, me, present, appearances, 
         else if (effect.kind === 'touchdown') sounds.play('impact');
       }
     },
-    say: (id, text) => overlay?.say(`${id === 'luiz' ? 'Luiz' : id}: “${text}”`),
+    say: (id, text) => overlay?.say(`${CHARACTER_NAMES[id]}: “${text}”`),
     emote: (id, emote) => cabin?.emote(id, emote),
     dispose() {
       gone = true;
