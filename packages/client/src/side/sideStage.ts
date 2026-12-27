@@ -99,6 +99,8 @@ body.side-touch .lane-top { top: calc(8px + var(--safe-top)); left: calc(8px + v
 body.side-touch .lane-stomach { min-width: 128px; }
 body.side-touch .lane-say { top: calc(var(--lane-below, 0px) + 8px); max-width: calc(100vw - 2 * (166px + var(--safe-left))); }
 body.side-touch .lane-tilt { width: min(240px, 36vw); }
+/* Between the faces and the emote, chat and menu buttons. */
+body.side-touch .hw-top { width: min(400px, calc(100% - 320px)); }
 /* Clear of the buttons under them. */
 body.side-touch .lane-arrow { margin-top: -30px; }
 #side-end { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); padding: 16px 30px; border-radius: 16px; border: 2px solid var(--glass-accent); background: var(--glass-strong); font: 700 clamp(20px, 3.4vw, 32px)/1.25 var(--font-display); text-align: center; width: max-content; max-width: calc(100vw - 32px); text-shadow: var(--glass-text-shadow); }
