@@ -321,6 +321,7 @@ describe('at the table', () => {
     expect(ctx.lastOf('chat')).toMatchObject({ playerId: ctx.by('huu').playerId, text: 'Le mal est fait' });
     expect(ctx.friend('luiz')).toMatchObject({ cash: 30, bank: 1000 });
     expect(ctx.events('tipPaid').map((e) => e.playerId)).toEqual([ctx.by('huu').playerId]);
+    expect(ctx.week().moments).toContainEqual({ day: 'tuesday', kind: 'tipsPaid', friends: ['huu'], numbers: { dh: 50 } });
     expect(ctx.events('tipDodged')).toHaveLength(1);
     expect(ctx.events('laugh').map((e) => e.playerId)).toEqual([ctx.by('huu').playerId]);
   });
@@ -450,6 +451,7 @@ describe('at the casino', () => {
     expect(ctx.casino().chips.huu).toBe(100);
     expect(ctx.friend('huu')).toMatchObject({ cash: 300, bank: 1000 });
     expect(ctx.casino().results.huu).toEqual({ net: 200 });
+    expect(ctx.week().moments.filter((m) => m.day === 'tuesday' && m.kind !== 'tipsPaid')).toEqual([{ day: 'tuesday', kind: 'casinoWon', friends: ['huu'], numbers: { dh: 200 } }]);
     expect(ctx.events('ballDrop')).toHaveLength(1);
     expect(ctx.events('win').map((e) => e.playerId)).toEqual([huu.playerId]);
     expect(ctx.friend('huu').lastSpend).not.toBeNull();

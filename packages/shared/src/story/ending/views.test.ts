@@ -4,6 +4,7 @@ import { flightView as homeFlightView, newFlight as newHomeFlight } from '../hom
 import { metroView, newMetro } from '../homeward/metro';
 import { joinStreet, newWalkHome, walkView } from '../walkHome/walk';
 import { newWeek, parseWeek, serialiseWeek } from '../week';
+import { friendFacts } from './facts';
 
 const moment = { day: 'sunday', kind: 'coffeePaid', friends: ['huu'], numbers: { dh: 40 } };
 const card = { friend: 'huu', id: 'name', title: 'A name to remember', number: 3, unit: ['letter', 'letters'] };
@@ -66,4 +67,11 @@ describe('the week remembers', () => {
 
 test('the lines beside the new one still parse as themselves', () => {
   for (const type of ['start', 'complain', 'resetWeek', 'next']) expect(parseClientMessage(JSON.stringify({ type }))).toEqual({ type });
+});
+
+test('the cards are told what the week knows of each friend', () => {
+  const week = newWeek();
+  week.friends.huu.cash = 12;
+  const { health, food, happiness, tiredness, bank } = week.friends.huu;
+  expect(friendFacts(week).huu).toEqual({ health, food, happiness, tiredness, cash: 12, bank });
 });

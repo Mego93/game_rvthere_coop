@@ -17,6 +17,7 @@ import {
   goalDone,
   newDinner,
   payCashThenBank,
+  withMoment,
   sayPhrase,
   stepDinner,
   type BeatPress,
@@ -77,6 +78,8 @@ export function createDinner(ctx: EveningContext) {
         break;
       case 'tipPaid': {
         ctx.setWeek(payCashThenBank(ctx.week(), effect.id, TIP_PRICE));
+        const tipped = ctx.week().moments.find((m) => m.kind === 'tipsPaid' && m.friends[0] === effect.id)?.numbers.dh ?? 0;
+        ctx.setWeek(withMoment(ctx.week(), { day: 'tuesday', kind: 'tipsPaid', friends: [effect.id], numbers: { dh: tipped + TIP_PRICE } }));
         const playerId = playerOf(effect.id);
         host.event('tipPaid', playerId);
         // Huu says it by himself, and it counts.
