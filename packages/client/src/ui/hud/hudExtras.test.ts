@@ -15,6 +15,12 @@ describe('step 46: the clock, the line under it and the money', () => {
   it('is empty in a buggy race, whose own clock sits there', () => {
     expect(centreText({ ...base, race: true })).toEqual({ clock: '', sub: '', warn: false });
   });
+  it('has no day and hour while the clock stands still, from Friday’s alarm to the return', () => {
+    const story = { day: 6, clock: '08:00', night: false };
+    expect(centreText({ ...base, story, still: true }).sub).toBe('');
+    expect(centreText({ ...base, story, still: true, outing: true }).sub).toBe('340 m');
+  });
+
   it('money is dirhams in story mode, else coins in dollars', () => {
     expect(walletText(7, null)).toBe('$7');
     expect(walletText(7, 1450)).toBe('1,450 dh');

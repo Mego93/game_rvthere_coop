@@ -1426,7 +1426,9 @@ export function createGame(
     lastFeet = local?.pos ?? null;
     const outing = story !== undefined && course.id !== 'villa' && course.id !== 'camp' && !isSouk && !night && !isRiad;
     const sharedCoins = outing && (course.coins.length > 0 || course.stops.some((stop) => stop.shopCounter));
-    const centre = centreText({ timer: hudModel.timer, goal: hudModel.goal, story: storyModel, race: raceHud !== null, outing });
+    const still = !!(storyState?.dressing || storyState?.search || storyState?.ride || storyState?.flight);
+    // In the air there is nowhere to measure to.
+    const centre = centreText({ timer: hudModel.timer, goal: hudModel.goal, story: storyModel, race: raceHud !== null, outing: outing && !storyState?.flight, still });
     const place = placeHere();
     const board = boardOpen({ held: boardHeld, tapped: boardTapped }, lobby.phase === 'playing' && !anyOpen());
     boardHeld = board.held;

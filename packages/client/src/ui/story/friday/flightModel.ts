@@ -81,7 +81,7 @@ function act(view: FlightState, { me, pos, others }: FlightContext): FlightAct |
     if (near) return { kind: 'grab', what: near.what, label: `Take ${near.name}` };
   }
   if (view.burner === me) return { kind: 'leave', label: 'Let go of the burner' };
-  if (view.burner === null && inBasket && Math.hypot(pos.x, pos.z) <= BURNER_RANGE) return { kind: 'burner', label: 'Take the burner' };
+  if (view.burner === null && stop.levels > 1 && inBasket && Math.hypot(pos.x, pos.z) <= BURNER_RANGE) return { kind: 'burner', label: 'Take the burner' };
   return null;
 }
 

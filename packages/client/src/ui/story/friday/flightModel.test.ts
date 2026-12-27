@@ -41,6 +41,10 @@ describe('what one can do', () => {
     expect(flightModel(view({ burner: 'huu' }), at(0, 0)).act).toBeNull();
   });
 
+  it('offers no burner at a stop with one level, where it could go nowhere', () => {
+    expect(flightModel(view({ part: 'stop1', stop: 1, level: 0, basketY: levelY(0) }), { ...at(0, 0), pos: vec3(0, levelY(0), 0) }).act).toBeNull();
+  });
+
   it('offers up and down only to who holds it, and not beyond the stop’s levels or during a burn', () => {
     expect(flightModel(view(), at(0, 0)).burner).toBeNull();
     const mine = flightModel(view({ burner: 'luiz' }), at(0, 0));
