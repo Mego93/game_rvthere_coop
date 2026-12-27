@@ -1,8 +1,10 @@
-import type { Appearance, CharacterId } from '@lodgy/shared';
+import type { Appearance, CharacterId, Emote } from '@lodgy/shared';
 import * as THREE from 'three';
 import type { Look } from '../conditions';
 import type { ModelKey } from '../modelManifest';
 import { instantiate } from '../models';
+import { playEmote } from '../playerMesh';
+import { showBubble, tickBubble } from '../speechBubble';
 import type { TerminalAssets } from '../terminal/terminalAssets';
 import type { Pour } from '../terminal/terminalModels';
 import { signSurfaces } from '../terminal/terminalSigns';
@@ -64,6 +66,9 @@ export interface LaneScene {
   snap(): void;
   // The trolley and the friends out of the picture.
   arrows(): EdgeArrow[];
+  // Words over a friend's head, and his emote.
+  say(id: CharacterId, text: string): void;
+  emote(id: CharacterId, emote: Emote): void;
   dispose(): void;
 }
 
@@ -157,7 +162,20 @@ export function createLaneScene(options: LaneSceneOptions): LaneScene {
       else camera.update(target, seconds, aspect);
       movers!.update(frame.view, seconds, now, fresh);
       people!.update(frame, seconds, now, fresh);
+      for (const figure of frame.present) {
+        const mesh = people!.figure(figure);
+        if (mesh) tickBubble(mesh, now);
+      }
       fresh = false;
+    },
+    say(id, text) {
+      const mesh = people?.figure(id);
+      if (mesh) showBubble(mesh, text, now);
+    },
+    emote(id, emote) {
+      const mesh = people?.figure(id);
+      // Luiz sits: only those on their feet have the gestures.
+      if (mesh && id !== 'luiz') playEmote(mesh, emote, now);
     },
     react(effects) {
       for (const e of effects) camera.shake(SHAKES[e.kind] ?? 0);

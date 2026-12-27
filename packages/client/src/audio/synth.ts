@@ -3,13 +3,13 @@ import { eveningSamples, isEvening, LOOP_SECONDS } from './music';
 export { LOOP_SECONDS };
 
 // Tuesday's sounds are made here: no recording is shipped, so there is nothing to credit.
-export const SYNTHESISED = ['beat', 'honk', 'splash', 'alarm', 'chime', 'whoosh', 'laugh', 'shutter', 'fanfare', 'ballDrop', 'wheel', 'dinnerMusic', 'finaleMusic', 'casinoMusic', 'roofRain', 'mumble', 'oranges', 'door', 'massageSoft', 'massageDrums', 'crack', 'aie', 'thunder', 'cluck', 'clap', 'boo'] as const;
+export const SYNTHESISED = ['beat', 'honk', 'splash', 'alarm', 'chime', 'whoosh', 'laugh', 'shutter', 'fanfare', 'ballDrop', 'wheel', 'dinnerMusic', 'finaleMusic', 'casinoMusic', 'roofRain', 'mumble', 'oranges', 'door', 'massageSoft', 'massageDrums', 'crack', 'aie', 'thunder', 'cluck', 'clap', 'boo', 'trolleyRoll', 'beltHum', 'roller', 'rumble'] as const;
 export type SynthName = (typeof SYNTHESISED)[number];
 
 const TAU = Math.PI * 2;
 const PEAK = 0.7;
 
-const SECONDS = { beat: 0.12, honk: 0.45, splash: 1.1, alarm: 1.4, roofRain: 2, mumble: 2, oranges: 1.6, door: 1.2, cluck: 1.1, clap: 0.6, boo: 1 };
+const SECONDS = { beat: 0.12, honk: 0.45, splash: 1.1, alarm: 1.4, roofRain: 2, mumble: 2, oranges: 1.6, door: 1.2, cluck: 1.1, clap: 0.6, boo: 1, trolleyRoll: 1, beltHum: 1, roller: 0.9, rumble: 0.8 };
 
 const square = (phase: number) => Math.tanh(4 * Math.sin(TAU * phase));
 
@@ -65,6 +65,21 @@ export function synthSamples(name: SynthName, rate: number, rand: () => number =
       // Low voices sliding down.
       const hz = 150 - 45 * t;
       out[i] = (Math.sin(TAU * hz * t) + 0.5 * Math.sin(TAU * hz * 2 * t) + 0.3 * Math.sin(TAU * (hz * 1.04) * t)) * Math.min(1, t * 12, left * 5);
+    } else if (name === 'trolleyRoll') {
+      // Small wheels over floor joints, seamless as a loop of one second.
+      low += (rand() * 2 - 1 - low) * 0.12;
+      out[i] = (low * 0.7 + Math.sin(TAU * 310 * t) * Math.exp(-(t % 0.25) * 60) * 0.3) * Math.min(1, t * 100, left * 200);
+    } else if (name === 'beltHum') {
+      out[i] = (Math.sin(TAU * 60 * t) + 0.4 * Math.sin(TAU * 120 * t) + 0.2 * Math.sin(TAU * 180 * t)) * (0.85 + 0.15 * Math.sin(TAU * 8 * t)) * Math.min(1, t * 100, left * 200);
+    } else if (name === 'roller') {
+      // Metal slats winding up, one after another.
+      low += (rand() * 2 - 1 - low) * 0.5;
+      out[i] = (low + 0.5 * square(180 * t)) * Math.exp(-(t % 0.07) * 70) * Math.min(1, left * 6);
+    } else if (name === 'rumble') {
+      // A stomach that is not happy.
+      low += (rand() * 2 - 1 - low) * 0.03;
+      const hz = 75 + 28 * Math.sin(TAU * 3.3 * t);
+      out[i] = (Math.sin(TAU * hz * t) + low * 3) * Math.sin(Math.PI * (i / count)) * (0.6 + 0.4 * Math.sin(TAU * 7 * t));
     } else out[i] = square((t % 0.35 < 0.175 ? 940 : 700) * t) * Math.min(1, t * 60, left * 6);
   }
   const most = out.reduce((top, v) => Math.max(top, Math.abs(v)), 0) || 1;

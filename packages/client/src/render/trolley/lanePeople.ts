@@ -20,6 +20,8 @@ import { LANE_PLATFORMS, PUSHER_BACK, TROLLEY_HALF_LENGTH, floorAt, slopeAt } fr
 export interface People {
   group: THREE.Group;
   update(frame: LaneFrame, seconds: number, now: number, snap: boolean): void;
+  // The figure of a friend, for what floats over his head.
+  figure(id: CharacterId): THREE.Group | null;
   dispose(): void;
 }
 
@@ -142,6 +144,7 @@ export function createPeople(p: Pour, game: ((key: ModelKey) => THREE.Object3D |
 
   return {
     group,
+    figure: (id) => (id === 'luiz' ? luiz : (friends.get(id)?.mesh ?? null)),
     update(frame, seconds, now, snap) {
       const { view } = frame;
       const k = snap ? 1 : 1 - Math.exp(-10 * seconds);

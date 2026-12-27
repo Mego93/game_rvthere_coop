@@ -1,0 +1,52 @@
+import { FACE_LEFT, FACE_RIGHT, type CharacterId, type TrolleyView, type Vec3 } from '@lodgy/shared';
+import type { SideControls } from './sideStage';
+
+// Further than this between two views is a friend carried back, not one who walked.
+const JUMPED = 8;
+
+export function trolleyControls(view: TrolleyView, me: CharacterId): SideControls {
+  if (view.run.done) return { jump: false, crouch: false, use: null };
+  if (me === 'luiz') return { jump: false, crouch: false, use: view.run.inside ? null : 'Take' };
+  return { jump: true, crouch: true, use: view.run.pushers.includes(me) ? 'Let go' : 'Use' };
+}
+
+export function trolleyHint(me: CharacterId, touch: boolean): string {
+  if (touch) return '';
+  return me === 'luiz' ? 'A D or ← → to lean · E to take a bottle' : 'A D or ← → to walk · Space jump · C crouch · E push and use';
+}
+
+const mix = (a: number, b: number, t: number) => (Math.abs(b - a) > JUMPED ? b : a + (b - a) * t);
+
+export function blendTrolley(a: TrolleyView, b: TrolleyView, t: number): TrolleyView {
+  const before = new Map(a.friends.map((friend) => [friend.id, friend]));
+  return {
+    ...b,
+    run: {
+      ...b.run,
+      x: mix(a.run.x, b.run.x, t),
+      tilt: mix(a.run.tilt, b.run.tilt, t),
+      cases: Object.fromEntries(Object.entries(b.run.cases).map(([id, x]) => [id, mix(a.run.cases[id] ?? x, x, t)])),
+    },
+    friends: b.friends.map((friend) => {
+      const old = before.get(friend.id);
+      return old ? { ...friend, x: mix(old.x, friend.x, t), y: mix(old.y, friend.y, t) } : friend;
+    }),
+  };
+}
+
+export interface Predicted {
+  pos: Vec3;
+  // Where the trolley is when the own friend pushes it alone, else null.
+  trolleyX: number | null;
+}
+
+export function withPredicted(view: TrolleyView, me: CharacterId, predicted: Predicted, move: number): TrolleyView {
+  // Whoever holds the handle faces the trolley, whichever way he walks.
+  const holding = view.run.pushers.includes(me);
+  const yaw = holding ? null : move > 0 ? FACE_RIGHT : move < 0 ? FACE_LEFT : null;
+  return {
+    ...view,
+    run: predicted.trolleyX === null ? view.run : { ...view.run, x: predicted.trolleyX },
+    friends: view.friends.map((friend) => (friend.id === me ? { ...friend, x: predicted.pos.x, y: predicted.pos.y, ...(yaw === null ? {} : { yaw }) } : friend)),
+  };
+}
