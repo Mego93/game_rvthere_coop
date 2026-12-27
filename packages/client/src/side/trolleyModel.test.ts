@@ -17,8 +17,8 @@ describe('what may be pressed on the trolley run', () => {
   });
 
   it('gives Luiz only the hand that takes a bottle, and nothing in the toilet', () => {
-    expect(trolleyControls(view({}, false), 'luiz')).toEqual({ jump: false, crouch: false, use: 'Take' });
-    expect(trolleyControls(view({ inside: true }, false), 'luiz')).toEqual({ jump: false, crouch: false, use: null });
+    expect(trolleyControls(view({}, false), 'luiz')).toEqual({ jump: false, crouch: false, use: 'Take', moan: true });
+    expect(trolleyControls(view({ inside: true }, false), 'luiz')).toEqual({ jump: false, crouch: false, use: null, moan: true });
   });
 
   it('has nothing left to press once the plane is reached', () => {

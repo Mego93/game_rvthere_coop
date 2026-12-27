@@ -42,6 +42,8 @@ import {
   type SplashMessage,
   STORY_DAYS,
   jamFloor,
+  type SideKind,
+  type SideSnapshotMessage,
 } from '@lodgy/shared';
 import * as THREE from 'three';
 import { engineRate, rainOn, winchOn } from './audio/engine';
@@ -168,6 +170,7 @@ import { isViewKey } from './ui/controls';
 import { MAX_TILT, MAX_TILT_RV, bodyBob, cameraShake } from './render/bodyBob';
 import { emoteWheelAllowed, isEmoteKey } from './ui/emoteWheel';
 import type { TouchUi } from './ui/touchUi';
+import { createSideRun, type SideRun } from './side/sideRun';
 import { touchView } from './ui/touchView';
 
 // Survives a restart of the run, so an F3 toggle sticks; the stored flag only sets the first value.
@@ -186,7 +189,7 @@ const THIRD_PERSON_FOV = 60;
 const BOB_RATE = 10;
 // The camera eye eases to a new stance's height in about this long.
 const EYE_EASE_SECONDS = 0.1;
-const LOOPS = ['engine', 'winch', 'rain', 'crowd', 'dinnerMusic', 'finaleMusic', 'casinoMusic', 'wheel', 'roofRain', 'mumble', 'massageSoft', 'massageDrums', 'traffic'] as const;
+const LOOPS = ['engine', 'winch', 'rain', 'crowd', 'dinnerMusic', 'finaleMusic', 'casinoMusic', 'wheel', 'roofRain', 'mumble', 'massageSoft', 'massageDrums', 'traffic', 'trolleyRoll', 'beltHum'] as const;
 // The murmur at full is heard with this many people within the radius.
 const CROWD_RADIUS = 14;
 const CROWD_FULL = 10;
@@ -210,6 +213,10 @@ export interface Game {
   onEmote(message: { playerId: string; emote: Emote }): void;
   // Luiz complained: a speech bubble over his figure.
   onComplain(message: { playerId: string; line: number }): void;
+  // A stage seen from the side begins over this run, and its snapshots.
+  startSide(kind: SideKind): void;
+  pushSide(message: SideSnapshotMessage): void;
+  inSide(): boolean;
   // A friend jumped into the villa's pool.
   onSplash(message: SplashMessage): void;
   // Whether M opens the quarter's map here instead of muting.
@@ -866,6 +873,10 @@ export function createGame(
     if (lobby.phase === 'playing' && !anyOpen()) view.onChat();
   };
   const requestEmote = () => {
+    if (side) {
+      if (!halted() && !anyOpen() && lobby.phase === 'playing') view.onEmoteWheel();
+      return;
+    }
     const entry = latestLocal;
     if (!halted() && emoteWheelAllowed({ phase: lobby.phase, seated: entry === null || entry.seat !== null, downed: entry === null || entry.downed !== null, carrying: entry !== null && entry.hands !== null, open: anyOpen() })) view.onEmoteWheel();
   };
@@ -957,6 +968,16 @@ export function createGame(
   };
   document.addEventListener('pointerlockchange', onLockChange);
 
+  // A stage seen from the side takes the screen and the controls; the course behind it stands still.
+  let side: SideRun | null = null;
+  const startSide = (kind: SideKind) => {
+    if (side) return;
+    for (const loop of LOOPS) audio.setLoop(loop, false);
+    reconciler.reset();
+    story?.closeActions();
+    side = createSideRun(kind, { doc: document, win: window, renderer, playerId, lobby: () => lobby, input, touchUi: view.touchUi, faces: (faces) => hud.faces(faces), audio: { play: (name) => audio.play(name), setLoop }, lite: view.touchUi !== null || view.softwareGl === true, send, complain: () => !menusBlock() && !anyOpen() && story?.complain() });
+  };
+
   const stepper = createFixedStepper(() => {
     // Nothing is sent or predicted; sampling still takes the presses, so none is left over for the resume.
     if (halted()) {
@@ -969,6 +990,7 @@ export function createGame(
     const sampled = friday?.takeDrop() ? { ...read, drop: true } : read;
     const pressed = sampled.interact && !wasInteract;
     wasInteract = sampled.interact;
+    if (side) return side.tick(seq, sampled, frozen());
     // On turn in PrimeGolf the player only aims: no walking, and the shoot button makes the shot instead of firing.
     const golfAiming = golfNow !== null && canShoot(golfNow, localCharacter()) && !frozen();
     if (golfScene) {
@@ -1107,6 +1129,12 @@ export function createGame(
   let frameRequest = requestAnimationFrame(function frame(now: number) {
     const frameSeconds = frameClock(now);
     stepper.advance(frameSeconds);
+    if (side) {
+      side.frame(frameSeconds, now / 1000, stepper.alpha());
+      pauseOverlay.update(anyOpen() ? null : pauseView(lobby, playerId, pauseClock.state(now / 1000)));
+      frameRequest = requestAnimationFrame(frame);
+      return;
+    }
     if (frameSeconds > 0) fps += (1 / frameSeconds - fps) * 0.05;
 
     const aim = input.aim();
@@ -1639,7 +1667,11 @@ export function createGame(
     },
     requestChat,
     requestEmote,
+    startSide,
+    pushSide: (message) => side?.push(message),
+    inSide: () => side !== null,
     onComplain(message) {
+      if (side) return side.say(message.playerId, message.line);
       const entry = playerMeshes.get(message.playerId);
       if (entry) showBubble(entry.mesh, complaintText(message.line), performance.now() / 1000);
     },
@@ -1650,6 +1682,7 @@ export function createGame(
       if (wetBy(message.playerId, message.pos, playerId, lastPlayers.find((player) => player.playerId === playerId)?.pos ?? null)) dayHud?.splash();
     },
     onEmote(message) {
+      if (side) return side.emote(message.playerId, message.emote);
       const entry = playerMeshes.get(message.playerId);
       if (entry) playEmote(entry.mesh, message.emote, performance.now() / 1000);
     },
@@ -1675,6 +1708,8 @@ export function createGame(
     courseId: course.id,
     lastSeq: () => seq,
     stop(keepPointerLock = false) {
+      side?.dispose();
+      side = null;
       stopped = true;
       cancelAnimationFrame(frameRequest);
       for (const loop of LOOPS) audio.setLoop(loop, false);

@@ -11,6 +11,8 @@ export interface SideControls {
   crouch: boolean;
   // What the third button says, or null to leave it out.
   use: string | null;
+  // Luiz's button for complaining.
+  moan?: boolean;
 }
 
 export interface SideShown {
@@ -48,8 +50,9 @@ export interface SideStageOptions<V> {
   parent: HTMLElement;
   place: SidePlace<V>;
   touch: boolean;
-  // Called once, when the place is drawn and may be shown.
+  // Called once, when the place is built and drawn.
   ready(): void;
+  complain(): void;
 }
 
 export interface SideStage<V> {
@@ -78,11 +81,12 @@ body.side-stage #touch-actions, body.side-stage #touch-slots, body.side-stage #t
 #side-jump { grid-area: 2 / 2; }
 #side-use { grid-area: 1 / 2; }
 #side-buttons.alone #side-use { grid-area: 2 / 2; }
+#side-moan { grid-area: 2 / 1; }
 #side-hint { position: absolute; left: calc(12px + var(--safe-left)); bottom: calc(8px + var(--safe-bottom)); padding: 5px 10px; border-radius: 9px; background: var(--glass); font-weight: 500; font-size: 13px; text-shadow: var(--glass-text-shadow); }
 #side-end { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); padding: 16px 30px; border-radius: 16px; border: 2px solid var(--glass-accent); background: var(--glass-strong); font: 700 clamp(20px, 3.4vw, 32px)/1.25 var(--font-display); text-align: center; width: max-content; max-width: calc(100vw - 32px); text-shadow: var(--glass-text-shadow); }
 `;
 
-export function createSideStage<V>({ doc, keys, parent, place, touch, ready }: SideStageOptions<V>): SideStage<V> {
+export function createSideStage<V>({ doc, keys, parent, place, touch, ready, complain }: SideStageOptions<V>): SideStage<V> {
   const root = doc.createElement('div');
   root.id = 'side-ui';
   const style = doc.createElement('style');
@@ -135,6 +139,16 @@ export function createSideStage<V>({ doc, keys, parent, place, touch, ready }: S
   const jump = button('jump', 'Jump');
   const crouch = button('crouch', 'Crouch');
   const use = button('use', 'Use');
+  const moan = doc.createElement('button');
+  moan.type = 'button';
+  moan.id = 'side-moan';
+  moan.textContent = 'Moan';
+  moan.hidden = true;
+  moan.addEventListener('touchstart', (event) => {
+    event.preventDefault();
+    complain();
+  }, { passive: false });
+  buttons.append(moan);
   const releaseAll = () => releases.forEach((release) => release());
   const onHidden = () => {
     if (doc.visibilityState === 'hidden') releaseAll();
@@ -182,6 +196,8 @@ export function createSideStage<V>({ doc, keys, parent, place, touch, ready }: S
     record: (seq, fields) => place.record(seq, fields),
     frame(seconds, now, alpha, aspect) {
       if (gone) return;
+      // The server sends nothing until it hears that the place is loaded.
+      if (loaded && drawn < 3 && ++drawn === 3) ready();
       const view = views.sample(now);
       if (!view) return;
       const shown = place.draw(place.ahead(view, seconds, alpha), seconds, now, aspect);
@@ -195,11 +211,8 @@ export function createSideStage<V>({ doc, keys, parent, place, touch, ready }: S
       if (hint.textContent !== shown.hint) hint.textContent = shown.hint;
       end.hidden = shown.end === null;
       if (shown.end !== null && end.textContent !== shown.end) end.textContent = shown.end;
-      // The cover comes off once the built place has been drawn.
-      if (loaded && !cover.hidden && ++drawn > 2) {
-        cover.hidden = true;
-        ready();
-      }
+      moan.hidden = shown.controls.moan !== true;
+      if (loaded) cover.hidden = true;
     },
     say: (id, text) => place.say(id, text),
     emote: (id, emote) => place.emote(id, emote),

@@ -37,6 +37,8 @@ export interface HudExtras {
 export const NO_EXTRAS: HudExtras = { team: null, feed: [], place: '', clock: '', sub: '', subWarn: false, cash: '', shopKey: null, goal: null, crosshair: { shown: false, open: false }, board: null };
 
 export interface Hud {
+  // The friends' faces alone, while a side stage hides the rest.
+  faces(view: TeamView): void;
   update(model: HudModel, markers: HudMarker[], toast?: string | null, extras?: Partial<HudExtras>): void;
   setVisible(visible: boolean): void;
   dispose(): void;
@@ -161,6 +163,7 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
   };
 
   return {
+    faces: (view) => team.update(view, '', '', false),
     update(model, markers, toast = null, given = {}) {
       const extras = { ...NO_EXTRAS, ...given };
       radar.update(model.mapEntities, model.goal, model.heading);

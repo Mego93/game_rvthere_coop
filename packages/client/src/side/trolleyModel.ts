@@ -6,7 +6,7 @@ const JUMPED = 8;
 
 export function trolleyControls(view: TrolleyView, me: CharacterId): SideControls {
   if (view.run.done) return { jump: false, crouch: false, use: null };
-  if (me === 'luiz') return { jump: false, crouch: false, use: view.run.inside ? null : 'Take' };
+  if (me === 'luiz') return { jump: false, crouch: false, use: view.run.inside ? null : 'Take', moan: true };
   return { jump: true, crouch: true, use: view.run.pushers.includes(me) ? 'Let go' : 'Use' };
 }
 
