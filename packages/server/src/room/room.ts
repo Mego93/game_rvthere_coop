@@ -59,6 +59,7 @@ import {
   type HaggleAction,
   type OutfitPick,
   type CharacterId,
+  withBayFront,
 } from '@lodgy/shared';
 import { createInputQueue, type InputQueue } from './inputQueue';
 import { createSellerFeed } from './sellerFeed';
@@ -387,7 +388,9 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
 
   // A world for the room's configuration, with every player in it and cp-0 recorded.
   const createRunWorld = (run: number, courseId: string = settings.courseId, story = false, holdDowned = false, vehicleId: string = settings.vehicleId, race = false, weather: RoomSettings['weather'] = settings.weather): World => {
-    const course = config.courses?.[courseId] ?? getCourse(courseId);
+    const built = config.courses?.[courseId] ?? getCourse(courseId);
+    // Saturday's drive ends at the terminal's front, which the race's road does not have.
+    const course = holdDowned && courseId === 'airport-road' ? withBayFront(built) : built;
     const next = createWorld(rapier, { courseId, vehicleId, weather, ambient: course.ambient !== undefined, itemDrops: course.ambient !== undefined, enemies: !story && !race, itemSeed: mixSeed(hashSeed(course.id), run), ...(story ? { story: true } : {}), ...(holdDowned ? { holdDowned: true } : {}), ...(courseId === PALAIS_ID || courseId === CASINO_ID || courseId === RIAD_ID || courseId === LANES_ID || courseId === BALLOON_ID ? { harmless: true } : {}), ...(courseId === STORM_ID ? { lockedSeats: true } : {}), ...(holdDowned && courseId === 'airport-road' ? { openEnded: true } : {}), ...(race ? { freeFuel: true, startOnMove: true } : {}) }, course);
     try {
       // Held slots join the world when they rejoin.

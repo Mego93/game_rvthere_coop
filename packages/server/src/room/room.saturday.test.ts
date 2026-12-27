@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import {
+  BAY_FRONT,
   CASE_SPOTS,
   CHARACTER_IDS,
   GOAL_DONE_HAPPINESS,
@@ -385,6 +386,24 @@ describe('the drive', () => {
     ctx.seconds(20);
     expect(ctx.state().clock).toBeCloseTo(clock, 1);
     ctx.leave();
+    ctx.room.dispose();
+  });
+
+  test('cannot drive through the terminal behind the bay', async () => {
+    const ctx = await saturday({ characters: ['luiz'] });
+    ctx.leave();
+    const { center, rot } = road().finish;
+    const ahead = rotate(rot, vec3(0, 0, -1));
+    ctx.world().parkVehicle({ pos: vec3(center.x, 0, center.z), rot });
+    ctx.holding.set(ctx.admin.playerId, { moveY: 1 });
+    let furthest = 0;
+    for (let i = 0; i < 50; i += 1) {
+      ctx.seconds(0.1);
+      const { pos } = ctx.world().snapshot().vehicle;
+      furthest = Math.max(furthest, (pos.x - center.x) * ahead.x + (pos.z - center.z) * ahead.z);
+    }
+    expect(furthest).toBeGreaterThan(12);
+    expect(furthest).toBeLessThan(BAY_FRONT);
     ctx.room.dispose();
   });
 
