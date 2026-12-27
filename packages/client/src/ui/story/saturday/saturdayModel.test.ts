@@ -64,4 +64,9 @@ describe('Saturday on the screen', () => {
     expect(hud.mapEntities).toEqual([{ id: 'case', kind: 'restaurant', x: 0, z: -10 }]);
     expect(caseHud({ goal: null, mapEntities: [] }, { mark: null, from: vec3(0, 1, 0) })).toEqual({ goal: null, mapEntities: [] });
   });
+
+  it('says while one carries a suitcase, when nothing else can be used', () => {
+    expect(saturdayModel(state({}, { luiz: 'hand', huu: 'bed' }), input())!.carrying).toBe(true);
+    expect(saturdayModel(state(), input())!.carrying).toBe(false);
+  });
 });

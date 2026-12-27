@@ -17,6 +17,8 @@ export interface SaturdayModel {
   urgent: boolean;
   prompt: string | null;
   mark: { x: number; z: number } | null;
+  // With a suitcase in the hands nothing else can be used.
+  carrying: boolean;
 }
 
 // As the server has it.
@@ -30,7 +32,7 @@ const near = (feet: Vec3, at: Vec3, reach: number) => Math.abs(at.y - feet.y) <=
 export function saturdayModel(state: StoryStateMessage, input: SaturdayInput): SaturdayModel | null {
   const view = state.saturday;
   if (!view) return null;
-  const plain = (title: string, line: string, more: Partial<SaturdayModel> = {}): SaturdayModel => ({ title, line, urgent: false, prompt: null, mark: null, ...more });
+  const plain = (title: string, line: string, more: Partial<SaturdayModel> = {}): SaturdayModel => ({ title, line, urgent: false, prompt: null, mark: null, carrying: false, ...more });
   if (input.onRoad) return view.soon ? plain('Car returned', 'The inspection is coming soon') : plain('Return the rental car', 'Stop in the bay at the end of the road');
   const { me, present, feet, car } = input;
   const own = view.cases[me];
@@ -57,8 +59,9 @@ export function saturdayModel(state: StoryStateMessage, input: SaturdayInput): S
     const other = CHARACTER_IDS.find((id) => id !== me && view.cases[id] === 'bed' && near(feet, CASE_SPOTS[id], CASE_TAKE_REACH));
     if (other) prompt = `That is ${CHARACTER_NAMES[other]}’s suitcase`;
   }
-  if (state.leavingIn !== undefined) return { title: `Leaving in ${state.leavingIn} s`, line: 'Use the gate again to stay', urgent: true, prompt, mark };
-  return plain('Saturday: flight day', line, { prompt, mark });
+  const carrying = own === 'hand';
+  if (state.leavingIn !== undefined) return { title: `Leaving in ${state.leavingIn} s`, line: 'Use the gate again to stay', urgent: true, prompt, mark, carrying };
+  return plain('Saturday: flight day', line, { prompt, mark, carrying });
 }
 
 // The compass and the radar lead to the suitcase, then to the car.
