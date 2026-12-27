@@ -42,6 +42,7 @@ import {
   type SplashMessage,
   STORY_DAYS,
   jamFloor,
+  withBayFront,
 } from '@lodgy/shared';
 import * as THREE from 'three';
 import { engineRate, rainOn, winchOn } from './audio/engine';
@@ -297,8 +298,10 @@ export function createGame(
   const colourIn = (message: LobbyMessage) => message.players.find((info) => info.playerId === playerId)?.colour ?? '#ffffff';
   let ownColour = colourIn(firstLobby);
   const course = getCourse(lobby.courseId);
+  // Saturday's drive has the terminal's front to stop against, as the server has it.
+  const solid = lobby.mode === 'story' && view.story !== undefined && course.id === 'airport-road' ? withBayFront(course) : course;
   // The arrival's ceiling is drawn but not solid: the camera stops at it all the same.
-  const cameraBoxes = [...course.ground, ...(course.id === 'villa' ? [...VILLA_WALLS, ...VILLA_CAMERA_BOXES] : course.golf ? golfCameraWalls(course) : course.walls), ...(course.id === 'arrival' ? [ARRIVAL_CAMERA_CEILING] : [])];
+  const cameraBoxes = [...course.ground, ...(course.id === 'villa' ? [...VILLA_WALLS, ...VILLA_CAMERA_BOXES] : course.golf ? golfCameraWalls(course) : solid.walls), ...(course.id === 'arrival' ? [ARRIVAL_CAMERA_CEILING] : [])];
   const tint = tintFor(getCourseDef(course.id)?.theme);
   // PrimeGolf and the arrival draw their own ground and walls (the golf scene and the arrival scene below); the collision stays the shared course's.
   const isGolf = course.golf !== undefined;
@@ -469,7 +472,7 @@ export function createGame(
   handsFeed.setSway(sway);
   scene.add(camera);
 
-  const predictor = createPredictor(rapier, course, vehicleConfig);
+  const predictor = createPredictor(rapier, solid, vehicleConfig);
   const reconciler = createReconciler(predictor);
   const resize = () => {
     renderer.setSize(window.innerWidth, window.innerHeight, false);
