@@ -20,6 +20,8 @@ export interface SceneOptions {
   wholeTerrain?: boolean;
   // Where the road's end is marked by what stands there.
   noFinish?: boolean;
+  // Left out for a course that brings its own land, which the flat surround would lie over.
+  surround?: boolean;
 }
 
 // The land's tint for a course theme; the desert, the city, the airport and a course with no theme have none.

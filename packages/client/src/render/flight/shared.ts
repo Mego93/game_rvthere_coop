@@ -1,9 +1,6 @@
-// What the look needs from the shared flight, by path, so that connecting it changes this file alone.
-export { BASKET_SPOTS, FLIGHT_STOPS, GROUP_PROFILE, HIGH_PROFILE, LOW_PROFILE, PILOT, levelY, radiusAt, type FlightPlace, type Profile } from '../../../../shared/src/courses/balloonLayout';
-export { journeyAt } from '../../../../shared/src/courses/balloonMotion';
-export { vec3, type Vec3 } from '../../../../shared/src/math';
-export { BASKET, DECK_HALF, TOP_RADIUS, TOUCHDOWN_AT, type FlightPart } from '../../../../shared/src/story/flightConstants';
-export { landingSpot, placeOf, placePos, touristSpots, type FlightStop } from '../../../../shared/src/courses/balloonLayout';
-export { liftOffset, parachuteAt, strangersOffset, takeoffOffset, tipAt } from '../../../../shared/src/courses/balloonMotion';
-export { CHUTE_SECONDS, GARMENTS, LIFT_DELAY, RIDE_SECONDS, SUNRISE_SECONDS, TAKEOFF_SECONDS, TIP_AT, type Garment } from '../../../../shared/src/story/flightConstants';
-export type { FlightFriendView, FlightView, MissingThing } from '../../../../shared/src/story/flight';
+// What the look needs from the shared flight. The flight's own ride is shorter than the lanes'.
+export {
+  BASKET, BASKET_SPOTS, CHUTE_SECONDS, DECK_HALF, FLIGHT_RIDE_SECONDS as RIDE_SECONDS, FLIGHT_STOPS, GARMENTS, GROUP_PROFILE, HIGH_PROFILE, LIFT_DELAY, LOW_PROFILE, PILOT, SUNRISE_SECONDS, TAKEOFF_SECONDS, TIP_AT, TOP_RADIUS, TOUCHDOWN_AT,
+  journeyAt, landingSpot, levelY, liftOffset, parachuteAt, placeOf, placePos, radiusAt, strangersOffset, takeoffOffset, tipAt, touristSpots, vec3,
+  type FlightFriendView, type FlightPart, type FlightPlace, type FlightStop, type FlightView, type Garment, type MissingThing, type Profile, type Vec3,
+} from '@lodgy/shared';

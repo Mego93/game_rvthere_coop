@@ -9,4 +9,6 @@ export interface InputSource {
 // An input source that also says where the player is looking, for the camera and the overlay.
 export interface GameInput extends InputSource {
   aim(): { yaw: number; pitch: number };
+  // Turns the view by so many radians, as the flight does when a stop begins.
+  turn?(yaw: number, pitch: number): void;
 }

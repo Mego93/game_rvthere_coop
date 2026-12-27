@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import {
-  CHARACTER_IDS, DRESS_SECONDS, EARLY_TIREDNESS, FLIGHT_STOPS, LANES_VEHICLES, NEUTRAL_INPUT, RETURN_CLOCK, RIDE_SECONDS, TAKEOFF_SECONDS, TICK_DT,
+  BASKET, CHARACTER_IDS, DRESS_SECONDS, EARLY_TIREDNESS, FLIGHT_STOPS, LANES_VEHICLES, NEUTRAL_INPUT, RETURN_CLOCK, RIDE_SECONDS, TAKEOFF_SECONDS, TICK_DT, TIP_AT,
   defaultAppearance, newWeek, parseWeek, placeOf, placePos, vec3,
   type CharacterId, type ClientMessage, type InputFields, type ServerMessage, type Week, type World,
 } from '@lodgy/shared';
@@ -304,6 +304,109 @@ describe('leaving, joining, reloading and the pause', () => {
     expect(ctx.snapOf(huu).pos.y).toBeGreaterThan(y - 1.5);
     ctx.room.dispose();
   });
+  // Whatever the world did with him on his return, 3 s on he is where the flight has its friends, as he was.
+  describe('a friend who is up is put back above the floor', () => {
+    type Ctx = Awaited<ReturnType<typeof friday>>;
+    const reload = async (characters: CharacterId[]) => {
+      const ctx = await friday({ characters });
+      ctx.takeoff();
+      ctx.toPart('stop1');
+      return ctx;
+    };
+    const whole = (ctx: Ctx, player: RoomPlayer, health: number, bag: number, at?: { x: number; y: number; z: number }) => {
+      ctx.seconds(3);
+      const { pos, health: seen } = ctx.snapOf(player);
+      expect(pos.y).toBeCloseTo(at?.y ?? ctx.flight().basketY, 1);
+      expect(Math.abs(pos.x - (at?.x ?? 0))).toBeLessThan(at ? 0.2 : BASKET.halfX);
+      expect(Math.abs(pos.z - (at?.z ?? 0))).toBeLessThan(at ? 0.2 : BASKET.halfZ);
+      expect(seen).toBe(health);
+      expect(ctx.me(player)).toMatchObject({ state: 'up', health, falls: 0 });
+      expect(ctx.me(player).bag).toHaveLength(bag);
+    };
+
+    test('alone, back before the next tick: where he stood on a balloon, with what he carries', async () => {
+      const ctx = await reload(['luiz']);
+      const item = ctx.room.debugFlight()!.items.find((entry) => entry.owner === 'luiz' && entry.stop === 0)!;
+      ctx.stand(ctx.admin, item.place);
+      ctx.run(12);
+      ctx.send(ctx.admin, { type: 'flightGrab', what: item.id });
+      ctx.run(12);
+      const at = ctx.snapOf(ctx.admin).pos;
+      ctx.drop(ctx.admin);
+      ctx.rejoin(ctx.admin);
+      whole(ctx, ctx.admin, 100, 1, at);
+      ctx.room.dispose();
+    });
+
+    test('alone in the basket, back after a while', async () => {
+      const ctx = await reload(['luiz']);
+      ctx.toPart('stop2');
+      ctx.drop(ctx.admin);
+      ctx.seconds(2);
+      ctx.rejoin(ctx.admin);
+      whole(ctx, ctx.admin, 100, 0);
+      ctx.room.dispose();
+    });
+
+    test('away while the balloon moved on to the next stop', async () => {
+      const ctx = await reload(['luiz', 'huu']);
+      const huu = ctx.players[1]!;
+      ctx.drop(huu);
+      ctx.toPart('stop2');
+      expect(ctx.flight().basketY).toBeGreaterThan(1);
+      ctx.rejoin(huu);
+      whole(ctx, huu, 100, 0);
+      ctx.room.dispose();
+    });
+
+    test('away within one stop, while the basket was burned up', async () => {
+      const ctx = await reload(['luiz', 'huu']);
+      ctx.toPart('stop2');
+      const [luiz, huu] = ctx.players as [RoomPlayer, RoomPlayer];
+      ctx.home(luiz);
+      ctx.run(12);
+      ctx.send(luiz, { type: 'flightBurner', take: true });
+      ctx.send(luiz, { type: 'flightBurn', way: -1 });
+      ctx.seconds(8);
+      expect(ctx.flight().level).toBe(0);
+      ctx.home(huu);
+      ctx.run(12);
+      ctx.drop(huu);
+      ctx.send(luiz, { type: 'flightBurn', way: 1 });
+      ctx.seconds(8);
+      expect(ctx.flight().level).toBe(1);
+      ctx.rejoin(huu);
+      whole(ctx, huu, 100, 0);
+      ctx.room.dispose();
+    });
+
+    test('during a ride', async () => {
+      const ctx = await reload(['luiz', 'huu']);
+      const huu = ctx.players[1]!;
+      ctx.drop(huu);
+      ctx.toPart('ride1');
+      ctx.seconds(4);
+      ctx.rejoin(huu);
+      whole(ctx, huu, 100, 0);
+      ctx.room.dispose();
+    });
+
+    test('after the basket has tipped: on the sand beside it', async () => {
+      const ctx = await reload(['luiz', 'huu']);
+      const huu = ctx.players[1]!;
+      ctx.drop(huu);
+      ctx.until(() => ctx.flight().part === 'sunrise' && ctx.flight().drift.t > TIP_AT);
+      ctx.rejoin(huu);
+      ctx.seconds(3);
+      const { pos } = ctx.snapOf(huu);
+      expect(pos.x).toBeGreaterThan(BASKET.halfX + 1);
+      expect(pos.y).toBeCloseTo(ctx.flight().basketY - 0.2, 1);
+      expect(ctx.me(huu)).toMatchObject({ state: 'up', health: 100, bag: [] });
+      expect(ctx.snapOf(huu).health).toBe(100);
+      ctx.room.dispose();
+    });
+  });
+
   test('one leaves while carrying: it is back on its deck and his own things are out of the count; a newcomer joins the basket', async () => {
     const ctx = await friday({ characters: ['luiz', 'huu'] });
     ctx.takeoff();
@@ -356,6 +459,50 @@ describe('leaving, joining, reloading and the pause', () => {
     ctx.send(ctx.admin, { type: 'flightHelp', id: 'huu' });
     ctx.run(12);
     expect(ctx.me(ctx.admin)).toMatchObject({ state: 'up', bag: [] });
+    ctx.room.dispose();
+  });
+});
+
+describe('the admin’s way back to a checkpoint', () => {
+  test('is shut in the air, where the only checkpoint lies under the basket', async () => {
+    const ctx = await friday({ characters: ['luiz', 'huu'] });
+    ctx.takeoff();
+    ctx.toPart('stop2');
+    for (const refused of [ctx.room.restartCheckpoint(ctx.admin), ctx.room.adminTool(ctx.admin, 'skipCheckpoint')]) expect(refused).toBe('bad_phase');
+    ctx.seconds(2);
+    for (const player of ctx.players) expect(ctx.snapOf(player).pos.y).toBeCloseTo(ctx.flight().basketY, 1);
+    ctx.room.dispose();
+  });
+  // Their checkpoint is where those courses began, on the ground, so it stays open.
+  test('sets nobody under the floor in the dressing, the lanes or the ride', async () => {
+    const ctx = await friday({ characters: ['luiz', 'huu'] });
+    const restart = () => {
+      expect(ctx.room.restartCheckpoint(ctx.admin)).toBeNull();
+      ctx.seconds(3);
+      for (const player of ctx.players) {
+        const { pos, seat } = ctx.snapOf(player);
+        expect(pos.y).toBeGreaterThan(-0.5);
+        expect(pos.y).toBeLessThan(1.5);
+        expect(seat).toBeNull();
+      }
+    };
+    for (const player of ctx.players) ctx.room.loaded(player);
+    ctx.run(2);
+    restart();
+    expect(ctx.state().dressing).toBeDefined();
+    ctx.seconds(DRESS_SECONDS);
+    expect(ctx.world().course.id).toBe('lanes');
+    ctx.run(32);
+    restart();
+    const at = LANES_VEHICLES[ctx.state().search!.vehicles.indexOf('shuttle')]!;
+    for (const player of ctx.players) {
+      ctx.tp(player, { x: at.x, y: 6, z: at.z + 2.8 });
+      ctx.seconds(2);
+      ctx.press(player);
+    }
+    ctx.run(6);
+    expect(ctx.state().ride).toBeDefined();
+    restart();
     ctx.room.dispose();
   });
 });

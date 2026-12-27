@@ -552,8 +552,8 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
     return allowed.includes(phase) ? null : 'bad_phase';
   };
 
-  // The dinner and the casino, whose only checkpoint is the car outside the walls.
-  const seatedPlace = () => storyCourse !== null && (world?.course.id === PALAIS_ID || world?.course.id === CASINO_ID || world?.course.id === RIAD_ID);
+  // The dinner and the casino, whose only checkpoint is the car outside the walls; the balloon, whose only one is under the basket.
+  const seatedPlace = () => storyCourse !== null && (world?.course.id === PALAIS_ID || world?.course.id === CASINO_ID || world?.course.id === RIAD_ID || world?.course.id === BALLOON_ID);
 
   const enterLobby = () => {
     clearPause();
