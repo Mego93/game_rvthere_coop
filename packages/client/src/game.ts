@@ -163,7 +163,7 @@ import { teamView } from './ui/hud/teamView';
 import { buildHudModel } from './ui/hud/hudModel';
 import { projectMarker } from './ui/hud/downedMarkers';
 import { CLOSED, createShopMenu, gateControl, menuFeet, menuInput, shopMenuState, type ShopMenuState } from './ui/shopMenu';
-import { createRunMenu, inputFrozen, runMenuState, type RunMenuEvent, type RunMenuState } from './ui/runMenu';
+import { checkpointsOffered, createRunMenu, inputFrozen, runMenuState, type RunMenuEvent, type RunMenuState } from './ui/runMenu';
 import { isChatKey } from './ui/chat';
 import { isViewKey } from './ui/controls';
 import { MAX_TILT, MAX_TILT_RV, bodyBob, cameraShake } from './render/bodyBob';
@@ -833,7 +833,7 @@ export function createGame(
     const key = isAdmin ? JSON.stringify([kickable, paused]) : '';
     if (runMenuKey === `${isAdmin}${key}`) return;
     runMenuKey = `${isAdmin}${key}`;
-    runMenu.update(isAdmin, kickable, paused, !isNight);
+    runMenu.update(isAdmin, kickable, paused, checkpointsOffered(course.id, isNight));
   };
   // The corner button is only for the run.
   const showMenuButton = () => {
