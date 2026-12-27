@@ -1,4 +1,4 @@
-import { FACE_LEFT, FACE_RIGHT, type CharacterId, type TrolleyView, type Vec3 } from '@lodgy/shared';
+import { type CharacterId, type TrolleyView, type Vec3 } from '@lodgy/shared';
 import type { SideControls } from './sideStage';
 
 // Further than this between two views is a friend carried back, not one who walked.
@@ -36,17 +36,21 @@ export function blendTrolley(a: TrolleyView, b: TrolleyView, t: number): Trolley
 
 export interface Predicted {
   pos: Vec3;
+  yaw: number;
+  vy: number;
+  grounded: boolean;
+  crouched: boolean;
+  sliding: boolean;
+  platform: number | null;
   // Where the trolley is when the own friend pushes it alone, else null.
   trolleyX: number | null;
 }
 
-export function withPredicted(view: TrolleyView, me: CharacterId, predicted: Predicted, move: number): TrolleyView {
-  // Whoever holds the handle faces the trolley, whichever way he walks.
-  const holding = view.run.pushers.includes(me);
-  const yaw = holding ? null : move > 0 ? FACE_RIGHT : move < 0 ? FACE_LEFT : null;
+export function withPredicted(view: TrolleyView, me: CharacterId, own: Predicted): TrolleyView {
+  const figure = { x: own.pos.x, y: own.pos.y, yaw: own.yaw, vy: own.vy, grounded: own.grounded, stance: own.sliding ? ('slide' as const) : own.crouched ? ('crouch' as const) : ('stand' as const), deep: own.platform !== null };
   return {
     ...view,
-    run: predicted.trolleyX === null ? view.run : { ...view.run, x: predicted.trolleyX },
-    friends: view.friends.map((friend) => (friend.id === me ? { ...friend, x: predicted.pos.x, y: predicted.pos.y, ...(yaw === null ? {} : { yaw }) } : friend)),
+    run: own.trolleyX === null ? view.run : { ...view.run, x: own.trolleyX },
+    friends: view.friends.map((friend) => (friend.id === me ? { ...friend, ...figure } : friend)),
   };
 }

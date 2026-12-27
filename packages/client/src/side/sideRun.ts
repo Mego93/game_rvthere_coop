@@ -1,8 +1,9 @@
-import { CHARACTER_IDS, type CharacterId, type Emote, type InputFields, type LobbyMessage, type SideKind, type SideSnapshotMessage } from '@lodgy/shared';
+import { CHARACTER_IDS, createLanePredictor, type CharacterId, type Emote, type InputFields, type LobbyMessage, type Rapier, type SideKind, type SideSnapshotMessage } from '@lodgy/shared';
 import type * as THREE from 'three';
 import type { GameAudio } from '../audio/audio';
 import type { GameInput } from '../input/source';
 import { hasJoystick } from '../input/touch';
+import { createSideReconciler } from '../prediction/sideReconciler';
 import { teamView } from '../ui/hud/teamView';
 import type { TeamView } from '../ui/hud/teamView';
 import { complaintText } from '../ui/story/complaints';
@@ -23,6 +24,7 @@ export interface SideRunDeps {
   faces(view: TeamView): void;
   audio: { play: GameAudio['play']; setLoop: GameAudio['setLoop'] };
   lite: boolean;
+  rapier: Rapier;
   send(message: { type: 'input'; seq: number } & InputFields | { type: 'loading' } | { type: 'loaded' }): void;
   complain(): void;
 }
@@ -32,9 +34,15 @@ export interface SideRun {
   // One tick: reads the controls, sends them and moves the own friend ahead.
   tick(seq: number, read: InputFields, frozen: boolean): void;
   frame(seconds: number, now: number, alpha: number): void;
+  pause(): void;
   say(playerId: string, line: number): void;
   emote(playerId: string, emote: Emote): void;
   dispose(): void;
+}
+
+function sidePredictor(rapier: Rapier) {
+  const lane = createLanePredictor(rapier);
+  return { ...createSideReconciler(lane), dispose: () => lane.dispose() };
 }
 
 export function createSideRun(kind: SideKind, deps: SideRunDeps): SideRun {
@@ -61,6 +69,8 @@ export function createSideRun(kind: SideKind, deps: SideRunDeps): SideRun {
           touch,
           reducedMotion: deps.win.matchMedia('(prefers-reduced-motion: reduce)').matches,
           sounds: { play: (name) => deps.audio.play(name), loop: (name, on, params) => deps.audio.setLoop(name, on, params) },
+          // Luiz sits on the trolley: he has nothing of his own to move.
+          predictor: me === 'luiz' ? undefined : sidePredictor(deps.rapier),
         });
     }
   })();
@@ -83,6 +93,7 @@ export function createSideRun(kind: SideKind, deps: SideRunDeps): SideRun {
       renderer.toneMappingExposure = 1;
       renderer.render(stage.scene, stage.camera);
     },
+    pause: () => stage.pause(),
     say(playerId, line) {
       const id = characterOf(playerId);
       if (id) stage.say(id, complaintText(line));

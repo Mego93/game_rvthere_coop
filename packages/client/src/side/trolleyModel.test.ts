@@ -51,15 +51,20 @@ describe('between two views of the run', () => {
 });
 
 describe('the own friend drawn ahead of the server', () => {
-  it('stands where the prediction says and faces the way he is going', () => {
-    const shown = withPredicted(view(), 'huu', { pos: { x: 5.5, y: 2.5, z: 0 }, trolleyX: null }, -1);
-    expect(shown.friends[0]).toMatchObject({ x: 5.5, y: 2.5, yaw: FACE_LEFT });
+  const own = { pos: { x: 5.5, y: 2.5, z: 0 }, yaw: FACE_LEFT, vy: 3, grounded: false, crouched: false, sliding: false, platform: null, trolleyX: null };
+
+  it('stands, faces and moves as the prediction says', () => {
+    const shown = withPredicted(view(), 'huu', own);
+    expect(shown.friends[0]).toMatchObject({ x: 5.5, y: 2.5, yaw: FACE_LEFT, vy: 3, grounded: false, stance: 'stand', deep: false });
     expect(shown.run.x).toBe(10);
   });
 
-  it('takes the trolley with him when he pushes it alone, and keeps him facing it', () => {
-    const shown = withPredicted(view({ pushers: ['huu'] }), 'huu', { pos: { x: 9, y: 2, z: 0 }, trolleyX: 10.2 }, -1);
-    expect(shown.run.x).toBe(10.2);
-    expect(shown.friends[0]).toMatchObject({ x: 9, yaw: FACE_RIGHT });
+  it('crouches, slides and goes up on the higher ways at once', () => {
+    expect(withPredicted(view(), 'huu', { ...own, crouched: true }).friends[0]!.stance).toBe('crouch');
+    expect(withPredicted(view(), 'huu', { ...own, sliding: true, crouched: true, platform: 2 }).friends[0]).toMatchObject({ stance: 'slide', deep: true });
+  });
+
+  it('takes the trolley with him when he pushes it alone', () => {
+    expect(withPredicted(view({ pushers: ['huu'] }), 'huu', { ...own, trolleyX: 10.2 }).run.x).toBe(10.2);
   });
 });

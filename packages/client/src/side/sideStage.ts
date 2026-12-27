@@ -32,6 +32,8 @@ export interface SidePlace<V> {
   // The own friend's input as sent, and what the server then answered: moving him ahead of the views.
   record(seq: number, input: InputFields): void;
   correct(view: V, ackSeq: number): void;
+  // The world stands still: nothing is moved ahead until the next answer.
+  pause(): void;
   ahead(view: V, dt: number, alpha: number): V;
   // The view as it should be drawn now.
   draw(view: V, seconds: number, now: number, aspect: number): SideShown;
@@ -62,6 +64,7 @@ export interface SideStage<V> {
   // The input to send for what the keys, the stick and the buttons say now.
   fields(read: InputFields, frozen: boolean): InputFields;
   record(seq: number, fields: InputFields): void;
+  pause(): void;
   frame(seconds: number, now: number, alpha: number, aspect: number): void;
   say(id: CharacterId, text: string): void;
   emote(id: CharacterId, emote: Emote): void;
@@ -71,18 +74,22 @@ export interface SideStage<V> {
 // What stays of the usual screen: the friends' faces, the chat and the menu.
 const STYLE = `
 body.side-stage #touch-actions, body.side-stage #touch-slots, body.side-stage #touch-view, body.side-stage #story-needs, body.side-stage #story-goals-btn, body.side-stage #story-phone-btn, body.side-stage #hud > :not(#hud-team):not(style) { display: none !important; }
+body.side-stage #hud-team .centre { visibility: hidden; }
 #side-ui { position: fixed; inset: 0; z-index: 9; pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; color: var(--on-glass); font: 600 14px/1.2 var(--font-text); }
 #side-ui [hidden] { display: none; }
 #side-cover { position: absolute; inset: 0; background: #f3dcc0; }
-#side-buttons { position: absolute; right: calc(12px + var(--safe-right)); bottom: calc(12px + var(--safe-bottom)); display: grid; grid-template-columns: repeat(2, 76px); grid-template-rows: repeat(2, 76px); gap: 10px; }
-#side-buttons button { pointer-events: auto; touch-action: none; -webkit-tap-highlight-color: transparent; border-radius: 50%; border: 2px solid var(--glass-line-strong); background: var(--glass-strong); color: var(--on-glass); font: inherit; font-size: 15px; padding: 0; text-shadow: var(--glass-text-shadow); }
+/* One row in the corner: the lane's floor is drawn above it. */
+#side-buttons { position: absolute; right: calc(12px + var(--safe-right)); bottom: calc(8px + var(--safe-bottom)); display: flex; gap: 10px; }
+#side-buttons button { width: 64px; height: 64px; pointer-events: auto; touch-action: none; -webkit-tap-highlight-color: transparent; border-radius: 50%; border: 2px solid var(--glass-line-strong); background: var(--glass-strong); color: var(--on-glass); font: inherit; font-size: 15px; padding: 0; text-shadow: var(--glass-text-shadow); }
 #side-buttons button.down { background: var(--glass-press); }
-#side-crouch { grid-area: 2 / 1; }
-#side-jump { grid-area: 2 / 2; }
-#side-use { grid-area: 1 / 2; }
-#side-buttons.alone #side-use { grid-area: 2 / 2; }
-#side-moan { grid-area: 2 / 1; }
 #side-hint { position: absolute; left: calc(12px + var(--safe-left)); bottom: calc(8px + var(--safe-bottom)); padding: 5px 10px; border-radius: 9px; background: var(--glass); font-weight: 500; font-size: 13px; text-shadow: var(--glass-text-shadow); }
+/* On a phone the clock and the stomach stand in the left corner, under nothing. */
+body.side-touch .lane-top { top: calc(8px + var(--safe-top)); left: calc(8px + var(--safe-left)); transform: none; flex-direction: column; gap: 6px; }
+body.side-touch .lane-stomach { min-width: 128px; }
+body.side-touch .lane-say { top: calc(var(--lane-below, 0px) + 8px); max-width: calc(100vw - 2 * (166px + var(--safe-left))); }
+body.side-touch .lane-tilt { width: min(240px, 36vw); }
+/* Clear of the buttons under them. */
+body.side-touch .lane-arrow { margin-top: -30px; }
 #side-end { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); padding: 16px 30px; border-radius: 16px; border: 2px solid var(--glass-accent); background: var(--glass-strong); font: 700 clamp(20px, 3.4vw, 32px)/1.25 var(--font-display); text-align: center; width: max-content; max-width: calc(100vw - 32px); text-shadow: var(--glass-text-shadow); }
 `;
 
@@ -139,6 +146,8 @@ export function createSideStage<V>({ doc, keys, parent, place, touch, ready, com
   const jump = button('jump', 'Jump');
   const crouch = button('crouch', 'Crouch');
   const use = button('use', 'Use');
+  // Jump in the corner, under the thumb.
+  buttons.append(use, crouch, jump);
   const moan = doc.createElement('button');
   moan.type = 'button';
   moan.id = 'side-moan';
@@ -158,6 +167,7 @@ export function createSideStage<V>({ doc, keys, parent, place, touch, ready, com
   root.append(style, words, hint, buttons, end, cover);
   parent.append(root);
   doc.body.classList.add('side-stage');
+  doc.body.classList.toggle('side-touch', touch);
 
   const arrows = createArrowKeys(keys);
   const views = createViewBuffer<V>(place.blend, INTERPOLATION_DELAY);
@@ -172,7 +182,7 @@ export function createSideStage<V>({ doc, keys, parent, place, touch, ready, com
   // The place's own words go under the friends' faces.
   const clearFaces = () => {
     const bottom = Math.round(doc.getElementById('hud-team')?.getBoundingClientRect().bottom ?? 0);
-    if (bottom !== below) root.style.setProperty('--lane-below', `${(below = bottom)}px`);
+    if (bottom !== below) parent.style.setProperty('--lane-below', `${(below = bottom)}px`);
   };
 
   const show = (button: HTMLButtonElement, shown: boolean, index: number) => {
@@ -194,6 +204,10 @@ export function createSideStage<V>({ doc, keys, parent, place, touch, ready, com
       return sideFields(read, arrows.axis(), held, frozen);
     },
     record: (seq, fields) => place.record(seq, fields),
+    pause() {
+      releaseAll();
+      place.pause();
+    },
     frame(seconds, now, alpha, aspect) {
       if (gone) return;
       // The server sends nothing until it hears that the place is loaded.
@@ -224,7 +238,7 @@ export function createSideStage<V>({ doc, keys, parent, place, touch, ready, com
       doc.removeEventListener('visibilitychange', onHidden);
       place.dispose();
       root.remove();
-      doc.body.classList.remove('side-stage');
+      doc.body.classList.remove('side-stage', 'side-touch');
     },
   };
 }

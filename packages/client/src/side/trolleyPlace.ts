@@ -16,8 +16,11 @@ export const PLANE_DOOR_WORDS = 'The flight is coming soon';
 // Moves the own friend ahead of the views.
 export interface SidePredictor {
   record(seq: number, input: InputFields): void;
-  correct(view: TrolleyView, ackSeq: number): void;
+  correct(view: TrolleyView, me: CharacterId, ackSeq: number): void;
   view(dt: number, alpha: number): Predicted | null;
+  // A pause, or the stage is left.
+  reset(): void;
+  dispose(): void;
 }
 
 export interface SideSounds {
@@ -40,11 +43,10 @@ export interface TrolleyPlaceOptions {
 export function createTrolleyPlace({ parent, me, appearances, lite, touch, reducedMotion, sounds, predictor }: TrolleyPlaceOptions): SidePlace<TrolleyView> {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xf3dcc0);
-  const lane = createLaneScene({ lite, me, appearances, reducedMotion });
+  const lane = createLaneScene({ lite, me, appearances, reducedMotion, touch });
   scene.add(lane.root);
   const overlay = createLaneOverlay(parent, appearances);
   const heard = createTrolleySounds();
-  let move = 0;
 
   return {
     scene,
@@ -54,14 +56,12 @@ export function createTrolleyPlace({ parent, me, appearances, lite, touch, reduc
       lane.build(assets);
     },
     blend: blendTrolley,
-    record(seq, input) {
-      move = Math.sign(input.moveX);
-      predictor?.record(seq, input);
-    },
-    correct: (view, ackSeq) => predictor?.correct(view, ackSeq),
+    record: (seq, input) => predictor?.record(seq, input),
+    correct: (view, ackSeq) => predictor?.correct(view, me, ackSeq),
+    pause: () => predictor?.reset(),
     ahead(view, dt, alpha) {
       const own = predictor?.view(dt, alpha);
-      return own ? withPredicted(view, me, own, move) : view;
+      return own ? withPredicted(view, me, own) : view;
     },
     draw(view, seconds, now, aspect) {
       lane.update({ view: view.run, present: view.present, figures: view.friends }, seconds, aspect);
@@ -83,6 +83,7 @@ export function createTrolleyPlace({ parent, me, appearances, lite, touch, reduc
     dispose() {
       sounds.loop('trolleyRoll', false);
       sounds.loop('beltHum', false);
+      predictor?.dispose();
       overlay.dispose();
       lane.dispose();
     },

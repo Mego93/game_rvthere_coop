@@ -50,6 +50,8 @@ export interface LaneSceneOptions {
   me: CharacterId;
   appearances?: Partial<Record<CharacterId, Appearance>>;
   reducedMotion?: boolean;
+  // Touch screens: the floor is drawn higher, so that the buttons stand under it.
+  touch?: boolean;
   // Where the models that come with the page are taken from.
   game?: (key: ModelKey) => THREE.Object3D | null;
 }
@@ -82,6 +84,8 @@ function drawHalo(context: CanvasRenderingContext2D, w: number): void {
   context.fillRect(0, 0, w, w);
 }
 
+const BUBBLE = 2.2;
+const TOUCH_MIDDLE = 1.8;
 const SHAKES: Partial<Record<RunEffect['kind'], number>> = { bump: 0.4, hardStop: 0.7, tip: 1 };
 
 // The game's lights and fog for this place: the lane carries its own light in its colours, and its own lamps for the figures.
@@ -92,7 +96,7 @@ export function laneLook(look: Look): Look {
 export function createLaneScene(options: LaneSceneOptions): LaneScene {
   const root = new THREE.Group();
   root.name = 'lane';
-  const camera = createLaneCamera({ reducedMotion: options.reducedMotion });
+  const camera = createLaneCamera({ reducedMotion: options.reducedMotion, middle: options.touch ? TOUCH_MIDDLE : undefined });
   const game = options.game ?? instantiate;
   const surfaces = createSurfaces(null);
   const signs: SetSurfaces = {
@@ -170,7 +174,10 @@ export function createLaneScene(options: LaneSceneOptions): LaneScene {
     },
     say(id, text) {
       const mesh = people?.figure(id);
-      if (mesh) showBubble(mesh, text, now);
+      if (!mesh) return;
+      showBubble(mesh, text, now);
+      // As the names: the side camera stands further off than the game's.
+      mesh.getObjectByName('bubble')?.scale.multiplyScalar(options.lite ? BUBBLE + 0.8 : BUBBLE);
     },
     emote(id, emote) {
       const mesh = people?.figure(id);

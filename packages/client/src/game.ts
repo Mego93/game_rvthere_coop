@@ -975,7 +975,7 @@ export function createGame(
     for (const loop of LOOPS) audio.setLoop(loop, false);
     reconciler.reset();
     story?.closeActions();
-    side = createSideRun(kind, { doc: document, win: window, renderer, playerId, lobby: () => lobby, input, touchUi: view.touchUi, faces: (faces) => hud.faces(faces), audio: { play: (name) => audio.play(name), setLoop }, lite: view.touchUi !== null || view.softwareGl === true, send, complain: () => !menusBlock() && !anyOpen() && story?.complain() });
+    side = createSideRun(kind, { doc: document, win: window, renderer, playerId, lobby: () => lobby, input, touchUi: view.touchUi, faces: (faces) => hud.faces(faces), audio: { play: (name) => audio.play(name), setLoop }, lite: view.touchUi !== null || view.softwareGl === true, rapier: view.rapier, send, complain: () => !menusBlock() && !anyOpen() && story?.complain() });
   };
 
   const stepper = createFixedStepper(() => {
@@ -1569,6 +1569,7 @@ export function createGame(
     if (on && lobby.adminId === playerId && lobby.resumeIn === undefined) releaseLock();
     if (!on || was) return;
     reconciler.reset();
+    side?.pause();
     lastSent = NEUTRAL_INPUT;
     story?.closeActions();
     if (emoteOpen) view.onEmoteWheelClose();
