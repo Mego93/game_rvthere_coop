@@ -4,16 +4,13 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FRIDAY_CLOTHES } from './fridayClothes';
 import { nameTexture } from './fridayThings';
-import { atlasPictures, mergeStatic } from './mergeStatic';
-import type { ModelKey } from './modelManifest';
-import { fitted, hasModel, instantiate, shadowed } from './models';
+import { fitted, instantiate, withModels } from './models';
+import { BAY_CARS, piece, returnBayScene } from './saturdayBay';
 import { canvasTexture } from './signTexture';
 
-// All that is drawn of Saturday: the six suitcases, and the rental company's return bay at the end of the airport road.
+// Saturday's six suitcases, and where its return bay is put.
 
 export const CASE_COLOURS: Readonly<Record<CharacterId, number>> = { sounile: 0xe4642e, rafael: 0x1f9fb0, nandan: 0xf2bb16, alexander: 0x2f8a45, luiz: 0x7a58b8, huu: 0xd3306a };
-// The rental company, a name of our own.
-export const RENTAL_NAME = 'AVIDE';
 // m from which the return bay is drawn.
 const BAY_SEEN = 450;
 
@@ -30,114 +27,30 @@ export interface SaturdayLook {
   dispose(): void;
 }
 
-// Paints a library car's body. The phone's copy is one mesh whose bodywork is white, to be coloured; the other names it.
-export function paintCar(car: THREE.Object3D, colour: number, owned: { dispose(): void }[]): void {
-  const paint = new THREE.Color(colour);
-  car.traverse((object) => {
-    const mesh = object as THREE.Mesh;
-    if (!mesh.isMesh || Array.isArray(mesh.material) || mesh.material.name !== 'Chassis') return;
-    const from = mesh.geometry.getAttribute('color');
-    if (from) {
-      const geometry = mesh.geometry.clone();
-      const colours = new Float32Array(from.count * 3);
-      for (let i = 0; i < from.count; i++) {
-        const own = [from.getX(i), from.getY(i), from.getZ(i)] as const;
-        const body = own.every((part) => part > 0.99);
-        colours.set(body ? [paint.r, paint.g, paint.b] : own, i * 3);
-      }
-      geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
-      geometry.userData = {};
-      owned.push(geometry);
-      mesh.geometry = geometry;
-    } else {
-      const material = (mesh.material as THREE.MeshStandardMaterial).clone();
-      material.userData = {};
-      material.color.copy(paint);
-      owned.push(material);
-      mesh.material = material;
-    }
-  });
-}
-
-// Where a loaded suitcase lies in the car, in the car's own frame: two side by side, three high, at the back.
-export const bootPlace = (i: number): { x: number; y: number; z: number } => ({ x: i % 2 === 0 ? -0.36 : 0.36, y: -0.15 + Math.floor(i / 2) * 0.25, z: 1.6 });
-
-// The stickers every suitcase carries, drawn once: our own pictures and words.
-function stickerSheet(): THREE.Texture | null {
-  return canvasTexture(256, 128, (c) => {
-    const disc = (x: number, y: number, r: number, colour: string) => {
-      c.fillStyle = colour;
-      c.beginPath();
-      c.arc(x, y, r, 0, Math.PI * 2);
-      c.fill();
-    };
-    // A sun over the Atlas.
-    disc(62, 62, 58, '#fdf3dc');
-    disc(62, 46, 20, '#f2a22c');
-    c.fillStyle = '#9a4a32';
-    c.beginPath();
-    c.moveTo(12, 86);
-    c.lineTo(44, 52);
-    c.lineTo(62, 74);
-    c.lineTo(82, 46);
-    c.lineTo(114, 86);
-    c.fill();
-    c.font = '800 17px system-ui, sans-serif';
-    c.textAlign = 'center';
-    c.fillStyle = '#3a2a20';
-    c.fillText('MARRAKECH', 62, 106);
-    // A mint tea.
-    disc(192, 62, 52, '#1f7a5c');
-    c.fillStyle = '#fdf3dc';
-    c.beginPath();
-    c.moveTo(172, 42);
-    c.lineTo(212, 42);
-    c.lineTo(204, 94);
-    c.lineTo(180, 94);
-    c.fill();
-    c.fillStyle = '#c8862c';
-    c.fillRect(178, 58, 28, 32);
-    disc(192, 40, 10, '#5fbf6a');
-  });
+// The stickers every suitcase carries, as flat shapes of our own: a sun over the Atlas and a mint tea.
+function sticker(tea: boolean): [THREE.BufferGeometry, number][] {
+  const flat = (points: [number, number][]) => new THREE.ShapeGeometry(new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y))));
+  const disc = (r: number, x = 0, y = 0) => new THREE.CircleGeometry(r, 20).translate(x, y, 0);
+  if (tea) return [[disc(0.058), 0x1f7a5c], [flat([[-0.022, 0.022], [-0.014, -0.036], [0.014, -0.036], [0.022, 0.022]]), 0xfdf3dc], [flat([[-0.018, 0.004], [-0.014, -0.032], [0.014, -0.032], [0.018, 0.004]]), 0xc8862c], [disc(0.012, 0, 0.026), 0x5fbf6a]];
+  return [[disc(0.065), 0xfdf3dc], [disc(0.022, 0, 0.018), 0xf2a22c], [flat([[-0.056, -0.028], [-0.02, 0.01], [0, -0.014], [0.022, 0.017], [0.058, -0.028]]), 0x9a4a32], [flat([[-0.04, -0.05], [-0.056, -0.034], [0.056, -0.034], [0.04, -0.05]]), 0x3a2a20]];
 }
 
 interface CaseArt {
-  root: THREE.Group;
+  // A bone of the one mesh: where it is put, that suitcase is.
+  root: THREE.Bone;
   label: THREE.Sprite;
-  // The case itself in one piece, in its own frame.
-  body: THREE.BufferGeometry;
 }
 
-// Positions and normals in plain floats with one colour, so that pieces of any make go into one mesh.
-function piece(from: THREE.BufferGeometry, colour: THREE.Color, matrix?: THREE.Matrix4): THREE.BufferGeometry {
-  const flat = from.index ? from.toNonIndexed() : from;
-  const out = new THREE.BufferGeometry();
-  for (const name of ['position', 'normal']) {
-    const read = flat.getAttribute(name);
-    const values = new Float32Array(read.count * 3);
-    for (let i = 0; i < read.count; i++) values.set([read.getX(i), read.getY(i), read.getZ(i)], i * 3);
-    out.setAttribute(name, new THREE.BufferAttribute(values, 3));
-  }
-  const count = out.getAttribute('position').count;
-  const colours = new Float32Array(count * 3);
-  for (let i = 0; i < count; i++) colours.set([colour.r, colour.g, colour.b], i * 3);
-  out.setAttribute('color', new THREE.BufferAttribute(colours, 3));
-  if (matrix) out.applyMatrix4(matrix);
-  if (flat !== from) flat.dispose();
-  return out;
-}
-
+// All six in one mesh, each bound to its own bone: one draw wherever they stand, roll or lie.
 function createCases() {
   const owned: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(thing: T): T => (owned.push(thing), thing);
   const shell = keep(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0 }));
-  const sheet = stickerSheet();
-  if (sheet) keep(sheet);
-  const sticker = keep(new THREE.MeshStandardMaterial({ map: sheet, alphaTest: 0.5, roughness: 0.6 }));
   const rubber = new THREE.Color(0x23211f);
   const cases = new Map<CharacterId, CaseArt>();
-  for (const id of CHARACTER_IDS) {
-    const root = new THREE.Group();
+  const all: THREE.BufferGeometry[] = [];
+  CHARACTER_IDS.forEach((id, index) => {
+    const root = new THREE.Bone();
     root.name = `case-${id}`;
     const pieces: THREE.BufferGeometry[] = [];
     const model = instantiate('airport.suitcaseRolling');
@@ -157,72 +70,56 @@ function createCases() {
       [w, d] = [size.x, size.z];
     }
     // Four small wheels and a strap round the middle.
-    const parts: THREE.BufferGeometry[] = [];
-    for (const x of [-1, 1]) for (const z of [-1, 1]) parts.push(new THREE.CylinderGeometry(0.032, 0.032, 0.035, 10).rotateZ(Math.PI / 2).translate(x * (w / 2 - 0.055), 0.033, z * (d / 2 - 0.06)));
-    parts.push(new RoundedBoxGeometry(w + 0.012, 0.045, d - 0.02, 1, 0.012).translate(0, 0.3, 0));
-    for (const part of parts) {
-      pieces.push(piece(part, rubber));
+    const parts: [THREE.BufferGeometry, THREE.Color][] = [];
+    for (const x of [-1, 1]) for (const z of [-1, 1]) parts.push([new THREE.CylinderGeometry(0.032, 0.032, 0.035, 10).rotateZ(Math.PI / 2).translate(x * (w / 2 - 0.055), 0.033, z * (d / 2 - 0.06)), rubber]);
+    parts.push([new RoundedBoxGeometry(w + 0.012, 0.045, d - 0.02, 1, 0.012).translate(0, 0.3, 0), rubber]);
+    for (const [x, y, tea, tilt] of [[-w * 0.18, 0.43, false, -0.18], [w * 0.2, 0.19, true, 0.22]] as const) {
+      sticker(tea).forEach(([shape, colour], layer) => parts.push([shape.rotateZ(tilt).translate(x, y, d / 2 + 0.006 + layer * 0.0015), new THREE.Color(colour)]));
+    }
+    for (const [part, colour] of parts) {
+      pieces.push(piece(part, colour));
       part.dispose();
     }
-    const body = keep(mergeGeometries(pieces)!);
+    const body = mergeGeometries(pieces)!;
     for (const one of pieces) one.dispose();
-    const solid = new THREE.Mesh(body, shell);
-    solid.castShadow = solid.receiveShadow = true;
-    root.add(solid);
-    const faces: THREE.BufferGeometry[] = [];
-    for (const [x, y, side, tilt] of [[-w * 0.18, 0.43, 0, -0.18], [w * 0.2, 0.19, 1, 0.22]] as const) {
-      const face = new THREE.PlaneGeometry(0.13, 0.13);
-      const uv = face.getAttribute('uv');
-      for (let i = 0; i < uv.count; i++) uv.setX(i, (uv.getX(i) + side) / 2);
-      faces.push(face.rotateZ(tilt).translate(x, y, d / 2 + 0.008));
-    }
-    if (sheet) root.add(new THREE.Mesh(keep(mergeGeometries(faces)!), sticker));
-    for (const face of faces) face.dispose();
+    const count = body.getAttribute('position').count;
+    body.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(Array.from({ length: count * 4 }, (_, i) => (i % 4 === 0 ? index : 0)), 4));
+    body.setAttribute('skinWeight', new THREE.Float32BufferAttribute(Array.from({ length: count * 4 }, (_, i) => (i % 4 === 0 ? 1 : 0)), 4));
+    all.push(body);
     const map = nameTexture(CHARACTER_NAMES[id], FRIDAY_CLOTHES[id].pyjamas);
     if (map) keep(map);
     const label = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map, depthWrite: false })));
     label.scale.set(0.7, 0.175, 1);
     label.visible = false;
-    cases.set(id, { root, label, body });
-  }
+    cases.set(id, { root, label });
+  });
 
-  // The loaded ones, drawn as one mesh.
-  const boot = new THREE.Mesh(new THREE.BufferGeometry(), shell);
-  boot.visible = false;
-  let loaded = '';
-  const load = (ids: readonly CharacterId[]) => {
-    boot.visible = ids.length > 0;
-    if (ids.join() === loaded) return;
-    loaded = ids.join();
-    if (ids.length === 0) return;
-    const lying = ids.map((id, i) => {
-      // On its back, its handle toward the seats.
-      const place = bootPlace(i);
-      return cases.get(id)!.body.clone().rotateX(-Math.PI / 2).translate(place.x, place.y, place.z + 0.36);
-    });
-    boot.geometry.dispose();
-    boot.geometry = mergeGeometries(lying)!;
-    for (const one of lying) one.dispose();
-  };
-  return {
-    cases,
-    boot,
-    load,
-    dispose() {
-      boot.geometry.dispose();
-      owned.forEach((thing) => thing.dispose());
-    },
-  };
+  const mesh = new THREE.SkinnedMesh(keep(mergeGeometries(all)!), shell);
+  for (const one of all) one.dispose();
+  mesh.name = 'cases';
+  mesh.castShadow = mesh.receiveShadow = true;
+  // Its bounds would be those of the six at the origin.
+  mesh.frustumCulled = false;
+  const skeleton = keep(new THREE.Skeleton([...cases.values()].map((art) => art.root), CHARACTER_IDS.map(() => new THREE.Matrix4())));
+  mesh.bind(skeleton, new THREE.Matrix4());
+  return { cases, mesh, dispose: () => owned.forEach((thing) => thing.dispose()) };
 }
 
-// A round leather pouffe, which stands where the villa's open suitcases stood.
+// Where a loaded suitcase lies in the car, in the car's own frame: two side by side, three high, at the back.
+export const bootPlace = (i: number): { x: number; y: number; z: number } => ({ x: i % 2 === 0 ? -0.36 : 0.36, y: -0.15 + Math.floor(i / 2) * 0.25, z: 1.6 });
+
+// A square leather pouffe in each place where an open suitcase stood, as large as what one stands on there.
 function pouffes(): { group: THREE.Object3D; dispose(): void } {
-  const profile = [[0, 0], [0.3, 0], [0.39, 0.09], [0.41, 0.2], [0.38, 0.32], [0.29, 0.39], [0.1, 0.43], [0, 0.43]].map(([x, y]) => new THREE.Vector2(x, y));
-  const geometry = new THREE.LatheGeometry(profile, 28);
+  const spots = VILLA_SOLIDS.filter((s) => s.key === 'villa.suitcase');
+  const { w, d, h } = spots[0]!;
+  const geometry = new RoundedBoxGeometry(w, h, d, 3, 0.13).translate(0, h / 2, 0);
   const colours = [0xa9522c, 0xc98d3e, 0x7d3b34];
   const leather = canvasTexture(256, 64, (c) => {
     c.fillStyle = '#ffffff';
     c.fillRect(0, 0, 256, 64);
+    // The dark band round the edge of the top.
+    c.fillStyle = '#b89a86';
+    c.fillRect(0, 0, 256, 6);
     // Stitched gores, as they are sewn.
     c.strokeStyle = '#7a6255';
     c.lineWidth = 2;
@@ -241,16 +138,15 @@ function pouffes(): { group: THREE.Object3D; dispose(): void } {
     }
   });
   const material = new THREE.MeshStandardMaterial({ map: leather, roughness: 0.65 });
-  const spots = VILLA_SOLIDS.filter((s) => s.key === 'villa.suitcase');
   const group = new THREE.InstancedMesh(geometry, material, spots.length);
   const place = new THREE.Object3D();
   spots.forEach((s, i) => {
     place.position.set(s.x, s.floor, s.z);
-    place.rotation.y = i;
     place.updateMatrix();
     group.setMatrixAt(i, place.matrix);
     group.setColorAt(i, new THREE.Color(colours[i % colours.length]!));
   });
+  group.name = 'pouffes';
   group.receiveShadow = true;
   return {
     group,
@@ -263,199 +159,26 @@ function pouffes(): { group: THREE.Object3D; dispose(): void } {
   };
 }
 
-// The return bay, in the frame of the finish: -z is the way the car drives in, the ground at 0.
-function returnBayScene(lite: boolean): { group: THREE.Group; dispose(): void } {
-  const group = new THREE.Group();
-  group.name = 'return-bay';
-  const owned: { dispose(): void }[] = [];
-  const keep = <T extends { dispose(): void }>(thing: T): T => (owned.push(thing), thing);
-  const still = new THREE.Group();
-  group.add(still);
-  const materials = new Map<number, THREE.MeshStandardMaterial>();
-  const paint = (colour: number) => {
-    let material = materials.get(colour);
-    if (!material) materials.set(colour, (material = keep(new THREE.MeshStandardMaterial({ color: colour, roughness: 0.75 }))));
-    return material;
-  };
-  const add = (geometry: THREE.BufferGeometry, colour: number, x: number, y: number, z: number) => {
-    const mesh = new THREE.Mesh(keep(geometry), paint(colour));
-    mesh.position.set(x, y, z);
-    mesh.castShadow = mesh.receiveShadow = true;
-    still.add(mesh);
-    return mesh;
-  };
-  const picture = (map: THREE.Texture | null, width: number, height: number, x: number, y: number, z: number, more: THREE.MeshStandardMaterialParameters = {}) => {
-    if (!map) return null;
-    keep(map);
-    const mesh = new THREE.Mesh(keep(new THREE.PlaneGeometry(width, height)), keep(new THREE.MeshStandardMaterial({ map, roughness: 0.8, ...more })));
-    mesh.position.set(x, y, z);
-    group.add(mesh);
-    return mesh;
-  };
-
-  // The paint: the bay's frame, the stripes that end it and the word one drives onto.
-  const floor = canvasTexture(512, 1024, (c, width, height) => {
-    c.fillStyle = 'rgba(52, 50, 54, 1)';
-    c.fillRect(0, 0, width, height);
-    c.strokeStyle = '#f2c230';
-    c.lineWidth = 18;
-    c.strokeRect(24, 24, width - 48, height - 48);
-    c.save();
-    c.beginPath();
-    c.rect(33, 33, width - 66, 150);
-    c.clip();
-    c.lineWidth = 34;
-    for (let x = -200; x < width + 200; x += 84) {
-      c.beginPath();
-      c.moveTo(x, 200);
-      c.lineTo(x + 170, 20);
-      c.stroke();
-    }
-    c.restore();
-    c.fillStyle = '#f4f1e8';
-    c.textAlign = 'center';
-    c.font = '800 96px system-ui, sans-serif';
-    c.fillText('RETOUR', width / 2, 470, width * 0.8);
-    c.font = '700 58px system-ui, sans-serif';
-    c.fillText('CAR RETURN', width / 2, 548, width * 0.8);
-    // The arrow in.
-    c.beginPath();
-    c.moveTo(width / 2, 660);
-    c.lineTo(width / 2 + 90, 770);
-    c.lineTo(width / 2 + 34, 770);
-    c.lineTo(width / 2 + 34, 900);
-    c.lineTo(width / 2 - 34, 900);
-    c.lineTo(width / 2 - 34, 770);
-    c.lineTo(width / 2 - 90, 770);
-    c.fill();
-  });
-  const bay = picture(floor, 8.6, 18.6, 0, 0.035, 0, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  if (bay) {
-    bay.rotation.x = -Math.PI / 2;
-    bay.receiveShadow = true;
-  }
-
-  // Kerbs in red and white down both sides, outside the lane.
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 16; i++) add(new RoundedBoxGeometry(0.34, 0.2, 1.22, lite ? 1 : 2, 0.07), i % 2 ? 0xe9e6dc : 0xb8322a, side * 5.3, 0.1, -9.4 + i * 1.25);
-  }
-
-  // The canopy over the cars that are back already: a curved roof of ribbed sheets on thin posts.
-  for (const z of [-8.5, -2.8, 2.9, 8.6]) {
-    for (const x of [6.1, 11.7]) add(new THREE.CylinderGeometry(0.07, 0.09, 3.1, 10), 0x50545c, x, 1.55, z);
-    add(new THREE.CylinderGeometry(0.05, 0.05, 5.7, 8).rotateZ(Math.PI / 2), 0x50545c, 8.9, 3.08, z);
-  }
-  const ribs = canvasTexture(64, 64, (c) => {
-    c.fillStyle = '#4b2e73';
-    c.fillRect(0, 0, 64, 64);
-    c.fillStyle = '#5f3d8d';
-    c.fillRect(0, 0, 30, 64);
-    c.fillStyle = '#f2c230';
-    c.fillRect(0, 58, 64, 6);
-  });
-  if (ribs) {
-    keep(ribs);
-    ribs.wrapS = THREE.RepeatWrapping;
-    ribs.repeat.set(24, 1);
-  }
-  const radius = 4.6;
-  const arc = 1.34;
-  const roof = new THREE.Mesh(keep(new THREE.CylinderGeometry(radius, radius, 18.4, 14, 1, true, -arc / 2, arc)), keep(new THREE.MeshStandardMaterial({ map: ribs, roughness: 0.55, metalness: 0.15, side: THREE.DoubleSide })));
-  // Its axis along the road, its crown up; the ribs run over the curve.
-  roof.rotation.set(-Math.PI / 2, 0, 0);
-  roof.position.set(8.9, 3.1 - radius * Math.cos(arc / 2), 0);
-  const uv = roof.geometry.getAttribute('uv');
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i), uv.getX(i));
-  roof.castShadow = true;
-  group.add(roof);
-
-  // The sign one drives up to.
-  for (const x of [-5.9, 5.9]) add(new THREE.CylinderGeometry(0.12, 0.15, 5.4, 12), 0x50545c, x, 2.7, -11);
-  add(new RoundedBoxGeometry(12.2, 1.9, 0.18, 2, 0.08), 0x4b2e73, 0, 4.9, -11.06);
-  const banner = canvasTexture(1024, 160, (c, width, height) => {
-    c.fillStyle = '#4b2e73';
-    c.fillRect(0, 0, width, height);
-    c.fillStyle = '#f2c230';
-    c.textAlign = 'left';
-    c.textBaseline = 'middle';
-    c.font = 'italic 900 112px system-ui, sans-serif';
-    c.fillText(RENTAL_NAME, 36, 84, 360);
-    c.fillStyle = '#ffffff';
-    c.font = '800 54px system-ui, sans-serif';
-    c.fillText('Retour des véhicules', 430, 56, 560);
-    c.font = '600 34px system-ui, sans-serif';
-    c.fillStyle = '#e4d8f2';
-    c.fillText('We always find a scratch.', 430, 116, 560);
-  });
-  picture(banner, 11.8, 1.85, 0, 4.9, -10.95, { emissive: 0x222222 });
-
-  // The counter's own sign, over the booth.
-  const board = canvasTexture(384, 96, (c, width, height) => {
-    c.fillStyle = '#f2c230';
-    c.fillRect(0, 0, width, height);
-    c.fillStyle = '#4b2e73';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.font = 'italic 900 58px system-ui, sans-serif';
-    c.fillText(`${RENTAL_NAME} · LOCATION`, width / 2, 52, width - 24);
-  });
-  const small = picture(board, 2.8, 0.7, -6.75, 2.75, -3);
-  if (small) small.rotation.y = Math.PI / 2;
-
-  // The prop library's own: the booth and office, the cars back before this one, lamps, urns, barriers.
-  const stand = (key: ModelKey, x: number, z: number, yaw: number, into: THREE.Group = still) => {
-    const model = hasModel(key) ? instantiate(key) : null;
-    if (!model) return;
-    const placed = fitted(model, {}, yaw);
-    placed.position.set(x, 0, z);
-    shadowed(placed);
-    into.add(placed);
-  };
-  stand('airport.boothGuard', -8.2, -3, Math.PI / 2);
-  stand('airport.rentalOffice', -10.2, -10, Math.PI / 2);
-  // Nose out from under the canopy.
-  const parked = (key: ModelKey, x: number, z: number, yaw: number, colour: number) => {
-    const car = new THREE.Group();
-    stand(key, x, z, yaw, car);
-    paintCar(car, colour, owned);
-    still.add(car);
-  };
-  parked('airport.carSedan', 8.9, -6.2, Math.PI / 2, 0xb8322a);
-  parked('airport.carHatch', 8.9, -0.4, Math.PI / 2, 0x2f6fb0);
-  parked('airport.carSedan', 8.9, 5.6, Math.PI / 2, 0xe0a52c);
-  parked('airport.carHatch', -9, 4.2, -Math.PI / 2, 0x2f7d5a);
-  parked('airport.carSedan', -9, 7.6, -Math.PI / 2, 0x6d747c);
-  for (const z of [-9.5, 9.5]) stand('airport.lampPost', -6.1, z, 0);
-  stand('airport.lampPost', 6.1, 11, 0);
-  for (const [x, z] of [[-6.3, -6.4], [-6.3, 0.4]] as const) stand('airport.planterUrn', x, z, 0);
-  stand('airport.crowdBarrier', -6.2, 3, Math.PI / 2);
-  for (const [x, z] of [[-4.9, -10.2], [4.9, -10.2], [-4.9, 10.4], [4.9, 10.4]] as const) stand('airport.trafficCone', x, z, 0);
-  stand('airport.palmSlim', -11.6, 11.5, 0);
-  stand('airport.palmSlim', 11.6, -12, 1.7);
-  atlasPictures([still], lite ? 128 : 256);
-  mergeStatic(group, [still]);
-  return { group, dispose: () => owned.forEach((thing) => thing.dispose()) };
-}
-
 export function createSaturdayLook(course: BuiltCourse, options: { lite?: boolean } = {}): SaturdayLook {
   const group = new THREE.Group();
   group.name = 'saturday';
   const atVilla = course.id === 'villa';
   const luggage = createCases();
-  // In the car: its own group, moved with it.
-  const boot = new THREE.Group();
-  group.add(boot);
-  boot.add(luggage.boot);
+  group.add(luggage.mesh);
   for (const art of luggage.cases.values()) group.add(art.root, art.label);
   const seats = atVilla ? pouffes() : null;
   if (seats) group.add(seats.group);
   let bay: ReturnType<typeof returnBayScene> | null = null;
+  let disposed = false;
   if (course.id === 'airport-road') {
-    bay = returnBayScene(options.lite === true);
-    const { center, halfExtents, rot } = course.finish;
-    bay.group.position.set(center.x, center.y - halfExtents.y, center.z);
-    bay.group.quaternion.set(rot.x, rot.y, rot.z, rot.w);
-    group.add(bay.group);
+    // The cars stood in it are the traffic's, which this course does not otherwise load.
+    withModels(BAY_CARS, () => disposed, () => {
+      bay = returnBayScene(options.lite === true);
+      const { center, halfExtents, rot } = course.finish;
+      bay.group.position.set(center.x, center.y - halfExtents.y, center.z);
+      bay.group.quaternion.set(rot.x, rot.y, rot.z, rot.w);
+      group.add(bay.group);
+    });
   }
 
   // The car's windows, made to be looked through so that what is in the boot is seen.
@@ -476,19 +199,16 @@ export function createSaturdayLook(course: BuiltCourse, options: { lite?: boolea
     });
   };
   const owned: THREE.Material[] = [];
+  const carTurn = new THREE.Quaternion();
+  const onItsBack = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
 
   return {
     group,
     frame({ cases, friends, self, car, vehicle }) {
       if (cases && vehicle && !glassDone) clearGlass(vehicle);
-      boot.visible = car !== null;
-      if (car) {
-        boot.position.set(car.pos.x, car.pos.y, car.pos.z);
-        boot.quaternion.set(car.rot.x, car.rot.y, car.rot.z, car.rot.w);
-      }
       if (seats) seats.group.visible = cases !== null;
       const me = friends.find((friend) => friend.id === self);
-      luggage.load(CHARACTER_IDS.filter((id) => cases?.[id] === 'car'));
+      const loaded = CHARACTER_IDS.filter((id) => cases?.[id] === 'car');
       // The bay is 3 km down the road: not drawn until it is near.
       if (bay) bay.group.visible = !car || Math.hypot(car.pos.x - bay.group.position.x, car.pos.z - bay.group.position.z) < BAY_SEEN;
       for (const id of CHARACTER_IDS) {
@@ -496,8 +216,17 @@ export function createSaturdayLook(course: BuiltCourse, options: { lite?: boolea
         const at = cases?.[id];
         const holder = at === 'hand' ? friends.find((friend) => friend.id === id) : undefined;
         label.visible = false;
-        root.visible = (at === 'bed' && atVilla) || holder !== undefined;
-        if (holder) {
+        const inBoot = at === 'car' && car !== null;
+        root.visible = (at === 'bed' && atVilla) || holder !== undefined || inBoot;
+        // A bone is not hidden by being invisible: it is shrunk to nothing.
+        root.scale.setScalar(root.visible ? 1 : 0);
+        if (inBoot) {
+          // On its back, its handle toward the seats.
+          const place = bootPlace(loaded.indexOf(id));
+          carTurn.set(car.rot.x, car.rot.y, car.rot.z, car.rot.w);
+          root.position.set(place.x, place.y, place.z + 0.36).applyQuaternion(carTurn).add(car.pos as THREE.Vector3);
+          root.quaternion.copy(carTurn).multiply(onItsBack);
+        } else if (holder) {
           // Rolled along at the right side, tipped back on two wheels.
           const [cos, sin] = [Math.cos(holder.yaw), Math.sin(holder.yaw)];
           const [side, back] = [0.44, -0.08];
@@ -513,8 +242,10 @@ export function createSaturdayLook(course: BuiltCourse, options: { lite?: boolea
           }
         }
       }
+      luggage.mesh.visible = [...luggage.cases.values()].some((art) => art.root.visible);
     },
     dispose() {
+      disposed = true;
       luggage.dispose();
       seats?.dispose();
       bay?.dispose();
