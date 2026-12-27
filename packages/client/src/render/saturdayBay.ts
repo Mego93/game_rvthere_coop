@@ -1,3 +1,4 @@
+import { BAY_FRONT } from '@lodgy/shared';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -29,7 +30,17 @@ const STALL = 3.1;
 const STALLS: readonly { side: -1 | 1; z: number }[] = [...[-6.2, -3.1, 0, 3.1, 6.2].map((z) => ({ side: 1 as const, z })), ...[3.1, 6.2, 9.3, 12.4].map((z) => ({ side: -1 as const, z }))];
 // The paved ground, in the bay's frame.
 const APRON = { halfWidth: 15, from: -21, to: 19 };
-const FRONT = -19;
+const FRONT = -BAY_FRONT;
+// The canopy over the returned cars: where its axis stands, its curve and its length.
+const CANOPY = { x: 8.9, y: 3.1, radius: 4.6, arc: 1.34, long: 16.4 };
+// m round the canopy from within which a high camera looks down on its roof.
+const CANOPY_MARGIN = 2.5;
+
+// In the bay's frame: whether a camera there is over or inside the roof, which would fill the screen.
+export function canopyHidden(x: number, y: number, z: number): boolean {
+  const half = CANOPY.radius * Math.sin(CANOPY.arc / 2);
+  return y > CANOPY.y - 0.2 && Math.abs(x - CANOPY.x) < half + CANOPY_MARGIN && Math.abs(z) < CANOPY.long / 2 + CANOPY_MARGIN;
+}
 
 // Positions and normals in plain floats with one colour each, so that pieces of any make go into one mesh.
 export function piece(from: THREE.BufferGeometry, colour: THREE.Color | ((i: number) => THREE.Color), matrix?: THREE.Matrix4): THREE.BufferGeometry {
@@ -345,15 +356,24 @@ export function returnBayScene(lite: boolean): { group: THREE.Group; dispose(): 
     ribs.wrapS = THREE.RepeatWrapping;
     ribs.repeat.set(22, 1);
   }
-  const radius = 4.6;
-  const arc = 1.34;
-  const roof = new THREE.Mesh(keep(new THREE.CylinderGeometry(radius, radius, 16.4, 14, 1, true, -arc / 2, arc)), keep(new THREE.MeshStandardMaterial({ map: ribs, roughness: 0.55, metalness: 0.15, side: THREE.DoubleSide })));
+  const { radius, arc } = CANOPY;
+  const roof = new THREE.Mesh(keep(new THREE.CylinderGeometry(radius, radius, CANOPY.long, 14, 1, true, -arc / 2, arc)), keep(new THREE.MeshStandardMaterial({ map: ribs, roughness: 0.55, metalness: 0.15, side: THREE.DoubleSide })));
   // Its axis along the road, its crown up; the ribs run over the curve.
   roof.rotation.set(-Math.PI / 2, 0, 0);
-  roof.position.set(8.9, 3.1 - radius * Math.cos(arc / 2), 0);
+  roof.position.set(CANOPY.x, CANOPY.y - radius * Math.cos(arc / 2), 0);
   const uv = roof.geometry.getAttribute('uv');
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i), uv.getX(i));
   roof.castShadow = true;
+  roof.name = 'canopy-roof';
+  // Nothing of it for such a camera; its shadow is drawn apart and stays.
+  const eye = new THREE.Vector3();
+  roof.onBeforeRender = (_renderer, _scene, camera) => {
+    group.worldToLocal(eye.setFromMatrixPosition(camera.matrixWorld));
+    if (canopyHidden(eye.x, eye.y, eye.z)) roof.geometry.drawRange.count = 0;
+  };
+  roof.onAfterRender = () => {
+    roof.geometry.drawRange.count = Infinity;
+  };
   group.add(roof);
 
   // The terminal's face behind: plinth, glass, pilasters, the name over the doors and a waved roof.
