@@ -69,8 +69,6 @@ export * from './story/beat';
 export * from './story/dressing';
 export * from './story/packing';
 export * from './story/trolley';
-// Tuesday's and the trolley's share a name; this one is Tuesday's, the trolley's reaches the game in its done effect.
-export { ON_TIME_HAPPINESS } from './story/constants';
 export * from './story/returnBay';
 export * from './story/shuttle';
 export * from './story/ownGame';

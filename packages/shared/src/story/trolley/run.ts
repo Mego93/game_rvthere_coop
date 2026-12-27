@@ -3,7 +3,7 @@ import type { CharacterId } from '../../characters';
 import { callsBetween, flightSeconds } from './clock';
 import {
   BACK_DISTANCE, BACK_FALL, BACK_SECONDS, BELT_SPEED, BOTTLE_HAND_REACH, BOTTLE_TAKE, CASE_REST_GAP, CASE_ROLL_FROM, CASE_ROLL_GAP, CASE_ROLL_SPEED, CONTROL_REACH, HANDLE_REACH, HIT_HARD, LET_GO_HARD, LONE_SLOPE_FACTOR,
-  LUIZ_REACH, NAUSEA_BUMP, NAUSEA_SMOOTH, NAUSEA_START, NAUSEA_TIP, NAUSEA_WATER, ON_TIME_HAPPINESS, PLANE_DOOR, PLANE_DOOR_RADIUS, PUSHER_BACK, PUSHER_STEP, PUSH_SPEEDS, REACHED_WITHIN, SMOOTH_MIN_SPEED,
+  LUIZ_REACH, NAUSEA_BUMP, NAUSEA_SMOOTH, NAUSEA_START, NAUSEA_TIP, NAUSEA_WATER, RUN_ON_TIME_HAPPINESS, PLANE_DOOR, PLANE_DOOR_RADIUS, PUSHER_BACK, PUSHER_STEP, PUSH_SPEEDS, REACHED_WITHIN, SMOOTH_MIN_SPEED,
   SMOOTH_SECONDS, STAFF_OPEN_ALONE_SECONDS, STAFF_OPEN_SECONDS, STAFF_PUSH_AFTER, STAFF_SPEED, STAND_GAP, TIPPED_SECONDS, TOILET_REACH, TOILET_SECONDS, TROLLEY_ACCEL, TROLLEY_BRAKE, TROLLEY_END, TROLLEY_HALF_LENGTH, TROLLEY_START,
   WALKWAY_SPEED,
 } from './constants';
@@ -167,14 +167,24 @@ function press(run: Run, f: RunFriend, out: RunEffect[]): void {
     if (beside.hold === 0) open(run, beside, f.id, out);
     return;
   }
-  const byTrolley = Math.abs(f.y - floorAt(run.trolley.x)) < 1.3;
+  const byTrolley = nearDeck(run, f);
   if (run.carrying[f.id] && !run.urgent && run.inside === 0 && byTrolley && Math.abs(f.x - run.trolley.x) <= TROLLEY_HALF_LENGTH + BOTTLE_HAND_REACH) {
     delete run.carrying[f.id];
     drink(run, f.id, out);
     return;
   }
-  if (run.staff === 'none' && byTrolley && Math.abs(f.x - pusherX(run, 0)) <= HANDLE_REACH) run.pushers.push(f.id);
+  if (takesHandle(run, f)) run.pushers.push(f.id);
 }
+
+const nearDeck = (run: Run, f: { y: number }) => Math.abs(f.y - floorAt(run.trolley.x)) < 1.3;
+
+// Whether a friend's press by the handle, with nothing else for it to do there, takes hold.
+export const takesHandle = (run: Run, f: { x: number; y: number }): boolean => run.staff === 'none' && nearDeck(run, f) && Math.abs(f.x - pusherX(run, 0)) <= HANDLE_REACH;
+
+// Whether a press does something else first: a door's control, or handing Luiz a bottle.
+export const pressElsewhere = (run: Run, f: { id: CharacterId; x: number; y: number }): boolean =>
+  LANE_OBSTACLES.some((o) => !run.obstacles[o.id]!.open && atControl(run, o, f)) ||
+  (run.carrying[f.id] !== undefined && !run.urgent && run.inside === 0 && nearDeck(run, f) && Math.abs(f.x - run.trolley.x) <= TROLLEY_HALF_LENGTH + BOTTLE_HAND_REACH);
 
 const atControl = (run: Run, o: LaneObstacle, f: { x: number; y: number }): boolean => {
   const x = controlOf(run, o);
@@ -264,6 +274,18 @@ function nearestToilet(run: Run): string {
   return (open.length > 0 ? open : LANE_TOILETS.slice(0, 1)).reduce((best, t) => (Math.abs(t.x - run.trolley.x) < Math.abs(best.x - run.trolley.x) ? t : best)).id;
 }
 
+// The hands' part of a tick: the speed, and where the trolley gets to, no further than what is closed ahead.
+export function pushTrolley(run: Run, dt: number, step: RunStep): { from: number; furthest: number } {
+  const t = run.trolley;
+  const target = wanted(run, step);
+  if (run.tipped > 0 || run.inside > 0) t.speed = 0;
+  else t.speed = toward(t.speed, target, (run.pushers.length === 0 && run.staff === 'none' ? TROLLEY_BRAKE : TROLLEY_ACCEL) * dt);
+  const from = t.x;
+  const furthest = frontStop(run) - TROLLEY_HALF_LENGTH;
+  t.x = Math.max(TROLLEY_HALF_LENGTH + 0.5, Math.min(Math.max(from, furthest), from + t.speed * dt));
+  return { from, furthest };
+}
+
 export function stepRun(run: Run, dt: number, step: RunStep): RunEffect[] {
   const out: RunEffect[] = [];
   if (run.done) return out;
@@ -329,12 +351,7 @@ export function stepRun(run: Run, dt: number, step: RunStep): RunEffect[] {
 
   // The trolley.
   const t = run.trolley;
-  const target = wanted(run, step);
-  if (run.tipped > 0 || run.inside > 0) t.speed = 0;
-  else t.speed = toward(t.speed, target, (run.pushers.length === 0 && run.staff === 'none' ? TROLLEY_BRAKE : TROLLEY_ACCEL) * dt);
-  const from = t.x;
-  const furthest = frontStop(run) - TROLLEY_HALF_LENGTH;
-  t.x = Math.max(TROLLEY_HALF_LENGTH + 0.5, Math.min(Math.max(from, furthest), from + t.speed * dt));
+  const { from, furthest } = pushTrolley(run, dt, step);
   if (t.speed > 0 && t.x >= furthest) {
     t.x = Math.min(t.x, Math.max(from, furthest));
     const ahead = nextObstacle(run);
@@ -420,7 +437,7 @@ export function stepRun(run: Run, dt: number, step: RunStep): RunEffect[] {
   if (t.x >= TROLLEY_END - 1e-6 && run.tipped === 0 && run.inside === 0 && (run.staff === 'late' || step.friends.every(there))) {
     run.done = true;
     const onTime = run.time <= run.limit;
-    out.push({ kind: 'done', onTime, happiness: onTime ? ON_TIME_HAPPINESS : 0 });
+    out.push({ kind: 'done', onTime, happiness: onTime ? RUN_ON_TIME_HAPPINESS : 0 });
   }
   return out;
 }
