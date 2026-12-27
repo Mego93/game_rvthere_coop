@@ -274,6 +274,7 @@ function syncChatTimer() {
 
 const lobby = createLobby(document, {
   onResetWeek: () => socket?.send({ type: 'resetWeek' }),
+  onWatchEnding: () => socket?.send({ type: 'watchEnding' }),
   onReady: (ready) => socket?.send({ type: 'ready', ready }),
   onConfigure: (settings) => socket?.send({ type: 'configure', ...settings }),
   onStart: () => socket?.send({ type: 'start' }),
