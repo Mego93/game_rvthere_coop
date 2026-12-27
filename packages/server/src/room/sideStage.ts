@@ -24,5 +24,7 @@ export function createSideStage(rapier: Rapier, kind: SideKind, seed: number, fr
   switch (kind) {
     case 'trolley':
       return createTrolleyStage(rapier, seed, friends);
+    default:
+      throw new Error(`no stage of kind ${kind}`);
   }
 }

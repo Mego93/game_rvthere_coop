@@ -91,6 +91,7 @@ import {
   type WeatherSetting,
   type World,
   type WorldEvent,
+  type RunEffect,
 } from '@lodgy/shared';
 import { CASINO_ID, createCasino } from './casino';
 import { PALAIS_ID, createDinner } from './dinner';
@@ -839,7 +840,7 @@ export function createStoryDirector(host: StoryHost) {
       boardIn -= TICK_DT;
       if (boardIn <= 1e-9) return host.toLobby();
     } else {
-      const done = effects.find((effect) => effect.kind === 'done');
+      const done = effects.find((effect): effect is Extract<RunEffect, { kind: 'done' }> => effect.kind === 'done' && 'happiness' in effect);
       if (done) {
         for (const id of present()) week!.friends[id].happiness = Math.min(100, week!.friends[id].happiness + done.happiness);
         week = goalDone(week!, away!.goalId, present());
