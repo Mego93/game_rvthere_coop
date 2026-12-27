@@ -18,6 +18,8 @@ export interface SceneOptions {
   looseRoad?: boolean;
   // The land around the course as one mesh, for a course played close enough to its middle that the parts of it are all in view.
   wholeTerrain?: boolean;
+  // Where the road's end is marked by what stands there.
+  noFinish?: boolean;
 }
 
 // The land's tint for a course theme; the desert, the city, the airport and a course with no theme have none.
