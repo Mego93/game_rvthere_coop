@@ -216,7 +216,7 @@ describe('day 4, the rainy morning and the way to the riad', () => {
 });
 
 it('Friday is day 6, with the morning first; day 5 is skipped', () => {
-  expect(STORY_DAYS[6]!.goals.map((goal) => [goal.id, goal.kind])).toEqual([['shuttle', 'shuttle'], ['nap', 'nap'], ['ownGame', 'ownGame'], ['demo', 'demo']]);
+  expect(STORY_DAYS[6]!.goals.map((goal) => [goal.id, goal.kind])).toEqual([['shuttle', 'shuttle'], ['flight', 'flight'], ['nap', 'nap'], ['ownGame', 'ownGame'], ['demo', 'demo']]);
   expect(STORY_DAYS[5]).toBeUndefined();
   expect(SKIPPED_DAYS[5]).toBe('Thursday: the Ourika road is in the races');
 });

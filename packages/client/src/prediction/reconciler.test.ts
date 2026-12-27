@@ -21,6 +21,8 @@ beforeAll(async () => {
 const fake = (): Predictor => ({
   setVehicle() {},
   setProps() {},
+  setSky() {},
+  floor: () => null,
   stepPlayer(state, input, previous) {
     return {
       ...state,

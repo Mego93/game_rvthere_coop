@@ -6,18 +6,19 @@ import type { RapierWorld } from '../rapier';
 import { createWorld } from '../world';
 import { balloon } from './balloon';
 import { FLIGHT_STOPS } from './balloonLayout';
-import { getCourse } from './index';
+import { courseIds, getCourse } from './index';
 
 beforeAll(async () => {
   await RAPIER.init();
 });
 
 describe('the balloon course', () => {
-  test('starts in the basket with nothing of its own there, and is not registered', () => {
+  test('starts in the basket with nothing of its own there, and is a course of the story only', () => {
     expect(balloon).toMatchObject({ id: 'balloon', label: 'The balloon', killPlaneY: -60, parked: true });
     expect(balloon.playerStart!.pos).toMatchObject({ x: 0, z: 0 });
     for (const box of [...balloon.ground, ...balloon.walls]) expect(Math.abs(box.center.x) - box.halfExtents.x).toBeGreaterThan(40);
-    expect(() => getCourse('balloon')).toThrow('Unknown course');
+    expect(getCourse('balloon')).toBe(balloon);
+    expect(courseIds()).not.toContain('balloon');
     expect(Object.isFrozen(balloon)).toBe(true);
   });
 

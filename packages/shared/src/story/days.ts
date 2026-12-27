@@ -12,8 +12,8 @@ export interface GoalDef {
   // 'opening' goals are done by finishing their world in the day's opening, never at a spot.
   // 'tailor' and 'souk' are done by what happens in their venue; 'gym', 'pool' and 'drive' by what the friends do there, 'dinner' and 'casino' by their evening running out.
   // 'vibeTogether' is done by everyone at a laptop at once, 'jam' by the way to the riad, 'massage' by the song and 'storm' by the way home.
-  // Friday: 'shuttle' by everyone at the right one, 'nap' and 'ownGame' by each friend's own, 'demo' by the vote.
-  kind: 'spot' | 'outing' | 'minigame' | 'opening' | 'tailor' | 'souk' | 'gym' | 'pool' | 'drive' | 'dinner' | 'casino' | 'vibeTogether' | 'jam' | 'massage' | 'storm' | 'shuttle' | 'nap' | 'ownGame' | 'demo';
+  // Friday: 'shuttle' by everyone at the right one, 'flight' by the landing, 'nap' and 'ownGame' by each friend's own, 'demo' by the vote.
+  kind: 'spot' | 'outing' | 'minigame' | 'opening' | 'tailor' | 'souk' | 'gym' | 'pool' | 'drive' | 'dinner' | 'casino' | 'vibeTogether' | 'jam' | 'massage' | 'storm' | 'shuttle' | 'nap' | 'ownGame' | 'demo' | 'flight';
   spot?: SpotKind;
   courseId?: string;
   minigame?: 'primegolf' | 'buggyRace' | 'quarter';
@@ -96,6 +96,7 @@ export const STORY_DAYS: Record<number, DayDef> = {
   6: {
     goals: [
       { id: 'shuttle', label: 'Catch the balloon shuttle', kind: 'shuttle', venue: 'lanes' },
+      { id: 'flight', label: 'Get your clothes back from the sky', kind: 'flight', venue: 'balloon', after: 'shuttle' },
       { id: 'nap', label: 'Take a nap', kind: 'nap' },
       { id: 'ownGame', label: 'Vibecode your own game', kind: 'ownGame' },
       { id: 'demo', label: 'Demo night', kind: 'demo' },
@@ -145,7 +146,10 @@ export function minigameAtGate(day: DayDef, states: readonly GoalState[]): GoalD
 
 // A day reopened in its middle: done goals stay done, the others are worked out again from who is present.
 export function resumeGoals(day: DayDef, saved: readonly GoalState[], present: readonly CharacterId[]): GoalState[] {
-  return startGoals(day, present).map((state) => (saved.some((s) => s.id === state.id && s.status === 'done') ? { id: state.id, status: 'done' } : state));
+  const done = (id: string) => saved.some((s) => s.id === id && s.status === 'done');
+  // A week saved before there was a flight had landed by the time it was saved.
+  const flew = (id: string) => day.goals.some((goal) => goal.id === id && goal.kind === 'flight' && goal.after !== undefined && done(goal.after) && !saved.some((s) => s.id === id));
+  return startGoals(day, present).map((state) => (done(state.id) || flew(state.id) ? { id: state.id, status: 'done' } : state));
 }
 
 // A week saved in the middle of this day while it had other goals.
