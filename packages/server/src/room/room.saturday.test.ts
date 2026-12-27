@@ -1,6 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import {
   CASE_SPOTS,
+  type TrolleyView,
   CHARACTER_IDS,
   GOAL_DONE_HAPPINESS,
   NEUTRAL_INPUT,
@@ -565,7 +566,7 @@ describe('the trolley run', () => {
     expect(ctx.toasts()).toContain('The flight is coming soon');
     ctx.seconds(1);
     expect(ctx.state().saturday!.soon).toBe(true);
-    expect(ctx.lastOf('sideSnapshot').side.run.done).toBe(true);
+    expect((ctx.lastOf('sideSnapshot').side as TrolleyView).run.done).toBe(true);
     ctx.seconds(4.8);
     expect(ctx.room.phase()).toBe('playing');
     ctx.seconds(0.4);

@@ -69,6 +69,14 @@ export * from './story/beat';
 export * from './story/dressing';
 export * from './story/packing';
 export * from './story/trolley';
+export * from './story/walkHome';
+export * from './story/homeward';
+export * from './story/ending';
+// The flight home shares its names with Friday's flight, which keeps them.
+export { newFlight, stepFlight, flightView, type Flight, type FlightEffect, type FlightView, type FlightPart } from './story/flight';
+export { newFlight as newHomeFlight, stepFlight as stepHomeFlight, flightView as homeFlightView } from './story/homeward/flight';
+export type { Flight as HomeFlight } from './story/homeward/flight';
+export type { FlightEffect as HomeFlightEffect, FlightView as HomeFlightView, FlightPart as HomeFlightPart } from './story/homeward/types';
 export * from './story/returnBay';
 export * from './story/shuttle';
 export * from './story/ownGame';
