@@ -40,3 +40,17 @@ Design: `docs/superpowers/specs/2026-12-24-saturday-design.md`: "Goals of the da
 **Task 2, what is seen and pressed:** new `render/saturdayLook.ts` and `ui/story/saturday/saturdayUi.ts`, a small block in `game.ts`. Suitcases with the prop library's look (rounded, straps, wheels, stickers of our own, no brand), carried at the side and stacked in the boot; labels, compass and radar to one's suitcase, the car and the bay; the warning before leaving. The return bay at the finish: painted ground, a canopy, a booth, kerbs, rental cars, lamps, a sign with a parody name; it is dressing of the story outing and does not appear in the race. Computer and phone, everything readable at 667x375. Budgets as always: phone 110 calls and 450k, desktop 180 and 1.2M.
 
 **End:** a scripted Saturday at 1280x720 and 667x375 with pictures looked at in full size, one short review, every check, roadmap, merge. Status `needs sign-off`.
+
+## For step 44
+
+Draw calls and triangles of a scripted Saturday with six friends, 667x375, headless with software GL (light models, no shadows). The phone budget is 110 calls and 450k.
+
+| Where | Calls | Triangles |
+|---|---|---|
+| Villa, at the beds and carrying | 80 to 131 | 431k to 505k |
+| Villa, at the gate with the car | 131 to 137 | 484k to 497k |
+| Villa gate without Saturday's drawing (before the step) | 127 to 134 | 468k to 491k |
+| Road, at the start | 115 (113 without the step) | 91k |
+| Road, approaching and in the return bay | 79 to 82 | 215k |
+
+The villa's gate and the road's start were over budget before this step. Saturday adds one call for the six suitcases and one for the pouffes, plus a name label near each bed. On a computer the gate reads 146 to 159 calls and about 800k (budget 180 and 1.2M), without shadows, so a real computer reads higher.
