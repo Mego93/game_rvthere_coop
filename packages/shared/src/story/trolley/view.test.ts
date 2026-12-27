@@ -30,17 +30,18 @@ describe('the lane reads the game\'s own input', () => {
 });
 
 describe('what a friend is shown of the run', () => {
-  test('everyone on foot, the run, and his own walk; all to 0.01', () => {
+  test('everyone on foot, the run, and his own walk; all to 0.01 but his own walk', () => {
     const world = make(['luiz', 'huu', 'rafael']);
     for (let i = 0; i < 20; i++) world.step({ huu: { move: 1, jump: false, crouch: false, sprint: false, use: true } });
     const view = trolleyView(world, 'huu');
     expect(view.kind).toBe('trolley');
     expect(view.present).toEqual(['luiz', 'huu', 'rafael']);
     expect(view.friends.map((f) => f.id)).toEqual(['huu', 'rafael']);
-    expect(view.me).toMatchObject({ use: true, yaw: -1.57, platform: null });
-    expect(view.me!.pos.x).toBeCloseTo(world.friend('huu')!.x, 1);
-    expect(view.run.x).toBeCloseTo(world.run.trolley.x, 1);
-    expect(hundredths(view)).toBe(true);
+    expect(view.me).toMatchObject({ use: true, yaw: -Math.PI / 2, platform: null });
+    // A replay starts from the server's very numbers.
+    expect(view.me!.pos.x).toBe(world.friend('huu')!.x);
+        expect(view.run.x).toBeCloseTo(world.run.trolley.x, 1);
+    expect(hundredths({ ...view, me: undefined })).toBe(true);
     expect(trolleyView(world, 'rafael').me!.use).toBe(false);
   });
 

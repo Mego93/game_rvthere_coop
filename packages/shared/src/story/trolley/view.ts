@@ -63,11 +63,14 @@ const rounded = <T>(value: T): T => JSON.parse(JSON.stringify(value, (_key, entr
 
 export function trolleyView(world: LaneWorld, viewer: CharacterId): TrolleyView {
   const me = world.friend(viewer);
-  return rounded<TrolleyView>({
+  return {
+    ...rounded<TrolleyView>({
     kind: 'trolley',
     present: [...world.present()],
     run: runView(world.run),
     friends: world.friends().map(laneFigure),
+    }),
+    // His own walk goes as it is: a replay has to start from the very numbers the server has.
     ...(me ? { me: laneOwn(me, world.held(viewer).use) } : {}),
-  });
+  };
 }
