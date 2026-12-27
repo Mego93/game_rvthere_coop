@@ -10,7 +10,7 @@ import type { HumanSources } from '../models';
 import { loadHumanSources, loadManifestModel } from '../modelTestHelper';
 import type { TerminalAssets } from '../terminal/terminalAssets';
 import { createCabinScene } from './cabinScene';
-import type { FlightView } from './shared';
+import type { HomeFlightView as FlightView } from '@lodgy/shared';
 import { buildSet, WEEK_SET_MODELS } from './weekPictures';
 import { SETS } from './weekSets';
 

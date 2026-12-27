@@ -870,11 +870,11 @@ export function createGame(
     onClose: () => refreshMenu(menuFeet(lastDrawn, latestLocal?.pos ?? null), null, true),
   });
   const requestChat = () => {
-    if (lobby.phase === 'playing' && !anyOpen()) view.onChat();
+    if (lobby.phase === 'playing' && !anyOpen() && side?.talks() !== false) view.onChat();
   };
   const requestEmote = () => {
     if (side) {
-      if (!halted() && !anyOpen() && lobby.phase === 'playing') view.onEmoteWheel();
+      if (!halted() && !anyOpen() && lobby.phase === 'playing' && side.talks()) view.onEmoteWheel();
       return;
     }
     const entry = latestLocal;
@@ -971,7 +971,7 @@ export function createGame(
   // A stage seen from the side takes the screen and the controls; the course behind it stands still.
   let side: SideRun | null = null;
   const startSide = (kind: SideKind) => {
-    if (side) return;
+    if (side) return side.change(kind);
     for (const loop of LOOPS) audio.setLoop(loop, false);
     reconciler.reset();
     story?.closeActions();

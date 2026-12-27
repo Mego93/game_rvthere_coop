@@ -11,7 +11,7 @@ import { createTrolleySounds } from './trolleySounds';
 
 // The dash through the airport: the finished scene and overlay, fed with the server's views.
 
-export const PLANE_DOOR_WORDS = 'The flight is coming soon';
+export const PLANE_DOOR_WORDS = 'Boarding';
 
 // Moves the own friend ahead of the views.
 export interface SidePredictor {

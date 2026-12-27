@@ -41,6 +41,12 @@ export interface SidePlace<V> {
   happened(effects: readonly unknown[]): void;
   say(id: CharacterId, text: string): void;
   emote(id: CharacterId, emote: Emote): void;
+  // The place's own buttons, added to what is sent.
+  amend?(fields: InputFields): InputFields;
+  // Another stage is waiting: true once the picture may go. Without it, at once.
+  leave?(): boolean;
+  // Nobody is left to see or to talk to.
+  alone?(): boolean;
   dispose(): void;
 }
 
@@ -55,6 +61,8 @@ export interface SideStageOptions<V> {
   // Called once, when the place is built and drawn.
   ready(): void;
   complain(): void;
+  // The colour shown until the place is drawn.
+  cover?: string;
 }
 
 export interface SideStage<V> {
@@ -68,6 +76,8 @@ export interface SideStage<V> {
   frame(seconds: number, now: number, alpha: number, aspect: number): void;
   say(id: CharacterId, text: string): void;
   emote(id: CharacterId, emote: Emote): void;
+  leave(): boolean;
+  alone(): boolean;
   dispose(): void;
 }
 
@@ -77,6 +87,7 @@ body.side-stage #touch-actions, body.side-stage #touch-slots, body.side-stage #t
 body.side-stage #hud-team .centre { visibility: hidden; }
 #side-ui { position: fixed; inset: 0; z-index: 9; pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; color: var(--on-glass); font: 600 14px/1.2 var(--font-text); }
 #side-ui [hidden] { display: none; }
+body.side-alone #hud-team, body.side-alone #touch-chat, body.side-alone #touch-emote, body.side-alone #chat-toasts, body.side-alone #chat-panel { display: none !important; }
 #side-cover { position: absolute; inset: 0; background: #f3dcc0; }
 /* One row in the corner: the lane's floor is drawn above it. */
 #side-buttons { position: absolute; right: calc(12px + var(--safe-right)); bottom: calc(8px + var(--safe-bottom)); display: flex; gap: 10px; }
@@ -93,7 +104,7 @@ body.side-touch .lane-arrow { margin-top: -30px; }
 #side-end { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); padding: 16px 30px; border-radius: 16px; border: 2px solid var(--glass-accent); background: var(--glass-strong); font: 700 clamp(20px, 3.4vw, 32px)/1.25 var(--font-display); text-align: center; width: max-content; max-width: calc(100vw - 32px); text-shadow: var(--glass-text-shadow); }
 `;
 
-export function createSideStage<V>({ doc, keys, parent, place, touch, ready, complain }: SideStageOptions<V>): SideStage<V> {
+export function createSideStage<V>({ doc, keys, parent, place, touch, ready, complain, cover: colour }: SideStageOptions<V>): SideStage<V> {
   const root = doc.createElement('div');
   root.id = 'side-ui';
   const style = doc.createElement('style');
@@ -101,6 +112,7 @@ export function createSideStage<V>({ doc, keys, parent, place, touch, ready, com
   const words = doc.createElement('div');
   const cover = doc.createElement('div');
   cover.id = 'side-cover';
+  if (colour) cover.style.background = colour;
   const hint = doc.createElement('div');
   hint.id = 'side-hint';
   const end = doc.createElement('div');
@@ -191,8 +203,13 @@ export function createSideStage<V>({ doc, keys, parent, place, touch, ready, com
   };
 
   return {
-    scene: place.scene,
-    camera: place.camera,
+    get scene() {
+      return place.scene;
+    },
+    // A place may only have its camera once it is loaded.
+    get camera() {
+      return place.camera;
+    },
     push(view, ackSeq, effects, now) {
       views.push(view, now);
       place.correct(view, ackSeq);
@@ -201,7 +218,8 @@ export function createSideStage<V>({ doc, keys, parent, place, touch, ready, com
     fields(read, frozen) {
       const held = { jump: pressed.jump || tapped.jump, crouch: pressed.crouch || tapped.crouch, use: pressed.use || tapped.use };
       tapped.jump = tapped.crouch = tapped.use = false;
-      return sideFields(read, arrows.axis(), held, frozen);
+      const fields = sideFields(read, arrows.axis(), held, frozen);
+      return frozen || !place.amend ? fields : place.amend(fields);
     },
     record: (seq, fields) => place.record(seq, fields),
     pause() {
@@ -230,6 +248,8 @@ export function createSideStage<V>({ doc, keys, parent, place, touch, ready, com
     },
     say: (id, text) => place.say(id, text),
     emote: (id, emote) => place.emote(id, emote),
+    leave: () => place.leave?.() ?? true,
+    alone: () => place.alone?.() ?? false,
     dispose() {
       if (gone) return;
       gone = true;

@@ -6,7 +6,7 @@ import { createFriends } from './homewardPeople';
 import { CARRIAGE, createCarriage, createTunnel } from './metroCarriage';
 import { ROUND, flat, lightSheet, roundedShape, softTexture } from './metroParts';
 import { createPlatformSet } from './platformSet';
-import { METRO_WALK_SECONDS, type MetroEffect, type MetroView } from './shared';
+import { METRO_WALK_SECONDS, type MetroEffect, type MetroView } from '@lodgy/shared';
 
 export interface MetroFigure {
   id: CharacterId;

@@ -7,7 +7,7 @@ import { setLiteHumans } from '../humanRig';
 import { loadHumanSources } from '../modelTestHelper';
 import { readWalkAssets, stubDocument, walkView } from './walkFixture';
 import { createWalkScene, type WalkScene } from './walkScene';
-import { BAY, ENTER_SECONDS, bayX, type WalkView } from './shared';
+import { BAY, ENTER_SECONDS, bayX, type WalkView } from '@lodgy/shared';
 
 const human = vi.hoisted(() => ({ sources: null as unknown }));
 vi.mock('../models', async (original) => ({ ...(await original<typeof import('../models')>()), humanSources: () => human.sources as HumanSources | null }));

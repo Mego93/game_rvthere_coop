@@ -1,9 +1,10 @@
+import { ENDING_SOUNDS, endingSamples, isEnding } from './ending';
 import { eveningSamples, isEvening, LOOP_SECONDS } from './music';
 
 export { LOOP_SECONDS };
 
 // Tuesday's sounds are made here: no recording is shipped, so there is nothing to credit.
-export const SYNTHESISED = ['beat', 'honk', 'splash', 'alarm', 'chime', 'whoosh', 'laugh', 'shutter', 'fanfare', 'ballDrop', 'wheel', 'dinnerMusic', 'finaleMusic', 'casinoMusic', 'roofRain', 'mumble', 'oranges', 'door', 'massageSoft', 'massageDrums', 'crack', 'aie', 'thunder', 'cluck', 'clap', 'boo', 'trolleyRoll', 'beltHum', 'roller', 'rumble'] as const;
+export const SYNTHESISED = ['beat', 'honk', 'splash', 'alarm', 'chime', 'whoosh', 'laugh', 'shutter', 'fanfare', 'ballDrop', 'wheel', 'dinnerMusic', 'finaleMusic', 'casinoMusic', 'roofRain', 'mumble', 'oranges', 'door', 'massageSoft', 'massageDrums', 'crack', 'aie', 'thunder', 'cluck', 'clap', 'boo', 'trolleyRoll', 'beltHum', 'roller', 'rumble', ...ENDING_SOUNDS] as const;
 export type SynthName = (typeof SYNTHESISED)[number];
 
 const TAU = Math.PI * 2;
@@ -15,6 +16,7 @@ const square = (phase: number) => Math.tanh(4 * Math.sin(TAU * phase));
 
 export function synthSamples(name: SynthName, rate: number, rand: () => number = Math.random): Float32Array {
   if (isEvening(name)) return eveningSamples(name, rate, rand);
+  if (isEnding(name)) return endingSamples(name, rate, rand);
   const count = Math.round(rate * SECONDS[name]);
   const out = new Float32Array(count);
   let low = 0;

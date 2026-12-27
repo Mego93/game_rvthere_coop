@@ -3,9 +3,8 @@ import { beatIndex, type BeatPress } from '../../../../shared/src/story/beat';
 import { BEAT_WINDOW } from '../../../../shared/src/story/constants';
 import { EMOTE_LABELS } from '../../ui/emoteWheel';
 import {
-  LAST_PHRASES, LUIZ_THINGS, METRO_DOORS_SECONDS, TAXI_LINE, TURBULENCE_BEATS, TURBULENCE_LEAD, TURBULENCE_PERIOD, cardLine,
-  type FlightView, type LastWord, type LuizThing, type MetroView, type WeekCard,
-} from './shared';
+  LAST_PHRASES, LUIZ_THINGS, METRO_DOORS_SECONDS, TAXI_LINE, TURBULENCE_BEATS, TURBULENCE_LEAD, TURBULENCE_PERIOD, cardLine, type HomeFlightView as FlightView, type LastWord, type LuizThing, type MetroView, type WeekCard,
+} from '@lodgy/shared';
 
 // What is written over the flight and over Line 14.
 

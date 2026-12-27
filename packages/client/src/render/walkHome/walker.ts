@@ -4,7 +4,7 @@ import { createAnimator, type Animator } from '../humanAnimator';
 import { HUMAN_SCALE, STRIDE_SPEEDS } from '../humanMotion';
 import { createHuman, disposeHuman, lookFor, type Human } from '../humanRig';
 import type { ModelKey } from '../modelManifest';
-import { ENTER_SECONDS, bayX, type WalkView } from './shared';
+import { ENTER_SECONDS, bayX, type WalkView } from '@lodgy/shared';
 
 // The friend and his suitcase. All of it follows from the view, so that a reconnect shows the right thing.
 

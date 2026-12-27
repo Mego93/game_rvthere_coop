@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { ModelKey } from '../modelManifest';
 import { loadManifestModel } from '../modelTestHelper';
 import { FOUNTAIN_FILE, type StreetAssets } from './streetAssets';
-import type { WalkView } from './shared';
+import type { WalkView } from '@lodgy/shared';
 
 // Test only: the street's models read from their real files, and a view of the walk to draw.
 

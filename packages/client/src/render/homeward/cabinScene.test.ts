@@ -10,7 +10,7 @@ import { loadHumanSources } from '../modelTestHelper';
 import type { TerminalAssets } from '../terminal/terminalAssets';
 import { createCabinScene, PICTURE_TINTS, type CabinOptions, type CabinScene } from './cabinScene';
 import { CABIN, WINDOW_X } from './cabinSet';
-import type { FlightView, PictureId } from './shared';
+import type { HomeFlightView as FlightView, PictureId } from '@lodgy/shared';
 import { WEEK_PICTURE_ASPECT } from './weekPictures';
 
 const human = vi.hoisted(() => ({ sources: null as unknown }));

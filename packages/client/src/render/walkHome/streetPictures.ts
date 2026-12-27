@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Album } from '../../net/album';
-import { photoAt } from './shared';
+import { photoAt } from '@lodgy/shared';
 
 export interface StreetPicture {
   image: CanvasImageSource | null;

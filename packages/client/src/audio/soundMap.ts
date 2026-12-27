@@ -1,8 +1,8 @@
 import type { EventMessage } from '@lodgy/shared';
 
-export type SoundName = 'impact' | 'hookAttach' | 'pickup' | 'use' | 'coin' | 'purchase' | 'hurt' | 'downed' | 'revive' | 'checkpoint' | 'vehicleLost' | 'click' | 'win' | 'beat' | 'honk' | 'splash' | 'alarm' | 'chime' | 'whoosh' | 'laugh' | 'shutter' | 'fanfare' | 'ballDrop' | 'oranges' | 'door' | 'crack' | 'aie' | 'thunder' | 'cluck' | 'clap' | 'boo' | 'roller' | 'rumble';
+export type SoundName = 'impact' | 'hookAttach' | 'pickup' | 'use' | 'coin' | 'purchase' | 'hurt' | 'downed' | 'revive' | 'checkpoint' | 'vehicleLost' | 'click' | 'win' | 'beat' | 'honk' | 'splash' | 'alarm' | 'chime' | 'whoosh' | 'laugh' | 'shutter' | 'fanfare' | 'ballDrop' | 'oranges' | 'door' | 'crack' | 'aie' | 'thunder' | 'cluck' | 'clap' | 'boo' | 'roller' | 'rumble' | 'trainDoors' | 'phoneBuzz';
 // 'crowd' has no file: it is synthesised.
-export type LoopName = 'engine' | 'winch' | 'rain' | 'crowd' | 'traffic' | 'dinnerMusic' | 'finaleMusic' | 'casinoMusic' | 'wheel' | 'roofRain' | 'mumble' | 'massageSoft' | 'massageDrums' | 'trolleyRoll' | 'beltHum';
+export type LoopName = 'engine' | 'winch' | 'rain' | 'crowd' | 'traffic' | 'dinnerMusic' | 'finaleMusic' | 'casinoMusic' | 'wheel' | 'roofRain' | 'mumble' | 'massageSoft' | 'massageDrums' | 'trolleyRoll' | 'beltHum' | 'jetHum' | 'trainRoll' | 'suitcaseWheels' | 'streetPiano' | 'metro1' | 'metro2' | 'metro3' | 'metro4' | 'metro5';
 
 // Absolute paths under public/; null means no file, and the sound is skipped.
 export const SOUND_FILES: Record<SoundName | Exclude<LoopName, 'crowd'>, string | null> = {
@@ -45,6 +45,17 @@ export const SOUND_FILES: Record<SoundName | Exclude<LoopName, 'crowd'>, string 
   roller: null,
   rumble: null,
   boo: null,
+  trainDoors: null,
+  phoneBuzz: null,
+  jetHum: null,
+  trainRoll: null,
+  suitcaseWheels: null,
+  streetPiano: null,
+  metro1: null,
+  metro2: null,
+  metro3: null,
+  metro4: null,
+  metro5: null,
   massageSoft: null,
   massageDrums: null,
   dinnerMusic: null,
