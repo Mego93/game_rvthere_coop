@@ -1,4 +1,4 @@
-import { FACE_LEFT, FACE_RIGHT, type TrolleyView } from '@lodgy/shared';
+import { FACE_LEFT, FACE_RIGHT, PUSHER_BACK, PUSHER_STEP, floorAt, type TrolleyView } from '@lodgy/shared';
 import { describe, expect, it } from 'vitest';
 import { blendTrolley, trolleyControls, trolleyHint, withPredicted } from './trolleyModel';
 
@@ -51,7 +51,7 @@ describe('between two views of the run', () => {
 });
 
 describe('the own friend drawn ahead of the server', () => {
-  const own = { pos: { x: 5.5, y: 2.5, z: 0 }, yaw: FACE_LEFT, vy: 3, grounded: false, crouched: false, sliding: false, platform: null, trolleyX: null };
+  const own = { pos: { x: 5.5, y: 2.5, z: 0 }, yaw: FACE_LEFT, vy: 3, grounded: false, crouched: false, sliding: false, platform: null, holding: false, trolleyX: null };
 
   it('stands, faces and moves as the prediction says', () => {
     const shown = withPredicted(view(), 'huu', own);
@@ -62,6 +62,13 @@ describe('the own friend drawn ahead of the server', () => {
   it('crouches, slides and goes up on the higher ways at once', () => {
     expect(withPredicted(view(), 'huu', { ...own, crouched: true }).friends[0]!.stance).toBe('crouch');
     expect(withPredicted(view(), 'huu', { ...own, sliding: true, crouched: true, platform: 2 }).friends[0]).toMatchObject({ stance: 'slide', deep: true });
+  });
+
+  it('keeps him at the handle of the trolley as drawn when another pushes with him', () => {
+    const shown = withPredicted(view({ pushers: ['luiz', 'huu'] }), 'huu', { ...own, holding: true });
+    expect(shown.run.x).toBe(10);
+    expect(shown.friends[0]!.x).toBeCloseTo(10 - PUSHER_BACK - PUSHER_STEP);
+    expect(shown.friends[0]!.y).toBeCloseTo(floorAt(10 - PUSHER_BACK - PUSHER_STEP));
   });
 
   it('takes the trolley with him when he pushes it alone', () => {
