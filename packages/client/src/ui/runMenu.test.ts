@@ -1,7 +1,7 @@
 import { NEUTRAL_INPUT } from '@lodgy/shared';
 import { expect, test } from 'vitest';
 import { menuInput } from './shopMenu';
-import { inputFrozen, runMenuItems, runMenuState } from './runMenu';
+import { checkpointsOffered, inputFrozen, runMenuItems, runMenuState } from './runMenu';
 
 const CLOSED = { open: false };
 const OPEN = { open: true };
@@ -68,4 +68,11 @@ test('step 41e-2: no checkpoint to go back or on to at the dinner and the casino
   expect(items).not.toContain('Restart from checkpoint');
   expect(items).not.toContain('Skip checkpoint');
   expect(items).toContain('Return to lobby');
+});
+
+test('no checkpoint is offered by night, nor on the balloon, whose only one lies under the basket', () => {
+  expect(checkpointsOffered('lanes', false)).toBe(true);
+  expect(checkpointsOffered('villa', false)).toBe(true);
+  expect(checkpointsOffered('balloon', false)).toBe(false);
+  expect(checkpointsOffered('casino', true)).toBe(false);
 });

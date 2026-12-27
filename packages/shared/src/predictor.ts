@@ -1,4 +1,5 @@
 import { GRAVITY, PLAYER_RADIUS, PROP_KINDS, TREEDENT_SPEED, TICK_DT, type PropKind } from './constants';
+import { carryRider, createBalloonSky, skyHeight, type BalloonSky, type SkyState } from './balloonSky';
 import type { BuiltCourse } from './course';
 import { GROUP_PLAYER, GROUP_WORLD, groups } from './groups';
 import { AXIS_Y, add, rotate, scale, type Quat, type Vec3 } from './math';
@@ -29,6 +30,8 @@ export interface PredictedState {
   holdsProp: boolean;
   flying?: boolean;
   pinned?: boolean;
+  // Ticks stepped since the sky last given.
+  skyTicks?: number;
 }
 
 export interface Predictor {
@@ -36,6 +39,10 @@ export interface Predictor {
   setVehicle(pos: Vec3, rot: Quat): void;
   // Makes the prop stand-ins match this list: new ids are created, listed ones moved, absent ones removed.
   setProps(props: readonly PropSnapshot[]): void;
+  // The balloon flight: the sky of the latest snapshot, which the steps from that snapshot's state move on.
+  setSky(sky: SkyState | undefined): void;
+  // The height of the basket's floor in this state; null away from the flight.
+  floor(state: PredictedState): number | null;
   // One tick: the next state for this input. `previous` holds the jump and crouch buttons of the input before.
   stepPlayer(state: PredictedState, input: InputFields, previous: { jump: boolean; crouch: boolean }): PredictedState;
   dispose(): void;
@@ -58,6 +65,7 @@ export const copyState = (state: PredictedState): PredictedState => ({
   holdsProp: state.holdsProp,
   ...(state.flying ? { flying: true } : {}),
   ...(state.pinned ? { pinned: true } : {}),
+  ...(state.skyTicks ? { skyTicks: state.skyTicks } : {}),
 });
 
 export const predictedFrom = (player: PlayerSnapshot): PredictedState =>
@@ -129,6 +137,14 @@ export function createPredictor(rapier: Rapier, course: BuiltCourse, vehicle: Ve
       physics,
       standing: new rapier.Capsule(capsuleHalfSegment(false), PLAYER_RADIUS),
     };
+    let balloons: BalloonSky | null = null;
+    let sky: SkyState | null = null;
+    // Stepped as the server's world is, so that the queries find the basket where it was moved to.
+    const applySky = (at: SkyState, ahead: number) => {
+      balloons ??= createBalloonSky(rapier, physics);
+      balloons.apply(at, ahead);
+      physics.step();
+    };
     let disposed = false;
     const alive = () => {
       if (disposed) throw new Error('Predictor is disposed');
@@ -165,11 +181,22 @@ export function createPredictor(rapier: Rapier, course: BuiltCourse, vehicle: Ve
         for (const id of [...propBodies.keys()]) if (!listed.has(id)) removeProp(id);
         settle();
       },
+      setSky(next) {
+        alive();
+        sky = next ?? null;
+      },
+      floor: (state) => (sky ? skyHeight(sky, (state.skyTicks ?? 0) * TICK_DT) : null),
       stepPlayer(state, input, previous) {
         alive();
         const fields = sanitiseInput(input);
         const next: PredictedState = copyState(state);
         if (next.pinned) return next;
+        if (sky) {
+          const ticks = (state.skyTicks ?? 0) + 1;
+          applySky(sky, ticks * TICK_DT);
+          carryRider(next, skyHeight(sky, (ticks - 1) * TICK_DT), skyHeight(sky, ticks * TICK_DT));
+          next.skyTicks = ticks;
+        }
         stepWalk(env, next, {
           jumpPressed: fields.jump && !previous.jump,
           crouchPressed: fields.crouch === true && !previous.crouch,
