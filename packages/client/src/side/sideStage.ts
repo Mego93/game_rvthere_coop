@@ -114,7 +114,11 @@ export function createSideStage<V>({ doc, keys, parent, place, touch, ready, com
   const words = doc.createElement('div');
   const cover = doc.createElement('div');
   cover.id = 'side-cover';
-  if (colour) cover.style.background = colour;
+  if (colour) {
+    cover.style.background = colour;
+    // Words on the cover stay readable on the white one and the dark ones.
+    cover.style.color = colour === '#fff' ? '#2b2017' : '#fff4df';
+  }
   const hint = doc.createElement('div');
   hint.id = 'side-hint';
   const end = doc.createElement('div');
