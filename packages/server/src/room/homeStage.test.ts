@@ -104,7 +104,7 @@ describe('line 14 and the walk home as one stage', () => {
     expect(stage.settled!()).toBe(false);
     run(METRO_STOP_EVERY);
     expect(stage.settled!()).toBe(true);
-    run(70);
+    run(85);
     expect(street('huu').walk.phase).toBe('done');
     expect(effects.filter((effect) => effect.kind === 'over')).toHaveLength(1);
   });
@@ -147,5 +147,42 @@ describe('line 14 and the walk home as one stage', () => {
     expect(street('luiz').walk.left).toBeNull();
     run(40);
     expect(street('luiz').walk.left).not.toBeNull();
+  });
+
+  // Runs tick by tick until the n-th friend is in the street, the last of them just cut off.
+  const untilStreet = (stage: ReturnType<typeof ride>, characters: readonly CharacterId[], n: number) => {
+    for (let i = 0; i < 20_000 && characters.filter((id) => stage.stage.viewFor(id)?.kind === 'street').length < n; i++) stage.run(TICK_DT);
+  };
+
+  for (const characters of [IDS, ['luiz', 'huu'], ['huu']] as CharacterId[][]) {
+    test(`with ${characters.length}, the last one off has his full 45 s once the white is over, and all reach their doors together`, () => {
+      const stage = ride(characters);
+      untilStreet(stage, characters, characters.length);
+      // The longest the screen takes from the cut to the street.
+      stage.run(12);
+      for (const id of characters) expect(stage.street(id).walk.left).toBeCloseTo(45, 1);
+      stage.run(44.9);
+      expect(characters.map((id) => stage.street(id).walk.phase)).toEqual(characters.map(() => 'street'));
+      stage.run(0.2);
+      expect(characters.map((id) => stage.street(id).walk.phase)).toEqual(characters.map(() => 'buzz'));
+    });
+  }
+
+  test('a rider who drops while the screen is white does not stop the countdown', () => {
+    const stage = ride(['luiz', 'huu']);
+    untilStreet(stage, ['luiz', 'huu'], 2);
+    stage.run(3);
+    stage.stage.leave('huu');
+    stage.run(9);
+    expect(stage.street('luiz').walk.left).toBeCloseTo(45, 1);
+  });
+
+  test('a rider who never comes back delays nothing more than the train waits for him', () => {
+    const stage = ride(['luiz', 'huu']);
+    untilStreet(stage, ['luiz', 'huu'], 1);
+    stage.stage.leave('huu');
+    stage.run(METRO_STOP_EVERY + 20);
+    expect(stage.street('luiz').walk.left).not.toBeNull();
+    expect(stage.street('luiz').walk.left).toBeLessThanOrEqual(45);
   });
 });

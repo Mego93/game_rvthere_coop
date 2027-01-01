@@ -151,7 +151,7 @@ describe('the whole ending', () => {
       for (const player of ctx.players) expect(ctx.stage(player)).toBe('metro');
       ctx.run(cutAt(characters.length));
       for (const player of ctx.players) expect(ctx.stage(player)).toBe('street');
-      ctx.run(75);
+      ctx.run(90);
       await flush();
       expect(ctx.room.phase()).toBe('lobby');
       const week = parseWeek(await ctx.saved())!;
@@ -381,7 +381,7 @@ describe('afterwards', () => {
   const finishedSave = async () => {
     const ctx = await ending({ characters: ['luiz', 'huu'] });
     ctx.toMetro();
-    ctx.run(cutAt(2) + 75);
+    ctx.run(cutAt(2) + 90);
     await flush();
     const json = await ctx.saved();
     ctx.room.dispose();
@@ -414,7 +414,7 @@ describe('afterwards', () => {
     expect(ctx.last(ctx.admin, 'lobby').phase).toBe('playing');
     ctx.hold(ctx.players[1]!);
     ctx.rejoin(ctx.players[1]!);
-    ctx.run(cutAt(2) + 75);
+    ctx.run(cutAt(2) + 90);
     await flush();
     expect(ctx.room.phase()).toBe('lobby');
     expect(await ctx.saved()).toBe(written);
