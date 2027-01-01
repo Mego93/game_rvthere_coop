@@ -1,18 +1,20 @@
-import { type Appearance, type CharacterId, type StreetSideView } from '@lodgy/shared';
+import { createNoteGate, createPlayback, type Appearance, type CharacterId, type PianoNote, type StreetSideView, type WalkView } from '@lodgy/shared';
 import * as THREE from 'three';
+import type { GameAudio } from '../audio/audio';
 import type { Album } from '../net/album';
 import { createWalkPredictor } from '../prediction/walkPredictor';
 import { loadModels, preloadAssets } from '../render/models';
-import { STREET_MODELS, loadStreetAssets, type StreetAssets } from '../render/walkHome/streetAssets';
-import { createStreetPictures } from '../render/walkHome/streetPictures';
-import { createWalkOverlay } from '../render/walkHome/walkOverlay';
-import { createWalkScene, type WalkScene } from '../render/walkHome/walkScene';
+import { WALK_MODELS, loadWalkAssets, type WalkAssets } from '../render/walkHomePiano/walkAssets';
+import { creditsFor } from '../render/walkHomePiano/walkCredits';
+import { createWalkOverlay } from '../render/walkHomePiano/walkOverlay';
+import { createWalkPhotos, type WalkPhotos } from '../render/walkHomePiano/walkPhotos';
+import { createPianoPanel, type PianoPanel } from '../render/walkHomePiano/walkPianoPanel';
+import { createWalkScene, type WalkScene } from '../render/walkHomePiano/walkScene';
+import { createWalkSound, type WalkSound } from '../render/walkHomePiano/walkSound';
 import { blendStreet, createQuietMenu } from './endingModel';
-import { createStreetSounds } from './endingHeard';
-import { playHeard, type EndingSounds } from './endingPlay';
 import type { SidePlace } from './sideStage';
 
-// The walk home: the finished street and overlay, with the own walk moved ahead of the server's views.
+// The walk home: the street with Huu's piano, with the own walk moved ahead of the server's views.
 
 export interface StreetPlaceOptions {
   parent: HTMLElement;
@@ -20,44 +22,107 @@ export interface StreetPlaceOptions {
   appearance: Appearance | undefined;
   lite: boolean;
   touch: boolean;
-  reducedMotion: boolean;
-  sounds: EndingSounds;
+  // Null until the page may sound, and while the game is paused.
+  audio(): ReturnType<GameAudio['bus']>;
   album: Album;
   // Asks for what is missing of the album, and settles when it has what it can get.
   albumLoaded(): Promise<unknown>;
   // The served CREDITS.md, or null.
   credits(): Promise<string | null>;
+  // A menu is open over the street.
+  blocked(): boolean;
+  sendNote(note: PianoNote): void;
 }
 
-export function createStreetPlace({ parent, me, appearance, lite, touch, reducedMotion, sounds, album, albumLoaded, credits }: StreetPlaceOptions): SidePlace<StreetSideView> {
+const NEAR_SECONDS = 0.05;
+const seconds = () => performance.now() / 1000;
+
+export function createStreetPlace({ parent, me, appearance, lite, touch, audio, album, albumLoaded, credits, blocked, sendNote }: StreetPlaceOptions): SidePlace<StreetSideView> {
   const scene = new THREE.Scene();
   let camera: THREE.Camera = new THREE.PerspectiveCamera();
   let walk: WalkScene | null = null;
-  let loaded: { assets: StreetAssets | null; credits: string | null } | null = null;
-  let pictures: ReturnType<typeof createStreetPictures> | null = null;
+  let loaded: { assets: WalkAssets | null; credits: string | null } | null = null;
+  let photos: WalkPhotos | null = null;
+  let group: { url: string; free(): void } | null = null;
+  let sound: WalkSound | null = null;
   let gone = false;
-  const overlay = createWalkOverlay(parent, { reducedMotion });
+  // The last view from the server: what he may do at the piano is its word.
+  let latest: WalkView | null = null;
+  let stage: WalkView['stage'] = 'street';
+  let since = 0;
+  let rise = false;
+  const overlay = createWalkOverlay(parent);
   const predictor = createWalkPredictor(me);
-  const heard = createStreetSounds();
+  const playback = createPlayback();
+  const gate = createNoteGate();
   const menu = createQuietMenu();
   const page = parent.ownerDocument;
+
+  const panel: PianoPanel | null =
+    me === 'huu'
+      ? createPianoPanel(parent, {
+          touch,
+          now: seconds,
+          onRise: () => (rise = true),
+          onNotes(notes) {
+            const bus = audio();
+            for (const note of notes) {
+              if (bus) sound?.strike(note.note, note.strength, bus.context.currentTime);
+              if (gate.accept(note, seconds())) sendNote(note);
+            }
+          },
+        })
+      : null;
+
   const touched = () => menu.touch();
   const TOUCHES = ['pointerdown', 'keydown'] as const;
   for (const name of TOUCHES) page.defaultView?.addEventListener(name, touched, true);
+  // Nothing is drawn in a hidden page, so nothing else would stop the wheels.
+  const hidden = () => {
+    if (page.visibilityState === 'hidden') sound?.setMuted(true);
+  };
+  page.addEventListener('visibilitychange', hidden);
 
-  const takeGroup = () => void albumLoaded().then(() => (gone ? null : pictures!.group())).then((group) => group && !gone && overlay.setGroup(group));
-  // A word typed during the walk is tried for the group photo when the phone buzzes.
-  let buzzed = false;
+  const takeGroup = () =>
+    void albumLoaded()
+      .then(() => (gone ? null : photos!.group()))
+      .then((next) => {
+        if (!next) return;
+        if (gone) return next.free();
+        group?.free();
+        group = next;
+        overlay.setGroup(next.url);
+      });
 
   // The order of the pictures comes with the first view, so the street is made then.
   const open = (seed: number) => {
     if (!loaded) return;
-    walk = createWalkScene({ lite, me, appearance, seed, reducedMotion, album, credits: loaded.credits });
-    walk.build(loaded.assets);
-    camera = walk.camera;
+    photos = createWalkPhotos({ album, seed, most: lite ? 512 : 1024 });
+    walk = createWalkScene({ lite, me, appearance, assets: loaded.assets, pictures: photos, creditAt: creditsFor(me, loaded.credits) });
+    camera = walk.camera.camera;
     scene.add(walk.root);
-    pictures = createStreetPictures({ album, seed });
     takeGroup();
+  };
+
+  const sounds = (view: WalkView, elapsed: number) => {
+    const bus = audio();
+    if (bus && !sound) {
+      sound = createWalkSound(bus.context, bus.out, { me: me === 'huu' ? 'huu' : 'friend' });
+      sound.prepare();
+    }
+    sound?.setMuted(!bus);
+    since += elapsed;
+    // His phone buzzes once and the door shuts once.
+    const entered = view.stage !== stage ? view.stage : null;
+    stage = view.stage;
+    sound?.update({ speed: Math.abs(view.speed), pianist: view.pianist, stage, t: since });
+    if (entered === 'buzz') {
+      sound?.buzz();
+      // A word typed during the walk is tried for the group photo.
+      takeGroup();
+    }
+    if (entered === 'inside') sound?.door();
+    for (const due of playback.due(seconds(), NEAR_SECONDS)) if (bus) sound?.strike(due.note, due.strength, bus.context.currentTime + Math.max(0, due.when - seconds()));
   };
 
   return {
@@ -67,33 +132,55 @@ export function createStreetPlace({ parent, me, appearance, lite, touch, reduced
     },
     async load() {
       const [assets, text] = await Promise.all([
-        loadStreetAssets().catch(() => null),
+        loadWalkAssets(),
         credits(),
-        preloadAssets(lite).then(() => loadModels(STREET_MODELS)).catch((error: unknown) => console.warn('models failed to load', error)),
+        preloadAssets(lite).then(() => loadModels(WALK_MODELS)).catch((error: unknown) => console.warn('models failed to load', error)),
       ]);
       loaded = { assets, credits: text };
     },
     blend: blendStreet,
     record: (seq, input) => predictor.record(seq, input),
-    correct: (view, ackSeq) => predictor.correct(view, ackSeq),
-    pause: () => predictor.pause(),
+    correct(view, ackSeq) {
+      latest = view.walk;
+      predictor.correct(view, ackSeq);
+    },
+    // At the piano a stick or a walking key does not lift him by chance; an arrow or "Get up" does.
+    amend(fields) {
+      if (!latest?.seated) {
+        rise = false;
+        return fields;
+      }
+      return { ...fields, moveX: rise ? 1 : 0, use: false };
+    },
+    pause() {
+      rise = false;
+      panel?.show(false);
+      predictor.pause();
+    },
     ahead(view, _dt, alpha) {
       const own = predictor.view(alpha);
-      // The server's phase is the one everybody is shown.
-      return own && view.walk.phase === 'street' ? { ...view, walk: own } : view;
+      // The server's stage is the one everybody is shown.
+      if (!own || view.walk.stage !== 'street') return view;
+      const { x, speed, facing, seated, canSit } = own;
+      return { ...view, walk: { ...view.walk, x, speed, facing, seated, canSit } };
     },
-    draw(view, seconds, now, aspect) {
-      if (!walk && !gone) open(view.walk.seed);
-      walk?.update(view.walk, seconds, aspect);
-      if (view.walk.phase === 'buzz' && pictures && !buzzed) {
-        buzzed = true;
-        takeGroup();
-      }
-      overlay.update(view.walk.phase, view.walk.phaseSeconds);
-      page.body.classList.toggle('side-quiet', menu.hidden(view.walk.phase, now));
-      playHeard(sounds, heard(view.walk));
-      const hint = !touch && view.walk.phase === 'street' && view.walk.phaseSeconds < 8 ? '← → or A D: walk' : '';
-      return { controls: { jump: false, crouch: false, use: null }, hint, end: null };
+    draw(view, elapsed, now, aspect) {
+      if (!walk && !gone) open(view.seed);
+      walk?.update(view.walk, elapsed, aspect);
+      const server = latest ?? view.walk;
+      // At the lamp the last notes are left to ring.
+      if (server.doorX !== null) panel?.close();
+      else panel?.show(server.canPlay && !blocked());
+      page.body.classList.toggle('side-playing', server.seated);
+      overlay.update(view.walk, touch ? '♪' : 'E');
+      page.body.classList.toggle('side-quiet', menu.hidden(view.walk.stage, now));
+      sounds(view.walk, elapsed);
+      const hint = !touch && view.walk.stage === 'street' && !server.seated && since < 8 ? '← → or A D: walk' : '';
+      const sit = touch && view.walk.canSit && !view.walk.seated;
+      return { controls: { jump: false, crouch: false, use: sit ? 'Play' : null }, hint, end: null };
+    },
+    note(note) {
+      playback.receive(note, seconds());
     },
     happened: () => {},
     say: () => {},
@@ -102,11 +189,13 @@ export function createStreetPlace({ parent, me, appearance, lite, touch, reduced
     dispose() {
       gone = true;
       for (const name of TOUCHES) page.defaultView?.removeEventListener(name, touched, true);
-      page.body.classList.remove('side-quiet');
-      sounds.loop('suitcaseWheels', false);
-      sounds.loop('streetPiano', false);
+      page.removeEventListener('visibilitychange', hidden);
+      page.body.classList.remove('side-quiet', 'side-playing');
+      panel?.dispose();
+      sound?.dispose();
       overlay.dispose();
-      pictures?.dispose();
+      group?.free();
+      photos?.dispose();
       walk?.dispose();
     },
   };

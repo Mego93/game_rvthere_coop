@@ -103,5 +103,5 @@ test('a knock sets off the alarm and traffic honks, each at its place', () => {
 });
 
 test('a hidden tab silences every loop of the ending, the trolley and the balloon', () => {
-  for (const name of ['jetHum', 'trainRoll', 'suitcaseWheels', 'streetPiano', 'metro1', 'metro2', 'metro3', 'metro4', 'metro5', 'wind', 'trolleyRoll', 'engine'] as const) expect(LOOPS).toContain(name);
+  for (const name of ['jetHum', 'trainRoll', 'metro1', 'metro2', 'metro3', 'metro4', 'metro5', 'wind', 'trolleyRoll', 'engine'] as const) expect(LOOPS).toContain(name);
 });

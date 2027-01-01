@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LAST_WORDS, curtainAt } from './walkOverlay';
-import { endingAt } from './shared';
+import { endingAt } from '@lodgy/shared';
 
 const at = (seconds: number) => curtainAt(endingAt(seconds));
 

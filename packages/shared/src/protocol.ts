@@ -839,7 +839,7 @@ const isStreetSideView = (value: Record<string, unknown>): boolean => {
   const walk = value.walk;
   return finite(value.idle) && finite(value.seed) && isRecord(walk) && [walk.x, walk.speed, walk.into, walk.length].every(finite) && (walk.facing === 1 || walk.facing === -1) &&
     [walk.auto, walk.seated, walk.canSit, walk.canPlay].every((flag) => typeof flag === 'boolean') && (walk.left === null || finite(walk.left)) && (walk.doorX === null || finite(walk.doorX)) &&
-    isText(walk.stage) && (walk.pianist === null || isCharacterId(walk.pianist));
+    isText(walk.stage) && (walk.pianist === 'huu' || walk.pianist === 'game');
 };
 const isSideView = (value: unknown): boolean =>
   isRecord(value) && (value.kind === 'trolley' ? isTrolleyView(value) : value.kind === 'flight' ? isFlightSideView(value) : value.kind === 'metro' ? isMetroSideView(value) : value.kind === 'street' && isStreetSideView(value));

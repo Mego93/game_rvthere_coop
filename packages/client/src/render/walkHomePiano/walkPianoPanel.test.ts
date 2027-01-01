@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createPianoPanel, keyLetters, keyUnder } from './walkPianoPanel';
-import type { PianoNote } from './shared';
+import { createPianoPanel, keyLetters, keyUnder, pianoKey } from './walkPianoPanel';
+import type { PianoNote } from '@lodgy/shared';
 
 class Target {
   listeners = new Map<string, Set<(e: any) => void>>();
@@ -220,5 +220,22 @@ describe('fingers', () => {
     p.button('Octave down').fire('pointerdown');
     p.keys().fire('pointerdown', { pointerId: 1, clientX: 50, clientY: 190 });
     expect(p.played()).toEqual([[48, true]]);
+  });
+});
+
+describe('what the piano takes of the keys', () => {
+  const key = (code: string, over: Partial<KeyboardEvent> = {}) => ({ code, ctrlKey: false, metaKey: false, altKey: false, target: null, ...over });
+
+  it('takes its notes by their place, and the arrows to get up', () => {
+    expect(pianoKey(key('KeyA'))).toBe('note');
+    expect(pianoKey(key('Space'))).toBe('note');
+    expect(pianoKey(key('ArrowLeft'))).toBe('rise');
+    for (const code of ['Escape', 'Enter', 'KeyM', 'Tab']) expect(pianoKey(key(code))).toBeNull();
+  });
+
+  it('takes nothing typed into a field, and no shortcut', () => {
+    expect(pianoKey(key('KeyA', { target: { tagName: 'INPUT' } as unknown as EventTarget }))).toBeNull();
+    expect(pianoKey(key('ArrowLeft', { target: { tagName: 'TEXTAREA' } as unknown as EventTarget }))).toBeNull();
+    expect(pianoKey(key('KeyW', { ctrlKey: true }))).toBeNull();
   });
 });

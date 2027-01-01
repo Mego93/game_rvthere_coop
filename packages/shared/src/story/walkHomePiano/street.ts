@@ -5,7 +5,7 @@ import { endingAt, endingStart, type WalkStage } from './ending';
 
 // The street at dawn: who walks where, the last seconds, the doors.
 
-export type WalkInput = { move: number; use: boolean; played: boolean };
+export type StreetInput = { move: number; use: boolean; played: boolean };
 export type WalkEffect = { kind: 'sit' | 'rise'; id: CharacterId } | { kind: 'lamp' | 'door' | 'done' };
 export interface WalkView {
   x: number;
@@ -47,7 +47,7 @@ export interface WalkHomeState {
 }
 
 const EPS = 1e-9;
-const NONE: WalkInput = { move: 0, use: false, played: false };
+const NONE: StreetInput = { move: 0, use: false, played: false };
 
 export const newWalkHome = (): WalkHomeState => ({ friends: {}, left: null, lit: false, lastNotes: false, after: null, done: false });
 
@@ -57,8 +57,8 @@ const present = (w: WalkHomeState): [CharacterId, WalkFriend][] =>
     return f && !f.away ? [[id, f] as [CharacterId, WalkFriend]] : [];
   });
 
-const moveOf = (input: WalkInput): number => (Number.isNaN(input.move) ? 0 : clamp(input.move, -1, 1));
-const moving = (input: WalkInput): boolean => Math.abs(moveOf(input)) > INPUT_DEADZONE;
+const moveOf = (input: StreetInput): number => (Number.isNaN(input.move) ? 0 : clamp(input.move, -1, 1));
+const moving = (input: StreetInput): boolean => Math.abs(moveOf(input)) > INPUT_DEADZONE;
 
 export function enterStreet(w: WalkHomeState, id: CharacterId): void {
   const old = w.friends[id];
@@ -102,7 +102,7 @@ function rise(id: CharacterId, f: WalkFriend, effects: WalkEffect[]): void {
 }
 
 // What happens at once when an input arrives, before any time passes.
-function act(w: WalkHomeState, id: CharacterId, f: WalkFriend, input: WalkInput, effects: WalkEffect[]): void {
+function act(w: WalkHomeState, id: CharacterId, f: WalkFriend, input: StreetInput, effects: WalkEffect[]): void {
   const pressed = input.use && !f.use;
   f.use = input.use;
   if (!moving(input)) f.held = false;
@@ -119,7 +119,7 @@ function act(w: WalkHomeState, id: CharacterId, f: WalkFriend, input: WalkInput,
 }
 
 // Time to the next moment at which something changes.
-function nextMoment(w: WalkHomeState, inputs: Partial<Record<CharacterId, WalkInput>>): number {
+function nextMoment(w: WalkHomeState, inputs: Partial<Record<CharacterId, StreetInput>>): number {
   if (w.after !== null) return w.done ? Infinity : endingStart('done') - w.after;
   let h = w.left === null ? Infinity : w.lit ? w.left : w.left - LAMP_SECONDS;
   for (const [id, f] of present(w)) {
@@ -129,7 +129,7 @@ function nextMoment(w: WalkHomeState, inputs: Partial<Record<CharacterId, WalkIn
   return h;
 }
 
-function walk(w: WalkHomeState, f: WalkFriend, input: WalkInput, h: number): void {
+function walk(w: WalkHomeState, f: WalkFriend, input: StreetInput, h: number): void {
   // Read before the clock moves: he walks on alone only once the 20 s are over.
   const auto = f.idle >= IDLE_SECONDS;
   f.sincePlay += h;
@@ -175,7 +175,7 @@ function moments(w: WalkHomeState, effects: WalkEffect[]): void {
   }
 }
 
-export function stepWalkHome(w: WalkHomeState, dt: number, inputs: Partial<Record<CharacterId, WalkInput>>): WalkEffect[] {
+export function stepWalkHome(w: WalkHomeState, dt: number, inputs: Partial<Record<CharacterId, StreetInput>>): WalkEffect[] {
   const effects: WalkEffect[] = [];
   for (const [id, f] of present(w)) act(w, id, f, inputs[id] ?? NONE, effects);
   let rest = Number.isFinite(dt) && dt > 0 ? dt : 0;

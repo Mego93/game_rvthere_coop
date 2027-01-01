@@ -1,4 +1,4 @@
-import { CHARACTER_IDS, NEUTRAL_INPUT, createLanePredictor, type CharacterId, type ClientMessage, type Emote, type InputFields, type LobbyMessage, type Rapier, type SideKind, type SideSnapshotMessage } from '@lodgy/shared';
+import { CHARACTER_IDS, NEUTRAL_INPUT, createLanePredictor, type CharacterId, type ClientMessage, type Emote, type PianoNote, type InputFields, type LobbyMessage, type Rapier, type SideKind, type SideSnapshotMessage } from '@lodgy/shared';
 import type * as THREE from 'three';
 import type { GameAudio } from '../audio/audio';
 import type { GameInput } from '../input/source';
@@ -28,7 +28,9 @@ export interface SideRunDeps {
   input: GameInput;
   touchUi: (TouchUi & { releaseAll?(): void }) | null;
   faces(view: TeamView): void;
-  audio: { play: GameAudio['play']; setLoop: GameAudio['setLoop'] };
+  audio: { play: GameAudio['play']; setLoop: GameAudio['setLoop']; bus: GameAudio['bus'] };
+  // A menu is open over the stage.
+  blocked(): boolean;
   lite: boolean;
   rapier: Rapier;
   send(message: ClientMessage): void;
@@ -48,6 +50,7 @@ export interface SideRun {
   say(playerId: string, line: number): void;
   toast(text: string, now: number): void;
   emote(playerId: string, emote: Emote): void;
+  note(note: PianoNote): void;
   // Another stage takes over, once this one may go.
   change(kind: SideKind): void;
   // Whether there is anybody to emote or write to.
@@ -116,7 +119,19 @@ export function createSideRun(first: SideKind, deps: SideRunDeps): SideRun {
           '#0d0b12',
         );
       case 'street':
-        return make(createStreetPlace({ ...shared, appearance: looks[me], album: deps.album, albumLoaded: () => deps.album.load(), credits }), '#fff');
+        return make(
+          createStreetPlace({
+            ...shared,
+            appearance: looks[me],
+            audio: () => deps.audio.bus(),
+            album: deps.album,
+            albumLoaded: () => deps.album.load(),
+            credits,
+            blocked: deps.blocked,
+            sendNote: ({ note, strength, at }) => deps.send({ type: 'pianoNote', note, strength, at }),
+          }),
+          '#fff',
+        );
     }
   };
 
@@ -155,6 +170,7 @@ export function createSideRun(first: SideKind, deps: SideRunDeps): SideRun {
       const id = characterOf(playerId);
       if (id) swap.stage().say(id, complaintText(line));
     },
+    note: (note) => swap.stage().note(note),
     emote(playerId, emote) {
       const id = characterOf(playerId);
       if (id) swap.stage().emote(id, emote);

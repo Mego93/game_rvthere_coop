@@ -17,7 +17,7 @@ import {
   stepWalkHome,
   walkView,
   type CharacterId,
-  type WalkInput,
+  type StreetInput,
   type MetroEffect,
   type PianoNote,
   type SideEffect,
@@ -78,7 +78,7 @@ export function createHomeStage(seed: number, friends: readonly SideFriend[], ca
   return {
     kind: 'metro',
     step(dt, inputs) {
-      const moves: Partial<Record<CharacterId, WalkInput>> = {};
+      const moves: Partial<Record<CharacterId, StreetInput>> = {};
       for (const [playerId, id] of players) {
         const input = inputs.get(playerId);
         const move = Math.max(-1, Math.min(1, input?.moveX ?? 0));

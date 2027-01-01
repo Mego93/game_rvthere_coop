@@ -1,5 +1,5 @@
 import { CHARACTER_IDS, CHARACTER_NAMES, PLAYER_COLOURS, type CharacterId } from '@lodgy/shared';
-import { creditCards } from '../walkHome/creditCards';
+import { creditCards } from './creditCards';
 
 // What the walls say, in order: the six friends, who made the game, and everyone whose work is in it. The licences stay in CREDITS.md.
 

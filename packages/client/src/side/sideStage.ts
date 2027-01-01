@@ -1,4 +1,4 @@
-import { INTERPOLATION_DELAY, type CharacterId, type Emote, type InputFields } from '@lodgy/shared';
+import { INTERPOLATION_DELAY, type CharacterId, type Emote, type PianoNote, type InputFields } from '@lodgy/shared';
 import type * as THREE from 'three';
 import { createViewBuffer } from './buffer';
 import { STORY_TOAST_SECONDS } from '../ui/hud/eventToast';
@@ -51,6 +51,8 @@ export interface SidePlace<V> {
   // Nobody is left to see or to talk to.
   alone?(): boolean;
   dispose(): void;
+  // A note of a friend's piano.
+  note?(note: PianoNote): void;
 }
 
 export interface SideStageOptions<V> {
@@ -79,6 +81,7 @@ export interface SideStage<V> {
   frame(seconds: number, now: number, alpha: number, aspect: number): void;
   say(id: CharacterId, text: string): void;
   emote(id: CharacterId, emote: Emote): void;
+  note(note: PianoNote): void;
   leave(): boolean;
   alone(): boolean;
   off(): readonly CharacterId[];
@@ -94,6 +97,7 @@ body.side-stage #hud-team .centre { visibility: hidden; }
 #side-ui { position: fixed; inset: 0; z-index: 9; pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; color: var(--on-glass); font: 600 14px/1.2 var(--font-text); }
 #side-ui [hidden] { display: none; }
 body.side-quiet #touch-menu { visibility: hidden; }
+body.side-playing #touch-joystick, body.side-playing #side-hint { display: none !important; }
 body.side-alone #side-toast, body.side-stage:has(.hw-mine:not([hidden])) #side-toast, body.side-alone #hud-team, body.side-alone #touch-chat, body.side-alone #touch-emote, body.side-alone #chat-toasts, body.side-alone #chat-panel { display: none !important; }
 #side-cover { position: absolute; inset: 0; display: grid; place-items: center; background: #f3dcc0; color: #2a1d14; font: 700 clamp(20px, 3vw, 28px)/1.3 var(--font-display); }
 /* One row in the corner: the lane's floor is drawn above it. */
@@ -279,6 +283,7 @@ export function createSideStage<V>({ doc, keys, parent, place, touch, ready, com
       toastUntil = now + STORY_TOAST_SECONDS;
     },
     emote: (id, emote) => place.emote(id, emote),
+    note: (note) => place.note?.(note),
     leave: () => place.leave?.() ?? true,
     alone: () => place.alone?.() ?? false,
     off: () => place.off?.() ?? [],

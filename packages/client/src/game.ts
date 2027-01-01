@@ -44,8 +44,7 @@ import {
   jamFloor,
   type SideKind,
   type SideSnapshotMessage,
-  withBayFront,
-} from '@lodgy/shared';
+  withBayFront, type PianoNote } from '@lodgy/shared';
 import * as THREE from 'three';
 import { engineRate, rainOn, winchOn } from './audio/engine';
 import type { GameAudio } from './audio/audio';
@@ -220,6 +219,7 @@ export interface Game {
   onComplain(message: { playerId: string; line: number }): void;
   // A stage seen from the side begins over this run, and its snapshots.
   startSide(kind: SideKind): void;
+  onPianoNote(note: PianoNote): void;
   pushSide(message: SideSnapshotMessage): void;
   inSide(): boolean;
   // A friend jumped into the villa's pool.
@@ -1009,7 +1009,7 @@ export function createGame(
     story?.closeActions();
     sideOn = true;
     updateRunMenu();
-    side = createSideRun(kind, { doc: document, win: window, renderer, playerId, lobby: () => lobby, input, touchUi: view.touchUi, faces: (faces) => hud.faces(faces), audio: { play: (name) => audio.play(name), setLoop }, lite: view.touchUi !== null || view.softwareGl === true, rapier: view.rapier, send, alone: () => {
+    side = createSideRun(kind, { doc: document, win: window, renderer, playerId, lobby: () => lobby, input, touchUi: view.touchUi, faces: (faces) => hud.faces(faces), audio: { play: (name) => audio.play(name), setLoop, bus: () => (halted() ? null : audio.bus()) }, blocked: () => menusBlock() || anyOpen(), lite: view.touchUi !== null || view.softwareGl === true, rapier: view.rapier, send, alone: () => {
       // Their panels are hidden by now, and an open one would still hold the controls.
       view.onChatClose();
       view.onEmoteWheelClose();
@@ -1735,6 +1735,7 @@ export function createGame(
     requestEmote,
     startSide,
     pushSide: (message) => side?.push(message),
+    onPianoNote: (note) => side?.note(note),
     inSide: () => side !== null,
     onComplain(message) {
       if (side) return side.say(message.playerId, message.line);

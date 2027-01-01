@@ -15,6 +15,8 @@ export interface GameAudio {
   // Idempotent; called every frame.
   setLoop(name: LoopName, on: boolean, params?: { rate?: number; volume?: number; at?: Vec3; offset?: number }): void;
   setListener(pos: Vec3, forward: Vec3): void;
+  // The running context and the node everything goes to, for a scene that makes its own sounds; muting the game mutes it.
+  bus(): { context: AudioContext; out: AudioNode } | null;
   setMuted(muted: boolean): void;
   // Everything heard as through a pillow (a friend who has passed out).
   setMuffled(muffled: boolean): void;
@@ -200,6 +202,10 @@ export function createAudio(deps: AudioDeps): GameAudio {
         listener.setPosition(pos.x, pos.y, pos.z);
         listener.setOrientation(forward.x, forward.y, forward.z, 0, 1, 0);
       }
+    },
+    bus() {
+      const context = ready();
+      return context ? { context, out: master! } : null;
     },
     setMuted(next) {
       muted = next;

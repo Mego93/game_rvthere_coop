@@ -443,6 +443,9 @@ function onMessage(message: ServerMessage) {
       renderChat();
       tickChat();
       return;
+    case 'pianoNote':
+      game?.onPianoNote(message);
+      break;
     case 'emote':
       game?.onEmote(message);
       return;

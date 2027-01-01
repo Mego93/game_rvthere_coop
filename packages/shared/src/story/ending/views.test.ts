@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { parseClientMessage, parseServerMessage } from '../../protocol';
 import { flightView as homeFlightView, newFlight as newHomeFlight } from '../homeward/flight';
 import { metroView, newMetro } from '../homeward/metro';
-import { joinStreet, newWalkHome, walkView } from '../walkHome/walk';
+import { enterStreet, newWalkHome, walkView } from '../walkHomePiano/street';
 import { newWeek, parseWeek, serialiseWeek } from '../week';
 import { friendFacts } from './facts';
 
@@ -15,14 +15,14 @@ describe('the messages of the ending', () => {
   });
 
   const street = () => {
-    const home = newWalkHome({ riding: [], seed: 1 });
-    joinStreet(home, 'huu');
+    const home = newWalkHome();
+    enterStreet(home, 'huu');
     return walkView(home, 'huu')!;
   };
   const views = () => [
     { kind: 'flight', present: ['huu'], flight: homeFlightView(newHomeFlight({ seed: 1, moments: [moment], present: ['huu'] })) },
     { kind: 'metro', metro: metroView(newMetro({ seed: 1, present: ['huu', 'luiz'] })), figures: [{ id: 'huu', x: 1.75, yaw: 0, moving: false }], card },
-    { kind: 'street', walk: street(), idle: 0 },
+    { kind: 'street', walk: street(), idle: 0, seed: 1 },
   ];
 
   test('each view travels in a side snapshot, and a broken one is refused', () => {
