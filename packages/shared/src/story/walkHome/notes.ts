@@ -1,4 +1,4 @@
-import { ARRIVALS_PER_SECOND, NOTE_MAX, NOTE_MIN, PLAY_DELAY, PLAY_REST, STRIKES_PER_SECOND } from './constants';
+import { ARRIVALS_PER_SECOND, CLOCK_RESTART, NOTE_MAX, NOTE_MIN, PLAY_DELAY, PLAY_REST, STRIKES_PER_SECOND } from './constants';
 
 // Huu's notes on their way to the friends. `at` is in seconds on the sender's clock; strength 0 is the release.
 export type PianoNote = { note: number; strength: number; at: number };
@@ -22,7 +22,10 @@ export function createNoteGate() {
       const { note, strength, at } = value;
       // The release of a strike that passed is never held back, or the note would hang.
       if (strength === 0) return open.delete(note);
-      if (at < last) return false;
+      if (at < last - CLOCK_RESTART) {
+        sent = [];
+        open.clear();
+      } else if (at < last) return false;
       sent = sent.filter((t) => t > at - 1 + 1e-9);
       arrived = arrived.filter((t) => t > receivedAt - 1 + 1e-9);
       if (sent.length >= STRIKES_PER_SECOND || arrived.length >= ARRIVALS_PER_SECOND) return false;

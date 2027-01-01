@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CHARACTER_NAMES, PLAYER_COLOURS } from '@lodgy/shared';
-import { CREDIT_PANELS, creditAt } from './walkCredits';
+import { CHARACTER_IDS, CHARACTER_NAMES, PLAYER_COLOURS } from '@lodgy/shared';
+import { CREDIT_PANELS, creditsFor } from './walkCredits';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const served = read('../../../public/CREDITS.md');
@@ -11,10 +11,10 @@ const walls = CREDIT_PANELS.flatMap((p) => p.lines.map((l) => l.text));
 const titled = (title: string) => CREDIT_PANELS.filter((p) => p.title === title).flatMap((p) => p.lines.map((l) => l.text));
 
 describe('the credits on the walls', () => {
-  it('begin with the six friends in their colours and end with thanks', () => {
+  it('begin with the six friends in their colours, who made the game, and thanks', () => {
     expect(CREDIT_PANELS[0]!.lines).toEqual(Object.values(CHARACTER_NAMES).map((text, i) => ({ text, colour: PLAYER_COLOURS[i] })));
     expect(CREDIT_PANELS[1]!.title).toBe('Made by');
-    expect(CREDIT_PANELS.at(-1)!.title).toBe('Thank you');
+    expect(CREDIT_PANELS[3]!.title).toBe('Thank you');
   });
 
   it('name every author of CREDITS.md', () => {
@@ -25,20 +25,32 @@ describe('the credits on the walls', () => {
   });
 
   it('name no artist that the credits files do not', () => {
-    for (const title of ['Models', 'Figures', 'Textures and skies', 'Fonts']) for (const name of titled(title)) expect(served, name).toContain(name);
-    for (const name of titled('Sounds')) expect(sounds, name).toContain(`| ${name} |`);
+    for (const title of ['Models', 'Figures', 'Textures and skies']) for (const name of titled(title)) expect(served, name).toContain(name);
+    for (const name of titled('Fonts and sounds')) expect(served.includes(name) || sounds.includes(`| ${name} |`), name).toBe(true);
   });
 
-  it('name each artist once, at most eight a panel, with no address or licence text', () => {
-    const artists = ['Models', 'Figures', 'Textures and skies', 'Fonts', 'Sounds'].flatMap(titled);
+  it('name each artist once, at most eighteen a panel, with no address or licence text', () => {
+    const artists = ['Models', 'Figures', 'Textures and skies', 'Fonts and sounds'].flatMap(titled);
     expect(new Set(artists).size).toBe(artists.length);
-    for (const panel of CREDIT_PANELS) expect(panel.lines.length).toBeLessThanOrEqual(8);
+    for (const panel of CREDIT_PANELS) expect(panel.lines.length).toBeLessThanOrEqual(18);
     for (const text of walls) expect(text).not.toMatch(/@|https?:|CC BY|CC0/);
   });
 
+  it('are all passed by the first friend out of the metro, whoever it is, and begin alike for everybody', () => {
+    // 120 s until the metro is empty and 45 s more, at 1.4 m/s, over stretches of 11.2 m.
+    const slots = Math.floor((165 * 1.4) / 11.2);
+    for (const id of CHARACTER_IDS) {
+      const at = creditsFor(id);
+      expect(new Set(Array.from({ length: slots }, (_, slot) => at(slot))).size).toBe(CREDIT_PANELS.length);
+      for (let slot = 0; slot < 4; slot++) expect(at(slot)).toBe(CREDIT_PANELS[slot]);
+    }
+    expect(new Set(CHARACTER_IDS.map((id) => creditsFor(id)(4))).size).toBe(6);
+  });
+
   it('go round again', () => {
-    expect(creditAt(0)).toBe(CREDIT_PANELS[0]);
-    expect(creditAt(CREDIT_PANELS.length + 2)).toBe(CREDIT_PANELS[2]);
+    const at = creditsFor('luiz');
+    const artists = CREDIT_PANELS.length - 4;
+    expect(at(4 + artists)).toBe(at(4));
   });
 
   it('credit every model of the walk in both files', () => {

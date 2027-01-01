@@ -138,8 +138,8 @@ function walk(w: WalkHomeState, f: WalkFriend, input: WalkInput, h: number): voi
     f.speed = 0;
     return;
   }
-  let v = auto ? PACE : moveOf(input) * PACE;
-  if (w.lit) v = Math.max(v, 0, (f.doorX! - f.x) / w.left!);
+  // After the lamp his feet know the way: neither early nor late.
+  const v = w.lit ? Math.max(0, (f.doorX! - f.x) / w.left!) : auto ? PACE : moveOf(input) * PACE;
   if (v !== 0) f.facing = v > 0 ? 1 : -1;
   const from = f.x;
   f.x = Math.max(0, w.lit ? Math.min(f.doorX!, f.x + v * h) : f.x + v * h);

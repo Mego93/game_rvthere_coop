@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { CHARACTER_IDS, type CharacterId } from '../../characters';
-import { PACE, PIANO_X } from './constants';
+import { DOOR_AHEAD, LATE_PACE, PACE, PIANO_X } from './constants';
 import { closeMetro, enterStreet, hearsHuu, leaveStreet, newWalkHome, pianist, stepWalkHome, walkView, type WalkHomeState, type WalkInput, type WalkEffect } from './street';
 
 const STILL: WalkInput = { move: 0, use: false, played: false };
@@ -76,12 +76,12 @@ describe('the end of the street', () => {
     expect(view(other, 'luiz').left).toBe(45);
   });
 
-  test('4: the lamp gives a door 14 m on, no way back, and all are at it at 0', () => {
+  test('4: the lamp gives a door ahead, no way back, and all are at it at 0', () => {
     const w = street('luiz', 'rafael');
     closeMetro(w);
     const early = run(w, 33, { luiz: go(1), rafael: go(1) }, 0.5);
     expect(early).toEqual([{ kind: 'lamp' }]);
-    expect(view(w, 'luiz').doorX).toBeCloseTo(33 * PACE + 14, 6);
+    expect(view(w, 'luiz').doorX).toBeCloseTo(33 * PACE + DOOR_AHEAD, 6);
     const x = view(w, 'rafael').x;
     run(w, 6, { luiz: go(-1), rafael: go(1) });
     expect(view(w, 'luiz').x).toBeGreaterThan(x);
@@ -129,7 +129,7 @@ describe('the end of the street', () => {
     closeMetro(w);
     run(w, 39, {}, 0.5);
     enterStreet(w, 'nandan');
-    expect(view(w, 'nandan').doorX).toBeCloseTo(1.17 * 6, 6);
+    expect(view(w, 'nandan').doorX).toBeCloseTo(LATE_PACE * 6, 6);
     run(w, 6);
     expect(view(w, 'nandan').x).toBe(view(w, 'nandan').doorX);
     enterStreet(w, 'sounile');
@@ -177,7 +177,7 @@ describe('the end of the street', () => {
     run(w, 10.5, {}, 0.5);
     enterStreet(w, 'luiz');
     expect(view(w, 'luiz').x).toBe(x);
-    expect(view(w, 'luiz').doorX).toBeCloseTo(x + 1.17 * 0.5, 6);
+    expect(view(w, 'luiz').doorX).toBeCloseTo(x + LATE_PACE * 0.5, 6);
   });
 
   test('7: the ending runs its stages and says done once', () => {
@@ -193,6 +193,18 @@ describe('the end of the street', () => {
     }
     expect(seen).toEqual(['buzz', 'photo', 'inside', 'light', 'dark', 'words', 'done']);
     expect(fx).toEqual([{ kind: 'done' }]);
+  });
+
+  test('4: one who hurries and one who dawdles are at their doors in the same step', () => {
+    const w = street('luiz', 'rafael', 'nandan');
+    closeMetro(w);
+    run(w, 33, {}, 0.5);
+    for (let t = 0; t < 11.9; t += 0.1) {
+      stepWalkHome(w, 0.1, { luiz: go(1), rafael: { move: 0, use: Math.round(t * 10) % 2 === 0, played: false }, nandan: go(-1) });
+      const gaps = (['luiz', 'rafael', 'nandan'] as const).map((id) => view(w, id).doorX! - view(w, id).x);
+      if (view(w, 'luiz').left! > 1e-6) for (const gap of gaps) expect(gap).toBeGreaterThan(0);
+      expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThan(1e-6);
+    }
   });
 
   test('six friends who leave the metro 24 s apart all reach their door in the same step', () => {
@@ -260,7 +272,7 @@ describe('the piano in the street', () => {
     stepWalkHome(w, 1 / 60, { huu: USE });
     expect(view(w, 'huu').seated).toBe(false);
     run(w, 9);
-    expect(view(w, 'huu').x).toBeCloseTo(PIANO_X + 14, 6);
+    expect(view(w, 'huu').x).toBeCloseTo(PIANO_X + DOOR_AHEAD, 6);
   });
 
   test('10: Huu plays for 10 s after he sat or last played, and to the end at the lamp', () => {

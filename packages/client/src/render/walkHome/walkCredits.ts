@@ -1,4 +1,4 @@
-import { CHARACTER_IDS, CHARACTER_NAMES, PLAYER_COLOURS } from '@lodgy/shared';
+import { CHARACTER_IDS, CHARACTER_NAMES, PLAYER_COLOURS, type CharacterId } from '@lodgy/shared';
 
 // What the walls say, in order: the six friends, who made the game, and everyone whose work is in it. The licences stay in CREDITS.md.
 
@@ -7,7 +7,8 @@ export interface CreditPanel {
   lines: readonly { text: string; colour?: string }[];
 }
 
-const PER_PANEL = 8;
+// Two columns of nine: the first friend out of the metro, who walks longest, passes the whole list.
+const PER_PANEL = 18;
 
 // The authors of the models, as CREDITS.md names them.
 const MODELLERS: readonly string[] = [
@@ -36,19 +37,27 @@ const MODELLERS: readonly string[] = [
 const panels = (title: string, names: readonly string[]): CreditPanel[] =>
   Array.from({ length: Math.ceil(names.length / PER_PANEL) }, (_, i) => ({ title, lines: names.slice(i * PER_PANEL, (i + 1) * PER_PANEL).map((text) => ({ text })) }));
 
-export const CREDIT_PANELS: readonly CreditPanel[] = [
+// What everybody passes first.
+const FIRST: readonly CreditPanel[] = [
   { title: 'Six friends', lines: CHARACTER_IDS.map((id, i) => ({ text: CHARACTER_NAMES[id], colour: PLAYER_COLOURS[i]! })) },
   // The owner confirms the names to put here.
   { title: 'Made by', lines: [{ text: 'the friends, for the friends' }] },
   ...panels('Made with', ['Three.js', 'Rapier', 'Vite', 'TypeScript', 'Node.js', 'MakeHuman', 'Claude Code']),
-  ...panels('Models', MODELLERS),
-  ...panels('Figures', ['Data Collection AB', 'Joel Palmius', 'Jonas Hauquier', 'Margaret Toigo', 'Elvaerwyn', 'culturalibre', 'RehmanPolanski', 'aethelraed', 'mindfront', 'wdg', 'Quaternius']),
-  ...panels('Textures and skies', ['Rob Tuytel', 'Rico Cilliers', 'Greg Zaal', 'Jarod Guest', 'Poly Haven']),
-  ...panels('Fonts', ['Hubert & Fischer', 'Meir Sadan', 'Rasmus Andersson', 'Noto Project Authors']),
-  ...panels('Sounds', ['Kenney', 'bart', 'domasx2', 'BMacZero', 'Ylmir']),
   { title: 'Thank you', lines: [{ text: 'for playing' }, { text: 'and for the trip' }] },
 ];
+const ARTISTS: readonly CreditPanel[] = [
+  ...panels('Fonts and sounds', ['Hubert & Fischer', 'Meir Sadan', 'Rasmus Andersson', 'Noto Project Authors', 'Kenney', 'bart', 'domasx2', 'BMacZero', 'Ylmir']),
+  ...panels('Textures and skies', ['Rob Tuytel', 'Rico Cilliers', 'Greg Zaal', 'Jarod Guest', 'Poly Haven']),
+  ...panels('Models', MODELLERS),
+  ...panels('Figures', ['Data Collection AB', 'Joel Palmius', 'Jonas Hauquier', 'Margaret Toigo', 'Elvaerwyn', 'culturalibre', 'RehmanPolanski', 'aethelraed', 'mindfront', 'wdg', 'Quaternius']),
+];
+export const CREDIT_PANELS: readonly CreditPanel[] = [...FIRST, ...ARTISTS];
 
-export function creditAt(slot: number): CreditPanel {
-  return CREDIT_PANELS[((Math.floor(slot) % CREDIT_PANELS.length) + CREDIT_PANELS.length) % CREDIT_PANELS.length]!;
+// Most walks are too short for all the artists: each friend starts at another place in the list, so that they do not all pass the same ones.
+export function creditsFor(id: CharacterId): (slot: number) => CreditPanel {
+  const start = Math.round((CHARACTER_IDS.indexOf(id) * ARTISTS.length) / CHARACTER_IDS.length);
+  return (slot) => {
+    const n = Math.max(0, Math.floor(slot));
+    return n < FIRST.length ? FIRST[n]! : ARTISTS[(n - FIRST.length + start) % ARTISTS.length]!;
+  };
 }

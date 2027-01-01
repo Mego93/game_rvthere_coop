@@ -237,7 +237,8 @@ export function createWalkSound(context: BaseAudioContext, out: AudioNode, optio
     },
     prepare() {
       if (gone || preparing !== undefined) return;
-      let note = LOWEST;
+      // The game's own left hand goes below Huu's keys.
+      let note = LOWEST - 3;
       const step = () => {
         if (gone) return;
         sample(note);

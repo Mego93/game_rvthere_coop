@@ -7,7 +7,7 @@ import { setLiteHumans } from '../humanRig';
 import { preloadAssets } from '../models';
 import { MELODY, closeMetro, createHands, createNoteGate, createPlayback, enterStreet, hearsHuu, newWalkHome, stepWalkHome, walkView, type PianoNote, type WalkFriend, type WalkInput } from './shared';
 import { loadWalkAssets } from './walkAssets';
-import { creditAt } from './walkCredits';
+import { creditsFor } from './walkCredits';
 import { createWalkOverlay } from './walkOverlay';
 import { createWalkPhotos } from './walkPhotos';
 import { createPianoPanel } from './walkPianoPanel';
@@ -58,7 +58,7 @@ async function pretendAlbum(): Promise<Pick<Album, 'photos' | 'group'>> {
 await preloadAssets(touch);
 const assets = await loadWalkAssets();
 const pictures = createWalkPhotos({ album: query.has('photos') ? await pretendAlbum() : null, seed: 7 });
-const walk = createWalkScene({ lite: touch, me, assets, pictures, creditAt });
+const walk = createWalkScene({ lite: touch, me, assets, pictures, creditAt: creditsFor(me) });
 const scene = new THREE.Scene();
 scene.add(walk.root);
 const overlay = createWalkOverlay(document.body);
@@ -74,6 +74,9 @@ const audio = new AudioContext();
 const sound = createWalkSound(audio, audio.destination, { me: isHuu ? 'huu' : 'friend' });
 sound.prepare();
 for (const event of ['pointerdown', 'keydown']) addEventListener(event, () => void audio.resume(), { capture: true });
+
+// Nothing is drawn in a hidden page, so nothing would stop the wheels.
+document.addEventListener('visibilitychange', () => void (document.hidden ? audio.suspend() : audio.resume()));
 
 // Between two tabs of this browser, in the place of the server.
 const wire = new BroadcastChannel('walk-home-demo');

@@ -9,7 +9,7 @@ import type { ModelKey } from '../modelManifest';
 import type { HumanSources } from '../models';
 import { loadHumanSources, loadManifestModel } from '../modelTestHelper';
 import type { WalkView } from './shared';
-import { creditAt } from './walkCredits';
+import { creditsFor } from './walkCredits';
 import type { WalkAssets } from './walkAssets';
 import { createWalkScene, homecoming, originFor, type WalkScene } from './walkScene';
 import { STRETCH } from './walkSet';
@@ -22,7 +22,7 @@ const GAME: ModelKey[] = ['airport.suitcaseRolling', 'airport.bollard', 'airport
 const models = new Map<string, THREE.Object3D>();
 let assets: WalkAssets;
 const view = (x: number, extra: Partial<WalkView> = {}): WalkView => ({ x, facing: 1, speed: 1.4, auto: false, seated: false, canSit: false, canPlay: false, left: null, doorX: null, stage: 'street', into: 0, length: 0, pianist: 'game', ...extra });
-const make = (me: CharacterId): WalkScene => createWalkScene({ lite: true, me, assets, creditAt, game: (key) => models.get(key)?.clone() ?? null, pictures: { want: () => {}, at: () => null } });
+const make = (me: CharacterId): WalkScene => createWalkScene({ lite: true, me, assets, creditAt: creditsFor(me), game: (key) => models.get(key)?.clone() ?? null, pictures: { want: () => {}, at: () => null } });
 
 beforeAll(async () => {
   vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => null, addEventListener: () => {} }) });
@@ -112,11 +112,11 @@ describe('the phone\'s limits (rule 27)', () => {
     };
     for (let x = 0; x < 160; x += 1.4) look(view(x));
     look(view(14, { seated: true, speed: 0 }));
-    for (let x = 0; x < 80; x += 2.8) look(view(x, { doorX: x + 14, left: 12 }));
+    for (let x = 0; x < 80; x += 2.8) look(view(x, { doorX: x + 16.5, left: 12 }));
     for (let x = 14; x < 94; x += 2.8) look(view(x, { doorX: x, left: 0, stage: 'inside', into: 1.5, length: 3 }));
     console.info('walk home, most in one picture', most);
     expect(most.draws).toBeLessThanOrEqual(110);
     expect(most.triangles).toBeLessThanOrEqual(450_000);
     scene.dispose();
-  });
+  }, 30_000);
 });

@@ -4,7 +4,7 @@ import { BLACK_CODES, createGuide, createHands, WHITE_CODES, type PianoNote } fr
 
 export interface PianoPanel {
   show(visible: boolean): void;
-  // The lamp: lets everything go and takes no more input.
+  // The lamp: takes no more input; what sounds rings on for a while.
   close(): void;
   dispose(): void;
 }
@@ -15,6 +15,9 @@ export interface PianoPanelOptions {
   onRise(): void;
   now(): number; // seconds, the sender's clock
 }
+
+// Seconds the last notes are left to ring: until just before he rises.
+const RING = 2.7;
 
 const AZERTY: Readonly<Record<string, string>> = {
   KeyA: 'Q', KeyS: 'S', KeyD: 'D', KeyF: 'F', KeyG: 'G', KeyH: 'H', KeyJ: 'J', KeyK: 'K', KeyL: 'L', Semicolon: 'M', Quote: 'ù',
@@ -213,20 +216,20 @@ export function createPianoPanel(parent: HTMLElement, options: PianoPanelOptions
   );
 
   // Fingers, and the mouse, on the keys.
+  // The key each finger is on: an octave button changes what the next key gives, not the one held.
   const fingers = new Map<number, number | null>();
   const finger = (event: PointerEvent) => {
     const box = keys.getBoundingClientRect();
     const x = event.clientX - box.left;
     const y = event.clientY - box.top;
     const semitone = keyUnder(x, y, box.width, box.height, whites);
-    const note = semitone === null ? null : hands.base + semitone;
-    if (note === fingers.get(event.pointerId)) return;
-    fingers.set(event.pointerId, note);
-    if (note === null) send(hands.touch(0, false, event.pointerId, options.now()));
+    if (semitone === fingers.get(event.pointerId)) return;
+    fingers.set(event.pointerId, semitone);
+    if (semitone === null) send(hands.touch(0, false, event.pointerId, options.now()));
     else {
       // Nearer the front of a key is louder.
-      const depth = y / (box.height * (BLACK_SEMITONES.includes(semitone!) ? BLACK_HEIGHT : 1));
-      send(hands.touch(note, true, event.pointerId, options.now(), Math.round(70 + 35 * Math.min(1, depth))));
+      const depth = y / (box.height * (BLACK_SEMITONES.includes(semitone) ? BLACK_HEIGHT : 1));
+      send(hands.touch(hands.base + semitone, true, event.pointerId, options.now(), Math.round(70 + 35 * Math.min(1, depth))));
     }
     paint();
   };
@@ -302,26 +305,33 @@ export function createPianoPanel(parent: HTMLElement, options: PianoPanelOptions
     if (!listeners) return;
     listeners();
     listeners = null;
-    letGo();
     root.hidden = true;
   };
 
   let closed = false;
+  let ringing: ReturnType<typeof setTimeout> | undefined;
   paint();
   return {
     show(visible) {
-      if (!visible) return hide();
+      if (!visible) {
+        if (listeners) letGo();
+        return hide();
+      }
       if (closed || listeners) return;
       root.hidden = false;
       listen();
       paint();
     },
     close() {
+      if (closed) return;
       closed = true;
+      if (listeners) ringing = setTimeout(letGo, RING * 1000);
       hide();
     },
     dispose() {
       closed = true;
+      clearTimeout(ringing);
+      if (hands.sounding().length > 0) letGo();
       hide();
       off.forEach((remove) => remove());
       off.length = 0;

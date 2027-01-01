@@ -21,6 +21,16 @@ describe('the gate', () => {
     expect(gate.accept(n(60, 0, 4), 0)).toBe(false);
   });
 
+  test('16: a sender whose page was loaded again is heard again, and no faster for it', () => {
+    const gate = createNoteGate();
+    expect(gate.accept(n(60, 50, 500), 10)).toBe(true);
+    expect(gate.accept(n(60, 50, 3), 20)).toBe(true);
+    expect(gate.accept(n(62, 50, 4), 21)).toBe(true);
+    let passed = 0;
+    for (let i = 0; i < 200; i++) if (gate.accept(n(60, 50, i % 2 ? 1000 : 10), 30)) passed += 1;
+    expect(passed).toBeLessThanOrEqual(40);
+  });
+
   test('16: 20 strikes a second of the sender, 40 of arrival, releases always pass', () => {
     const gate = createNoteGate();
     const passed = Array.from({ length: 30 }, (_, i) => gate.accept(n(48 + i, 80, i * 0.01), i));

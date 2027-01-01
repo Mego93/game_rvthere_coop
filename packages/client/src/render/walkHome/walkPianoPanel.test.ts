@@ -61,7 +61,10 @@ beforeEach(() => {
   vi.stubGlobal('navigator', {});
   clock = 0;
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 function make(touch = false) {
   const parent = new Element();
@@ -138,15 +141,18 @@ describe('the keyboard', () => {
     expect(p.find('walk-key').filter((k) => k.classes.has('walk-next'))).toHaveLength(0);
   });
 
-  it('takes no more input after close, and nothing is left after dispose', () => {
+  it('lets the last notes ring after close, takes no more input, and leaves nothing after dispose', () => {
+    vi.useFakeTimers();
     const p = make();
     p.panel.show(true);
     win.fire('keydown', { code: 'KeyA' });
     p.panel.close();
-    expect(p.played().at(-1)).toEqual([60, false]);
     p.panel.show(true);
     win.fire('keydown', { code: 'KeyS' });
-    expect(p.notes).toHaveLength(2);
+    vi.advanceTimersByTime(2600);
+    expect(p.played()).toEqual([[60, true]]);
+    vi.advanceTimersByTime(200);
+    expect(p.played()).toEqual([[60, true], [60, false]]);
     p.panel.dispose();
     expect(win.count() + doc.count()).toBe(0);
     expect(p.parent.children).toHaveLength(0);
@@ -169,6 +175,18 @@ describe('fingers', () => {
     keys.fire('pointercancel', { pointerId: 2 });
     expect(p.played().slice(4)).toEqual([[62, false], [64, false]]);
     for (const n of p.notes) if (n.strength) expect(n.strength).toBeGreaterThanOrEqual(70), expect(n.strength).toBeLessThanOrEqual(105);
+  });
+
+  it('keeps a held key’s note when the octave changes under the finger', () => {
+    const p = make(true);
+    p.panel.show(true);
+    const keys = p.keys();
+    keys.fire('pointerdown', { pointerId: 1, clientX: 50, clientY: 190 });
+    win.fire('keydown', { code: 'KeyX' });
+    keys.fire('pointermove', { pointerId: 1, clientX: 51, clientY: 190 });
+    expect(p.played()).toEqual([[60, true]]);
+    keys.fire('pointermove', { pointerId: 1, clientX: 150, clientY: 190 });
+    expect(p.played().slice(1)).toEqual([[60, false], [74, true]]);
   });
 
   it('taps the pedal on and off, or holds it', () => {
