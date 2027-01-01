@@ -1,6 +1,7 @@
 import { CHAT_LIMIT, CHAT_FORM_STYLE, createChatForm, renderChatLines, type ChatLine, type SubmitResult } from './chat';
 import { CAMPAIGN, CHARACTER_IDS, ROOM_MODES, CHARACTER_NAMES, PLAYER_COLOURS, TIMES_OF_DAY, VEHICLE_IDS, WEATHER_SETTINGS, cardLine, courseIds, defaultAppearance, getCourseDef, type Appearance, type LobbyMessage, type RoomSettings, type WeatherSetting } from '@lodgy/shared';
 import { OPTION_ROWS, createPickerState, optionText, portraitModel, skinSwatch } from './characterPicker';
+import type { AlbumField } from './albumField';
 import { lobbyDayText } from './story/summaryView';
 
 export const VEHICLE_LABELS: Record<string, string> = { lodgy: 'Lodgy', rv: 'RV' };
@@ -9,6 +10,8 @@ export const weatherOptions = () => WEATHER_SETTINGS.map((id) => ({ value: id, t
 // The name a course shows in the lobby: its label, or its id when it has none.
 export const courseLabel = (id: string): string => getCourseDef(id)?.label ?? id;
 export const courseOptions = () => courseIds().map((id) => ({ value: id, text: courseLabel(id) }));
+const SATURDAY = 7;
+
 export const MODE_LABELS: Record<RoomSettings['mode'], string> = { race: 'Race', story: 'Story' };
 export const modeOptions = () => ROOM_MODES.map((id) => ({ value: id, text: MODE_LABELS[id] }));
 export const CHAIN_LABEL = 'Run all five stages';
@@ -44,6 +47,8 @@ export interface LobbyView {
   // The course select and the chain box belong to the race.
   showCourse: boolean;
   story: { dayText: string; finishedText: string } | null;
+  // The field for the album's secret word: on Saturday, and in a finished week.
+  album: boolean;
   showReset: boolean;
   resetLabel: string;
   // A finished week: its six cards, and whether this player may watch the ending again.
@@ -82,6 +87,7 @@ export function lobbyView(message: LobbyMessage, localId: string): LobbyView {
   const inStory = message.mode === 'story';
   const finished = message.story?.finishedDays ?? [];
   const over = inStory && message.story?.finished === true;
+  const album = inStory && (over || message.story?.day === SATURDAY);
   const cards = (message.story?.cards ?? []).map((card) => ({ name: CHARACTER_NAMES[card.friend], title: card.title, number: cardLine(card), colour: PLAYER_COLOURS[CHARACTER_IDS.indexOf(card.friend)]! }));
   return {
     isAdmin,
@@ -89,6 +95,7 @@ export function lobbyView(message: LobbyMessage, localId: string): LobbyView {
     showMode: true,
     modeEditable: isAdmin,
     showCourse: !inStory,
+    album,
     story: over ? { dayText: 'The week is finished', finishedText: '' } : inStory && message.story ? { dayText: lobbyDayText(message.story.day, message.story.clock), finishedText: finished.length > 0 ? `Finished days: ${finished.join(', ')}` : 'No days finished yet' } : null,
     showReset: isAdmin && inStory,
     resetLabel: over ? 'Start a new week' : 'Reset week',
@@ -342,7 +349,7 @@ function paintPortrait(portrait: HTMLElement, appearance: Appearance, withAddOns
 }
 
 // `portrait` gives the picture of a friend's own human, the same one the HUD shows; without it the flat shapes stay.
-export function createLobby(doc: Document, handlers: LobbyHandlers, portrait: (appearance: Appearance) => string | null = () => null): LobbyScreen {
+export function createLobby(doc: Document, handlers: LobbyHandlers, portrait: (appearance: Appearance) => string | null = () => null, albumField?: AlbumField): LobbyScreen {
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, id?: string, text?: string) => {
     const element = doc.createElement(tag);
     if (id) element.id = id;
@@ -389,7 +396,7 @@ export function createLobby(doc: Document, handlers: LobbyHandlers, portrait: (a
   watch.className = 'ui-btn';
   watch.type = 'button';
   watch.addEventListener('click', () => handlers.onWatchEnding());
-  storyBox.append(storyDay, storyFinished, weekCards, watch, resetRow);
+  storyBox.append(storyDay, storyFinished, weekCards, watch, ...(albumField ? [albumField.element] : []), resetRow);
   const players = el('ul', 'lobby-players');
   const picker = el('section', 'lobby-picker');
   picker.hidden = true;
@@ -764,6 +771,7 @@ export function createLobby(doc: Document, handlers: LobbyHandlers, portrait: (a
         }),
       );
       watch.hidden = view.ending?.watch !== true;
+      albumField?.show(view.album);
       reset.textContent = view.resetLabel;
       resetRow.hidden = !view.showReset;
       if (!view.showReset) setResetStep('idle');
@@ -802,6 +810,7 @@ export function createLobby(doc: Document, handlers: LobbyHandlers, portrait: (a
       root.hidden = false;
     },
     hide() {
+      albumField?.leave();
       pending = {};
       pickerState.reset();
       lastMessage = null;

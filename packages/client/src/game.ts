@@ -168,6 +168,8 @@ import { teamView } from './ui/hud/teamView';
 import { buildHudModel } from './ui/hud/hudModel';
 import { projectMarker } from './ui/hud/downedMarkers';
 import { CLOSED, createShopMenu, gateControl, menuFeet, menuInput, shopMenuState, type ShopMenuState } from './ui/shopMenu';
+import type { Album } from './net/album';
+import type { AlbumField } from './ui/albumField';
 import { checkpointsOffered, createRunMenu, inputFrozen, runMenuState, type RunMenuEvent, type RunMenuState } from './ui/runMenu';
 import { isChatKey } from './ui/chat';
 import { isViewKey } from './ui/controls';
@@ -288,6 +290,9 @@ export interface GameView {
   // The wheel must close: the local player was seated, downed or removed.
   onEmoteWheelClose: () => void;
   onChatClose: () => void;
+  // The page's one album, and in a story the menu's field for its word.
+  album: Album;
+  albumField?: AlbumField;
   // The page's story menus and state; given only in a story run.
   story?: StoryUi;
 }
@@ -573,7 +578,7 @@ export function createGame(
     },
     onHelp: view.onHelp,
     onTutorial: view.onTutorial,
-  });
+  }, view.albumField);
   runMenu.setMuted(view.muted);
   runMenu.setSway(sway);
   const hudRoot = document.createElement('div');
@@ -1008,7 +1013,7 @@ export function createGame(
       // Their panels are hidden by now, and an open one would still hold the controls.
       view.onChatClose();
       view.onEmoteWheelClose();
-    }, complain: () => !menusBlock() && !anyOpen() && story?.complain() });
+    }, complain: () => !menusBlock() && !anyOpen() && story?.complain(), album: view.album });
   };
 
   const stepper = createFixedStepper(() => {

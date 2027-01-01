@@ -196,3 +196,11 @@ test('only the admin of a finished week may watch the ending again', () => {
   expect(running.resetLabel).toBe('Reset week');
   expect(running.showStart).toBe(true);
 });
+
+test('the album word is asked for on Saturday and in a finished week only', () => {
+  const at = (day: number, finished?: true) => lobbyView({ ...message([player('p1', 'Amal')]), mode: 'story', story: { day, clock: 0, finishedDays: [], ...(finished ? { finished } : {}) } }, 'p1').album;
+  expect(at(7)).toBe(true);
+  expect(at(6)).toBe(false);
+  expect(at(6, true)).toBe(true);
+  expect(lobbyView(message([player('p1', 'Amal')]), 'p1').album).toBe(false);
+});
