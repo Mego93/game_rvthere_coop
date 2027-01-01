@@ -1,9 +1,10 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { ARRIVAL_FURNITURE, ARRIVAL_OPENINGS, ARRIVAL_WALL_BOXES, LOUNGE_FLOOR, TERMINAL, getCourse, type Box } from '@lodgy/shared';
+import { ARRIVAL_FURNITURE, ARRIVAL_OPENINGS, ARRIVAL_ROUTES, ARRIVAL_WALL_BOXES, LOUNGE_FLOOR, TERMINAL, getCourse, type Box } from '@lodgy/shared';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { lightPack } from '../arrivalLight';
 import { placementsOf } from '../arrivalScene';
 import { cameraPlacement } from '../shoulderCamera';
 import { TERMINAL_MODEL_NAMES, TERMINAL_TEXTURE_FILES, type TerminalAssets } from './terminalAssets';
@@ -15,11 +16,13 @@ import { SIGNS, arrowOf } from './terminalSigns';
 import { BURST, DROPPED } from './terminalStaging';
 import { ZONE_NAMES, sees, zoneAt } from './terminalZones';
 
+// The terminal's share on a desktop, all round the player, from the worst point of the routes.
+const DESKTOP_TRIANGLES = 400_000;
 const PUBLIC = join(import.meta.dirname, '../../../public');
 
 // A model file without its pictures, which need a browser to decode.
 async function bare(name: string): Promise<THREE.Object3D> {
-  const bytes = readFileSync(join(PUBLIC, 'models/terminal', `${name}.glb`));
+  const bytes = readFileSync(join(PUBLIC, 'models', `${name}.glb`));
   const length = bytes.readUInt32LE(12);
   const json = JSON.parse(bytes.subarray(20, 20 + length).toString('utf8'));
   delete json.images;
@@ -44,14 +47,25 @@ async function bare(name: string): Promise<THREE.Object3D> {
 }
 
 let terminal: Terminal;
+// All of it in full.
+let whole = 0;
+const triangles = () => {
+  let sum = 0;
+  terminal.group.traverseVisible((o) => {
+    const { geometry } = o as THREE.Mesh;
+    if (geometry) sum += Math.min(geometry.drawRange.count, geometry.index!.count) / 3;
+  });
+  return sum;
+};
 // Vertices of everything but the soft shadows, by the metre square they stand in.
 const squares = new Map<string, THREE.Vector3[]>();
 
 beforeAll(async () => {
-  const models = new Map(await Promise.all(TERMINAL_MODEL_NAMES.map(async (name) => [name, await bare(name)] as const)));
+  const models = new Map(await Promise.all(TERMINAL_MODEL_NAMES.map(async (name) => [name, await bare(`terminal/${name}`)] as const)));
   const assets: TerminalAssets = { model: (name) => models.get(name) ?? null, textures: {} };
   terminal = createTerminal({ lite: false, game: () => new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial()) });
-  terminal.build(assets);
+  terminal.build(assets, lightPack(await bare('arrival/light')));
+  whole = triangles();
   terminal.group.traverse((object) => {
     const mesh = object as THREE.Mesh;
     if (!mesh.isMesh || mesh.name.endsWith(':blob')) return;
@@ -143,7 +157,7 @@ describe('the terminal over the shared layout', () => {
             for (const pitch of [-1.5, -0.9, -0.3, 0.4]) {
               const { position } = cameraPlacement({ x, y: eye, z }, yaw, pitch, boxes);
               terminal.update(position, { x, y: 0, z });
-              if (!terminal.group.getObjectByName(`terminal-${room}`)!.visible) gone.push(`${room} ${z} ${eye} ${yaw} ${pitch}`);
+              if (!terminal.shows(room)) gone.push(`${room} ${z} ${eye} ${yaw} ${pitch}`);
             }
           }
         }
@@ -154,27 +168,39 @@ describe('the terminal over the shared layout', () => {
 
   it('draws the player\'s zone even when the camera\'s cannot see it', () => {
     terminal.update({ x: 0, y: 5, z: 15 }, { x: 20, y: 0, z: 15 });
-    expect(terminal.group.getObjectByName('terminal-duty-free')!.visible).toBe(true);
+    expect(terminal.shows('duty-free')).toBe(true);
   });
 
-  it('leaves the rooms behind the hall and the apron out from far out on the forecourt', () => {
-    const shown = (name: string) => terminal.group.getObjectByName(name)!.visible;
-    terminal.update({ x: 0, y: 2, z: TERMINAL.z1 - 20 });
-    expect([shown('terminal-hall'), shown('terminal-passport'), shown('terminal-apron')]).toEqual([true, false, false]);
-    terminal.update({ x: 0, y: 2, z: TERMINAL.z1 - 3 });
-    expect([shown('terminal-hall'), shown('terminal-passport')]).toEqual([true, true]);
+  it('leaves out the rooms no opening shows, and draws much less of it from far out', () => {
+    const { shows } = terminal;
     terminal.update({ x: 93, y: 9, z: -30 });
-    expect([shown('terminal-hall'), shown('terminal-duty-free'), shown('terminal-lounge')]).toEqual([true, false, false]);
+    expect([shows('hall'), shows('duty-free'), shows('lounge')]).toEqual([true, false, false]);
     terminal.update({ x: 0, y: 2, z: 10 });
-    expect(shown('terminal-lounge')).toBe(false);
+    expect([shows('passport'), shows('lounge')]).toEqual([true, false]);
+    terminal.update({ x: 0, y: 2, z: TERMINAL.z1 - 3 });
+    expect([shows('hall'), shows('passport')]).toEqual([true, true]);
+    terminal.update({ x: 0, y: 2, z: TERMINAL.z1 - 20 });
+    expect(shows('hall')).toBe(true);
+    expect(triangles()).toBeLessThan(whole * 0.6);
   });
 
-  it('draws the whole terminal seen from any zone in at most 150 meshes', () => {
+  it('stays light all along the three routes', () => {
+    let most = 0;
+    for (const route of ARRIVAL_ROUTES) {
+      for (const { x, y, z } of route.points) {
+        terminal.update({ x, y: y + 1.6, z }, { x, y, z });
+        most = Math.max(most, triangles());
+      }
+    }
+    expect(most).toBeLessThanOrEqual(DESKTOP_TRIANGLES);
+  });
+
+  it('draws the whole terminal seen from any zone in at most 45 meshes', () => {
     for (const [x, y, z] of [[0, 2, -10], [0, 2, 15], [-26, 2, 15], [26, 2, 15], [0, 6, 15], [7.5, 5, 40], [0, 2, 70], [0, 2, -50]] as const) {
       terminal.update({ x, y, z });
       let meshes = 0;
       terminal.group.traverseVisible((o) => (meshes += (o as THREE.Mesh).isMesh ? 1 : 0));
-      expect(meshes, `${x},${y},${z}`).toBeLessThanOrEqual(150);
+      expect(meshes, `${x},${y},${z}`).toBeLessThanOrEqual(45);
     }
   });
 

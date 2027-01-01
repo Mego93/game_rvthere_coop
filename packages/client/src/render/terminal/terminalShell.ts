@@ -246,25 +246,30 @@ export function wallFaces(b: { batch: TerminalBatch; s: Surfaces }, box: Box): v
   ];
   for (const face of faces) {
     const alongX = face.nx === 0;
-    const us = cuts(face.from, face.to, alongX ? [-40, -39.85, -12.15, -11.85, 11.85, 12.15, 39.85, 40] : [-24, -23.85, 3.85, 4.15, 25.85, 26], 1.6);
-    const ys = cuts(bottom, Math.min(top, CEILING), MARKS, 1.3);
+    const us = cuts(face.from, face.to, alongX ? [-40, -39.85, -12.15, -11.85, 11.85, 12.15, 39.85, 40] : [-24, -23.85, 3.85, 4.15, 25.85, 26], Infinity);
+    const ys = cuts(bottom, Math.min(top, CEILING), MARKS, Infinity);
     const yaw = Math.atan2(face.nx, face.nz);
     for (let i = 1; i < us.length; i++) {
-      const u = (us[i]! + us[i - 1]!) / 2;
-      const w = us[i]! - us[i - 1]!;
       for (let j = 1; j < ys.length; j++) {
-        const y = (ys[j]! + ys[j - 1]!) / 2;
-        const height = ys[j]! - ys[j - 1]!;
-        if (glass && y > glass.from && y < glass.to) continue;
-        const x = alongX ? u : face.plane;
-        const z = alongX ? face.plane : u;
-        const sx = x + face.nx * 0.3;
-        const sz = z + face.nz * 0.3;
-        const inside = inBuilding(sx, sz);
-        const zone: ZoneName = inside ? zoneAt(sx, y, sz) : sz > TERMINAL.z0 ? 'apron' : 'outside';
-        const style = inside ? interiorStyle(s, zone, y) : exteriorStyle(s, box, y);
-        const group: GroupName = inside ? zone : 'shell';
-        panel(brush(b, zone, group), style.surface, x, y, z, w, height, yaw, { colour: style.colour });
+        const [u0, u1, y0, y1] = [us[i - 1]!, us[i]!, ys[j - 1]!, ys[j]!];
+        const middle = (y0 + y1) / 2;
+        if (glass && middle > glass.from && middle < glass.to) continue;
+        const out = (u: number) => [(alongX ? u : face.plane) + face.nx * 0.3, (alongX ? face.plane : u) + face.nz * 0.3] as const;
+        const inside = inBuilding(...out((u0 + u1) / 2));
+        // The lamps' light is baked into the corners, which takes small panels; the sun lights the outside point by point.
+        const across = inside ? cuts(u0, u1, [], 1.6) : [u0, u1];
+        const up = inside ? cuts(y0, y1, [], 1.3) : [y0, y1];
+        for (let k = 1; k < across.length; k++) {
+          for (let l = 1; l < up.length; l++) {
+            const u = (across[k]! + across[k - 1]!) / 2;
+            const y = (up[l]! + up[l - 1]!) / 2;
+            const [sx, sz] = out(u);
+            const zone: ZoneName = inside ? zoneAt(sx, y, sz) : sz > TERMINAL.z0 ? 'apron' : 'outside';
+            const style = inside ? interiorStyle(s, zone, y) : exteriorStyle(s, box, y);
+            const pen = brush(b, zone, inside ? zone : 'shell');
+            panel(pen, style.surface, alongX ? u : face.plane, y, alongX ? face.plane : u, across[k]! - across[k - 1]!, up[l]! - up[l - 1]!, yaw, { colour: style.colour });
+          }
+        }
       }
     }
   }

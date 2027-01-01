@@ -2,13 +2,12 @@ import { ARRIVAL_STREET, ARRIVAL_WALL_BOXES, getCourse } from '@lodgy/shared';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { coverPieces } from './arrivalLayout';
-import { PROP_BUDGET } from './dressMap';
 import { createArrivalScene } from './arrivalScene';
 
 const arrival = getCourse('arrival');
 
 describe('arrival scene', () => {
-  it('draws without any model loaded: the plain walls outside the terminal only, none for a cover box or the office, and a prop layer with nothing in it', () => {
+  it('draws without any model loaded: the plain walls outside the terminal only, none for a cover box or the office, and nothing standing outside', () => {
     const scene = createArrivalScene(arrival, { flat: true });
     const meshes = scene.group.children.filter((child) => (child as THREE.Mesh).isMesh && child.name === '') as THREE.Mesh[];
     const vertices = meshes.reduce((sum, mesh) => sum + mesh.geometry.getAttribute('position').count, 0);
@@ -17,7 +16,7 @@ describe('arrival scene', () => {
     const structure = arrival.walls.length - covered.length - 1 - inside - ARRIVAL_STREET.length;
     // 6 faces of 4 vertices to a wall box, and the podium is one box of its own.
     expect(vertices).toBe(structure * 24 + 24);
-    expect(scene.props?.stats.instances).toBe(0);
+    expect(scene.outdoors?.pieces.list).toEqual([]);
     scene.update({ x: 0, z: 0 });
   });
 
@@ -26,7 +25,8 @@ describe('arrival scene', () => {
       const scene = createArrivalScene(arrival, options);
       let lamps = 0;
       scene.terminal.group.traverse((child) => (lamps += (child as THREE.PointLight).isPointLight ? 1 : 0));
-      expect(scene.terminal.group.getObjectByName('terminal-hall')).toBeDefined();
+      scene.update({ x: 0, y: 2.5, z: -7 });
+      expect(scene.terminal.shows('hall')).toBe(true);
       return lamps;
     };
     expect(count({})).toBe(4);
@@ -35,13 +35,13 @@ describe('arrival scene', () => {
 
   it('hides the hall\'s ceiling from a camera above the building, and shows it from under it and from outside', () => {
     const scene = createArrivalScene(arrival, { flat: true });
-    const ceiling = scene.terminal.group.getObjectByName('terminal-roof')!;
+    const ceiling = () => scene.terminal.shows('roof');
     scene.update({ x: 0, y: 12, z: -7 });
-    expect(ceiling.visible).toBe(false);
+    expect(ceiling()).toBe(false);
     scene.update({ x: 0, y: 2.5, z: -7 });
-    expect(ceiling.visible).toBe(true);
+    expect(ceiling()).toBe(true);
     scene.update({ x: 0, y: 2.5, z: -60 });
-    expect(ceiling.visible).toBe(true);
+    expect(ceiling()).toBe(true);
   });
 
   it('updates safely with a camera at any height, and with no height, when no roof model is loaded', () => {
@@ -50,8 +50,7 @@ describe('arrival scene', () => {
     scene.update({ x: 0, z: -7 });
   });
 
-  it('dresses a phone (touch or software GL) from the 600 and 90 m budget and a desktop from 1500 and 220 m', () => {
-    expect(PROP_BUDGET.phone.cap).toBeLessThan(PROP_BUDGET.desktop.cap);
+  it('dresses a phone (touch or software GL)', () => {
     expect(createArrivalScene(arrival, { lite: true }).group).toBeDefined();
     expect(createArrivalScene(arrival, { flat: true }).group).toBeDefined();
   });

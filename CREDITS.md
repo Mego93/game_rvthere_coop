@@ -64,6 +64,8 @@ Made for this game, no third-party source: `agave.glb`, `cactus-tall.glb`, `fenc
 
 Far versions of files already credited under models/sketchfab, rendered or simplified from them: `far/reuse-palm-tall.glb`, `far/reuse-palm-slim.glb`, `far/reuse-palm-pair.glb`, `far/reuse-pine.glb`, `far/reuse-broadleaf.glb`, `far/reuse-adobe-house.glb`, `far/reuse-taxi.glb`, `far/reuse-car-sedan.glb`, `far/reuse-car-hatch.glb`, `far/reuse-scooter.glb`.
 
+`packages/client/public/models/arrival/light.glb`: simplified versions, made for this game, of files already credited under models/sketchfab and models/terminal (list and authors in `arrival/License.txt`).
+
 ## Sketchfab models (`models/sketchfab`)
 
 These models come from Sketchfab and are licensed CC BY 4.0 (Creative Commons Attribution 4.0 International, http://creativecommons.org/licenses/by/4.0/) except the coin, which is CC0 1.0. Each was modified: its textures were resized (at most 256 or 512 px) and re-encoded, and unused data was removed, by `scripts/assets/optimizeGlb.mjs`. The same notes sit in the folder's `License.txt`.

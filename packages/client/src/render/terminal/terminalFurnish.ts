@@ -1,6 +1,7 @@
 import { ARRIVAL_DECOR, ARRIVAL_FURNITURE, ARRIVAL_STRUCTURES, ARRIVAL_WALL_BOXES, CABIN, LOUNGE_FLOOR, ROOM_HEIGHT, type ArrivalPlacement, type Furniture, type FurnitureKind, type ZoneName } from '@lodgy/shared';
 import * as THREE from 'three';
-import type { ModelKey } from '../modelManifest';
+import { lightName } from '../arrivalLight';
+import { MODEL_MANIFEST, type ModelKey } from '../modelManifest';
 import type { TerminalAssets, TerminalModelName } from './terminalAssets';
 import { boundsOf, pourModel, type Pour } from './terminalModels';
 import { buildPiece } from './terminalPieces';
@@ -27,6 +28,9 @@ export const OWN_MODELS: Partial<Record<FurnitureKind, TerminalModelName>> = {
 };
 export const GAME_MODELS: Partial<Record<FurnitureKind, ModelKey>> = { 'seats-row': 'airport.seatsRow', 'luggage-trolley': 'airport.luggageTrolley', 'baggage-cart': 'airport.baggageCart' };
 
+// How a model of the game's manifest is poured with its simpler versions.
+export const ofGame = (key: ModelKey) => ({ name: lightName(MODEL_MANIFEST[key].file), sized: true });
+
 const zoneOf = (f: Furniture): ZoneName => zoneAt(f.center.x, f.center.y - f.size.y / 2 + 0.2, f.center.z);
 const outdoorsIn = (zone: ZoneName) => zone === 'apron' || zone === 'outside';
 
@@ -38,7 +42,7 @@ function ownModel(p: Pour, sources: Sources, f: Furniture, name: TerminalModelNa
   // A palm keeps its trunk on the box; everything else is centred on it.
   const offset = f.kind === 'potted-palm' ? at(0, 0, 0) : at(-(bounds.min.x + bounds.max.x) / 2, 0, -(bounds.min.z + bounds.max.z) / 2);
   const matrix = at(f.center.x, f.center.y - f.size.y / 2, f.center.z, f.yaw).multiply(offset);
-  pourModel(p, model, matrix, zone, zone, { outdoors: outdoorsIn(zone) });
+  pourModel(p, model, matrix, zone, zone, { outdoors: outdoorsIn(zone), name });
 }
 
 // The game's own models come in their own sizes: stretched to the box, turned a quarter where their long side lies the other way.
@@ -52,7 +56,7 @@ function gameModel(p: Pour, sources: Sources, f: Furniture, key: ModelKey): void
   const scale = new THREE.Matrix4().makeScale(f.size.x / (turned ? size.z : size.x), f.size.y / size.y, f.size.z / (turned ? size.x : size.z));
   const centre = at(-(bounds.min.x + bounds.max.x) / 2, -bounds.min.y, -(bounds.min.z + bounds.max.z) / 2);
   const matrix = at(f.center.x, f.center.y - f.size.y / 2, f.center.z, f.yaw).multiply(scale).multiply(at(0, 0, 0, turned ? Math.PI / 2 : 0)).multiply(centre);
-  pourModel(p, model, matrix, zone, zone, { outdoors: outdoorsIn(zone) });
+  pourModel(p, model, matrix, zone, zone, { outdoors: outdoorsIn(zone), ...ofGame(key) });
 }
 
 // A service counter in the furniture's own frame: a body with a tiled front strip, a stone top and a brass foot rail.
@@ -139,7 +143,7 @@ function queue(p: Pour, sources: Sources, f: Furniture): void {
   if (!model) return;
   const zone = zoneOf(f);
   const root = at(f.center.x, f.center.y - f.size.y / 2, f.center.z, f.yaw);
-  for (let i = 0; i < 3; i++) pourModel(p, model, root.clone().multiply(at(-f.size.x / 2 + i * 1.5, 0, 0)), zone, zone);
+  for (let i = 0; i < 3; i++) pourModel(p, model, root.clone().multiply(at(-f.size.x / 2 + i * 1.5, 0, 0)), zone, zone, { name: 'queue-post' });
   const pen: Brush = { batch: p.batch, group: zone, zone };
   const end = new THREE.Vector3(f.size.x / 2, 0, 0).applyMatrix4(root);
   tube(pen, p.s.plain, end.x, end.y + 0.5, end.z, 0.03, 1, 0xaeb4b8, 8);
@@ -150,20 +154,24 @@ export const furniture = (): readonly Furniture[] => ARRIVAL_FURNITURE;
 
 export function furnish(p: Pour, sources: Sources | null, lite: boolean, signs: SignSurfaces): void {
   for (const [n, f] of furniture().entries()) {
-    const zone = zoneOf(f);
-    if (buildPiece(f.kind, f, n, { batch: p.batch, group: zone, zone }, p.s, signs, posterCell)) continue;
-    const own = OWN_MODELS[f.kind];
-    const game = GAME_MODELS[f.kind];
-    if (own) {
-      if (sources) ownModel(p, sources, f, own);
-    } else if (game) {
-      if (sources) gameModel(p, sources, f, game);
-    } else if (f.kind === 'queue-belt') {
-      if (sources) queue(p, sources, f);
-    } else codeBuilt(p, f);
+    p.batch.one(() => furnishOne(p, sources, f, n, signs));
   }
   if (sources) structures(p, sources);
   decor(p, sources, lite);
+}
+
+function furnishOne(p: Pour, sources: Sources | null, f: Furniture, n: number, signs: SignSurfaces): void {
+  const zone = zoneOf(f);
+  if (buildPiece(f.kind, f, n, { batch: p.batch, group: zone, zone }, p.s, signs, posterCell)) return;
+  const own = OWN_MODELS[f.kind];
+  const game = GAME_MODELS[f.kind];
+  if (own) {
+    if (sources) ownModel(p, sources, f, own);
+  } else if (game) {
+    if (sources) gameModel(p, sources, f, game);
+  } else if (f.kind === 'queue-belt') {
+    if (sources) queue(p, sources, f);
+  } else codeBuilt(p, f);
 }
 
 const CABIN_NODES = ['cabin-ceiling', 'cabin-floor', 'cabin-liner', 'bins'];
@@ -182,12 +190,13 @@ function structures(p: Pour, sources: Sources): void {
       });
     } else if (kind === 'jetbridge') {
       pourModel(p, model, matrix, 'bridge+cabin', 'bridge+cabin', {
+        name: kind,
         route: (names) => (names.some((n) => BRIDGE_OUTSIDE.includes(n)) ? { group: 'apron', zone: 'apron', outdoors: true } : { group: 'bridge+cabin', zone: 'bridge+cabin', outdoors: false }),
       });
-    } else if (kind === 'aircraft-stair') pourModel(p, model, matrix, 'apron', 'apron', { outdoors: true });
+    } else if (kind === 'aircraft-stair') pourModel(p, model, matrix, 'apron', 'apron', { outdoors: true, name: kind });
     else {
       const zone: ZoneName = pos.z > 10 ? 'baggage' : pos.z < 4 && Math.abs(pos.x) > 20 ? 'hall' : 'passport';
-      pourModel(p, model, matrix, zone, zone);
+      pourModel(p, model, matrix, zone, zone, { name: kind });
     }
   }
 }
@@ -206,22 +215,22 @@ function lanterns(p: Pour, sources: Sources | null, d: ArrivalPlacement): void {
     const bottom = top - 0.85 * scale;
     tube(pen, p.s.plain, x + dx, (top + roof) / 2, z + dz, 0.012, Math.max(0.02, roof - top), PALETTE.brass, 5);
     ball(pen, p.s.glow, x + dx, bottom + 0.36 * scale, z + dz, 0.17 * scale, 0xffcf73);
-    if (model) pourModel(p, model, at(x + dx, bottom, z + dz, dx).multiply(new THREE.Matrix4().makeScale(scale, scale, scale)), zone, zone);
+    if (model) pourModel(p, model, at(x + dx, bottom, z + dz, dx).multiply(new THREE.Matrix4().makeScale(scale, scale, scale)), zone, zone, { name: 'lantern' });
   }
 }
 
 function decor(p: Pour, sources: Sources | null, lite: boolean): void {
   for (const d of ARRIVAL_DECOR) {
     const { x, y, z } = d.pos;
-    if (d.kind === 'lantern') lanterns(p, sources, d);
+    if (d.kind === 'lantern') p.batch.one(() => lanterns(p, sources, d));
     else if (d.kind === 'cone') {
       const model = sources?.game('airport.trafficCone');
-      if (model) pourModel(p, model, at(x, y, z), 'apron', 'apron', { outdoors: true });
+      if (model) pourModel(p, model, at(x, y, z), 'apron', 'apron', { outdoors: true, ...ofGame('airport.trafficCone') });
     } else if (sources && !(lite && d.kind === 'coffee-machine')) {
       const model = sources.assets.model(d.kind as TerminalModelName);
       const zone = zoneAt(x, y, z);
       // The café counter carries its own machine already.
-      if (model && !(d.kind === 'coffee-machine' && y < LOUNGE_FLOOR)) pourModel(p, model, at(x, y, z, d.yaw), zone, zone);
+      if (model && !(d.kind === 'coffee-machine' && y < LOUNGE_FLOOR)) pourModel(p, model, at(x, y, z, d.yaw), zone, zone, { name: d.kind });
     }
   }
 }

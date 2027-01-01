@@ -1,7 +1,7 @@
 import type { BuiltCourse } from '@lodgy/shared';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { AIRPORT_SIGN, arrivalFaces, drawAirportSign, type FaceBox, type FaceLight, type FacePanel } from './arrivalFaces';
+import { AIRPORT_SIGN, LATTICE_TILE, arrivalFaces, drawAirportSign, drawLattice, latticeScreen, type FaceBox, type FaceLight, type FacePanel } from './arrivalFaces';
 import type { Atlas, CellRect } from './arrivalGround';
 import { canvasTexture } from './signTexture';
 
@@ -274,6 +274,23 @@ function glowPoints(lights: readonly FaceLight[]): THREE.Points {
   return points;
 }
 
+// The lattice in two sheets, the shaded one behind giving it a thickness.
+function latticeMesh(course: BuiltCourse): THREE.Mesh | null {
+  const map = canvasTexture(256, Math.round((256 * LATTICE_TILE.h) / LATTICE_TILE.w), drawLattice);
+  if (!map) return null;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  const { x0, x1, y0, y1, z } = latticeScreen(course);
+  const sheets = [{ back: 0.16, shade: 0.62 }, { back: 0, shade: 1 }].map(({ back, shade }) => {
+    const sheet = new THREE.PlaneGeometry(x1 - x0, y1 - y0).rotateY(Math.PI).translate((x0 + x1) / 2, (y0 + y1) / 2, z + back);
+    const uv = sheet.getAttribute('uv');
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * (x1 - x0)) / LATTICE_TILE.w, (uv.getY(i) * (y1 - y0)) / LATTICE_TILE.h);
+    sheet.setAttribute('color', new THREE.BufferAttribute(new Float32Array(12).fill(shade), 3));
+    return sheet;
+  });
+  // The front looks north, away from the sun: a little light of its own keeps it white.
+  return new THREE.Mesh(mergeGeometries(sheets), new THREE.MeshStandardMaterial({ map, vertexColors: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.9, metalness: 0, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.12 }));
+}
+
 export interface FaceMeshOptions {
   phone: boolean;
   // Desktop at dusk or night: the signs and the lamps are lit and glow.
@@ -311,6 +328,8 @@ export function createFaceMeshes(course: BuiltCourse, options: FaceMeshOptions):
     if (atlas.texture) atlas.texture.anisotropy = options.phone ? 1 : 4;
     add(new THREE.Mesh(panels, new THREE.MeshStandardMaterial({ map: atlas.texture, emissiveMap: atlas.texture, emissive: 0xffffff, emissiveIntensity: glow, roughness: 0.7, metalness: 0, side: THREE.DoubleSide })), 'faces-signs');
   }
+  const lattice = latticeMesh(course);
+  if (lattice) add(lattice, 'faces-lattice');
   // The big sign has a texture of its own, drawn in code.
   const s = AIRPORT_SIGN;
   const width = 2048;

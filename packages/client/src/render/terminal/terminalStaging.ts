@@ -171,18 +171,21 @@ export const BEACONS: readonly (readonly [number, number, number])[] = [[-17.4, 
 
 function evacuation(p: Pour, lite: boolean): void {
   const { s } = p;
-  DROPPED.forEach(([x, y, z], i) => suitcase(penAt(p, x, y, z), s, x, y + 0.02, z, i * 1.9, i + 2, true));
-  BURST.forEach(([x, y, z], i) => openCase(penAt(p, x, y, z), s, x, y + 0.02, z, i * 1.3, i * 3 + 1));
-  for (const [x, y, z, yaw] of FALLEN) fallenPost(p, x, y, z, yaw);
-  for (const [x, z, yaw] of TIPPED_CHAIRS) tippedChair(p, x, z, yaw);
-  if (!lite) PAPERS.forEach(([x, y, z], i) => papers(penAt(p, x, y, z), s, x, y + 0.036, z, i));
+  const one = (pour: () => void) => p.batch.one(pour);
+  DROPPED.forEach(([x, y, z], i) => one(() => suitcase(penAt(p, x, y, z), s, x, y + 0.02, z, i * 1.9, i + 2, true)));
+  BURST.forEach(([x, y, z], i) => one(() => openCase(penAt(p, x, y, z), s, x, y + 0.02, z, i * 1.3, i * 3 + 1)));
+  for (const [x, y, z, yaw] of FALLEN) one(() => fallenPost(p, x, y, z, yaw));
+  for (const [x, z, yaw] of TIPPED_CHAIRS) one(() => tippedChair(p, x, z, yaw));
+  if (!lite) PAPERS.forEach(([x, y, z], i) => one(() => papers(penAt(p, x, y, z), s, x, y + 0.036, z, i)));
   for (const [x, , z] of BEACONS) tube(pen(p, 'baggage'), s.plain, x, 1.22, z, 0.025, 0.56, PALETTE.frame, 6);
   // Jackets dropped where they were.
   for (const [x, y, z, colour] of [[-3.4, 0, 8.4, 0x2b4a7a], [17.4, 0, -11.8, 0x8c3b30], [1.8, U, 19.6, 0x3a3f46], [-23, 0, 13, 0x2e6b55]] as const) {
     const b = penAt(p, x, y, z);
-    for (let i = 0; i < 3; i++) ball(b, s.plain, x + (i - 1) * 0.16, y + 0.01, z + (i % 2) * 0.12, 0.09 - i * 0.008, colour);
-    block(b, s.plain, x, y + 0.045, z + 0.02, 0.56, 0.05, 0.36, colour, 0.5);
-    block(b, s.plain, x + 0.34, y + 0.035, z + 0.2, 0.4, 0.035, 0.11, colour, -0.7);
+    one(() => {
+      for (let i = 0; i < 3; i++) ball(b, s.plain, x + (i - 1) * 0.16, y + 0.01, z + (i % 2) * 0.12, 0.09 - i * 0.008, colour);
+      block(b, s.plain, x, y + 0.045, z + 0.02, 0.56, 0.05, 0.36, colour, 0.5);
+      block(b, s.plain, x + 0.34, y + 0.035, z + 0.2, 0.4, 0.035, 0.11, colour, -0.7);
+    });
   }
 }
 
@@ -269,13 +272,13 @@ function lounge(p: Pour): void {
     tube(b, s.plain, x, U + 0.16, z, 0.27, 0.3, colour, 14, 0.24);
     tube(b, s.plain, x, U + 0.32, z, 0.24, 0.03, PALETTE.cream, 14);
   };
-  [[-27, 14], [-15, 14], [17, 14], [-7, 11], [25, 13], [35, 13]].forEach(([x, z], i) => table(x!, z!, i));
+  [[-27, 14], [-15, 14], [17, 14], [-7, 11], [25, 13], [35, 13]].forEach(([x, z], i) => p.batch.one(() => table(x!, z!, i)));
   // Before the gate and the windows.
   for (const [x, z, n] of [[-3.6, 11, 1], [1.6, 10.6, 2], [13.4, 10.4, 0], [-6.2, 17.4, 2], [-5.8, 21.6, 0], [4.4, 15.4, 1], [15, 16.2, 2]] as const) {
     rug(x, z, 3, 3.8, Math.PI / 2);
-    table(x, z, n);
-    pouf(x - 0.95, z + 0.5, 0xa8432f);
-    pouf(x + 0.9, z - 0.55, 0x1f6f6d);
+    p.batch.one(() => table(x, z, n));
+    p.batch.one(() => pouf(x - 0.95, z + 0.5, 0xa8432f));
+    p.batch.one(() => pouf(x + 0.9, z - 0.55, 0x1f6f6d));
   }
   rug(5.2, 17.5, 2.2, 9);
   rug(-4.5, 24.2, 3, 2.4, Math.PI / 2);

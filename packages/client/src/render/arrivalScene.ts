@@ -1,5 +1,6 @@
 import { ARRIVAL_WALL_BOXES, type Box, type BuiltCourse, type TimeOfDay } from '@lodgy/shared';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { DECK_TOP, BACKDROPS, BACKDROP_SINK, PARAPET_COLOUR, PODIUM_COLOUR, RENTAL_SIGN, buildingOf, coverPieces, officeContainers, terminalRoof, roofBlocks, HALL_WALL_COLOUR, type CoverKind } from './arrivalLayout';
 import { createBackdrop } from './arrivalBackdrop';
 import { createFaceMeshes } from './arrivalFacesMesh';
@@ -8,38 +9,39 @@ import { CAR_PAINTS, createDeck, createDepot, createGardens } from './arrivalYar
 import { OCHRE, createStreet, streetBoxes, streetPlacements } from './arrivalStreet';
 import { createGroundDetail } from './arrivalGround';
 import { signsLit } from './arrivalLighting';
-import { atlasPictures, flattenPictures, mergeStatic } from './mergeStatic';
-import { PROP_BUDGET } from './dressMap';
+import { flattenPictures, mergeStatic } from './mergeStatic';
+import { Gaze, type DetailSteps } from './arrivalDetail';
+import { loadLightPack, type LightPack } from './arrivalLight';
+import { pourOutdoors, type Outdoors, type Standing } from './arrivalOutdoors';
+import type { PropPlacement } from './dressMap';
 import { mergeBoxes, toGeometry } from './groundMerge';
 import type { SceneOptions } from './groundTextures';
 import { MODEL_MANIFEST } from './modelManifest';
 import { fitted, hasModel, instantiate, shadowed, type FitSize } from './models';
-import { createPropLayer, type PropLayer } from './propLayer';
 import { textSignTexture } from './signTexture';
 import { loadTerminalAssets } from './terminal/terminalAssets';
 import { createTerminal, type Terminal } from './terminal/terminalScene';
-import { sees, zoneAt } from './terminal/terminalZones';
+import { inSight, sightFrom, type Bounds } from './terminal/terminalSight';
+import { zoneAt } from './terminal/terminalZones';
 
 export interface ArrivalScene {
   group: THREE.Group;
-  // Each frame: hides the dressing beyond the draw distance of the camera, what the camera's zone cannot see, and the hall's roof while the camera is over the hall inside it.
+  // Each frame: draws what is far off more simply, leaves out what the camera cannot see through the terminal's openings, and hides the hall's roof while the camera is over the hall inside it.
   update(camera: { x: number; y?: number; z: number }, player?: { x: number; y: number; z: number }): void;
-  props: PropLayer | null;
+  // The cars, the palms, the luggage and the other things outside; null until their simpler versions are in.
+  outdoors: Outdoors | null;
   terminal: Terminal;
   dispose(): void;
 }
 
 export const ARRIVAL_SEED = 4301;
-const PROP_SQUARE = 128;
-// The side of a picture on the sheet the district's models share.
-const SHEET_CELL = { desktop: 256, phone: 128 };
+// How big a thing outside looks (its radius over its distance) when it is drawn in full, in between, and at all.
+export const OUTDOOR_STEPS: Record<'phone' | 'desktop', DetailSteps> = { phone: { full: 0.2, mid: 0.045, gone: 0.006 }, desktop: { full: 0.12, mid: 0.028, gone: 0.003 } };
 
 export interface ArrivalSceneOptions extends SceneOptions {
   // The room's time of day: the signs and the lamps are lit at dusk and at night on a desktop.
   timeOfDay?: TimeOfDay;
 }
-
-const solid = (colour: number, roughness = 0.9) => new THREE.MeshStandardMaterial({ color: colour, roughness, metalness: 0 });
 
 const FENCE = 0x4f5a63;
 const SIGN_RED = '#b8322a';
@@ -75,10 +77,20 @@ function clippedTo<T extends THREE.Object3D>(root: T, planes: THREE.Plane[]): T 
   return root;
 }
 
-function wallMesh(boxes: readonly Box[], colour: number): THREE.Mesh | null {
-  const merged = mergeBoxes(boxes, undefined, true);
-  if (!merged) return null;
-  const mesh = new THREE.Mesh(toGeometry(merged), solid(colour));
+// The plain walls of one finish as one mesh, each lot in its colour.
+function wallMesh(lots: readonly { boxes: readonly Box[]; colour: number }[]): THREE.Mesh | null {
+  const parts = lots.flatMap(({ boxes, colour }) => {
+    const merged = mergeBoxes(boxes, undefined, true);
+    if (!merged) return [];
+    const geometry = toGeometry(merged);
+    const { r, g, b } = new THREE.Color(colour);
+    const count = geometry.getAttribute('position').count;
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: count }, () => [r, g, b]).flat(), 3));
+    return [geometry];
+  });
+  if (parts.length === 0) return null;
+  const mesh = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 }));
+  for (const part of parts) part.dispose();
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   return mesh;
@@ -100,6 +112,17 @@ export function placementsOf(course: BuiltCourse) {
   return [...streetPlacements(course), ...groupPlacements(course)].filter(outOfTheTerminal);
 }
 
+const UP = new THREE.Vector3(0, 1, 0);
+
+// Clutter casts no shadow: it would all be drawn a second time for very little.
+export function standingOf(placements: readonly PropPlacement[]): Standing[] {
+  return placements.map((p) => {
+    const [sx, sy, sz] = p.stretch ?? [1, 1, 1];
+    const matrix = new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.y, p.z), new THREE.Quaternion().setFromAxisAngle(UP, p.yaw), new THREE.Vector3(p.scale * sx, p.scale * sy, p.scale * sz));
+    return { key: p.key, matrix, paint: p.paint };
+  });
+}
+
 // The taxis of Marrakech are ochre: the model's paint is turned once, for every copy.
 function paintOchre(): void {
   const probe = hasModel('airport.taxiYellow') ? instantiate('airport.taxiYellow') : null;
@@ -110,20 +133,6 @@ function paintOchre(): void {
     material.color.lerp(new THREE.Color(OCHRE), 0.45);
   });
 }
-
-// One car's body in its own colour; the other copies keep theirs.
-function paintBody(car: THREE.Object3D, colour: number): void {
-  car.traverse((object) => {
-    const mesh = object as THREE.Mesh;
-    const material = mesh.material as THREE.MeshStandardMaterial | undefined;
-    if (!mesh.isMesh || material?.name !== 'Chassis') return;
-    const painted = Object.assign(material.clone(), { color: new THREE.Color().setHex(colour, THREE.SRGBColorSpace) });
-    painted.userData = { ...painted.userData, shared: false };
-    mesh.material = painted;
-  });
-}
-
-const PHONE_CAR_DISTANCE = 60;
 
 // The airport district the friends arrive at, drawn over the shared course's boxes: the plain walls inside, the painted ground and the building faces, the terminal, the car park and the rental office as models, a real model on every cover box, the fountain, flags and palms by hand, and the rest dressed by the rules of dressMap. Purely visual; the shared course owns every collision.
 export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOptions = {}): ArrivalScene {
@@ -141,11 +150,16 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
   const street = streetBoxes(course);
   const plain = course.walls.filter((box) => !covered.has(box) && !isOffice(box) && !inTerminal.has(box) && !street.has(box));
   const onDeck = (box: Box) => box.center.y - box.halfExtents.y > 1;
-  const hall = wallMesh(plain.filter((box) => box.halfExtents.y > 1), HALL_WALL_COLOUR);
+  const hall = wallMesh([{ boxes: plain.filter((box) => box.halfExtents.y > 1), colour: HALL_WALL_COLOUR }]);
   if (hall) (hall.material as THREE.MeshStandardMaterial).emissive.set(0x2c2c2c);
-  const parapets = wallMesh(plain.filter((box) => box.halfExtents.y <= 1 && onDeck(box)), PARAPET_COLOUR);
-  const fences = wallMesh(plain.filter((box) => box.halfExtents.y <= 1 && !onDeck(box)), FENCE);
-  for (const mesh of [hall, parapets, fences]) if (mesh) group.add(mesh);
+  const park = buildingOf('carPark');
+  const low = wallMesh([
+    { boxes: plain.filter((box) => box.halfExtents.y <= 1 && onDeck(box)), colour: PARAPET_COLOUR },
+    { boxes: plain.filter((box) => box.halfExtents.y <= 1 && !onDeck(box)), colour: FENCE },
+    // The deck's sides as a podium of light concrete.
+    { boxes: [{ center: { x: park.center.x, y: (DECK_TOP - 0.04) / 2 - 0.02, z: park.center.z }, halfExtents: { x: park.size.x / 2 + 0.02, y: (DECK_TOP - 0.04) / 2, z: park.size.z / 2 + 0.02 }, rot: { x: 0, y: 0, z: 0, w: 1 } }], colour: PODIUM_COLOUR },
+  ]);
+  for (const mesh of [hall, low]) if (mesh) group.add(mesh);
 
   // The main terminal: the concourse model's glass roof over the terminal's walls, its legs cut away.
   const fit = terminalRoof();
@@ -162,15 +176,7 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
     roofParts.push(roof);
   }
   // The car park's deck: its own old asphalt, painted by the ground's marks.
-  const park = buildingOf('carPark');
   group.add(createDeck(course, { flat: options.flat === true }));
-  // The deck's sides as a podium of light concrete.
-  const podium = new THREE.Mesh(new THREE.BoxGeometry(park.size.x + 0.04, DECK_TOP - 0.04, park.size.z + 0.04), solid(PODIUM_COLOUR));
-  podium.position.set(park.center.x, (DECK_TOP - 0.04) / 2 - 0.02, park.center.z);
-  podium.receiveShadow = true;
-  podium.castShadow = true;
-  group.add(podium);
-
   // The rental office: shipping containers over its box, and the sign facing the stop.
   for (const c of officeContainers()) {
     const container = modelAt('airport.rentalOffice', c.x, c.y, c.z, c.size);
@@ -185,6 +191,7 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
 
   // A real model on every cover box, matched by size: three urns along a planter, two booths along a desk, one vehicle on each car box.
   let painted = 0;
+  const things: Standing[] = [];
   for (const { kind, box } of cover) {
     const { key, yaw } = COVER_FIT[kind];
     const base = box.center.y - box.halfExtents.y;
@@ -193,10 +200,12 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
     const d = box.halfExtents.z * 2;
     const parts = kind === 'planter' ? 3 : kind === 'desk' ? 2 : 1;
     for (let i = 0; i < parts; i++) {
-      const x = box.center.x - w / 2 + ((i + 0.5) * w) / parts;
-      const model = modelAt(key, x, base, box.center.z, { x: w / parts, y: h, z: d }, yaw);
-      if (model && (kind === 'sedan' || kind === 'hatch')) paintBody(model, CAR_PAINTS[(painted++ * 5 + 1) % CAR_PAINTS.length]!);
-      if (model) group.add(model);
+      const model = hasModel(key) ? instantiate(key) : null;
+      if (!model) continue;
+      const root = fitted(model, { x: w / parts, y: h, z: d }, yaw);
+      root.position.set(box.center.x - w / 2 + ((i + 0.5) * w) / parts, base, box.center.z);
+      root.updateMatrixWorld(true);
+      things.push({ key, matrix: model.matrixWorld, shadow: shadows, ...(kind === 'sedan' || kind === 'hatch' ? { paint: CAR_PAINTS[(painted++ * 5 + 1) % CAR_PAINTS.length]! } : {}) });
     }
   }
 
@@ -210,31 +219,18 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
     group.add(backdrop);
   }
 
-  const budget = phone ? PROP_BUDGET.phone : PROP_BUDGET.desktop;
   paintOchre();
   const placements = placementsOf(course);
   group.add(createStreet(course, { shadows, parapets: plain.filter((box) => box.halfExtents.y <= 1 && onDeck(box)) }));
   group.add(createGardens(course, { flat: options.flat === true }));
-  // A phone leaves the far cars out.
-  const near: Record<string, number> = phone ? { 'airport.carSedan': PHONE_CAR_DISTANCE, 'airport.carHatch': PHONE_CAR_DISTANCE } : {};
-  const props = createPropLayer(group, placements, MODEL_MANIFEST, { drawDistance: budget.drawDistance, near, shadows });
+  things.push(...standingOf(placements));
 
-  // The district's models put their pictures on one sheet, so that different models are drawn together.
-  const standing = group.children.filter((child) => (child as THREE.Group).isGroup && !roofParts.includes(child) && child !== props.group);
-  atlasPictures([...standing, props.group], phone ? SHEET_CELL.phone : SHEET_CELL.desktop);
+  const standing = group.children.filter((child) => (child as THREE.Group).isGroup && !roofParts.includes(child));
   mergeStatic(group, standing);
 
   // The glass roof is hundreds of parts in one look: few meshes too, hidden with the roof.
   flattenPictures(roofParts);
   roofParts.push(...mergeStatic(group, [...roofParts]));
-
-  // The clutter's flat-coloured parts put together by square of the map; each square is left out past the draw distance.
-  const squares = mergeStatic(props.group, [props.group], PROP_SQUARE);
-  for (const mesh of squares) {
-    mesh.geometry.computeBoundingSphere();
-    // Clutter's shadows would draw every square a second time for very little.
-    mesh.castShadow = false;
-  }
 
   // The distant mountains, skyline and minarets.
   group.add(createBackdrop(ARRIVAL_SEED, phone).group);
@@ -243,46 +239,78 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
   group.add(createGroundDetail(course, { phone, flat: options.flat === true, seed: ARRIVAL_SEED, placements }).group);
   group.add(createFaceMeshes(course, { phone, lit: signsLit(options.timeOfDay, phone) }).group);
   // Everything so far is out of doors and is left out where the camera cannot see out. Lights stay: hiding one rebuilds every shader.
-  const outdoors: THREE.Object3D[] = [];
+  const land: THREE.Object3D[] = [];
   const collect = (object: THREE.Object3D) => {
     let lit = false;
     object.traverse((child) => (lit ||= (child as THREE.Light).isLight === true));
-    if (!lit) outdoors.push(object);
+    if (!lit) land.push(object);
     else for (const child of object.children) collect(child);
   };
   for (const child of group.children) collect(child);
 
   const casters: THREE.Object3D[] = [];
-  for (const part of outdoors) part.traverse((object) => object.castShadow && casters.push(object));
+  for (const part of land) part.traverse((object) => object.castShadow && casters.push(object));
+  const extents: Bounds[] = land.map((part) => new THREE.Box3().setFromObject(part));
 
-  const terminal = createTerminal({ lite: phone });
+  // Without shadows, what is behind the camera need not be drawn.
+  const gaze = shadows ? undefined : new Gaze();
+  const terminal = createTerminal({ lite: phone, gaze });
   group.add(terminal.group);
-  if (typeof window !== 'undefined') void loadTerminalAssets().then((assets) => terminal.build(assets));
+
+  let outdoors: Outdoors | null = null;
+  let disposed = false;
+  let last: Parameters<ArrivalScene['update']> | null = null;
+  const pour = (light: LightPack | null) => {
+    if (disposed) return;
+    outdoors = pourOutdoors(things, { phone, light });
+    for (const mesh of outdoors.meshes) {
+      mesh.gaze = gaze ?? null;
+      group.add(mesh);
+    }
+    casters.push(...outdoors.meshes.filter((mesh) => mesh.castShadow));
+    if (last) update(...last);
+  };
+  // The things outside wait for their simpler versions, so that they are poured once only.
+  if (typeof window === 'undefined') pour(null);
+  else {
+    void loadLightPack().then((light) => {
+      pour(light);
+      // A frame is drawn between the two.
+      setTimeout(() => void loadTerminalAssets().then((assets) => terminal.build(assets, light)));
+    });
+  }
+
+  const update: ArrivalScene['update'] = (camera, player) => {
+    last = [camera, player];
+    gaze?.follow();
+    terminal.update(camera, player);
+    const eye = { x: camera.x, y: camera.y ?? 2, z: camera.z };
+    const zone = zoneAt(eye.x, eye.y, eye.z);
+    const sight = sightFrom(eye);
+    const high = eye.y > 8;
+    const seen = (bounds: Bounds) => inSight(sight, 'outside', bounds) || inSight(sight, 'apron', bounds);
+    land.forEach((part, i) => (part.visible = high || seen(extents[i]!)));
+    // Under the roof nobody sees the sun's shadows outside, and drawing them costs as much as the models.
+    const open = high || zone === 'outside' || zone === 'apron';
+    for (const part of casters) part.castShadow = open;
+    if (outdoors) {
+      outdoors.pieces.choose(eye, OUTDOOR_STEPS[phone ? 'phone' : 'desktop'], (_, bounds) => gaze?.sees(eye, bounds) !== false && (high || seen(bounds)));
+      for (const mesh of outdoors.meshes) mesh.refresh();
+    }
+    const shown = camera.y === undefined || !roofBlocks({ x: camera.x, y: camera.y, z: camera.z });
+    for (const part of roofParts) part.visible &&= shown;
+  };
   return {
     group,
-    props,
-    terminal,
-    update: (camera, player) => {
-      props.update(camera);
-      for (const mesh of squares) {
-        const sphere = mesh.geometry.boundingSphere!;
-        mesh.visible = Math.hypot(sphere.center.x - camera.x, sphere.center.z - camera.z) - sphere.radius <= budget.drawDistance;
-      }
-      terminal.update(camera, player);
-      const seen = camera.y === undefined || camera.y > 8 || sees(zoneAt(camera.x, camera.y, camera.z), 'outside');
-      for (const part of outdoors) part.visible = seen;
-      // Under the roof nobody sees the sun's shadows outside, and drawing them costs as much as the models.
-      const open = camera.y === undefined || camera.y > 8 || ['outside', 'apron'].includes(zoneAt(camera.x, camera.y, camera.z));
-      for (const part of casters) part.castShadow = open;
-      // The kerbside clutter is not made out through the glass, and costs hundreds of draws.
-      if (camera.y !== undefined) props.group.visible = camera.y > 8 || zoneAt(camera.x, camera.y, camera.z) === 'outside';
-      const shown = camera.y === undefined || !roofBlocks({ x: camera.x, y: camera.y, z: camera.z });
-      for (const part of roofParts) part.visible = seen && shown;
+    get outdoors() {
+      return outdoors;
     },
+    terminal,
+    update,
     dispose: () => {
+      disposed = true;
       terminal.dispose();
-      for (const mesh of squares) mesh.geometry.dispose();
-      props.dispose();
+      for (const mesh of outdoors?.meshes ?? []) mesh.geometry.dispose();
     },
   };
 }

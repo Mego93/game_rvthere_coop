@@ -3,7 +3,7 @@ import { DECK_TOP, buildingOf, terminalDoors, terminalFront } from './arrivalLay
 
 // The faces of the arrival's buildings, as plain data: coloured boxes and textured panels in world space. The mesh builder merges them; a later texture pass swaps the panels' picture cells.
 
-export type FacePart = 'mullion' | 'transom' | 'pillar' | 'canopy' | 'fascia' | 'strip' | 'rail' | 'post' | 'lamp' | 'arm' | 'bulb' | 'awning' | 'stanchion' | 'belt' | 'pole' | 'frame' | 'plate' | 'foot';
+export type FacePart = 'mullion' | 'transom' | 'pillar' | 'canopy' | 'fascia' | 'strip' | 'rail' | 'post' | 'lamp' | 'arm' | 'bulb' | 'awning' | 'stanchion' | 'belt' | 'pole' | 'frame' | 'plate' | 'foot' | 'beam';
 
 export interface FaceBox {
   part: FacePart;
@@ -209,6 +209,10 @@ function terminalFaces(course: BuiltCourse, faces: Faces): void {
     faces.panels.push({ atlas: 'signs', cell: WAY_CELLS[i % WAY_CELLS.length]!, x, y: slabY + 0.05, z: frontOuter - depth - 0.16, w: 3.6, h: 0.78, yaw: Math.PI });
   });
 
+  // The lattice hangs between two white beams.
+  const lattice = latticeScreen(course);
+  for (const y of [lattice.y0, lattice.y1]) faces.boxes.push(box('beam', (lattice.x0 + lattice.x1) / 2, y, lattice.z + 0.08, lattice.x1 - lattice.x0 + 0.24, 0.16, 0.3, WHITE));
+
   // The big sign over the centre exit: a plate on small feet at the canopy's front edge, lit by a row of bulbs on top.
   const sign = AIRPORT_SIGN;
   const plateH = sign.height + 0.2;
@@ -247,6 +251,53 @@ function terminalFaces(course: BuiltCourse, faces: Faces): void {
     }
   }
   faces.panels.push(...posters);
+}
+
+// The white lattice of diamonds on the front of Marrakech's real terminal: one diamond with a star in it, in metres.
+export const LATTICE_TILE = { w: 3.2, h: 2.15 };
+
+export interface Screen {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+  z: number;
+}
+
+// Where it hangs: over the exits and the flags, a step in front of the pillars.
+export function latticeScreen(course: BuiltCourse): Screen {
+  const t = buildingOf('terminal');
+  const front = terminalFront(course)[0]!;
+  const half = (Math.floor(t.size.x / LATTICE_TILE.w) * LATTICE_TILE.w) / 2;
+  return { x0: t.center.x - half, x1: t.center.x + half, y0: t.size.y - 2 * LATTICE_TILE.h, y1: t.size.y, z: front.center.z - front.halfExtents.z - 0.72 };
+}
+
+// One tile of it on a clear ground: the diamond's bars meet those of its neighbours at the four corners.
+export function drawLattice(context: CanvasRenderingContext2D, width: number, height: number): void {
+  context.clearRect(0, 0, width, height);
+  const line = (thick: number, colour: string, points: readonly (readonly [number, number])[]) => {
+    context.strokeStyle = colour;
+    context.lineWidth = thick * width;
+    context.lineJoin = 'miter';
+    context.beginPath();
+    points.forEach(([x, y], i) => (i === 0 ? context.moveTo(x * width, y * height) : context.lineTo(x * width, y * height)));
+    context.closePath();
+    context.stroke();
+  };
+  const star = (cx: number, cy: number, r: number) => Array.from({ length: 16 }, (_, i) => [cx + Math.cos((i * Math.PI) / 8) * r * (i % 2 ? 0.62 : 1), cy + (Math.sin((i * Math.PI) / 8) * r * (i % 2 ? 0.62 : 1) * width) / height] as const);
+  const spokes = (cx: number, cy: number, r: number) => {
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 4 + Math.PI / 8;
+      line(0.018, '#e9e4d8', [[cx - Math.cos(a) * r, cy - (Math.sin(a) * r * width) / height], [cx + Math.cos(a) * r, cy + (Math.sin(a) * r * width) / height]]);
+    }
+  };
+  // A star in the middle of the diamond, and a quarter of one in each corner, for the diamonds between the rows.
+  for (const [x, y] of [[0.5, 0.5], [0, 0], [1, 0], [0, 1], [1, 1]] as const) {
+    spokes(x, y, 0.3);
+    line(0.026, '#f1ede3', star(x, y, 0.2));
+  }
+  line(0.085, '#d8d2c4', [[0.5, 0], [1, 0.5], [0.5, 1], [0, 0.5]]);
+  line(0.06, '#fbf9f3', [[0.5, 0], [1, 0.5], [0.5, 1], [0, 0.5]]);
 }
 
 const isParapet = (w: Box) => {
