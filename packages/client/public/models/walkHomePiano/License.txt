@@ -1,0 +1,5 @@
+Vintage Upright Piano by Zack_Hawley
+https://sketchfab.com/3d-models/vintage-upright-piano-535d2c6465d243c4a17dd87650fa2c88
+Licence: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
+File: upright-piano.glb
+Modified: floor removed, meshes joined, only the colour textures kept at 512 px.
