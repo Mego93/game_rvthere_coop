@@ -22,6 +22,7 @@ export interface TouchUi {
   setChatUnread(unread: boolean): void;
   // The fire button's label: "Shoot" in PrimeGolf, "Fire" otherwise.
   setFireLabel(label: string): void;
+  setSlotsShown(shown: boolean): void;
 }
 
 const STYLE = `
@@ -232,6 +233,7 @@ export function createTouchUi(root: HTMLElement): TouchUi & TouchControls & { di
     onView: (handler) => (viewHandler = handler),
     setChatUnread: (unread) => chat.classList.toggle('on', unread),
     setFireLabel: (label) => labelWithIcon(fire, label),
+    setSlotsShown: (shown) => slotButtons.forEach((button) => button.hidden === shown && hide(button, !shown)),
     update(view) {
       const changed = changedFields(shown, view);
       if (changed.size === 0) return;

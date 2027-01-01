@@ -1,3 +1,4 @@
+import { CASE_HANDS } from './story/constants';
 import { ANCHOR_HEIGHT, HANDS_RANGE, HOOK_RANGE, ITEM_KINDS, PROP_KINDS, PUSH_HEIGHT, SHOP_COUNTER_HALF, SHOP_RANGE, STOP_OPERATE_RANGE, STOP_POST_HEIGHT, WINCH_MAX_LENGTH } from './constants';
 import type { Placed } from './course';
 import { IDENTITY, add, length, rotate, sub, vec3, type Quat, type Vec3 } from './math';
@@ -202,6 +203,8 @@ export function resolveInteract(ctx: {
   const stop = smallest(ctx.stopCandidates);
   if (stop) return stop.action;
   if (ctx.holdsHook) return { kind: 'dropHook' };
+  // A suitcase is not thrown: the story takes the use key.
+  if (ctx.hands === CASE_HANDS) return null;
   if (ctx.hands !== null) return { kind: 'throw' };
   return smallest(ctx.candidates)?.action ?? null;
 }
