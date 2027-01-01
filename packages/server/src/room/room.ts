@@ -471,7 +471,12 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
     characterOf: (playerId) => players.find((player) => player.playerId === playerId)?.appearance.characterId,
     world: () => world!,
     buildWorld: (courseId, story, vehicleId, race, look) => createRunWorld(story ? runNumber + 1 : runNumber, courseId, story, true, vehicleId, race, look?.weather),
-    buildSide: (kind, week) => createSideStage(rapier, kind, mixSeed(hashSeed(kind), runNumber), friendsIn(), week),
+    // Line 14's order and the street are each drawn afresh: neither can be worked out from the other or from the run.
+    buildSide(kind, week) {
+      const draw = () => Math.floor(random() * 2 ** 32);
+      const seed = kind === 'metro' ? draw() : mixSeed(hashSeed(kind), runNumber);
+      return createSideStage(rapier, kind, seed, friendsIn(), week && { ...week, streetSeed: kind === 'metro' ? draw() : 0 });
+    },
     swapSide(next) {
       const current = world;
       world = null;

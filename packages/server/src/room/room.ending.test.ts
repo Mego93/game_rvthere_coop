@@ -16,6 +16,7 @@ import {
   type FlightSideView,
   type InputFields,
   type MetroSideView,
+  type StreetSideView,
   type ServerMessage,
   type Week,
   type WorldEvent,
@@ -49,10 +50,10 @@ const atPlane = (): Week => {
   return week;
 };
 
-async function ending(options: { characters?: readonly CharacterId[]; saved?: string; lobbyOnly?: boolean } = {}) {
+async function ending(options: { characters?: readonly CharacterId[]; saved?: string; random?: () => number } = {}) {
   const store = createMemoryWeekStore();
   await store.save('home', options.saved ?? serialiseWeek(atPlane()));
-  const room = createRoom(RAPIER, { noun: 'home', weekStore: store, random: () => 0.4, log: () => {} }, 0);
+  const room = createRoom(RAPIER, { noun: 'home', weekStore: store, random: options.random ?? (() => 0.4), log: () => {} }, 0);
   let time = 0;
   const players: RoomPlayer[] = [];
   const inboxes = new Map<string, ServerMessage[]>();
@@ -374,6 +375,75 @@ describe('pause, reload and coming late', () => {
     await flush();
     expect(parseWeek(await ctx.saved())!.finished).toBeUndefined();
     ctx.room.dispose();
+  });
+});
+
+describe('a moment away is not a stop lost', () => {
+  const METRO_GRACE = 30;
+  const street = (ctx: Awaited<ReturnType<typeof ending>>, player: RoomPlayer) => (ctx.view(player) as StreetSideView).walk;
+
+  // The others drop while the first doors are open, and the first friend off is the last one aboard.
+  const dropped = async (characters: readonly CharacterId[]) => {
+    const ctx = await ending({ characters });
+    ctx.toMetro();
+    ctx.run(METRO_FIRST_STOP_AT + 1);
+    for (const player of ctx.players.slice(1)) ctx.hold(player);
+    ctx.run(METRO_DOORS_SECONDS + 3);
+    expect(ctx.stage(ctx.admin)).toBe('street');
+    return ctx;
+  };
+
+  test('with two: back after the last one aboard got off, he still has his stop, and the street waits for him', async () => {
+    const ctx = await dropped(['luiz', 'huu']);
+    const [luiz, huu] = ctx.players as [RoomPlayer, RoomPlayer];
+    ctx.run(15);
+    expect(street(ctx, luiz).left).toBeNull();
+    ctx.rejoin(huu);
+    expect(ctx.stage(huu)).toBe('metro');
+    expect((ctx.view(huu) as MetroSideView).metro.aboard).toEqual(['huu']);
+    for (let i = 0; i < 600 && ctx.stage(huu) !== 'street'; i++) ctx.run(0.1);
+    expect(ctx.stage(huu)).toBe('street');
+    ctx.run(12);
+    expect(street(ctx, huu).left).toBeCloseTo(45, 0);
+    expect(street(ctx, luiz).left).toBeCloseTo(street(ctx, huu).left!, 5);
+    ctx.room.dispose();
+  });
+
+  test('with three, two of them away: each who comes back in time has a stop', async () => {
+    const ctx = await dropped(['luiz', 'huu', 'rafael']);
+    const [luiz, huu, rafael] = ctx.players as [RoomPlayer, RoomPlayer, RoomPlayer];
+    ctx.run(10);
+    ctx.rejoin(huu);
+    expect(ctx.stage(huu)).toBe('metro');
+    ctx.run(METRO_STOP_EVERY + METRO_DOORS_SECONDS + 3);
+    expect(ctx.stage(huu)).toBe('street');
+    expect(street(ctx, luiz).left).toBeNull();
+    ctx.run(10);
+    ctx.rejoin(rafael);
+    expect(ctx.stage(rafael)).toBe('metro');
+    ctx.run(METRO_STOP_EVERY + METRO_DOORS_SECONDS + 3);
+    expect(ctx.stage(rafael)).toBe('street');
+    ctx.room.dispose();
+  });
+
+  test('one who stays away is waited for no longer than the train waits', async () => {
+    const ctx = await dropped(['luiz', 'huu']);
+    expect(street(ctx, ctx.admin).left).toBeNull();
+    ctx.run(METRO_GRACE);
+    expect(street(ctx, ctx.admin).left).toBeGreaterThan(30);
+    ctx.room.dispose();
+  });
+
+  test('the street’s seed says nothing about the train’s', async () => {
+    const seedWith = async (random: () => number) => {
+      const ctx = await ending({ characters: ['huu'], random });
+      ctx.toMetro();
+      ctx.run(cutAt(1));
+      const { seed } = street(ctx, ctx.admin);
+      ctx.room.dispose();
+      return seed;
+    };
+    expect(await seedWith(() => 0.25)).not.toBe(await seedWith(() => 0.75));
   });
 });
 

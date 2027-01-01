@@ -37,7 +37,7 @@ export interface Metro {
   away: CharacterId[];
   // s of `clock` at which a train emptied by disconnections gives up.
   until: number;
-  // The last one aboard has got off.
+  // The last one aboard has got off, with nobody away who could still come back.
   over: boolean;
   // Gone for good.
   gone: CharacterId[];
@@ -107,7 +107,9 @@ function turn(metro: Metro, out: MetroEffect[]) {
   } else if (metro.phase === 'walking') {
     const id = metro.current!;
     metro.aboard = metro.aboard.filter((other) => other !== id);
-    metro.over = metro.aboard.length === 0;
+    metro.over = metro.aboard.length === 0 && metro.away.length === 0;
+    // Those away are waited for as when the last ones aboard drop.
+    if (metro.aboard.length === 0) metro.until = metro.clock + METRO_GRACE_SECONDS;
     go(metro, 'closing');
     out.push({ kind: 'out', id, walked: metro.walked });
   } else {

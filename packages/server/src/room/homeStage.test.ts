@@ -6,7 +6,7 @@ const IDS: CharacterId[] = ['sounile', 'rafael', 'nandan', 'alexander', 'luiz', 
 const cards: WeekCard[] = IDS.map((friend) => ({ friend, id: friend, title: friend, number: 1, unit: ['dh', 'dh'] }));
 
 function ride(characters: CharacterId[] = IDS) {
-  const stage = createHomeStage(7, characters.map((characterId) => ({ playerId: characterId, characterId })), cards);
+  const stage = createHomeStage(7, characters.map((characterId) => ({ playerId: characterId, characterId })), cards, 99);
   const effects: SideEffect[] = [];
   const holding = new Map<string, InputFields>();
   const run = (seconds: number) => {
@@ -107,6 +107,24 @@ describe('line 14 and the walk home as one stage', () => {
     run(85);
     expect(street('huu').walk.phase).toBe('done');
     expect(effects.filter((effect) => effect.kind === 'over')).toHaveLength(1);
+  });
+
+  test('the street has a seed of its own', () => {
+    const { street, toCuts } = ride(['huu']);
+    toCuts(1);
+    expect(street('huu').walk.seed).toBe(99);
+  });
+
+  test('one who touches nothing walks on alone 20 s after he sees his street, not after the cut', () => {
+    const stage = ride(['luiz', 'huu']);
+    for (let i = 0; i < 20_000 && stage.stage.viewFor('luiz')?.kind !== 'street'; i++) stage.run(TICK_DT);
+    stage.run(12);
+    expect(stage.street('luiz').idle).toBeCloseTo(0, 1);
+    stage.run(19.8);
+    expect(stage.street('luiz').walk).toMatchObject({ alone: false, x: 0 });
+    stage.run(1);
+    expect(stage.street('luiz').walk.alone).toBe(true);
+    expect(stage.street('luiz').walk.x).toBeGreaterThan(0);
   });
 
   test('alone: one stop, then the walk', () => {

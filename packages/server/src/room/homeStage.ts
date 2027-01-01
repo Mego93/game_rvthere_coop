@@ -37,11 +37,11 @@ interface Place {
 }
 
 // Line 14 and the walk home, side by side: each friend is in the carriage or in a street of his own.
-export function createHomeStage(seed: number, friends: readonly SideFriend[], cards: readonly WeekCard[]): SideStage {
+export function createHomeStage(seed: number, friends: readonly SideFriend[], cards: readonly WeekCard[], streetSeed: number): SideStage {
   const players = new Map(friends.map((friend) => [friend.playerId, friend.characterId]));
   const there = CHARACTER_IDS.filter((id) => friends.some((friend) => friend.characterId === id));
   const metro = newMetro({ seed, present: there });
-  const home = newWalkHome({ riding: there, seed });
+  const home = newWalkHome({ riding: there, seed: streetSeed });
   const places = new Map<CharacterId, Place>();
   const placeOf = (id: CharacterId): Place => {
     let place = places.get(id);
@@ -53,6 +53,8 @@ export function createHomeStage(seed: number, friends: readonly SideFriend[], ca
   let over = false;
   // The walk's clock at the last cut.
   let cutAt: number | null = null;
+  // The walk's clock when each friend cut off sees his street.
+  const seenAt = new Map<CharacterId, number>();
   // The last seconds count for the last one off from when he sees his street.
   const awaitLast = () => {
     if (cutAt !== null && home.endAt !== null) home.endAt = Math.max(home.endAt, cutAt + WHITE_SECONDS + LAST_SECONDS);
@@ -85,11 +87,14 @@ export function createHomeStage(seed: number, friends: readonly SideFriend[], ca
       }
       const rides: MetroEffect[] = stepMetro(metro, dt);
       stepWalkHome(home, dt, moves);
+      // Nobody is taken for idle on a white screen.
+      for (const [id, at] of seenAt) if (home.clock <= at) home.walkers[id]!.idle = 0;
       effects = rides;
       for (const effect of rides) {
         if (effect.kind === 'cut') {
           leaveMetro(home, effect.id);
           cutAt = home.clock;
+          seenAt.set(effect.id, cutAt + WHITE_SECONDS);
         }
         // The train is empty: nobody else will get off.
         if (effect.kind === 'done') for (const id of [...home.riding]) dropRider(home, id);
