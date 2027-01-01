@@ -1,7 +1,7 @@
 import { CHARACTER_IDS, CHARACTER_NAMES, PLAYER_COLOURS, PLAYER_RADIUS, defaultAppearance, type Appearance, type CharacterId, type PlayerSnapshot } from '@lodgy/shared';
 import * as THREE from 'three';
 import { createAnimator, type Animator } from '../humanAnimator';
-import { HUMAN_SCALE, type ClipName } from '../humanMotion';
+import { HUMAN_SCALE, STRIDE_SPEEDS, type ClipName } from '../humanMotion';
 import { createHuman, disposeHuman, lookFor, type Human, type HumanLook } from '../humanRig';
 import type { ModelKey } from '../modelManifest';
 import { costumeLook, walkRate } from '../palaisFigures';
@@ -13,7 +13,7 @@ import { freeMeshes, piece, rod, soft } from './loungeKit';
 import { LOUNGE_POSE_SHAPES, POSE_CARRY_CARD, POSE_FILM, POSE_HOLD_LIGHT, POSE_PUSH, POSE_SLIDING, POSE_SLUMPED, POSE_WAG, createPoser, type Pose, type Poser } from './loungePoses';
 import { goldStar, metalCard, morsel, pastryPlate, phone, PICTURE, sparkle, thumb } from './loungeProps';
 import { LUIZ_CHAIR } from './loungeSet';
-import { LOUNGE_PASSER_SPEED, LOUNGE_TROLLEY_HANDLE, type LoungeView } from './shared';
+import { LOUNGE_PASSER_HURRY, LOUNGE_PASSER_SPEED, LOUNGE_TROLLEY_HANDLE, type LoungeView } from './shared';
 
 // The friends, Luiz in his armchair, the people passing behind and the airport's man with the trolley.
 
@@ -36,7 +36,7 @@ export const REVIEW = Object.freeze({ z: 0.15, scale: 1.3, aside: 2 });
 // Behind the star, so that the one filming never hides what is filmed.
 export const FILM_Z = -0.75;
 export const PASSER_Z = -1.35;
-const NAME_WIDTH = 1.75;
+const NAME_WIDTH = 1.35;
 const BUBBLE_WIDTH = 3.4;
 const TURN = 0.45;
 const SIDE = Math.PI / 2 + 0.5;
@@ -514,7 +514,8 @@ export function createPeople(p: Pour, game: ((key: ModelKey) => THREE.Object3D |
           passers.set(q.id, (passer = { ...ready, yaw: yawTo }));
         }
         passer.yaw = turnTo(passer.yaw, yawTo, snap ? 1 : Math.min(1, 7 * seconds));
-        passer.figure.animator.update({ base: 'walk', rate: walkRate(LOUNGE_PASSER_SPEED) }, seconds, now);
+        // Once the video has ended they hurry out.
+        passer.figure.animator.update(view.phase === 'video' ? { base: 'walk', rate: walkRate(LOUNGE_PASSER_SPEED) } : { base: 'jog', rate: LOUNGE_PASSER_HURRY / (STRIDE_SPEEDS.jog * HUMAN_SCALE) }, seconds, now);
         passer.figure.root.position.set(q.x, 0, PASSER_Z);
         passer.figure.root.rotation.y = passer.yaw;
         // The case trails behind the way he goes.

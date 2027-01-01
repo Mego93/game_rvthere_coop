@@ -15,12 +15,12 @@ import type { LoungeView } from './shared';
 
 // The lounge seen from the side: give it the lounge's view each frame and draw `root` with `camera`.
 
-// The numbers of the trolley run's camera; `width` and `height` are what the picture shows at the lane itself.
-export const LOUNGE_CAMERA = Object.freeze({ width: 16, height: 9, fov: 30, tilt: (7 * Math.PI) / 180, middle: 2.75 });
+// The numbers of the trolley run's camera, a little wider so that who stands at either end of the hall is whole; `width` and `height` are what the picture shows at the lane itself.
+export const LOUNGE_CAMERA = Object.freeze({ width: 17.6, height: 9, fov: 30, tilt: (7 * Math.PI) / 180, middle: 2.75 });
 export const viewHeight = (aspect: number): number => Math.max(LOUNGE_CAMERA.height, LOUNGE_CAMERA.width / aspect);
 
 // Where the things of the videos stand.
-export const PLACES = Object.freeze({ tripodZ: 1.4, lightZ: -0.75, buffet: { x: -1.3, z: -2.35 }, mirror: { x: -2.2, z: -2.3 }, form: { x: -0.55, z: -1.95 } });
+export const PLACES = Object.freeze({ tripodZ: 1.4, aside: 1.3, lightZ: -0.75, buffet: { x: -1.3, z: -2.35 }, mirror: { x: -2.2, z: -2.3 }, form: { x: -0.55, z: -1.95 } });
 
 export interface LoungeSceneOptions {
   // Phones and software GL.
@@ -153,9 +153,12 @@ export function createLoungeScene(options: LoungeSceneOptions): LoungeScene {
     if (filming) frame.set(frame.group.position.x + (view.picture.x - frame.group.position.x) * k, view.video!.seconds);
 
     const held = view.picture.by !== 'tripod' && view.picture.by !== 'stand';
-    // On its own the phone films Luiz from beside, not from in front of him.
-    const alone = view.picture.by === 'tripod' ? view.picture.x - (reviews ? REVIEW.aside : 0) : view.picture.standX;
-    glide(stand.group, alone, 0, PLACES.tripodZ);
+    // On its own the phone films from beside the star, not from in front of them.
+    const solo = view.picture.by === 'tripod';
+    const aside = reviews ? REVIEW.aside : PLACES.aside;
+    glide(stand.group, solo ? view.picture.x - aside : view.picture.standX, 0, PLACES.tripodZ);
+    // Its back to us is what films: turned to look across at the one it stands beside.
+    stand.group.rotation.y += ((solo ? -Math.atan2(aside, PLACES.tripodZ) : 0) - stand.group.rotation.y) * k;
     stand.phone.visible = !held;
     stand.group.visible = !ending;
 
@@ -170,10 +173,9 @@ export function createLoungeScene(options: LoungeSceneOptions): LoungeScene {
     patch.visible = reviews || (view.light.lit && filming && view.star !== null);
     if (patch.visible) {
       const seated = view.video!.star === 'luiz';
-      patch.position.set(seated ? view.luiz.x : view.star!.x, seated ? LUIZ_CHAIR.height : 0, seated ? chairZ + 0.25 : 0);
-      patch.scale.setScalar(reviews ? REVIEW.scale : 1);
-      const glow = patch.material as THREE.MeshBasicMaterial;
-      glow.opacity = (glow.map ? 0.55 : 0.15) * (reviews ? 1.6 : 1);
+      // Luiz's pool lies on his step only: behind him is a bright window, which more light burns out to white.
+      patch.position.set(seated ? view.luiz.x : view.star!.x, seated ? LUIZ_CHAIR.height * seat.scale.y : 0, seated ? chairZ + 0.25 : 0);
+      patch.geometry.setDrawRange(0, reviews ? 6 : Infinity);
     }
 
     if (kind !== onStage) {

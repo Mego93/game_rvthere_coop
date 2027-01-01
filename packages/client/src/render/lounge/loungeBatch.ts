@@ -1,6 +1,7 @@
 import type { ZoneName } from '@lodgy/shared';
 import * as THREE from 'three';
 import { TerminalBatch, type AddOptions, type GroupName, type Surface } from '../terminal/terminalBatch';
+import { laneMaterial } from '../trolley/laneBatch';
 import { loungeLight, sunLight } from './loungeLight';
 
 // The airport's batch in the lounge's own light: one mesh a surface.
@@ -18,15 +19,6 @@ const normal = new THREE.Vector3();
 const normalMatrix = new THREE.Matrix3();
 const tint = new THREE.Color();
 const IDENTITY = new THREE.Matrix4();
-
-function material(s: Surface): THREE.MeshBasicMaterial {
-  const made = new THREE.MeshBasicMaterial({ map: s.map, vertexColors: true, side: s.doubleSide || s.kind === 'glass' ? THREE.DoubleSide : THREE.FrontSide, toneMapped: false, fog: false });
-  if (s.cutout) made.alphaTest = 0.45;
-  if (s.layer) Object.assign(made, { polygonOffset: true, polygonOffsetFactor: -s.layer, polygonOffsetUnits: -2 * s.layer });
-  if (s.kind === 'glass' || s.kind === 'decal') Object.assign(made, { transparent: true, depthWrite: false, opacity: s.opacity ?? (s.kind === 'glass' ? 0.14 : 1) });
-  made.name = s.key;
-  return made;
-}
 
 export class LoungeBatch extends TerminalBatch {
   private readonly surfaces = new Map<string, Bucket>();
@@ -75,7 +67,7 @@ export class LoungeBatch extends TerminalBatch {
       geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
       geometry.setIndex(indices);
       geometry.computeBoundingSphere();
-      const mesh = new THREE.Mesh(geometry, material(surface));
+      const mesh = new THREE.Mesh(geometry, laneMaterial(surface));
       mesh.name = surface.key;
       mesh.matrixAutoUpdate = false;
       mesh.renderOrder = surface.kind === 'glass' ? 3 : surface.kind === 'decal' ? 1 : 0;

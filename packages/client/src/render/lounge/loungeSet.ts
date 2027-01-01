@@ -1,3 +1,4 @@
+import type { SetSources } from '../trolley/laneSet';
 import * as THREE from 'three';
 import type { ModelKey } from '../modelManifest';
 import { canvasTexture } from '../signTexture';
@@ -12,11 +13,6 @@ import { piece, cutOut, pour, rod, sheet, soft, turned } from './loungeKit';
 import { LAMP_HEIGHT } from './loungeLight';
 
 // What stands still in the lounge: a cut through the airport, its floor open to the camera, with the airfield behind.
-
-export interface SetSources {
-  assets: TerminalAssets;
-  game(key: ModelKey): THREE.Object3D | null;
-}
 
 export interface SetSurfaces {
   sun: Surface;

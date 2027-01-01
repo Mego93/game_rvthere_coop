@@ -107,8 +107,12 @@ export async function startLoungeDemo(query: URLSearchParams): Promise<void> {
     piece,
     renderer,
     view: () => loungeView(lounge),
-    play(seconds: number) {
+    // On without drawing, which is slow in software.
+    step(seconds: number) {
       for (let t = 0; t < seconds - 1e-6; t += TICK_DT) tick(true);
+    },
+    play(seconds: number) {
+      demo.step(seconds);
       piece.snap();
       draw(0.001);
       return { phase: lounge.phase, t: lounge.t, ...stats() };

@@ -168,7 +168,7 @@ describe('who can be seen', () => {
       const bubble = onScreen(speech, scene.camera, speech.scale.x, speech.scale.y, speech.center);
       const hit = (box: THREE.Box2, what: string) => bubble.intersectsBox(box) && wrong.add(`${view.video!.kind} ${view.video!.seconds.toFixed(0)}: ${what}`);
       hit(onScreen(scene.root.getObjectByName('picture-rec')!, scene.camera, 1, 0.225), 'REC');
-      for (const name of shownSprites(scene.root, 'label')) hit(onScreen(name, scene.camera, 1.2, 0.25), 'a name');
+      for (const name of shownSprites(scene.root, 'label')) hit(onScreen(name, scene.camera, 1.45, 0.3), 'a name');
       const star = view.video!.star;
       const head = star === 'luiz' ? headOf(scene.root, 'luiz') : headOf(scene.root, `friend-${star}`);
       if (head) {
@@ -196,6 +196,38 @@ describe('who can be seen', () => {
       expect(Math.abs(stand.position.x - seat.position.x)).toBeGreaterThan(1.4);
     });
     expect(looked).toBeGreaterThan(0);
+    scene.dispose();
+  }, 120_000);
+
+  it('stands the phone beside a star who has nobody to hold it, turned to them', () => {
+    for (const id of ['alexander', 'huu', 'luiz'] as CharacterId[]) {
+      const scene = built(id);
+      let looked = 0;
+      play([id], (view) => {
+        scene.update(view, 0.1, PHONE);
+        if (view.phase !== 'video' || view.picture.by !== 'tripod' || view.video!.seconds < 2) return;
+        looked++;
+        const stand = scene.root.getObjectByName('tripod')!;
+        const star = id === 'luiz' ? view.luiz.x : view.star!.x;
+        expect(Math.abs(stand.position.x - star)).toBeGreaterThan(1.15);
+        // Its back, -z, looks across at the star.
+        expect(Math.sin(stand.rotation.y) * (star - stand.position.x)).toBeLessThan(0);
+      });
+      expect(looked).toBeGreaterThan(0);
+      scene.dispose();
+    }
+  }, 120_000);
+
+  it('lights Luiz with a pool at his feet, nothing upright against the window', () => {
+    const scene = built('luiz');
+    play(['luiz'], (view) => {
+      scene.update(view, 0.1, PHONE);
+      if (view.phase !== 'video') return;
+      const patch = scene.root.getObjectByName('light-patch') as THREE.Mesh;
+      expect(patch.visible).toBe(true);
+      // The floor part alone: two triangles.
+      expect(patch.geometry.drawRange.count).toBe(6);
+    });
     scene.dispose();
   }, 120_000);
 

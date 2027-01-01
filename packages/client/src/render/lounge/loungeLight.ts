@@ -26,8 +26,5 @@ export function loungeLight(x: number, y: number, z: number, nx: number, ny: num
   ];
 }
 
-// Outdoors, behind the glass: a low sun from the left.
-export function sunLight(nx: number, ny: number, nz: number): [number, number, number] {
-  const sun = Math.max(0, nx * -0.45 + ny * 0.6 + nz * 0.66);
-  return [0.5 + 0.72 * sun, 0.53 + 0.6 * sun, 0.62 + 0.42 * sun];
-}
+// Outdoors, behind the glass: the trolley run's low sun.
+export { sunLight } from '../trolley/laneLight';
