@@ -1,6 +1,7 @@
 import { CHARACTER_IDS, CHARACTER_NAMES, PLAYER_COLOURS, type Appearance, type CharacterId, type Emote } from '@lodgy/shared';
 import * as THREE from 'three';
 import { instantiate } from '../models';
+import { CASE_TINTS, caseBase } from './caseColours';
 import { HomewardBatch, PLAIN, at, createPen, disposeTree, pour, rod, soft } from './homewardKit';
 import { createFriends } from './homewardPeople';
 import { CARRIAGE, createCarriage, createTunnel } from './metroCarriage';
@@ -57,7 +58,6 @@ const WHITE_SECONDS = 3;
 const WHITE_SECONDS_REDUCED = 6;
 const OUTSIDE = { x: -0.28, z: -2.75 } as const;
 const BESIDE = { x: 0.4, z: -0.12 } as const;
-const CASE_TINTS = [0xff9a85, 0x8fe0e0, 0xffdc7a, 0xb6dc93, 0xcfa5ee, 0xffbfd8];
 const MAP = { y: 2.46, half: 1.08, from: 0.06, to: 0.9 } as const;
 // How far apart in depth the friends' tracks are, so that two at one x never merge.
 const TRACK = 0.13;
@@ -131,7 +131,7 @@ function createCases(model: THREE.Object3D | null): { group: THREE.Group; set(i:
       const geometry = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
       geometry.userData = {};
       const source = [mesh.material].flat()[0] as THREE.MeshStandardMaterial;
-      const material = new THREE.MeshStandardMaterial({ map: source.map, roughness: 0.6, color: source.map ? 0xffffff : source.color.clone().lerp(new THREE.Color(0xffffff), 0.6) });
+      const material = new THREE.MeshStandardMaterial({ map: source.map, roughness: 0.6, color: caseBase(source) });
       add(geometry, material);
     });
   }

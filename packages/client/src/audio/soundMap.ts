@@ -4,6 +4,10 @@ export type SoundName = 'impact' | 'hookAttach' | 'pickup' | 'use' | 'coin' | 'p
 // 'crowd' has no file: it is synthesised.
 export type LoopName = 'engine' | 'winch' | 'rain' | 'crowd' | 'traffic' | 'dinnerMusic' | 'finaleMusic' | 'casinoMusic' | 'wheel' | 'roofRain' | 'mumble' | 'massageSoft' | 'massageDrums' | 'trolleyRoll' | 'beltHum' | 'wind' | 'jetHum' | 'trainRoll' | 'suitcaseWheels' | 'streetPiano' | 'metro1' | 'metro2' | 'metro3' | 'metro4' | 'metro5';
 
+// A Record, so that a new loop cannot be left out of what a hidden tab silences.
+const EVERY_LOOP: Record<LoopName, true> = { engine: true, winch: true, rain: true, crowd: true, traffic: true, dinnerMusic: true, finaleMusic: true, casinoMusic: true, wheel: true, roofRain: true, mumble: true, massageSoft: true, massageDrums: true, trolleyRoll: true, beltHum: true, wind: true, jetHum: true, trainRoll: true, suitcaseWheels: true, streetPiano: true, metro1: true, metro2: true, metro3: true, metro4: true, metro5: true };
+export const LOOPS = Object.keys(EVERY_LOOP) as readonly LoopName[];
+
 // Absolute paths under public/; null means no file, and the sound is skipped.
 export const SOUND_FILES: Record<SoundName | Exclude<LoopName, 'crowd'>, string | null> = {
   impact: '/sounds/impact.mp3',

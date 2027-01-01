@@ -43,6 +43,8 @@ export interface SidePlace<V> {
   say(id: CharacterId, text: string): void;
   emote(id: CharacterId, emote: Emote): void;
   // The place's own buttons, added to what is sent.
+  // The friends who are no longer here, for the faces.
+  off?(): readonly CharacterId[];
   amend?(fields: InputFields): InputFields;
   // Another stage is waiting: true once the picture may go. Without it, at once.
   leave?(): boolean;
@@ -79,6 +81,7 @@ export interface SideStage<V> {
   emote(id: CharacterId, emote: Emote): void;
   leave(): boolean;
   alone(): boolean;
+  off(): readonly CharacterId[];
   // A line from the server to everyone, on the clock `frame` is given.
   toast(text: string, now: number): void;
   dispose(): void;
@@ -90,6 +93,7 @@ body.side-stage #touch-actions, body.side-stage #touch-slots, body.side-stage #t
 body.side-stage #hud-team .centre { visibility: hidden; }
 #side-ui { position: fixed; inset: 0; z-index: 9; pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; color: var(--on-glass); font: 600 14px/1.2 var(--font-text); }
 #side-ui [hidden] { display: none; }
+body.side-quiet #touch-menu { visibility: hidden; }
 body.side-alone #side-toast, body.side-stage:has(.hw-mine:not([hidden])) #side-toast, body.side-alone #hud-team, body.side-alone #touch-chat, body.side-alone #touch-emote, body.side-alone #chat-toasts, body.side-alone #chat-panel { display: none !important; }
 #side-cover { position: absolute; inset: 0; display: grid; place-items: center; background: #f3dcc0; color: #2a1d14; font: 700 clamp(20px, 3vw, 28px)/1.3 var(--font-display); }
 /* One row in the corner: the lane's floor is drawn above it. */
@@ -277,6 +281,7 @@ export function createSideStage<V>({ doc, keys, parent, place, touch, ready, com
     emote: (id, emote) => place.emote(id, emote),
     leave: () => place.leave?.() ?? true,
     alone: () => place.alone?.() ?? false,
+    off: () => place.off?.() ?? [],
     dispose() {
       if (gone) return;
       gone = true;

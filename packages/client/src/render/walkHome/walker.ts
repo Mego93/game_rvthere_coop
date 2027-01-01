@@ -1,5 +1,6 @@
 import { CHARACTER_IDS, PLAYER_COLOURS, PLAYER_RADIUS, defaultAppearance, type Appearance, type CharacterId } from '@lodgy/shared';
 import * as THREE from 'three';
+import { CASE_TINTS, caseBase } from '../homeward/caseColours';
 import { createAnimator, type Animator } from '../humanAnimator';
 import { HUMAN_SCALE, STRIDE_SPEEDS } from '../humanMotion';
 import { createHuman, disposeHuman, lookFor, type Human } from '../humanRig';
@@ -17,7 +18,6 @@ export interface Walker {
 // Turned this far out of the street's line, toward the camera, so that his face shows.
 const OPEN = 0.5;
 const STOPPED = 1;
-const CASE_TINT = [0xc8473e, 0x2f6f8f, 0xd99a2b, 0x4f7d55, 0x7a4f8d, 0x2a9d8f];
 const CASE_HEIGHT = 0.72;
 const LEAN = 0.6;
 // Through the door: how far in he goes, and the seconds it opens, he walks and it closes.
@@ -67,7 +67,7 @@ export function createWalker(me: CharacterId, appearance: Appearance | undefined
       if (!mesh.isMesh) return;
       const own = (mesh.material as THREE.MeshStandardMaterial).clone();
       own.userData = {};
-      own.color.multiply(new THREE.Color(CASE_TINT[order % CASE_TINT.length]!));
+      own.color.copy(caseBase(own)).multiply(new THREE.Color(CASE_TINTS[order]));
       // A little of its own light, so that the colour reads against the pavement.
       own.emissive?.copy(own.color).multiplyScalar(0.12);
       mesh.material = own;
@@ -79,7 +79,7 @@ export function createWalker(me: CharacterId, appearance: Appearance | undefined
     fit.scale.setScalar(CASE_HEIGHT / (height || CASE_HEIGHT));
     bag.add(fit);
   } else {
-    const shell = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.3, 4, 10).scale(1, 1, 0.65).translate(0, 0.34, 0), new THREE.MeshStandardMaterial({ color: CASE_TINT[order % CASE_TINT.length] }));
+    const shell = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.3, 4, 10).scale(1, 1, 0.65).translate(0, 0.34, 0), new THREE.MeshStandardMaterial({ color: CASE_TINTS[order] }));
     bag.add(shell);
     owned.push(shell.geometry, shell.material);
   }

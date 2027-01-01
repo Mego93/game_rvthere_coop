@@ -44,6 +44,12 @@ export function ringAt(t: number): { beat: number | null; scale: number; open: b
   return { beat, scale: 1 + clamp(until / TURBULENCE_PERIOD) * RING_WIDE, open: Math.abs(until) <= BEAT_WINDOW + 1e-9 };
 }
 
+// Space closes on the ring, unless something is being typed.
+export function beatKey(event: { code: string; target: EventTarget | null }, ringShown: boolean): boolean {
+  const tag = (event.target as { tagName?: string } | null)?.tagName?.toUpperCase() ?? '';
+  return event.code === 'Space' && ringShown && !['INPUT', 'TEXTAREA', 'SELECT'].includes(tag);
+}
+
 export function pressAt(t: number): BeatPress | null {
   const beat = beatIndex(TURBULENCE_LEAD, TURBULENCE_PERIOD, t);
   return beat === null || beat >= TURBULENCE_BEATS ? null : { beat, off: Math.round((t - beatTime(beat)) * 1000) / 1000 };
@@ -245,7 +251,7 @@ export function createHomewardOverlay(parent: HTMLElement, options: HomewardOver
     if (event.detail === 0) press();
   });
   const key = (event: KeyboardEvent) => {
-    if (event.code !== 'Space' || beat.hidden || event.target === input) return;
+    if (!beatKey(event, !beat.hidden)) return;
     event.preventDefault();
     if (event.type === 'keydown' && !event.repeat) press();
   };

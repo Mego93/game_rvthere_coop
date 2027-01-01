@@ -33,6 +33,8 @@ export interface SideRunDeps {
   rapier: Rapier;
   send(message: ClientMessage): void;
   complain(): void;
+  // Closes the chat and the emote wheel.
+  alone(): void;
 }
 
 export interface SideRun {
@@ -148,11 +150,15 @@ export function createSideRun(first: SideKind, deps: SideRunDeps): SideRun {
     frame(seconds, now, alpha) {
       swap.step();
       const stage = swap.stage();
-      deps.faces(teamView(deps.lobby().players, [], deps.playerId, CHARACTER_IDS));
       touchUi?.setJoystick(hasJoystick(input) ? input.joystick() : null);
       const canvas = renderer.domElement;
       stage.frame(seconds, now, alpha, canvas.clientWidth / Math.max(1, canvas.clientHeight));
-      doc.body.classList.toggle('side-alone', stage.alone());
+      const alone = stage.alone();
+      doc.body.classList.toggle('side-alone', alone);
+      if (alone) deps.alone();
+      const off = stage.off();
+      const players = deps.lobby().players.map((p) => (off.includes(p.appearance.characterId as CharacterId) ? { ...p, connected: false } : p));
+      deps.faces(teamView(players, [], deps.playerId, CHARACTER_IDS));
       renderer.toneMappingExposure = 1;
       renderer.render(stage.scene, stage.camera);
     },

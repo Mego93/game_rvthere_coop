@@ -7,7 +7,7 @@ import { STREET_MODELS, loadStreetAssets, type StreetAssets } from '../render/wa
 import { createStreetPictures } from '../render/walkHome/streetPictures';
 import { createWalkOverlay } from '../render/walkHome/walkOverlay';
 import { createWalkScene, type WalkScene } from '../render/walkHome/walkScene';
-import { blendStreet } from './endingModel';
+import { blendStreet, createQuietMenu } from './endingModel';
 import { createStreetSounds } from './endingHeard';
 import { playHeard, type EndingSounds } from './endingPlay';
 import type { SidePlace } from './sideStage';
@@ -39,6 +39,11 @@ export function createStreetPlace({ parent, me, appearance, lite, touch, reduced
   const overlay = createWalkOverlay(parent, { reducedMotion });
   const predictor = createWalkPredictor(me);
   const heard = createStreetSounds();
+  const menu = createQuietMenu();
+  const page = parent.ownerDocument;
+  const touched = () => menu.touch();
+  const TOUCHES = ['pointerdown', 'keydown'] as const;
+  for (const name of TOUCHES) page.defaultView?.addEventListener(name, touched, true);
 
   // The order of the pictures comes with the first view, so the street is made then.
   const open = (seed: number) => {
@@ -73,10 +78,11 @@ export function createStreetPlace({ parent, me, appearance, lite, touch, reduced
       // The server's phase is the one everybody is shown.
       return own && view.walk.phase === 'street' ? { ...view, walk: own } : view;
     },
-    draw(view, seconds, _now, aspect) {
+    draw(view, seconds, now, aspect) {
       if (!walk && !gone) open(view.walk.seed);
       walk?.update(view.walk, seconds, aspect);
       overlay.update(view.walk.phase, view.walk.phaseSeconds);
+      page.body.classList.toggle('side-quiet', menu.hidden(view.walk.phase, now));
       playHeard(sounds, heard(view.walk));
       const hint = !touch && view.walk.phase === 'street' && view.walk.phaseSeconds < 8 ? '← → or A D: walk' : '';
       return { controls: { jump: false, crouch: false, use: null }, hint, end: null };
@@ -87,6 +93,8 @@ export function createStreetPlace({ parent, me, appearance, lite, touch, reduced
     alone: () => true,
     dispose() {
       gone = true;
+      for (const name of TOUCHES) page.defaultView?.removeEventListener(name, touched, true);
+      page.body.classList.remove('side-quiet');
       sounds.loop('suitcaseWheels', false);
       sounds.loop('streetPiano', false);
       overlay.dispose();
