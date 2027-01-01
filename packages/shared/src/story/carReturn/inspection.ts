@@ -156,7 +156,7 @@ const sticks = (bill: ReturnBill, stop: InspectionStop): boolean =>
 
 export function stepInspection(inspection: Inspection, dt: number, present: readonly CharacterId[]): InspectionEffect[] {
   const effects: InspectionEffect[] = [];
-  if (inspection.done) return effects;
+  if (inspection.done || !(dt >= 0) || !Number.isFinite(dt)) return effects;
   inspection.present = [...present];
   const t = inspection.t + dt;
   // Sums of small steps fall a hair short of a whole time.

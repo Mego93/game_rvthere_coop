@@ -296,20 +296,21 @@ describe('rule 19: passers-by', () => {
     expect(view(p).passers).toEqual([]);
     expect(p.l.counted).toBe(0);
   });
-  test('one still on his way when the video ends walks on, and costs nothing more', () => {
-    const p = play(['alexander', 'rafael']);
-    toVideo(p);
-    p.l.video!.passers = [{ at: 19, dir: -1 }];
-    at(p, 24.9);
-    const before = view(p).passers[0]!;
-    run(p, 1.1);
-    const after = view(p).passers[0]!;
-    expect(view(p).phase).toBe('likes');
-    expect(after.id).toBe(before.id);
-    expect(before.x - after.x).toBeCloseTo(1.1 * 1.3, 1);
-    run(p, 4);
-    expect(view(p).phase).toBe('video');
-    expect(p.l.counted).toBe(0);
+  test('when the video ends they hurry out by the nearer side, and none is left for the next', () => {
+    let left = 0;
+    for (let seed = 0; seed < 60; seed++) {
+      const p = play(['alexander', 'rafael', 'nandan'], seed);
+      toVideo(p);
+      place(p, 'rafael', -8);
+      place(p, 'nandan', -8);
+      while (p.l.phase === 'video') step(p);
+      left += view(p).passers.length;
+      for (const passer of view(p).passers) expect(passer.dir).toBe(passer.x < 0 ? -1 : 1);
+      while (p.l.phase === 'likes') step(p);
+      expect(p.l.phase).toBe('video');
+      expect(view(p).passers).toEqual([]);
+    }
+    expect(left).toBeGreaterThan(20);
   });
   test('not from behind, and not by the one filming', () => {
     const p = play(TRIO);

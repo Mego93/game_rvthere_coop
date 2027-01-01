@@ -34,6 +34,12 @@ describe('inspection', () => {
     expect(run(0.5, 0.5, 100).effects).toEqual(run(0.5, 0.5, 1 / 60).effects);
   });
 
+  it('is not stopped for good by a step that is no time', () => {
+    const inspection = newInspection({ fuel: 1, health: 1, seed: 1 });
+    for (const dt of [Number.NaN, -1, Infinity]) expect(stepInspection(inspection, dt, [])).toEqual([]);
+    expect(inspection.t).toBe(0);
+  });
+
   it('walks without jumping, never nearer than 0.45 m to the car', () => {
     const dt = 1 / 60;
     let last = inspectorAt(0);

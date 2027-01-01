@@ -3,7 +3,7 @@ import { CHARACTER_IDS, type CharacterId } from '../../characters';
 import { TICK_DT } from '../../constants';
 import {
   LOUNGE_ASK_EVERY, LOUNGE_BLOCK, LOUNGE_FIRST_ASK, LOUNGE_HALF_LANE, LOUNGE_HAPPINESS, LOUNGE_HAPPY_SCORE, LOUNGE_INTRO_SECONDS, LOUNGE_LEAN_AT,
-  LOUNGE_LEAN_SECONDS, LOUNGE_LIGHT_REACH, LOUNGE_LIGHT_X, LOUNGE_LIKES_SECONDS, LOUNGE_LUIZ_X, LOUNGE_PASSER_EDGE, LOUNGE_PASSER_SPEED, LOUNGE_PICTURE_SPEED,
+  LOUNGE_LEAN_SECONDS, LOUNGE_LIGHT_REACH, LOUNGE_LIGHT_X, LOUNGE_LIKES_SECONDS, LOUNGE_LUIZ_X, LOUNGE_PASSER_EDGE, LOUNGE_PASSER_HURRY, LOUNGE_PASSER_SPEED, LOUNGE_PICTURE_SPEED,
   LOUNGE_PICTURE_WIDTH, LOUNGE_POSES, LOUNGE_POSE_HEARD, LOUNGE_POSE_SHOWN, LOUNGE_POSE_WITHIN, LOUNGE_REACH, LOUNGE_RUN_SPEED, LOUNGE_SLIDE_OFF, LOUNGE_SLIDE_SECONDS,
   LOUNGE_STAND_X, LOUNGE_STARS, LOUNGE_STAR_RANGE, LOUNGE_TOOK_SLACK, LOUNGE_TROLLEY_BY, LOUNGE_TROLLEY_FROM, LOUNGE_TROLLEY_HANDLE, LOUNGE_VIDEO_SECONDS, LOUNGE_WALK_SPEED,
 } from './constants';
@@ -137,7 +137,7 @@ function startVideo(l: Lounge, next: { kind: LoungeVideoKind; star: CharacterId;
   l.green = Math.max(l.green, index / (index + 1 + after));
   l.lastOrder = next.order;
   l.video = { kind: next.kind, star: next.star, index, suit: l.suits.includes(next.star), walk: next.kind === 'review' ? [{ t: 0, x: LOUNGE_LUIZ_X }] : loungeStarWalk(rand, from), asks: loungeAsks(rand), passers: loungePassers(rand) };
-  Object.assign(l, { phase: 'video', t: 0, asked: 0, open: null, posed: null, good: 0, spawned: 0, counted: 0, framed: 0, lit: 0, lean: null, eaten: 0, dropped: 0 });
+  Object.assign(l, { phase: 'video', t: 0, asked: 0, open: null, posed: null, good: 0, passers: [], spawned: 0, counted: 0, framed: 0, lit: 0, lean: null, eaten: 0, dropped: 0 });
   l.star = { x: from, vx: 0 };
   l.phone = { x: LOUNGE_STAND_X, by: null, dropped: false };
   l.light = { x: LOUNGE_LIGHT_X, by: null };
@@ -229,13 +229,13 @@ function walk(l: Lounge, dt: number, inputs: Partial<Record<CharacterId, LoungeI
   }
 }
 
-function walkPassers(l: Lounge, dt: number) {
-  for (const passer of l.passers) passer.x += passer.dir * LOUNGE_PASSER_SPEED * dt;
+function walkPassers(l: Lounge, dt: number, speed: number) {
+  for (const passer of l.passers) passer.x += passer.dir * speed * dt;
   l.passers = l.passers.filter((passer) => Math.abs(passer.x) <= LOUNGE_PASSER_EDGE + EPSILON);
 }
 
 function stepPassers(l: Lounge, dt: number, out: LoungeEffect[]) {
-  walkPassers(l, dt);
+  walkPassers(l, dt, LOUNGE_PASSER_SPEED);
   const plans = l.video!.passers;
   while (l.spawned < plans.length && l.t >= plans[l.spawned]!.at - EPSILON) {
     const { at, dir } = plans[l.spawned]!;
@@ -268,8 +268,7 @@ function endVideo(l: Lounge, out: LoungeEffect[]) {
   l.results.push({ kind: video.kind, star: video.star, score, likes, comment });
   out.push({ kind: 'likes', score, likes, comment });
   Object.assign(l, { phase: 'likes', t: 0, open: null, posed: null });
-  // Those still on their way walk on, and no longer cost anything.
-  for (const passer of l.passers) passer.counted = true;
+  for (const passer of l.passers) Object.assign(passer, { dir: passer.x < 0 ? -1 : 1, counted: true });
   l.star.vx = 0;
   l.phone.by = null;
   l.light.by = null;
@@ -347,7 +346,7 @@ export function stepLounge(l: Lounge, dt: number, inputs: Partial<Record<Charact
     if (l.phase === 'video') stepVideo(l, h, inputs, out);
     else {
       l.t += h;
-      walkPassers(l, h);
+      walkPassers(l, h, LOUNGE_PASSER_HURRY);
       if (l.phase !== 'slide') walk(l, h, inputs);
       else {
         fetchTrolley(l, h);

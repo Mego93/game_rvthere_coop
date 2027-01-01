@@ -31,6 +31,8 @@ export const LOUNGE_PASSER_TO = 16;
 // Out of the widest picture.
 export const LOUNGE_PASSER_EDGE = 12;
 export const LOUNGE_PASSER_SPEED = 1.3;
+// Once a video has ended: from anywhere, out by the nearer side before the next.
+export const LOUNGE_PASSER_HURRY = 3.6;
 export const LOUNGE_BLOCK = 0.5;
 
 export const LOUNGE_LUIZ_X = 2.2;

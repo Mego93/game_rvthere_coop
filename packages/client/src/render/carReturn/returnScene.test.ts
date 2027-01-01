@@ -164,6 +164,18 @@ describe('the car return scene', () => {
     }
   });
 
+  it('frees the figure of a friend who leaves, and every figure at the end', () => {
+    const own = createReturnScene({ lite: true, me: 'huu' });
+    const view = inspectionView(newInspection({ fuel: 1, health: 1, seed: 1 }));
+    own.update({ view, present: ALL, figures }, STEP, PHONE);
+    const freed = vi.spyOn(THREE.Skeleton.prototype, 'dispose');
+    own.update({ view, present: ALL.slice(1), figures }, STEP, PHONE);
+    expect(freed).toHaveBeenCalledTimes(1);
+    own.dispose();
+    expect(freed.mock.calls.length).toBeGreaterThanOrEqual(ALL.length);
+    freed.mockRestore();
+  });
+
   it('takes everything down when disposed', () => {
     const own = createReturnScene({ lite: false, me: 'huu' });
     expect(own.root.children.length).toBeGreaterThan(3);

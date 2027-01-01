@@ -1,11 +1,11 @@
-import { CHARACTER_NAMES, PLAYER_COLOURS, defaultAppearance, type Appearance, type CharacterId, type Emote, type PlayerSnapshot } from '@lodgy/shared';
+import { CHARACTER_IDS, CHARACTER_NAMES, PLAYER_COLOURS, defaultAppearance, type Appearance, type CharacterId, type Emote, type PlayerSnapshot } from '@lodgy/shared';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createAnimator, type Animator } from '../humanAnimator';
 import { createHuman, disposeHuman, type Human, type HumanPart } from '../humanRig';
 import { aimBone, costumeLook, walkRate } from '../palaisFigures';
-import { createPlayerMesh, placePlayerMesh, playEmote } from '../playerMesh';
+import { createPlayerMesh, disposePlayerMesh, placePlayerMesh, playEmote } from '../playerMesh';
 import { INSPECTOR_SPEED, type InspectorPose } from './shared';
 
 // The man from the rental company, and the friends who wait for him to finish.
@@ -294,9 +294,7 @@ export function createFriends(me: CharacterId, appearances: Partial<Record<Chara
   const meshes = new Map<CharacterId, THREE.Group>();
   const drop = (mesh: THREE.Group) => {
     mesh.removeFromParent();
-    const label = mesh.getObjectByName('label') as THREE.Sprite | undefined;
-    label?.material.map?.dispose();
-    label?.material.dispose();
+    disposePlayerMesh(mesh);
   };
   return {
     group,
@@ -310,7 +308,7 @@ export function createFriends(me: CharacterId, appearances: Partial<Record<Chara
         if (!present.includes(f.id)) continue;
         let mesh = meshes.get(f.id);
         if (!mesh) {
-          mesh = createPlayerMesh(CHARACTER_NAMES[f.id]!, PLAYER_COLOURS[present.indexOf(f.id) % PLAYER_COLOURS.length]!, appearances[f.id] ?? defaultAppearance(f.id));
+          mesh = createPlayerMesh(CHARACTER_NAMES[f.id]!, PLAYER_COLOURS[CHARACTER_IDS.indexOf(f.id) % PLAYER_COLOURS.length]!, appearances[f.id] ?? defaultAppearance(f.id));
           mesh.name = `friend-${f.id}`;
           const label = mesh.getObjectByName('label');
           if (label && f.id === me) label.visible = false;
