@@ -1,3 +1,4 @@
+import { CASE_HANDS } from './story/constants';
 import { carryRider, createBalloonSky, roundSky, type SkyState } from './balloonSky';
 import { balloon } from './courses/balloon';
 import { castShot } from './shots';
@@ -73,6 +74,8 @@ export interface WorldOptions {
   enemyPacing?: boolean;
   // The story villa: no race win, no fuel use, no coins, and `use` at a course spot emits a spot event.
   story?: boolean;
+  // The finish box does not win the world: the story ends the drive by itself.
+  openEnded?: boolean;
   // Nobody has a gun and nobody can be hurt.
   harmless?: boolean;
   // A downed player is not auto-respawned: he stays down until revived (story worlds and outings).
@@ -204,6 +207,8 @@ export interface World {
   // Ends fly and infinite for everyone but `keepId` (null: everyone); the room calls it when the admin changes.
   clearAdminModes(keepId: string | null): void;
   teleportPlayer(id: string, pos: Vec3): void;
+  // Saturday's suitcase into or out of the hands; false when the player cannot take it.
+  holdCase(id: string, on: boolean): boolean;
   // The balloon flight only: moves the basket and whoever stands in it, and the balloons with it. Call before step.
   setSky(sky: SkyState): void;
   setPlayerHealth(id: string, health: number): void;
@@ -1300,7 +1305,7 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
         const restarting = vehicleLost(centre, vehicle.health(), course.killPlaneY) || belowWater(course, centre) || restartPending;
         restartPending = false;
         if (restarting) restart(events);
-        if (finishByPlayers ? !restarting && playersInFinish() : !story && reachedFinish(centre, course.finish, restarting)) won = true;
+        if (finishByPlayers ? !restarting && playersInFinish() : !story && options.openEnded !== true && reachedFinish(centre, course.finish, restarting)) won = true;
       }
       return events;
     },
@@ -1509,6 +1514,13 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
       }
     },
     teleportPlayer: (id, pos) => players.teleport(id, pos),
+    holdCase(id, on) {
+      const player = players.get(id);
+      if (!player) return false;
+      if (on ? player.seat !== null || player.downed !== null || player.respawnIn !== null || player.hands !== null : player.hands !== CASE_HANDS) return false;
+      players.setHands(id, on ? CASE_HANDS : null);
+      return true;
+    },
     jamClear: () =>
       closers.map((_, index) => {
         if (course.jam!.blockages[index]!.kind === 'argument') return false;

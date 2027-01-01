@@ -33,7 +33,7 @@ export function gateGoalLabel(day: number, goals: readonly GoalState[], night = 
   const def = STORY_DAYS[day];
   if (!def) return null;
   if (jamPending(day, goals)) return night || clock < MIDDAY_CLOCK ? null : 'Go to the riad';
-  const drive = def.goals.find((goal) => goal.kind === 'drive' && goals.some((state) => state.id === goal.id && state.status === 'pending'));
+  const drive = def.goals.find((goal) => (goal.kind === 'drive' || goal.kind === 'carReturn') && goals.some((state) => state.id === goal.id && state.status === 'pending'));
   const goal = outingAtGate(def, goals) ?? minigameAtGate(def, goals) ?? drive;
   if (goal) return goal.label;
   // A reopened day: the gate leads straight to the place. At night only the evening's places are still open.

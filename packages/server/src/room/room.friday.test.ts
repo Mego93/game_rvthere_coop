@@ -602,4 +602,21 @@ describe('leaving, joining and reloading', () => {
     expect(ctx.lastOf('daySummary')).toMatchObject({ day: 6, done: ['shuttle', 'flight'] });
     ctx.room.dispose();
   });
+
+  test('a finished Friday opens as Saturday, with a suitcase to pack', async () => {
+    const ctx = await friday({ characters: ['luiz', 'huu'] });
+    ctx.morning();
+    ctx.seconds(STORY_DAY_SECONDS);
+    expect(ctx.week().day).toBe(7);
+    for (const player of ctx.players.slice(1)) ctx.room.setReady(player, true);
+    ctx.run(2);
+    expect(ctx.room.start(ctx.admin)).toBeNull();
+    ctx.run(2);
+    ctx.load();
+    ctx.run(32);
+    expect(ctx.world().course.id).toBe('villa');
+    expect(ctx.week().goals.map((goal) => goal.id)).toEqual(['pack', 'returnCar']);
+    expect(ctx.state().saturday!.cases).toMatchObject({ luiz: 'bed', huu: 'bed' });
+    ctx.room.dispose();
+  });
 });
