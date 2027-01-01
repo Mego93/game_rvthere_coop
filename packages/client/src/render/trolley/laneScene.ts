@@ -1,8 +1,10 @@
-import type { Appearance, CharacterId } from '@lodgy/shared';
+import type { Appearance, CharacterId, Emote } from '@lodgy/shared';
 import * as THREE from 'three';
 import type { Look } from '../conditions';
 import type { ModelKey } from '../modelManifest';
 import { instantiate } from '../models';
+import { playEmote } from '../playerMesh';
+import { showBubble, tickBubble } from '../speechBubble';
 import type { TerminalAssets } from '../terminal/terminalAssets';
 import type { Pour } from '../terminal/terminalModels';
 import { signSurfaces } from '../terminal/terminalSigns';
@@ -12,6 +14,7 @@ import { edgeArrows, type EdgeArrow } from './laneArrows';
 import { LaneBatch } from './laneBatch';
 import { createLaneCamera, type LaneCamera } from './laneCamera';
 import { pourCrowd } from './laneCrowd';
+import { createLatePassengers, type LatePassengers } from './latePassengers';
 import { createMovers, type Movers } from './laneMovers';
 import { createPeople, type People } from './lanePeople';
 import { buildLaneSet, type SetSurfaces } from './laneSet';
@@ -36,6 +39,8 @@ export interface LaneFrame {
   view: RunView;
   present: readonly CharacterId[];
   figures: readonly LaneFigure[];
+  // The clapping's clock while the passengers of a late run clap; absent otherwise.
+  applause?: number;
 }
 
 export const figureOf = (f: LaneFriend): LaneFigure => ({
@@ -48,6 +53,8 @@ export interface LaneSceneOptions {
   me: CharacterId;
   appearances?: Partial<Record<CharacterId, Appearance>>;
   reducedMotion?: boolean;
+  // Touch screens: the floor is drawn higher, so that the buttons stand under it.
+  touch?: boolean;
   // Where the models that come with the page are taken from.
   game?: (key: ModelKey) => THREE.Object3D | null;
 }
@@ -64,6 +71,9 @@ export interface LaneScene {
   snap(): void;
   // The trolley and the friends out of the picture.
   arrows(): EdgeArrow[];
+  // Words over a friend's head, and his emote.
+  say(id: CharacterId, text: string): void;
+  emote(id: CharacterId, emote: Emote): void;
   dispose(): void;
 }
 
@@ -77,6 +87,8 @@ function drawHalo(context: CanvasRenderingContext2D, w: number): void {
   context.fillRect(0, 0, w, w);
 }
 
+const BUBBLE = 2.2;
+const TOUCH_MIDDLE = 1.8;
 const SHAKES: Partial<Record<RunEffect['kind'], number>> = { bump: 0.4, hardStop: 0.7, tip: 1 };
 
 // The game's lights and fog for this place: the lane carries its own light in its colours, and its own lamps for the figures.
@@ -87,7 +99,7 @@ export function laneLook(look: Look): Look {
 export function createLaneScene(options: LaneSceneOptions): LaneScene {
   const root = new THREE.Group();
   root.name = 'lane';
-  const camera = createLaneCamera({ reducedMotion: options.reducedMotion });
+  const camera = createLaneCamera({ reducedMotion: options.reducedMotion, middle: options.touch ? TOUCH_MIDDLE : undefined });
   const game = options.game ?? instantiate;
   const surfaces = createSurfaces(null);
   const signs: SetSurfaces = {
@@ -109,6 +121,7 @@ export function createLaneScene(options: LaneSceneOptions): LaneScene {
   let set: THREE.Object3D | null = null;
   let movers: Movers | null = null;
   let people: People | null = null;
+  let passengers: LatePassengers | null = null;
   let last: LaneFrame | null = null;
   let now = 0;
   let fresh = true;
@@ -125,6 +138,7 @@ export function createLaneScene(options: LaneSceneOptions): LaneScene {
     for (const material of materials) material.dispose();
     movers?.dispose();
     people?.dispose();
+    passengers?.dispose();
     root.clear();
   };
 
@@ -138,7 +152,8 @@ export function createLaneScene(options: LaneSceneOptions): LaneScene {
     set = pour.batch.build({ shadows: false }).get('shell')!;
     movers = createMovers(pour, assets ? game : null);
     people = createPeople(pour, assets ? game : null, options.me, options.appearances ?? {});
-    root.add(light, set, movers.group, people.group);
+    passengers = createLatePassengers();
+    root.add(light, set, movers.group, people.group, passengers.group);
     fresh = true;
   };
 
@@ -158,7 +173,24 @@ export function createLaneScene(options: LaneSceneOptions): LaneScene {
       else camera.update(target, seconds, aspect);
       movers!.update(frame.view, seconds, now, fresh);
       people!.update(frame, seconds, now, fresh);
+      passengers!.update(frame.applause);
+      for (const figure of frame.present) {
+        const mesh = people!.figure(figure);
+        if (mesh) tickBubble(mesh, now);
+      }
       fresh = false;
+    },
+    say(id, text) {
+      const mesh = people?.figure(id);
+      if (!mesh) return;
+      showBubble(mesh, text, now);
+      // As the names: the side camera stands further off than the game's.
+      mesh.getObjectByName('bubble')?.scale.multiplyScalar(options.lite ? BUBBLE + 0.8 : BUBBLE);
+    },
+    emote(id, emote) {
+      const mesh = people?.figure(id);
+      // Luiz sits: only those on their feet have the gestures.
+      if (mesh && id !== 'luiz') playEmote(mesh, emote, now);
     },
     react(effects) {
       for (const e of effects) camera.shake(SHAKES[e.kind] ?? 0);

@@ -18,6 +18,8 @@ import { courseIds } from './courses/index';
 import { SPOT_KINDS, type SpotKind } from './story/days';
 import { SELLER_STATES } from './sellers';
 import { cleanPick, isOutfitPick, type OutfitPick } from './story/outfit';
+import type { RunEffect } from './story/trolley/run';
+import type { TrolleyView } from './story/trolley/view';
 import { SOUK_KINDS, type SoukKind } from './story/souk';
 import { clamp, deepFreeze, type Quat, type Vec3 } from './math';
 import type { PropSnapshot } from './props';
@@ -295,10 +297,28 @@ export interface SnapshotMessage extends WorldSnapshot {
   absent?: CharacterId[];
 }
 
+// The places seen from the side, which have a stage of their own instead of a course and its world.
+export const SIDE_KINDS = ['trolley'] as const;
+export type SideKind = (typeof SIDE_KINDS)[number];
+export type SideView = TrolleyView;
+export type SideEffect = RunEffect;
+
+export interface SideSnapshotMessage {
+  type: 'sideSnapshot';
+  tick: number;
+  // As in SnapshotMessage.
+  ackSeq: number;
+  // The receiving client's own view.
+  side: SideView;
+  // What happened since the last one.
+  effects?: SideEffect[];
+}
+
 export type ServerMessage =
   | { type: 'welcome'; playerId: string; room: string }
   | LobbyMessage
   | SnapshotMessage
+  | SideSnapshotMessage
   | EventMessage
   | ResultsMessage
   | StageMessage
@@ -483,8 +503,9 @@ export interface ToastMessage {
 }
 
 // A chained run moved to another stage (index counts from 0, of is the stage count); also sent to a player who joins mid-chain.
-export interface StageMessage {
+export interface CourseStageMessage {
   type: 'stage';
+  side?: never;
   courseId: string;
   index: number;
   of: number;
@@ -492,6 +513,19 @@ export interface StageMessage {
   timeOfDay?: TimeOfDay;
   weather?: WeatherSetting;
 }
+
+export interface SideStageMessage {
+  type: 'stage';
+  side: SideKind;
+  // A side stage has no course; named so that a reader of either kind may ask.
+  courseId?: never;
+  index?: never;
+  of?: never;
+  timeOfDay?: never;
+  weather?: never;
+}
+
+export type StageMessage = CourseStageMessage | SideStageMessage;
 
 // `id` counts a room's chat lines from 1; `at` is the server clock in whole seconds, opaque to clients.
 export interface ChatMessage {
@@ -761,6 +795,19 @@ const isVec3 = (value: unknown): value is Vec3 =>
 const isQuat = (value: unknown): value is Quat => isRecord(value) && finite(value.w) && isVec3(value);
 const isVec2 = (value: unknown): value is { x: number; z: number } =>
   isRecord(value) && finite(value.x) && finite(value.z);
+const isTextList = (value: unknown): boolean => Array.isArray(value) && value.every(isText);
+const isRunView = (value: unknown): boolean =>
+  isRecord(value) && [value.left, value.x, value.speed, value.tilt, value.nausea].every(finite) && [value.tipped, value.inside, value.done].every((flag) => typeof flag === 'boolean') &&
+  isCharacterList(value.pushers) && isTextList(value.open) && isTextList(value.bottles) && isRecord(value.held) && Object.values(value.held).every(finite) &&
+  isRecord(value.cases) && Object.values(value.cases).every(finite) && isByCharacter(value.carrying, isText) && (value.toilet === null || isText(value.toilet)) && (value.staff === 'none' || value.staff === 'alone' || value.staff === 'late');
+const isLaneFigure = (value: unknown): boolean =>
+  isRecord(value) && isCharacterId(value.id) && [value.x, value.y, value.yaw, value.vy].every(finite) && typeof value.grounded === 'boolean' && typeof value.deep === 'boolean' &&
+  (value.stance === 'stand' || value.stance === 'crouch' || value.stance === 'slide');
+const isLaneOwn = (value: unknown): boolean =>
+  isRecord(value) && isVec3(value.pos) && isVec2(value.walk) && isVec2(value.carry) && isVec2(value.slideDir) && [value.vy, value.slideTicks, value.slideCooldown, value.slideAir, value.launch, value.yaw].every(finite) &&
+  [value.grounded, value.crouched, value.use].every((flag) => typeof flag === 'boolean') && (value.platform === null || isCount(value.platform));
+const isTrolleyView = (value: unknown): boolean =>
+  isRecord(value) && value.kind === 'trolley' && isCharacterList(value.present) && isRunView(value.run) && Array.isArray(value.friends) && value.friends.every(isLaneFigure) && (value.me === undefined || isLaneOwn(value.me));
 const isVehicleState = (value: unknown): value is VehicleState =>
   isRecord(value) &&
   isVec3(value.pos) &&
@@ -1041,12 +1088,15 @@ export function parseServerMessage(raw: string): ServerMessage | null {
     case 'storyState':
       return isStoryState(data) ? message : null;
     case 'stage':
+      if (data.side !== undefined) return (SIDE_KINDS as readonly unknown[]).includes(data.side) ? message : null;
       return isText(data.courseId) && isCount(data.index) && isCount(data.of) && data.of >= 1 && data.index < data.of &&
         (data.timeOfDay === undefined || isTimeOfDay(data.timeOfDay)) && (data.weather === undefined || isWeatherSetting(data.weather))
         ? message
         : null;
     case 'splash':
       return isText(data.playerId) && isVec3(data.pos) ? message : null;
+    case 'sideSnapshot':
+      return isCount(data.tick) && isCount(data.ackSeq) && isTrolleyView(data.side) && (data.effects === undefined || (Array.isArray(data.effects) && data.effects.every((effect) => isRecord(effect) && isText(effect.kind)))) ? message : null;
     case 'snapshot':
       return isCount(data.tick) &&
         isCount(data.ackSeq) &&

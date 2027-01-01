@@ -615,7 +615,7 @@ describe('leaving, joining and reloading', () => {
     ctx.load();
     ctx.run(32);
     expect(ctx.world().course.id).toBe('villa');
-    expect(ctx.week().goals.map((goal) => goal.id)).toEqual(['pack', 'returnCar']);
+    expect(ctx.week().goals.map((goal) => goal.id)).toEqual(['pack', 'returnCar', 'plane']);
     expect(ctx.state().saturday!.cases).toMatchObject({ luiz: 'bed', huu: 'bed' });
     ctx.room.dispose();
   });

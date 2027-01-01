@@ -91,3 +91,12 @@ describe('the side camera', () => {
     expect(lane.camera.position.y).toBeCloseTo(rest.y, 2);
   });
 });
+
+it('draws the floor higher when the middle of the picture is lower', () => {
+  const at = (middle?: number) => {
+    const lane = createLaneCamera(middle === undefined ? {} : { middle });
+    lane.snap({ x: 20, floor: 0, facing: 1 }, 16 / 9);
+    return new THREE.Vector3(20, 0, 0).project(lane.camera).y;
+  };
+  expect(at(1.8)).toBeGreaterThan(at() + 0.15);
+});

@@ -68,6 +68,7 @@ export * from './story/windscreen';
 export * from './story/beat';
 export * from './story/dressing';
 export * from './story/packing';
+export * from './story/trolley';
 export * from './story/returnBay';
 export * from './story/shuttle';
 export * from './story/ownGame';

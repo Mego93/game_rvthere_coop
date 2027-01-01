@@ -29,6 +29,7 @@ import {
   type CharacterId,
   type DayDef,
   type GoalDef,
+  type GoalState,
   type InputFields,
   type Packing,
   type PlayerSnapshot,
@@ -59,6 +60,7 @@ interface Trip {
   soon: number | null;
 }
 
+const PLANE_LINE = 'The flight is coming soon';
 // m above or below a friend's feet his suitcase can still be reached.
 const REACH_HEIGHT = 1.5;
 
@@ -74,6 +76,7 @@ export function createSaturday(ctx: SaturdayContext) {
   let warned = false;
   let leaveIn: number | null = null;
   let gone = false;
+  let boarding = false;
   let trip: Trip | null = null;
   let car: CarResult | null = null;
 
@@ -177,7 +180,17 @@ export function createSaturday(ctx: SaturdayContext) {
       ran = 0;
       warned = false;
       gone = false;
+      boarding = false;
       car = null;
+    },
+
+    // A day reopened: once the car is given back there is no more packing, so what was missed stays missed.
+    resumed(saved: readonly GoalState[]) {
+      const pack = goal('pack');
+      const back = goal('carReturn');
+      if (!pack || !back || pending('carReturn') || !saved.some((entry) => entry.id === pack.id && entry.status === 'missed')) return;
+      const week = ctx.week();
+      ctx.setWeek({ ...week, goals: week.goals.map((entry) => (entry.id === pack.id ? { ...entry, status: 'missed' as const } : entry)) });
     },
 
     newWorld() {
@@ -197,7 +210,11 @@ export function createSaturday(ctx: SaturdayContext) {
 
     // A use of the villa's gate; false on a day whose gate does something else.
     useGate(world: World, playerId: string): boolean {
-      if (!pending('carReturn')) return false;
+      if (!pending('carReturn') && !pending('trolley')) {
+        if (!goal('trolley')) return false;
+        toast(PLANE_LINE);
+        return true;
+      }
       const id = characterOf(playerId);
       const snap = world.snapshot().players.find((entry) => entry.playerId === playerId);
       // The car stands by the gate: a press that loads a suitcase does only that.
@@ -223,19 +240,23 @@ export function createSaturday(ctx: SaturdayContext) {
       return true;
     },
 
-    // At the villa, every tick. True when the group leaves for the airport.
-    villaStep(world: World, inputs: ReadonlyMap<string, InputFields>): boolean {
-      if (!pending('carReturn')) return false;
-      stepPacking(world, inputs);
-      ran += TICK_DT;
-      if (!warned && ran >= SATURDAY_WARN_SECONDS - 1e-6) {
-        warned = true;
-        toast(`Leaving for the airport in ${SATURDAY_LEAVE_SECONDS - SATURDAY_WARN_SECONDS} s`);
+    // At the villa, every tick. Where the group leaves for now, or null while it stays: with the car to give back, or already without it.
+    villaStep(world: World, inputs: ReadonlyMap<string, InputFields>): 'road' | 'plane' | null {
+      const road = pending('carReturn') !== undefined;
+      if (!road && !pending('trolley')) return null;
+      if (road) {
+        stepPacking(world, inputs);
+        ran += TICK_DT;
+        if (!warned && ran >= SATURDAY_WARN_SECONDS - 1e-6) {
+          warned = true;
+          toast(`Leaving for the airport in ${SATURDAY_LEAVE_SECONDS - SATURDAY_WARN_SECONDS} s`);
+        }
       }
       if (leaveIn !== null) leaveIn -= TICK_DT;
-      if (ran < SATURDAY_LEAVE_SECONDS - 1e-6 && (leaveIn === null || leaveIn > 1e-9)) return false;
-      leave();
-      return true;
+      const called = leaveIn !== null && leaveIn <= 1e-9;
+      if (!called && !(road && ran >= SATURDAY_LEAVE_SECONDS - 1e-6)) return null;
+      if (road) leave();
+      return road ? 'road' : 'plane';
     },
 
     // The road is built and every friend is in the car.
@@ -244,7 +265,7 @@ export function createSaturday(ctx: SaturdayContext) {
       trip = { crew: createCrew(ctx, world), still: 0, soon: null };
     },
 
-    // On the way, every tick. True when the group goes back to the villa.
+    // On the way, every tick. True when the group goes on into the airport.
     driveStep(world: World): boolean {
       const t = trip!;
       t.crew.welcome(world);
@@ -263,13 +284,26 @@ export function createSaturday(ctx: SaturdayContext) {
       return false;
     },
 
-    // Until there is a car return: the day waits at the bay, then the group is back.
+    // Until there is a car return: the day waits at the bay, then goes on without it.
     wait() {
-      // Counted anew at the villa, which the group is about to see again.
-      ran = 0;
-      warned = false;
       if (trip) trip.soon = SOON_SECONDS;
       toast('The car return is coming soon');
+      ctx.changed();
+    },
+
+    // Into the airport: the car counts as given back, with nothing paid for it.
+    toPlane() {
+      gone = true;
+      const def = pending('carReturn');
+      if (!def) return;
+      const week = ctx.week();
+      ctx.setWeek({ ...week, goals: week.goals.map((entry) => (entry.id === def.id ? { ...entry, status: 'done' as const } : entry)) });
+    },
+
+    // Luiz is at the plane: the line at its door.
+    boarded() {
+      boarding = true;
+      toast(PLANE_LINE);
       ctx.changed();
     },
 
@@ -280,8 +314,8 @@ export function createSaturday(ctx: SaturdayContext) {
     view(home: boolean): Pick<StoryStateMessage, 'saturday' | 'gateOpen' | 'leavingIn'> {
       if (!goal('carReturn')) return {};
       return {
-        saturday: { cases: packingView(suitcases()), ...(trip && trip.soon !== null ? { soon: true as const } : {}) },
-        ...(home && pending('carReturn') ? { gateOpen: true as const } : {}),
+        saturday: { cases: packingView(suitcases()), ...(boarding || (trip && trip.soon !== null) ? { soon: true as const } : {}) },
+        ...(home && (pending('carReturn') || pending('trolley')) ? { gateOpen: true as const } : {}),
         ...(leaveIn !== null ? { leavingIn: Math.ceil(leaveIn - 1e-6) } : {}),
       };
     },

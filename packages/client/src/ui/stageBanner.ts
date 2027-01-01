@@ -1,4 +1,4 @@
-import { getCourseDef, type StageMessage } from '@lodgy/shared';
+import { getCourseDef, type CourseStageMessage } from '@lodgy/shared';
 
 export const STAGE_BANNER_MS = 3000;
 
@@ -22,7 +22,7 @@ const STORY_TITLES: Readonly<Record<string, string>> = Object.freeze({
 });
 
 // "Stage 2 of 5: Bridge and forest"; a course with no label shows its id. In story mode a title, never a stage count.
-export function stageBannerText(message: Pick<StageMessage, 'courseId' | 'index' | 'of'>, story = false): string {
+export function stageBannerText(message: Pick<CourseStageMessage, 'courseId' | 'index' | 'of'>, story = false): string {
   const label = getCourseDef(message.courseId)?.label ?? message.courseId;
   if (story) return STORY_TITLES[message.courseId] ?? labelWithoutNumber(label);
   return `Stage ${message.index + 1} of ${message.of}: ${labelWithoutNumber(label)}`;
