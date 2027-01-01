@@ -77,6 +77,8 @@ interface Part {
 
 const CONCRETE = 0xc9c3b4;
 const METAL = 0x4a5560;
+// The canopy and its posts are white, as the front behind them is.
+const CANOPY_WHITE = 0xf4f3ee;
 const DARK = 0x23282e;
 const WOOD = 0xa9793f;
 const WHITE = 0xf1ede2;
@@ -89,7 +91,7 @@ const wheel = (x: number, z: number, radius: number): Part => ({ geometry: new T
 
 // What is built in code, in the item's own frame: standing on y 0, its width along x.
 export const STREET_BUILDERS: Partial<Record<StreetKind, (item: StreetItem, index: number) => Part[]>> = {
-  'canopy-post': (s) => [block(METAL, 0.18, s.h, 0.18), block(CONCRETE, s.w, 0.5, s.d)],
+  'canopy-post': (s) => [block(CANOPY_WHITE, 0.16, s.h, 0.16), block(CONCRETE, s.w, 0.5, s.d)],
   'zellige-wall': (s) => {
     const parts = [block(CONCRETE, s.w, 0.16, s.d), block(WHITE, s.w - 0.06, s.h - 0.28, s.d - 0.1, 0, 0.16), block(CONCRETE, s.w, 0.12, s.d, 0, s.h - 0.12)];
     const count = Math.floor((s.w - 0.2) / 0.34);
@@ -250,10 +252,10 @@ export function createStreet(course: BuiltCourse, options: { shadows: boolean; p
     const cx = (x0 + x1) / 2;
     const count = Math.ceil(w / 5);
     return [
-      block(METAL, w, 0.36, 0.18, cx, CANOPY.y - 0.06, CANOPY.z1),
-      block(0xd9a441, w, 0.05, 0.2, cx, CANOPY.y - 0.1, CANOPY.z1),
-      block(METAL, w, 0.12, 0.12, cx, CANOPY.y + 0.18, CANOPY.z0),
-      ...Array.from({ length: count + 1 }, (_, i) => block(METAL, 0.08, 0.1, CANOPY.z0 - CANOPY.z1, x0 + (i * w) / count, CANOPY.y + 0.2, (CANOPY.z0 + CANOPY.z1) / 2)),
+      block(CANOPY_WHITE, w, 0.36, 0.18, cx, CANOPY.y - 0.06, CANOPY.z1),
+      block(METAL, w, 0.05, 0.2, cx, CANOPY.y - 0.1, CANOPY.z1),
+      block(CANOPY_WHITE, w, 0.12, 0.12, cx, CANOPY.y + 0.18, CANOPY.z0),
+      ...Array.from({ length: count + 1 }, (_, i) => block(CANOPY_WHITE, 0.08, 0.1, CANOPY.z0 - CANOPY.z1, x0 + (i * w) / count, CANOPY.y + 0.2, (CANOPY.z0 + CANOPY.z1) / 2)),
     ];
   });
   halves[0]!.push(...coloured(beams, matrix.identity()));

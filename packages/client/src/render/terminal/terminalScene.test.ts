@@ -207,6 +207,14 @@ describe('the terminal signs', () => {
     for (const s of SIGNS) expect(s.ar, s.id).toMatch(/[\u0600-\u06ff]/);
   });
 
+  // Each sign's backing slab reaches 6 cm behind its face.
+  it('hides no face behind the slab of the sign hung back to back with it', () => {
+    for (const s of SIGNS.filter((s) => s.id.startsWith('checkin-back'))) {
+      const front = SIGNS.find((other) => other.id === s.id.replace('-back', ''))!;
+      expect(front.z - s.z, s.id).toBeGreaterThan(0.06);
+    }
+  });
+
   it('never points back at the reader', () => {
     expect(SIGNS.filter((s) => arrowOf(s) === 'down').map((s) => s.id)).toEqual([]);
   });

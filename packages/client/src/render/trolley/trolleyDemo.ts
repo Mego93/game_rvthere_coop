@@ -40,7 +40,7 @@ await Promise.all([RAPIER.init(), preloadAssets(phone)]);
 const world = createLaneWorld(RAPIER, { seed: Number(query.get('seed') ?? 1), present });
 const bots = createScriptedGroup(world);
 const scene3 = new THREE.Scene();
-scene3.background = new THREE.Color(0xf3dcc0);
+scene3.background = new THREE.Color(0xdde5ea);
 const lane = createLaneScene({ lite: phone, me, reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches });
 scene3.add(lane.root);
 const overlay = createLaneOverlay(document.body);

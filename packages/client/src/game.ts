@@ -1548,7 +1548,7 @@ export function createGame(
       }
     }
     storm?.frame({ now: now / 1000, state: story?.state() ?? null, lobby, players, vehicle: vehicle ?? null, camera, playing: lobby.phase === 'playing' && !anyOpen(), halted: halted() });
-    arrivalScene?.update(camera.position, local?.pos);
+    arrivalScene?.update(camera.position, local?.pos, weatherTracker.weather());
     flight?.frame({ players, self: playerId, camera, seconds: now / 1000, dt: frameSeconds, playing: lobby.phase === 'playing' && !anyOpen() && !halted() });
     if (flight?.posing() && viewHands) viewHands.group.visible = false;
     const shownLook = conditions.setLook(lookNow(weatherTracker.weather(), now / 1000), sunsetSince === null ? weatherTracker.blend(now / 1000) : 1);

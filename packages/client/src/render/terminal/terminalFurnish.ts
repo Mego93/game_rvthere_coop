@@ -55,7 +55,7 @@ function gameModel(p: Pour, sources: Sources, f: Furniture, key: ModelKey): void
   pourModel(p, model, matrix, zone, zone, { outdoors: outdoorsIn(zone) });
 }
 
-// A service counter in the furniture's own frame: a body with a tiled front strip, a stone top and a brass foot rail.
+// A service counter in the furniture's own frame: a body with a dark front strip, a white top and a steel foot rail.
 function counter(pen: Brush, p: Pour, f: Furniture, body: number, slats: boolean): { put: (x: number, y: number, z: number) => [number, number, number] } {
   const base = f.center.y - f.size.y / 2;
   const cos = Math.cos(f.yaw);
@@ -71,11 +71,11 @@ function counter(pen: Brush, p: Pour, f: Furniture, body: number, slats: boolean
   };
   part(s.plain, 0, 0.05, 0, w - 0.12, 0.1, d - 0.16, PALETTE.frame);
   part(slats ? s.wood : s.plain, 0, (h - 0.1) / 2 + 0.05, 0, w - 0.04, h - 0.18, d - 0.1, body);
-  part(s.plain, 0, h - 0.04, 0, w, 0.08, d, PALETTE.cream);
-  part(s.plain, 0, h - 0.11, 0, w - 0.02, 0.04, d - 0.04, PALETTE.brass);
+  part(s.plain, 0, h - 0.04, 0, w, 0.08, d, PALETTE.white);
+  part(s.plain, 0, h - 0.11, 0, w - 0.02, 0.04, d - 0.04, PALETTE.steel);
   for (const side of [-1, 1]) {
-    part(s.zellige, 0, h * 0.45, side * (d / 2 - 0.045), w - 0.2, 0.3, 0.02);
-    part(s.plain, 0, 0.2, side * (d / 2 - 0.02), w - 0.1, 0.035, 0.035, PALETTE.brass);
+    part(s.plain, 0, h * 0.45, side * (d / 2 - 0.045), w - 0.2, 0.3, 0.02, PALETTE.slate);
+    part(s.plain, 0, 0.2, side * (d / 2 - 0.02), w - 0.1, 0.035, 0.035, PALETTE.steel);
   }
   return { put };
 }
@@ -99,7 +99,7 @@ function codeBuilt(p: Pour, f: Furniture): void {
       screen(pen, p, ...put(x + 0.35, f.size.y, -0.15), f.yaw);
       block(pen, s.plain, ...put(x - 0.4, f.size.y + 0.04, 0.1), 0.5, 0.06, 0.4, PALETTE.frame, f.yaw);
       // A post between the desks with its number lamp.
-      tube(pen, s.plain, ...put(x + 0.98, f.size.y + 0.22, 0), 0.025, 0.44, PALETTE.brass, 6);
+      tube(pen, s.plain, ...put(x + 0.98, f.size.y + 0.22, 0), 0.025, 0.44, PALETTE.steel, 6);
       ball(pen, s.glow, ...put(x + 0.98, f.size.y + 0.48, 0), 0.07, 0xffd27a);
     }
   } else if (f.kind === 'till') {
@@ -126,7 +126,7 @@ function codeBuilt(p: Pour, f: Furniture): void {
   } else if (f.kind === 'toilet-block') {
     const box = ARRIVAL_WALL_BOXES.furniture[ARRIVAL_FURNITURE.indexOf(f)]!;
     wallFaces(p, box);
-    block(pen, s.plaster, f.center.x, f.center.y + f.size.y / 2 + 0.1, f.center.z, f.size.x + 0.16, 0.2, f.size.z + 0.16, PALETTE.cream);
+    block(pen, s.plain, f.center.x, f.center.y + f.size.y / 2 + 0.1, f.center.z, f.size.x + 0.16, 0.2, f.size.z + 0.16, PALETTE.white);
   } else if (f.kind === 'scanner-post') {
     block(pen, s.plain, f.center.x, f.center.y, f.center.z, f.size.x * 0.7, f.size.y, f.size.z * 0.7, 0x9aa3a8);
     block(pen, s.glow, f.center.x, f.center.y + f.size.y / 2 - 0.12, f.center.z, f.size.x * 0.72, 0.08, f.size.z * 0.72, 0x7fd8a0);
@@ -192,12 +192,25 @@ function structures(p: Pour, sources: Sources): void {
   }
 }
 
+// The café and the lounge keep a cluster of brass lanterns as their accent; elsewhere the lamp is a flat round light.
+const keepsLanterns = (x: number, y: number, z: number) => y > LOUNGE_FLOOR || (x > 12 && z < 4);
+
+function roundLight(pen: Brush, p: Pour, x: number, y: number, z: number, roof: number): void {
+  tube(pen, p.s.plain, x, (y + roof) / 2, z, 0.012, Math.max(0.02, roof - y), PALETTE.steel, 5);
+  tube(pen, p.s.plain, x, y + 0.05, z, 0.7, 0.08, PALETTE.white, 24);
+  tube(pen, p.s.glow, x, y, z, 0.62, 0.03, 0xfffaf0, 24);
+}
+
 // A cluster of three brass lanterns on their chains, the middle one where the layout puts it.
 function lanterns(p: Pour, sources: Sources | null, d: ArrivalPlacement): void {
   const { x, y, z } = d.pos;
   const zone = zoneAt(x, y, z);
   const pen: Brush = { batch: p.batch, group: zone, zone };
   const roof = zone === 'hall' || zone === 'lounge' ? CEILING : ROOM_HEIGHT;
+  if (!keepsLanterns(x, y, z)) {
+    roundLight(pen, p, x, Math.min(y + 0.6, roof - 0.2), z, roof);
+    return;
+  }
   const model = sources?.assets.model('lantern') ?? null;
   const low = roof < 5;
   const cluster = [[0, 0, 0, low ? 0.8 : 1.45], [0.75, low ? 0.15 : 0.7, 0.35, low ? 0.55 : 0.95], [-0.6, low ? 0.25 : 0.35, -0.55, low ? 0.6 : 1.1]] as const;

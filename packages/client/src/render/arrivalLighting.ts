@@ -1,4 +1,4 @@
-import type { TimeOfDay } from '@lodgy/shared';
+import type { TimeOfDay, Weather } from '@lodgy/shared';
 import * as THREE from 'three';
 import { mixColour, type Look } from './conditions';
 
@@ -33,6 +33,9 @@ export function warmHemisphere(scene: THREE.Scene): boolean {
   light.groundColor.setHex(WARM_HEMISPHERE_GROUND);
   return true;
 }
+
+// No sun falls through the lattice at night, in rain or in a sandstorm: no patches on the floor, and the white canopy is left dim.
+export const sunShines = (timeOfDay: TimeOfDay, weather: Weather): boolean => timeOfDay !== 'night' && weather === 'clear';
 
 // Lit signs and glowing lamps: desktop only, at dusk and at night.
 export function signsLit(timeOfDay: TimeOfDay | undefined, phone: boolean): boolean {
