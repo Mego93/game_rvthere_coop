@@ -21,6 +21,9 @@ export function runMenuState(prev: RunMenuState, event: RunMenuEvent, shopOpen: 
 // The local game stands still while a menu is open and outside the playing phase (the frozen world behind the results).
 export const inputFrozen = (menuOpen: boolean, phase: string): boolean => menuOpen || phase !== 'playing';
 
+// Not in the night rooms, where it lies outside, nor on the balloon, where it lies under the basket.
+export const checkpointsOffered = (courseId: string, night: boolean): boolean => !night && courseId !== 'balloon';
+
 // `checkpoints` is false where the only one is the car outside.
 export function runMenuItems(isAdmin: boolean, paused = false, checkpoints = true): string[] {
   const items = isAdmin ? ['Resume', paused ? 'Resume the game' : 'Pause', 'Restart from checkpoint', 'Restart course', 'Return to lobby', 'Skip checkpoint', 'Refill', 'Toggle fly', 'Toggle infinite items'] : ['Resume'];

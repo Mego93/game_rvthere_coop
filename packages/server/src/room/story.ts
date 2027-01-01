@@ -27,6 +27,7 @@ import {
   type BeatPress,
   type Bet,
   type EventKind,
+  type FlightMoments,
   type TipGesture,
   TICK_RATE,
   VIBECODE_TICK,
@@ -91,6 +92,7 @@ import { PALAIS_ID, createDinner } from './dinner';
 import { QUARTER_ID, createTuesday } from './tuesday';
 import { RIAD_ID, createMassage } from './massage';
 import { STORM_ID, createStorm } from './storm';
+import { BALLOON_ID, LANDED_LINE, LOST_LINE, createFlightRun, type FlightRun } from './flight';
 import { LANES_ID, createFriday } from './friday';
 import { JAM_ID, createWednesday } from './wednesday';
 import type { WeekStore } from './types';
@@ -247,6 +249,9 @@ export function createStoryDirector(host: StoryHost) {
   const massage = createMassage(evening);
   const storm = createStorm(evening);
   const friday = createFriday(evening);
+  // Friday's flight while it is in the air, and what it left for the night's summary.
+  let flight: FlightRun | null = null;
+  let moments: FlightMoments | null = null;
   // The day clock and the needs stop in these.
   const clockStopped = () => friday.showing() || (away !== null && ['golf', 'race', 'drive', 'jam', 'massage', 'storm', 'dinner', 'casino', 'morning'].includes(away.kind));
   // The group on the road in the Lodgy, to the restaurant or to the riad.
@@ -327,6 +332,7 @@ export function createStoryDirector(host: StoryHost) {
   // Resets what belongs to one world.
   const newWorldState = () => {
     away = null;
+    flight = null;
     golfLeaveIn = null;
     campLeaveIn = null;
     soukLeaveIn = null;
@@ -372,7 +378,7 @@ export function createStoryDirector(host: StoryHost) {
     week = { ...week!, goals: startGoals(dayOf(week!), present()) };
   };
 
-  const stateMessage = (): ServerMessage => {
+  const stateMessage = (viewer?: CharacterId): ServerMessage => {
     const day = dayOf(week!);
     const friends: Partial<Record<CharacterId, StoryFriendView>> = {};
     for (const id of present()) {
@@ -407,6 +413,7 @@ export function createStoryDirector(host: StoryHost) {
       ...tuesday.view(away === null, nightSince !== null),
       ...wednesday.view(away === null, nightSince !== null),
       ...friday.view(away === null, nightSince !== null),
+      ...(flight && viewer ? { flight: flight.view(viewer) } : {}),
       // A day reopened between the parts of the evening: the gate still leads on.
       ...(away === null && groupLeft() && eveningGoals().some((goal) => pending(goal.id)) ? { gateOpen: true as const, ...(nightSince === null && !rainy(day) ? { sunset: true as const } : {}) } : {}),
       ...(away?.kind === 'dinner' ? { dinner: dinner.view() } : {}),
@@ -418,7 +425,8 @@ export function createStoryDirector(host: StoryHost) {
 
   const sendState = () => {
     dirty = false;
-    host.broadcast(stateMessage());
+    if (!flight) return host.broadcast(stateMessage());
+    for (const player of host.connected()) host.send(player.playerId, stateMessage(player.characterId));
   };
 
   const startOuting = (goalId: string, courseId: string) => {
@@ -720,7 +728,7 @@ export function createStoryDirector(host: StoryHost) {
     const done = w.goals.filter((goal) => goal.status === 'done').map((goal) => goal.id);
     const missed = w.goals.filter((goal) => goal.status === 'pending').map((goal) => goal.id);
     const skipped = w.goals.filter((goal) => goal.status === 'skipped').map((goal) => goal.id);
-    const summary: ServerMessage = { type: 'daySummary', day: w.day, done, missed, skipped };
+    const summary: ServerMessage = { type: 'daySummary', day: w.day, done, missed, skipped, ...(moments ? { flight: moments } : {}) };
     week = endDay(w, missed, present());
     const skipped5 = SKIPPED_DAYS[week.day];
     week = skipDay(week);
@@ -750,15 +758,30 @@ export function createStoryDirector(host: StoryHost) {
     sendState();
   };
 
-  const comeHome = (current: World) => {
+  const goToBalloon = (current: World) => {
     bringHealthHome(current);
+    const next = buildStoryWorld(BALLOON_ID, true, LODGY_ID, false, false, EVENING);
+    newWorldState();
+    away = { kind: 'morning', goalId: '', index: 0 };
+    flight = createFlightRun(evening, friday.flight()!);
+    flight.before(next);
+    host.swapWorld(next, BALLOON_ID, EVENING);
+    sendState();
+  };
+
+  // The flight owned health, so the week has it already.
+  const landed = () => {
+    moments = flight!.moments;
+    friday.flown();
     friday.home();
     swapToVilla(false);
     newWorldState();
+    host.broadcast({ type: 'toast', text: LANDED_LINE });
     sendState();
   };
 
   const dayLost = (current: World) => {
+    moments = null;
     week = loseDay(week!);
     kept = null;
     tuesday.newDay();
@@ -1028,10 +1051,17 @@ export function createStoryDirector(host: StoryHost) {
       if (week!.clock >= STORY_DAY_SECONDS) return returnToVilla(false, world);
     } else if (onTheRoad()) {
       // Stepped above.
+    } else if (flight) {
+      const result = flight.after(world);
+      if (result === 'done') return landed();
+      if (result === 'lost') {
+        host.broadcast({ type: 'toast', text: LOST_LINE });
+        return dayLost(world);
+      }
     } else if (away?.kind === 'morning') {
       const next = friday.morningStep(world, inputs);
       if (next === 'lanes') return goToLanes(world);
-      if (next === 'home') return comeHome(world);
+      if (next === 'balloon') return goToBalloon(world);
     } else if (away?.kind === 'dinner') {
       if (dinner.step(world)) return eveningNext(world);
     } else if (away?.kind === 'casino') {
@@ -1075,7 +1105,28 @@ export function createStoryDirector(host: StoryHost) {
     },
 
     // The story state as it stands, for a friend who joins while the world is stopped.
-    state: (): ServerMessage => stateMessage(),
+    state: (playerId?: string): ServerMessage => stateMessage(playerId === undefined ? undefined : character(playerId)),
+
+    // Before the world steps: the basket moves first.
+    beforeStep(world: World) {
+      flight?.before(world);
+    },
+
+    flightBurner(playerId: string, take: boolean) {
+      if (running) flight?.burner(playerId, take);
+    },
+    flightBurn(playerId: string, way: 1 | -1) {
+      if (running) flight?.burn(playerId, way);
+    },
+    flightGrab(playerId: string, what: string) {
+      if (running) flight?.grab(playerId, what);
+    },
+    flightHelp(playerId: string, other: CharacterId | null) {
+      if (running) flight?.help(playerId, other);
+    },
+
+    // Tests only.
+    debugFlight: () => flight?.debug() ?? null,
 
     // The room built the villa world and is in play.
     begin() {
@@ -1085,6 +1136,7 @@ export function createStoryDirector(host: StoryHost) {
       tuesday.newDay();
       wednesday.newDay();
       friday.newDay();
+      moments = null;
       // Saved in the middle of this day when it was another: it starts from its morning.
       if (week!.clock > 0 && savedBeforeDay(dayOf(week!), week!.goals)) {
         week = { ...week!, clock: 0, goals: [] };
@@ -1141,6 +1193,7 @@ export function createStoryDirector(host: StoryHost) {
       casino.left(playerId);
       massage.left(playerId);
       friday.left(playerId);
+      flight?.left(playerId);
       if (away?.kind === 'storm') storm.left(host.world(), playerId);
       // `downedAt` stays: who reloads while down keeps the time he had left, and only who is connected loses the day.
       leftWorlds.set(playerId, { world: host.world(), at: downClock() });
@@ -1156,6 +1209,7 @@ export function createStoryDirector(host: StoryHost) {
       if (!running || !week || !id || leftWorlds.get(playerId)?.world !== host.world()) return;
       const { world, at } = leftWorlds.get(playerId)!;
       friday.returned(playerId);
+      flight?.returned(playerId);
       week.friends[id].health = world.debugPlayerHealth(playerId);
       mirrored.add(playerId);
       if (world.snapshot().players.find((entry) => entry.playerId === playerId)?.downed === null) downedAt.delete(playerId);

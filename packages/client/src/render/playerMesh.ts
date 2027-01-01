@@ -28,18 +28,23 @@ function nameSprite(name: string): THREE.Sprite {
   canvas.height = LABEL_HEIGHT;
   const context = canvas.getContext('2d');
   if (context) {
-    context.font = '600 30px system-ui, sans-serif';
+    context.font = '700 40px system-ui, sans-serif';
     context.textAlign = 'center';
     context.textBaseline = 'middle';
     context.shadowColor = 'rgba(0, 0, 0, 0.85)';
     context.shadowBlur = 6;
     context.shadowOffsetY = 1;
+    // A dark rim round the letters, so that they read against a pale sky too.
+    context.lineJoin = 'round';
+    context.lineWidth = 8;
+    context.strokeStyle = 'rgba(0, 0, 0, 0.75)';
+    context.strokeText(name, LABEL_WIDTH / 2, LABEL_HEIGHT / 2, LABEL_WIDTH - 8);
     context.fillStyle = '#fff';
     context.fillText(name, LABEL_WIDTH / 2, LABEL_HEIGHT / 2, LABEL_WIDTH - 8);
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true }));
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, fog: false, toneMapped: false }));
   sprite.scale.set(1.0, 0.25, 1);
   sprite.position.y = PLAYER_HEIGHT + NAME_TAG_OFFSET;
   sprite.name = 'label';

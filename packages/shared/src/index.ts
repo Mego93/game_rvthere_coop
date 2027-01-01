@@ -82,3 +82,13 @@ export * from './courses/palaisLayout';
 export * from './courses/casinoLayout';
 export { palais } from './courses/palais';
 export { casino } from './courses/casino';
+export * from './balloonBodies';
+export * from './balloonSky';
+export * from './courses/balloonLayout';
+export * from './courses/balloonMotion';
+export * from './story/flight';
+export * from './story/flightConstants';
+export * from './story/flightMissing';
+// Both rides have this name: the plain one stays the ride to the balloons.
+export { RIDE_SECONDS } from './story/constants';
+export { RIDE_SECONDS as FLIGHT_RIDE_SECONDS } from './story/flightConstants';

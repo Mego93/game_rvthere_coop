@@ -9,13 +9,15 @@ export interface CentreSource {
   race: boolean;
   // Story mode away from the villa and the camp.
   outing?: boolean;
+  // Friday's morning, when the story's clock stands still.
+  still?: boolean;
 }
 
-export function centreText({ timer, goal, story, race, outing = false }: CentreSource): { clock: string; sub: string; warn: boolean } {
+export function centreText({ timer, goal, story, race, outing = false, still = false }: CentreSource): { clock: string; sub: string; warn: boolean } {
   if (race) return { clock: '', sub: '', warn: false };
   if (!story) return { clock: timer, sub: compassLabel(goal?.distance ?? null), warn: false };
   if (story.night) return { clock: timer, sub: 'Go to bed', warn: true };
-  const day = `${story.day === 0 ? 'Test day' : `Day ${story.day}`} ${story.clock}`;
+  const day = still ? '' : `${story.day === 0 ? 'Test day' : `Day ${story.day}`} ${story.clock}`;
   return { clock: timer, sub: [day, outing ? compassLabel(goal?.distance ?? null) : ''].filter(Boolean).join(' · '), warn: false };
 }
 
