@@ -14,7 +14,7 @@ const titled = (title: string) => CREDIT_PANELS.filter((p) => p.title === title)
 describe('the credits on the walls', () => {
   it('begin with the six friends in their colours, who made the game, and thanks', () => {
     expect(CREDIT_PANELS[0]!.lines).toEqual(Object.values(CHARACTER_NAMES).map((text, i) => ({ text, colour: PLAYER_COLOURS[i] })));
-    expect(CREDIT_PANELS[1]!.title).toBe('Made by');
+    expect(CREDIT_PANELS[1]).toEqual({ title: 'Made by', lines: [{ text: 'slop' }] });
     expect(CREDIT_PANELS[3]!.title).toBe('Thank you');
   });
 
