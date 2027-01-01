@@ -7,6 +7,7 @@ import { groundTexture, type TextureSet } from '../groundTextures';
 import { atlasPictures, flattenPictures, mergeStatic } from '../mergeStatic';
 import type { ModelKey } from '../modelManifest';
 import { fitted, hasModel, instantiate, type FitSize } from '../models';
+import { RENTAL_NAME } from '../saturdayBay';
 import { canvasTexture } from '../signTexture';
 
 // The rental company's return bay outside the airport at midday. The car stands at the origin, nose to -z; the office is to -x, the hire cars to +x, the terminal and the Atlas to -z.
@@ -17,7 +18,7 @@ export const RETURN_MODELS: readonly ModelKey[] = [
   'backdrop.peaks', 'backdrop.massif', 'backdrop.minaret', 'backdrop.mosque',
 ];
 
-export const RETURN_SIGN = 'Kasbah Kars · Rental returns';
+export const RETURN_SIGN = `${RENTAL_NAME} · Rental returns`;
 export const RETURN_WORDS = [RETURN_SIGN, 'RETURN', 'Keys here', 'Please have your car ready'] as const;
 
 export interface Rect {
@@ -248,7 +249,7 @@ function office(): THREE.Group {
   }
   for (const z of [-5.8, 5.8]) group.add(mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.9, 10), frame, front + 1.8, 1.45, z));
   // The sign over the roof's front.
-  const sign = textPlane(RETURN_SIGN, 9, 0.95, { background: '#8f2b25', foreground: '#fff4dd' });
+  const sign = textPlane(RETURN_SIGN, 9, 0.95, { background: '#4b2e73', foreground: '#f2c230' });
   sign.position.set(-12.62, 3.92, 0);
   sign.rotation.y = Math.PI / 2;
   group.add(mesh(rounded(0.14, 1.12, 9.2, 0.05), trim, -12.72, 3.92, 0), sign);

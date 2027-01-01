@@ -72,7 +72,7 @@ export function createReturnOverlay(parent: HTMLElement): ReturnOverlay {
   root.innerHTML = `<style>${CSS}</style>
 <div class="return-chip"><b>Car return</b><small>Do not touch the vehicle</small></div>
 <div class="return-sheet"><h2>Return sheet</h2><div class="return-rows"></div><div class="return-row total"><span>Total</span><b></b></div><div class="return-shares"></div><div class="return-stamp" hidden></div></div>
-<div class="return-say" role="status" hidden><small>The man from Kasbah Kars</small><span></span></div>
+<div class="return-say" role="status" hidden><small>The man from Avide</small><span></span></div>
 <div class="return-fade"></div>`;
   parent.append(root);
   const find = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
