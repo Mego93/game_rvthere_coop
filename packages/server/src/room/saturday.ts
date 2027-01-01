@@ -29,6 +29,7 @@ import {
   type CharacterId,
   type DayDef,
   type GoalDef,
+  type GoalState,
   type InputFields,
   type Packing,
   type PlayerSnapshot,
@@ -182,6 +183,15 @@ export function createSaturday(ctx: SaturdayContext) {
       warned = false;
       gone = false;
       car = null;
+    },
+
+    // A day reopened: once the car is given back there is no more packing, so what was missed stays missed.
+    resumed(saved: readonly GoalState[]) {
+      const pack = goal('pack');
+      const back = goal('carReturn');
+      if (!pack || !back || pending('carReturn') || !saved.some((entry) => entry.id === pack.id && entry.status === 'missed')) return;
+      const week = ctx.week();
+      ctx.setWeek({ ...week, goals: week.goals.map((entry) => (entry.id === pack.id ? { ...entry, status: 'missed' as const } : entry)) });
     },
 
     newWorld() {

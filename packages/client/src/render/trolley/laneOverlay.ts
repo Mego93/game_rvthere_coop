@@ -9,6 +9,8 @@ export interface LaneOverlay {
   update(view: RunView, arrows: readonly EdgeArrow[], me: CharacterId): void;
   // A line of the loudspeaker, shown for a few seconds.
   say(text: string): void;
+  // Takes the line down at once.
+  hush(): void;
   dispose(): void;
 }
 
@@ -122,6 +124,10 @@ export function createLaneOverlay(parent: HTMLElement, appearances: Partial<Reco
       said.classList.add('on');
       clearTimeout(quiet);
       quiet = setTimeout(() => said.classList.remove('on'), SAY_SECONDS * 1000);
+    },
+    hush() {
+      clearTimeout(quiet);
+      said.classList.remove('on');
     },
     dispose() {
       clearTimeout(quiet);

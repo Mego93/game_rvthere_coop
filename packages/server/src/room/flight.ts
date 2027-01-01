@@ -155,8 +155,7 @@ export function createFlightRun(ctx: EveningContext, morning: FridayMorning) {
         const stash = stashes.get(playerId);
         stashes.delete(playerId);
         if (!id || !stash) continue;
-        const pos = restoreFriend(flight, stash);
-        if (pos) set(world, playerId, pos);
+        set(world, playerId, restoreFriend(flight, stash));
         hold(world);
       }
     },

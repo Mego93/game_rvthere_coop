@@ -4,9 +4,9 @@ import type { ModelKey } from '../modelManifest';
 import type { TerminalAssets } from '../terminal/terminalAssets';
 import type { Surface } from '../terminal/terminalBatch';
 import { suitcase } from '../terminal/terminalGoods';
+import { lattice } from '../terminal/terminalLattice';
 import { boundsOf, pourModel, type Pour } from '../terminal/terminalModels';
 import { at, ball, block, panel, shape, slab, type Brush } from '../terminal/terminalShapes';
-import { PALETTE } from '../terminal/terminalShell';
 import { posterCell } from '../terminal/terminalSigns';
 import type { LANE_MODEL_NAMES } from './laneAssets';
 import { cutOut, pour, rod, sheet, soft, turned } from './laneKit';
@@ -26,6 +26,7 @@ export interface SetSurfaces {
   posters: Surface;
   sun: Surface;
   halo: Surface;
+  glazing: Surface;
 }
 
 export interface SetOptions {
@@ -46,9 +47,11 @@ const TO = LANE_END + 10;
 const APRON = -0.7;
 const DOOR_X = 294.6;
 
-const PINK = 0xd99a78;
-const SAND = 0xe9d3a9;
 const STEEL = 0x7d8b91;
+const WHITE = 0xf4f3ee;
+const METAL = 0xaab4bb;
+const SLATE = 0x34485c;
+const PLINTH = 0xaeb7be;
 
 type LaneModelName = (typeof LANE_MODEL_NAMES)[number];
 
@@ -85,13 +88,20 @@ function halo(w: Work, x: number, y: number, z: number, wide: number, colour = 0
   if (w.signs.halo.map) panel(w.pen, w.signs.halo, x, y, z, wide, wide, 0, { colour });
 }
 
-// The carved plaster's picture is dark: its colours are lifted to come out as they are meant.
-const PLASTER_GAIN = 1.75;
+function diamond(w: Work, surface: Surface, x: number, y: number, z: number, rx: number, ry: number, colour: number): void {
+  const o = new THREE.Shape();
+  o.moveTo(0, -ry);
+  o.lineTo(rx, 0);
+  o.lineTo(0, ry);
+  o.lineTo(-rx, 0);
+  o.closePath();
+  shape(w.pen, surface, o, 0.02, at(x, y, z), colour);
+}
 
 // ---------- The floor and its cut edge ----------
 
 const FLOORS = { lounge: 'carpet', 'duty-free': 'stone', belts: 'stone', walkways: 'stone', 'jet-bridge': 'rubber' } as const;
-const FLOOR_TINTS = { lounge: 0xffffff, 'duty-free': 0xfff2e4, belts: 0xa9b4b8, walkways: 0xf2f4ee, 'jet-bridge': 0xffffff } as const;
+const FLOOR_TINTS = { lounge: 0xffffff, 'duty-free': 0xf4f1ea, belts: 0xa9b4b8, walkways: 0xeef1f3, 'jet-bridge': 0xffffff } as const;
 
 function floorPiece(w: Work, x0: number, x1: number, y0: number, y1: number, z0 = BACK, z1 = FRONT): void {
   const { s } = w.p;
@@ -102,10 +112,12 @@ function floorPiece(w: Work, x0: number, x1: number, y0: number, y1: number, z0 
   if (z1 < FRONT) return;
   const face = (top: number, bottom: number, out: number, surface: Surface, colour: number, bottomColour = colour) =>
     sheet(w.pen, surface, Math.ceil((x1 - x0) / 2.5), 1, (u, v) => [x0 + (x1 - x0) * u, y(u) - bottom + (bottom - top) * v, FRONT + out], (_u, v) => (v > 0.5 ? colour : bottomColour));
-  face(0, 0.1, 0.03, s.plain, PALETTE.brass);
-  face(0.1, 0.52, 0.01, s.zellige, s.zellige.map ? 0xffffff : 0x2f7d7a);
-  face(0.52, 0.6, 0.03, s.plain, PALETTE.cream);
-  face(0.6, 5, 0, s.plain, area === 'belts' ? 0x4b565b : 0x7b4538, area === 'belts' ? 0x1b2023 : 0x2a1714);
+  face(0, 0.1, 0.03, s.plain, WHITE);
+  face(0.1, 0.52, 0.01, s.plain, SLATE);
+  face(0.52, 0.6, 0.03, s.plain, METAL);
+  face(0.6, 5, 0, s.plain, area === 'belts' ? 0x4b565b : 0x78848d, area === 'belts' ? 0x1b2023 : 0x262e36);
+  // Small white diamonds set in the dark band.
+  for (let x = x0 + 0.6; x < x1; x += 1.2) diamond(w, s.plain, x, y((x - x0) / (x1 - x0)) - 0.31, FRONT + 0.02, 0.13, 0.15, 0xd5dde2);
 }
 
 function floors(w: Work): void {
@@ -122,7 +134,7 @@ function floors(w: Work): void {
       block(w.pen, w.p.s.plain, (x0 + x1) / 2, -PIT_DEPTH / 2, -1.78, x1 - x0, PIT_DEPTH, 0.06, 0x333b3f);
       for (const [x, side] of [[x0, -1], [x1, 1]] as const) block(w.pen, w.p.s.plain, x + side * 0.03, -PIT_DEPTH / 2, 0.22, 0.06, PIT_DEPTH, 3.96, 0x3d474c);
       // Rollers seen down in the gap.
-      for (const z of [-1, 0, 1]) rod(w.pen, w.p.s.plain, [x0, -0.45, z], [x1, -0.45, z], 0.05, PALETTE.brass);
+      for (const z of [-1, 0, 1]) rod(w.pen, w.p.s.plain, [x0, -0.45, z], [x1, -0.45, z], 0.05, METAL);
     } else floorPiece(w, x0, x1, floorAt(x0), floorAt(x1));
   }
   // The lounge's stairs, under the ramp.
@@ -132,8 +144,8 @@ function floors(w: Work): void {
     const before = Math.max(0, top + LANE_STAIRS.rise);
     floorPiece(w, x0, x0 + LANE_STAIRS.tread, top, top);
     if (i < LANE_STAIRS.steps) {
-      block(w.pen, w.p.s.plain, x0 - 0.01, (top + before) / 2, (BACK + FRONT) / 2, 0.02, LANE_STAIRS.rise, FRONT - BACK, 0xd8b98c);
-      block(w.pen, w.p.s.plain, x0 - 0.03, before - 0.012, (BACK + FRONT) / 2, 0.07, 0.03, FRONT - BACK, PALETTE.brass);
+      block(w.pen, w.p.s.plain, x0 - 0.01, (top + before) / 2, (BACK + FRONT) / 2, 0.02, LANE_STAIRS.rise, FRONT - BACK, 0xc7ccd0);
+      block(w.pen, w.p.s.plain, x0 - 0.03, before - 0.012, (BACK + FRONT) / 2, 0.07, 0.03, FRONT - BACK, SLATE);
     }
   }
 }
@@ -144,29 +156,19 @@ function basement(w: Work): void {
   for (let x = FROM + 1.25; x < TO; x += 2.5) {
     const floor = Math.min(floorAt(x - 1), floorAt(x + 1));
     if (areaAt(Math.min(299, Math.max(0, x))).id === 'belts') {
-      for (const [y, r, colour] of [[1.05, 0.13, 0xb06a4a], [1.45, 0.09, 0x6d8f96], [1.7, 0.09, 0xc9a23c]] as const) rod(w.pen, s.plain, [x - 1.25, -y, FRONT + 0.1], [x + 1.25, -y, FRONT + 0.1], r, colour, 8);
+      for (const [y, r, colour] of [[1.05, 0.13, 0x8a98a2], [1.45, 0.09, 0x6d8f96], [1.7, 0.09, 0xc9a23c]] as const) rod(w.pen, s.plain, [x - 1.25, -y, FRONT + 0.1], [x + 1.25, -y, FRONT + 0.1], r, colour, 8);
       soft(w.pen, s.plain, x, -1.35, FRONT + 0.1, 0.12, 1, 0.3, 0x2c3438);
       continue;
     }
     if (x > LANE_RAMP.x0 - 1 && x < LANE_RAMP.x1 + 1) continue;
-    // A row of small niches, a lamp in every other one.
-    const niche = (grow: number, colour: number, out: number) => {
-      const o = new THREE.Shape();
-      const h = 0.17 + grow;
-      o.moveTo(-h, -0.3 - grow);
-      o.lineTo(h, -0.3 - grow);
-      o.lineTo(h, 0);
-      o.quadraticCurveTo(h, h * 0.8, 0, h * 1.35);
-      o.quadraticCurveTo(-h, h * 0.8, -h, 0);
-      shape(w.pen, s.plain, o, 0.02, at(x, floor - 0.95, FRONT + out), colour);
-    };
+    // A row of small diamond niches, a lamp in every other one.
     const lit = Math.round((x - FROM) / 2.5) % 2 === 1;
-    niche(0.05, 0xd39a70, 0.01);
-    niche(0, lit ? 0x6a2f1c : 0x2b1512, 0.03);
+    diamond(w, s.plain, x, floor - 1.1, FRONT + 0.01, 0.27, 0.34, 0x9aa6af);
+    diamond(w, s.plain, x, floor - 1.1, FRONT + 0.03, 0.2, 0.26, lit ? 0x45596b : 0x1d262e);
     if (lit) {
-      ball(w.pen, s.glow, x, floor - 1.08, FRONT + 0.06, 0.06, 0xffdf9c);
-      halo(w, x, floor - 1.05, FRONT + 0.14, 0.9);
-    } else turned(w.pen, s.plain, x, floor - 1.25, FRONT + 0.1, [[0.05, 0], [0.1, 0.11], [0.05, 0.2], [0.065, 0.25]], 0x3f86b8, 10);
+      ball(w.pen, s.glow, x, floor - 1.1, FRONT + 0.06, 0.06, 0xfff0cc);
+      halo(w, x, floor - 1.07, FRONT + 0.14, 0.9);
+    }
   }
 }
 
@@ -174,7 +176,8 @@ function basement(w: Work): void {
 
 type BayKind = 'window' | 'solid';
 
-const WALLS: Record<string, number> = { lounge: 0xe2a583, 'duty-free': 0xe8c3ae, belts: 0xc6d9e4, walkways: 0xf0dfc0, 'jet-bridge': 0xf1ede2 };
+// Each area's white: at the foot and high up, so that the wall has depth and the lane stands out against it.
+const WALLS: Record<string, readonly [number, number]> = { lounge: [0xc9cac8, 0xf2efe8], 'duty-free': [0xcdcbc6, 0xf4f1ea], belts: [0xaebdc7, 0xdde5ea], walkways: [0xc3ccd3, 0xeef1f2], 'jet-bridge': [0xdfe2e2, 0xf4f4f1] };
 
 const TOILETS = LANE_TOILETS.map((t) => t.x);
 const bayKind = (x0: number): BayKind => {
@@ -186,19 +189,54 @@ const bayKind = (x0: number): BayKind => {
   return 'window';
 };
 
+// White panels, darker toward the floor.
+function wallSheet(w: Work, x0: number, x1: number, y0: number, y1: number, area: string): void {
+  const [foot, high] = WALLS[area]!;
+  const colour = new THREE.Color();
+  const shade = (y: number) => colour.setHex(foot).lerp(new THREE.Color(high), Math.min(1, Math.max(0, (y - 0.5) / 4.5))).getHex();
+  const up = Math.max(1, Math.ceil((y1 - y0) / 1.5));
+  sheet(w.pen, w.p.s.panel, Math.max(1, Math.round((x1 - x0) / 2.5)), up, (u, v) => [x0 + (x1 - x0) * u, y0 + (y1 - y0) * v, BACK], (_u, v) => shade(y0 + (y1 - y0) * v - floorAt(Math.max(0, x0))), 1.25);
+}
+
+// A tall window behind the white diamonds, patterned glass in it.
+function latticeWindow(w: Work, middle: number, floor: number, area: string, top: number): void {
+  const { s } = w.p;
+  const [half, sill, head] = [2.3, 0.55, 6.6];
+  const x0 = middle - BAY / 2;
+  wallSheet(w, x0, middle + BAY / 2, floor, floor + sill, area);
+  wallSheet(w, x0, middle + BAY / 2, floor + head, top, area);
+  for (const side of [-1, 1]) block(w.pen, s.plain, middle + side * ((half + BAY / 2) / 2), floor + (sill + head) / 2, BACK - 0.05, BAY / 2 - half, head - sill, 0.1, WHITE);
+  // Unlit, so that the frames stay white in the hall's dim back.
+  lattice(w.pen, s.glow, { x: middle, y: floor + (sill + head) / 2, z: BACK - 0.1, w: half * 2, h: head - sill, yaw: 0 }, [], 0.2, { colour: 0xeeede8 });
+  panel(w.pen, w.signs.glazing, middle, floor + (sill + head) / 2, BACK - 0.22, half * 2, head - sill, 0, { cell: [0, 0.5, 1, 1] });
+  soft(w.pen, s.plain, middle, floor + sill, BACK + 0.06, half * 2 + 0.1, 0.12, 0.3, METAL, { radius: 0.05 });
+}
+
+// Daylight falling through the lattice onto the floor, its glass end at the wall.
+function sunPatch(w: Work, middle: number, floor: number, wide: number, long: number): void {
+  sheet(w.pen, w.signs.sun, 1, 4, (u, v) => [middle + (u - 0.5) * wide + (1 - v) * 1.7, floor + 0.02, BACK + 0.2 + (1 - v) * long], () => 0xfff6e2);
+}
+
+// A high diamond window in a solid wall, the sky in it.
+function clerestory(w: Work, middle: number, floor: number): void {
+  const { s } = w.p;
+  const [y, wide, high] = [floor + 6, BAY - 0.8, 1.6];
+  sheet(w.pen, s.glow, 1, 2, (u, v) => [middle + (u - 0.5) * wide, y + (v - 0.5) * high, BACK + 0.02], (_u, v) => [0xb4d0e8, 0xcfe2f1, 0xeaf4fa][Math.round(v * 2)]!);
+  lattice(w.pen, s.glow, { x: middle, y, z: BACK + 0.1, w: wide, h: high, yaw: 0 }, [], 0.14, { colour: 0xe6e6e2 });
+}
+
 function wallBay(w: Work, x0: number): void {
   const { s } = w.p;
   const middle = x0 + BAY / 2;
   const area = areaAt(Math.min(299, Math.max(0, middle))).id;
   // The stairs fall faster than the ramp over them, so the wall there goes down to the lower floor.
   const floor = x0 + BAY > LANE_RAMP.x0 && x0 < LANE_RAMP.x1 ? 0 : Math.min(floorAt(Math.max(0, x0)), floorAt(x0 + BAY));
-  const colour = WALLS[area]!;
   const top = WALL_TOP + Math.max(floorAt(Math.max(0, x0)), floorAt(x0 + BAY));
   const kind = bayKind(x0);
+  const jet = area === 'jet-bridge';
   if (x0 >= DOOR_X - 1) return;
-  if (kind === 'window') {
-    const jet = area === 'jet-bridge';
-    const [half, sill, spring] = jet ? [1.95, 1.0, 2.7] : [2.05, 0.55, 4.6];
+  if (kind === 'window' && jet) {
+    const [half, sill, spring] = [1.95, 1.0, 2.7];
     const o = new THREE.Shape();
     o.moveTo(-BAY / 2, 0);
     o.lineTo(BAY / 2, 0);
@@ -210,39 +248,51 @@ function wallBay(w: Work, x0: number): void {
     hole.moveTo(-half, sill + rise(-half));
     hole.lineTo(half, sill + rise(half));
     hole.lineTo(half, spring + rise(half));
-    hole.bezierCurveTo(half, spring + 1.1 + rise(half), 0.7, spring + (jet ? 0.7 : 1.75) + rise(0), 0, spring + (jet ? 0.75 : 2) + rise(0));
-    hole.bezierCurveTo(-0.7, spring + (jet ? 0.7 : 1.75) + rise(0), -half, spring + 1.1 + rise(-half), -half, spring + rise(-half));
+    hole.bezierCurveTo(half, spring + 1.1 + rise(half), 0.7, spring + 0.7 + rise(0), 0, spring + 0.75 + rise(0));
+    hole.bezierCurveTo(-0.7, spring + 0.7 + rise(0), -half, spring + 1.1 + rise(-half), -half, spring + rise(-half));
     o.holes.push(hole);
-    cutOut(w.pen, jet ? s.plain : s.plaster, o, 0.4, at(middle, floor, BACK - 0.2), colour, jet ? 1 : PLASTER_GAIN);
+    cutOut(w.pen, s.plain, o, 0.4, at(middle, floor, BACK - 0.2), WALLS[area]![1]);
     // Mullions, and a sill to lean on.
-    for (const dx of jet ? [0] : [-0.7, 0.7]) block(w.pen, s.plain, middle + dx, floor + rise(dx) + (sill + spring + 0.9) / 2, BACK - 0.2, 0.07, spring + 0.9 - sill, 0.08, PALETTE.brass);
-    rod(w.pen, s.plain, [middle - half, floor + rise(-half) + spring, BACK - 0.2], [middle + half, floor + rise(half) + spring, BACK - 0.2], 0.035, PALETTE.brass);
-    rod(w.pen, s.plain, [middle - half - 0.12, floor + rise(-half) + sill, BACK + 0.05], [middle + half + 0.12, floor + rise(half) + sill, BACK + 0.05], 0.09, PALETTE.cream, 8);
+    block(w.pen, s.plain, middle, floor + rise(0) + (sill + spring + 0.9) / 2, BACK - 0.2, 0.07, spring + 0.9 - sill, 0.08, METAL);
+    rod(w.pen, s.plain, [middle - half, floor + rise(-half) + spring, BACK - 0.2], [middle + half, floor + rise(half) + spring, BACK - 0.2], 0.035, METAL);
+    rod(w.pen, s.plain, [middle - half - 0.12, floor + rise(-half) + sill, BACK + 0.05], [middle + half + 0.12, floor + rise(half) + sill, BACK + 0.05], 0.09, WHITE, 8);
     panel(w.pen, s.glass, middle, floor + rise(0) + (sill + spring + 1.4) / 2, BACK - 0.25, half * 2, spring + 1.4 - sill, 0, { colour: 0xcfe6ee });
-    // The sun through it, slanting over the floor.
-    if (!jet) for (const side of [-1, 1]) sheet(w.pen, w.signs.sun, 1, 4, (u, v) => [middle + side * 1.05 + (u - 0.5) * 1.8 + v * 1.6, floor + 0.02, BACK + 0.3 + v * 5.2], (_u, v) => (v < 0.9 ? 0xffe1ac : 0xffd08c));
+  } else if (kind === 'window') {
+    latticeWindow(w, middle, floor, area, top);
+    sunPatch(w, middle, floor, 4.6, 6);
   } else {
-    sheet(w.pen, area === 'jet-bridge' ? s.plain : s.plaster, 4, 7, (u, v) => [x0 + BAY * u, floor + (top - floor) * v, BACK], () => colour, area === 'jet-bridge' ? 1 : PLASTER_GAIN);
+    wallSheet(w, x0, x0 + BAY, floor, top, area);
+    const toilet = TOILETS.some((t) => t >= x0 - 0.8 && t <= x0 + BAY + 0.8);
+    if (!toilet && (area === 'duty-free' || area === 'lounge')) {
+      clerestory(w, middle, floorAt(Math.max(0, middle)));
+      if (area === 'duty-free' && Math.round((x0 - FROM) / BAY) % 2 === 0) sunPatch(w, middle, floor, 3.6, 5);
+    }
   }
   const ground = (x: number) => (floor === 0 && area === 'lounge' ? 0 : floorAt(Math.max(0, x)));
-  if (area === 'jet-bridge') {
+  if (jet) {
     // The tunnel's lining: a painted panel to the sill and a line along it.
-    for (const [from, to, c, out] of [[0, 0.86, 0xc9744f, 0.03], [0.86, 0.96, 0xefe3c6, 0.05], [4.55, 4.8, 0x1f7f86, 0.03]] as const) sheet(w.pen, s.plain, 4, 1, (u, v) => [x0 + BAY * u, ground(x0 + BAY * u) + from + (to - from) * v, BACK + out], () => c);
+    for (const [from, to, c, out] of [[0, 0.86, 0x66798a, 0.03], [0.86, 0.96, WHITE, 0.05], [4.55, 4.8, 0x1f7f86, 0.03]] as const) sheet(w.pen, s.plain, 4, 1, (u, v) => [x0 + BAY * u, ground(x0 + BAY * u) + from + (to - from) * v, BACK + out], () => c);
   } else {
-    // Piers between the bays, with a tiled foot.
+    // A slim round column between the bays, on a stone foot.
     const y = ground(x0);
-    soft(w.pen, s.plaster, x0, y + (WALL_TOP - 1) / 2 + 0.5, BACK + 0.12, 0.56, WALL_TOP - 1, 0.5, area === 'belts' ? 0x9db0b8 : PINK, { radius: 0.12, gain: PLASTER_GAIN });
-    soft(w.pen, s.zellige, x0, y + 0.5, BACK + 0.15, 0.66, 1, 0.6, s.zellige.map ? undefined : 0x2f7d7a, { radius: 0.05 });
-    soft(w.pen, s.plain, x0, y + 1.05, BACK + 0.15, 0.72, 0.1, 0.66, PALETTE.brass, { radius: 0.04 });
+    turned(w.pen, s.plain, x0, y, BACK + 0.32, [[0.19, 0], [0.19, 6.9]], area === 'belts' ? 0xc8d2d8 : 0xffffff, 12);
+    soft(w.pen, s.plain, x0, y + 0.3, BACK + 0.32, 0.54, 0.6, 0.54, PLINTH, { radius: 0.05 });
+    soft(w.pen, s.plain, x0, y + 6.85, BACK + 0.32, 0.56, 0.12, 0.56, WHITE, { radius: 0.04 });
     if (kind === 'solid') {
-      block(w.pen, s.zellige, middle, floor + 0.45, BACK + 0.03, BAY - 0.5, 0.9, 0.06);
-      rod(w.pen, s.plain, [x0 + 0.3, floor + 0.93, BACK + 0.06], [x0 + BAY - 0.3, floor + 0.93, BACK + 0.06], 0.05, PALETTE.cream);
+      block(w.pen, s.plain, middle, floor + 0.25, BACK + 0.03, BAY - 0.5, 0.5, 0.06, PLINTH);
+      block(w.pen, s.plain, middle, floor + 0.53, BACK + 0.04, BAY - 0.5, 0.07, 0.06, SLATE);
     }
-    if (area === 'belts') for (const [y0, h, c] of [[4.35, 0.42, 0xd98148], [4.85, 0.12, 0xf0c25a]] as const) sheet(w.pen, s.plain, 2, 1, (u, v) => [x0 + 0.28 + (BAY - 0.56) * u, y0 + h * v, BACK + 0.02], () => c);
+    if (area === 'belts') for (const [y0, h, c] of [[4.35, 0.42, 0x7d93a6], [4.85, 0.12, 0xb4c2cc]] as const) sheet(w.pen, s.plain, 2, 1, (u, v) => [x0 + BAY * u, y0 + h * v, BACK + 0.02], () => c);
   }
-  // The cornice, lit from behind.
-  for (const [dy, h, d, c] of [[6.95, 0.16, 0.5, PALETTE.cream], [7.1, 0.1, 0.62, PALETTE.brass]] as const) sheet(w.pen, s.plain, 2, 1, (u, v) => [x0 + BAY * u, floorAt(Math.max(0, x0 + BAY * u)) + dy + h * v, BACK + d], () => c);
-  sheet(w.pen, s.glow, 2, 1, (u, v) => [x0 + BAY * u, floorAt(Math.max(0, x0 + BAY * u)) + 7.22 + 0.07 * v, BACK + 0.55], () => (area === 'belts' ? 0xcfe8ee : 0xffd99a));
+  // The cornice with its light line, and over it a row of diamond coffers with daylight in them.
+  const line = (x: number) => floorAt(Math.max(0, x));
+  for (const [dy, h, d, c] of [[6.95, 0.16, 0.5, WHITE], [7.11, 0.07, 0.56, METAL]] as const) sheet(w.pen, s.plain, 2, 1, (u, v) => [x0 + BAY * u, line(x0 + BAY * u) + dy + h * v, BACK + d], () => c);
+  sheet(w.pen, s.glow, 2, 1, (u, v) => [x0 + BAY * u, line(x0 + BAY * u) + 7.22 + 0.07 * v, BACK + 0.55], () => (area === 'belts' ? 0xdff0f5 : 0xfff6e4));
+  for (const dx of [-1.25, 1.25]) {
+    const y = line(middle + dx) + 7.85;
+    diamond(w, s.plain, middle + dx, y, BACK + 0.12, 1.15, 0.52, METAL);
+    diamond(w, s.glow, middle + dx, y, BACK + 0.15, 0.95, 0.4, 0xd8eaf6);
+  }
 }
 
 // ---------- The airfield ----------
@@ -255,7 +305,7 @@ function airfield(w: Work): void {
   for (const [from, to] of [[-30, 65], [160, 330]] as const) {
     for (let x0 = from; x0 < to; x0 += 25) {
       const x1 = x0 + 25;
-      const sky = [0xffe6c2, 0xf8dcc0, 0xc9dfe8, 0x8fc3e2, 0x5fa3d3, 0x4a90c6];
+      const sky = [0xf4efe2, 0xe6eef0, 0xc9dfe8, 0x8fc3e2, 0x5fa3d3, 0x4a90c6];
       sheet(w.pen, s.glow, 1, 5, (u, v) => [x0 + (x1 - x0) * u, APRON - 1 + v ** 1.4 * 44, -96], (_u, v) => sky[Math.round(v * 5)]!);
       // The Atlas under its snow, then nearer hills and the palm grove.
       sheet(w.pen, s.glow, 25, 3, (u, v) => {
@@ -296,19 +346,21 @@ function higherWay(w: Work, p: LanePlatform, n: number): void {
   const h = p.top - floor;
   if (p.kind !== 'sign') shadowUnder(w, x, z + 0.1, width + 0.7, PLATFORM_DEPTH + 0.9);
   if (p.kind === 'counter') {
-    soft(w.pen, s.plain, x, floor + 0.06, z, width - 0.2, 0.12, PLATFORM_DEPTH - 0.2, PALETTE.frame);
+    soft(w.pen, s.plain, x, floor + 0.06, z, width - 0.2, 0.12, PLATFORM_DEPTH - 0.2, SLATE);
     soft(w.pen, s.wood, x, floor + h / 2, z, width - 0.08, h - 0.14, PLATFORM_DEPTH - 0.1, [0xc98a68, 0x7fa79a, 0xd1a35a][n % 3], { radius: 0.12, smooth: 2 });
-    soft(w.pen, s.zellige, x, floor + h * 0.45, z + PLATFORM_DEPTH / 2 - 0.05, width - 0.5, 0.36, 0.06, s.zellige.map ? undefined : 0x2f7d7a, { radius: 0.025 });
-    soft(w.pen, s.plain, x, p.top - 0.045, z, width + 0.08, 0.09, PLATFORM_DEPTH + 0.08, PALETTE.cream, { radius: 0.04, smooth: 2 });
-    rod(w.pen, s.plain, [p.x0 + 0.15, floor + 0.2, z + PLATFORM_DEPTH / 2 + 0.06], [p.x1 - 0.15, floor + 0.2, z + PLATFORM_DEPTH / 2 + 0.06], 0.025, PALETTE.brass);
+    // The café's own counter keeps its tiles.
+    if (areaAt(p.x0).id === 'lounge') soft(w.pen, s.zellige, x, floor + h * 0.45, z + PLATFORM_DEPTH / 2 - 0.05, width - 0.5, 0.36, 0.06, s.zellige.map ? undefined : 0x2f7d7a, { radius: 0.025 });
+    else soft(w.pen, s.plain, x, floor + h * 0.45, z + PLATFORM_DEPTH / 2 - 0.05, width - 0.5, 0.36, 0.06, SLATE, { radius: 0.025 });
+    soft(w.pen, s.plain, x, p.top - 0.045, z, width + 0.08, 0.09, PLATFORM_DEPTH + 0.08, SLATE, { radius: 0.04, smooth: 2 });
+    rod(w.pen, s.plain, [p.x0 + 0.15, floor + 0.2, z + PLATFORM_DEPTH / 2 + 0.06], [p.x1 - 0.15, floor + 0.2, z + PLATFORM_DEPTH / 2 + 0.06], 0.025, SLATE);
   } else if (p.kind === 'kiosk') {
     // A stand with a round-cornered roof that can be stood on, its goods lit from inside.
     soft(w.pen, s.wood, x, floor + 0.5, z, width - 0.3, 1, PLATFORM_DEPTH - 0.1, 0xb98460, { radius: 0.14, smooth: 2 });
-    soft(w.pen, s.plain, x, floor + 1.02, z, width - 0.14, 0.07, PLATFORM_DEPTH, PALETTE.cream, { radius: 0.03 });
+    soft(w.pen, s.plain, x, floor + 1.02, z, width - 0.14, 0.07, PLATFORM_DEPTH, WHITE, { radius: 0.03 });
     soft(w.pen, s.plain, x, floor + 1.45, z - PLATFORM_DEPTH / 2 + 0.08, width - 0.4, 0.86, 0.08, 0x7d4a3a);
-    for (const side of [-1, 1]) rod(w.pen, s.plain, [x + side * (width / 2 - 0.16), floor + 1, z + 0.32], [x + side * (width / 2 - 0.16), p.top - 0.1, z + 0.32], 0.035, PALETTE.brass, 8);
+    for (const side of [-1, 1]) rod(w.pen, s.plain, [x + side * (width / 2 - 0.16), floor + 1, z + 0.32], [x + side * (width / 2 - 0.16), p.top - 0.1, z + 0.32], 0.035, SLATE, 8);
     soft(w.pen, s.glow, x, p.top - 0.16, z + 0.1, width - 0.6, 0.05, 0.3, 0xffd99a, { radius: 0.02 });
-    soft(w.pen, s.plain, x, p.top - 0.06, z, width, 0.12, PLATFORM_DEPTH + 0.06, PALETTE.cream, { radius: 0.055, smooth: 2 });
+    soft(w.pen, s.plain, x, p.top - 0.06, z, width, 0.12, PLATFORM_DEPTH + 0.06, SLATE, { radius: 0.055, smooth: 2 });
     const scallops = Math.round(width / 0.3);
     const colour = AWNINGS[n % AWNINGS.length]!;
     for (let i = 0; i < scallops; i++) {
@@ -319,7 +371,7 @@ function higherWay(w: Work, p: LanePlatform, n: number): void {
       o.lineTo(-r, -0.14);
       o.absarc(0, -0.14, r, Math.PI, 0, false);
       o.lineTo(r, 0);
-      shape(w.pen, s.plain, o, 0.03, at(sx, p.top - 0.08, z + PLATFORM_DEPTH / 2 + 0.05), i % 2 ? PALETTE.cream : colour);
+      shape(w.pen, s.plain, o, 0.03, at(sx, p.top - 0.08, z + PLATFORM_DEPTH / 2 + 0.05), i % 2 ? WHITE : colour);
     }
     const rand = mulberry32(n * 7 + 3);
     for (let i = 0; i < width * 3.4; i++) {
@@ -329,10 +381,10 @@ function higherWay(w: Work, p: LanePlatform, n: number): void {
     }
   } else if (p.kind === 'sign') {
     const height = Math.min(0.75, width / SIGN_RATIO);
-    soft(w.pen, s.plain, x, p.top - height / 2 - 0.05, z, width + 0.1, height + 0.1, 0.62, PALETTE.frame, { radius: 0.09, smooth: 2 });
-    soft(w.pen, s.plain, x, p.top - 0.03, z, width + 0.12, 0.06, 0.7, PALETTE.brass, { radius: 0.028 });
+    soft(w.pen, s.plain, x, p.top - height / 2 - 0.05, z, width + 0.1, height + 0.1, 0.62, SLATE, { radius: 0.09, smooth: 2 });
+    soft(w.pen, s.plain, x, p.top - 0.03, z, width + 0.12, 0.06, 0.7, METAL, { radius: 0.028 });
     laneSign(w.pen, w.signs.signs, HUNG[p.x0] ?? 'gate', x, p.top - height / 2 - 0.07, z + 0.325, Math.min(width - 0.06, height * SIGN_RATIO));
-    for (const side of [-1, 1]) rod(w.pen, s.plain, [x + side * (width / 2 - 0.25), p.top, z - 0.2], [x + side * (width / 2 - 0.25), floor + WALL_TOP, z - 0.2], 0.022, PALETTE.frame);
+    for (const side of [-1, 1]) rod(w.pen, s.plain, [x + side * (width / 2 - 0.25), p.top, z - 0.2], [x + side * (width / 2 - 0.25), floor + WALL_TOP, z - 0.2], 0.022, SLATE);
   } else {
     // The jet bridge's: stacked transport trunks, their tops level.
     const trunks = h > 1.3 ? 2 : 1;
@@ -340,10 +392,10 @@ function higherWay(w: Work, p: LanePlatform, n: number): void {
       const base = floor - 0.12 + ((h + 0.12) * i) / trunks;
       const th = (h + 0.12) / trunks;
       soft(w.pen, s.plain, x, base + th / 2, z, width, th - 0.02, PLATFORM_DEPTH, [0x34657a, 0x9c5a3c][(n + i) % 2], { radius: 0.16, smooth: 2 });
-      for (const dx of [-0.32, 0.32]) soft(w.pen, s.plain, x + dx * width, base + th / 2, z, 0.07, th, PLATFORM_DEPTH + 0.03, PALETTE.brass, { radius: 0.03 });
-      soft(w.pen, s.plain, x, base + th * 0.62, z + PLATFORM_DEPTH / 2 + 0.01, 0.2, 0.12, 0.05, PALETTE.frame, { radius: 0.02 });
+      for (const dx of [-0.32, 0.32]) soft(w.pen, s.plain, x + dx * width, base + th / 2, z, 0.07, th, PLATFORM_DEPTH + 0.03, METAL, { radius: 0.03 });
+      soft(w.pen, s.plain, x, base + th * 0.62, z + PLATFORM_DEPTH / 2 + 0.01, 0.2, 0.12, 0.05, SLATE, { radius: 0.02 });
     }
-    soft(w.pen, s.plain, x, p.top - 0.02, z, width - 0.1, 0.04, PLATFORM_DEPTH - 0.1, 0xd8b98c, { radius: 0.018 });
+    soft(w.pen, s.plain, x, p.top - 0.02, z, width - 0.1, 0.04, PLATFORM_DEPTH - 0.1, SLATE, { radius: 0.018 });
   }
 }
 
@@ -354,20 +406,31 @@ function lamps(w: Work): void {
     const y = floorAt(x) + LAMP_HEIGHT;
     const area = areaAt(x).id;
     if (area === 'belts' || area === 'jet-bridge') {
-      soft(w.pen, w.p.s.plain, x, y + 0.75, -1.6, 2.2, 0.14, 0.4, PALETTE.frame, { radius: 0.06 });
+      soft(w.pen, w.p.s.plain, x, y + 0.75, -1.6, 2.2, 0.14, 0.4, SLATE, { radius: 0.06 });
       soft(w.pen, w.p.s.glow, x, y + 0.67, -1.6, 2, 0.06, 0.26, 0xf4fbff, { radius: 0.025 });
       continue;
     }
-    rod(w.pen, w.p.s.plain, [x, y + 0.85, -2.4], [x, y + 4, -2.4], 0.018, PALETTE.frame);
-    model(w, 'lantern', x, -2.4, 0, y, 1.15, false, 2.1);
-    ball(w.pen, w.p.s.glow, x, y + 0.1, -2.4, 0.17, 0xffe9bd);
-    halo(w, x, y + 0.25, -1.9, 2.6);
+    if (x === 0 || x === 18) {
+      // The café's and the lounge's own lanterns, three together.
+      for (const [dx, dy, k] of [[0, 0, 1], [-0.75, 0.55, 0.75], [0.7, 0.8, 0.7]] as const) {
+        rod(w.pen, w.p.s.plain, [x + dx, y + dy + 0.85 * k, -2.4], [x + dx, y + 4, -2.4], 0.018, SLATE);
+        model(w, 'lantern', x + dx, -2.4, 0, y + dy, k, false, 2.1);
+        ball(w.pen, w.p.s.glow, x + dx, y + dy + 0.1, -2.4, 0.14 * k, 0xffe9bd);
+      }
+      halo(w, x, y + 0.45, -1.9, 2.6);
+      continue;
+    }
+    // A flat round light on a thin stem.
+    rod(w.pen, w.p.s.plain, [x, y + 0.45, -2.4], [x, y + 4, -2.4], 0.018, SLATE);
+    turned(w.pen, w.p.s.glow, x, y + 0.22, -2.4, [[0, 0], [0.5, 0.03], [0.62, 0.1]], 0xfffaee, 20);
+    turned(w.pen, w.p.s.plain, x, y + 0.22, -2.4, [[0.62, 0.1], [0.66, 0.17], [0.3, 0.25], [0, 0.26]], SLATE, 20);
+    halo(w, x, y + 0.25, -1.9, 2.2, 0xfff0d2);
   }
 }
 
 function poster(w: Work, name: string, x: number, y: number, width = 1.3): void {
   const h = width * 1.4;
-  soft(w.pen, w.p.s.plain, x, y, BACK + 0.06, width + 0.14, h + 0.14, 0.08, PALETTE.brass, { radius: 0.03 });
+  soft(w.pen, w.p.s.plain, x, y, BACK + 0.06, width + 0.14, h + 0.14, 0.08, SLATE, { radius: 0.03 });
   panel(w.pen, w.signs.posters, x, y, BACK + 0.11, width, h, 0, { cell: posterCell(name) });
 }
 
@@ -383,18 +446,15 @@ function lounge(w: Work): void {
     shadowUnder(w, x, z, name === 'potted-palm' ? 1.4 : 2.6, 1.5);
     model(w, name, x, z, yaw);
   }
-  // Rugs along the lane; the last one's edge is the bump at 30.
-  for (const x of [5, 21, 31.6]) {
+  // Rugs along the lane; the last one's edge is the bump at 30, the room's one terracotta, so that it is seen.
+  for (const [x, surface] of [[5, s.mat], [21, s.mat], [31.6, s.rug]] as const) {
     const geometry = new THREE.PlaneGeometry(1.9, 3.2);
     geometry.rotateX(-Math.PI / 2);
     geometry.rotateY(Math.PI / 2);
-    pour(w.pen, s.rug, geometry, at(x, f + 0.015, 0));
+    pour(w.pen, surface, geometry, at(x, f + 0.015, 0));
   }
-  // Rugs hung down the stairs.
-  for (const [x, y] of [[37.5, 4.3], [41.5, 3.4]] as const) {
-    rod(w.pen, s.plain, [x - 0.8, y + 1.08, BACK + 0.12], [x + 0.8, y + 1.08, BACK + 0.12], 0.04, PALETTE.brass);
-    panel(w.pen, s.rug, x, y, BACK + 0.1, 1.4, 2.1, 0);
-  }
+  // Photographs down the stairs.
+  for (const [name, x, y] of [['poster-atlas', 37.5, 3.9], ['poster-palms', 41.5, 3.1]] as const) poster(w, name, x, y, 1.3);
   laneSign(w.pen, w.signs.signs, 'duty', 47.5, 3.4, BACK + 0.1, 3.6);
 }
 
@@ -423,7 +483,7 @@ function dutyFree(w: Work): void {
 function beltsHall(w: Work): void {
   const { s } = w.p;
   // Ducts under the ceiling, and hatches with rubber curtains.
-  for (const [y, z, r, colour] of [[6.1, -5.4, 0.34, 0xb9c3c4], [6.7, -4.2, 0.2, 0xc7794f], [5.4, -6.3, 0.14, 0x4f8a90]] as const) for (let x = 107.5; x < 182; x += 5) rod(w.pen, s.plain, [x, y, z], [x + 5, y, z], r, colour, 12);
+  for (const [y, z, r, colour] of [[6.1, -5.4, 0.34, 0xd5dadc], [6.7, -4.2, 0.2, 0x9aa8b2], [5.4, -6.3, 0.14, 0x4f8a90]] as const) for (let x = 107.5; x < 182; x += 5) rod(w.pen, s.plain, [x, y, z], [x + 5, y, z], r, colour, 12);
   for (let x = 110; x < 180; x += 5) for (const y of [6.1]) pour(w.pen, s.plain, new THREE.TorusGeometry(0.36, 0.05, 6, 14).rotateY(Math.PI / 2), at(x, y, -5.4), 0x8b979a);
   for (const x of [117.5, 132.5, 147.5, 162.5]) {
     soft(w.pen, s.plain, x, 1.35, BACK + 0.1, 3, 1.9, 0.2, 0xe0b23c, { radius: 0.09 });
@@ -480,12 +540,12 @@ function jetBridge(w: Work): void {
   // Ribs round the tunnel, cut off toward the camera.
   for (let x = 252.5; x < DOOR_X - 1; x += 5) {
     const y = floorAt(x);
-    soft(w.pen, s.plain, x, y + 3.1, BACK + 1.1, 0.3, 6.4, 0.3, 0x9aa6a8, { radius: 0.1 });
-    soft(w.pen, s.plain, x, y + 6.2, -2.8, 0.3, 0.3, 6.6, 0x9aa6a8, { radius: 0.1 });
+    soft(w.pen, s.plain, x, y + 3.1, BACK + 1.1, 0.3, 6.4, 0.3, 0xc3ccd0, { radius: 0.1 });
+    soft(w.pen, s.plain, x, y + 6.2, -2.8, 0.3, 0.3, 6.6, 0xc3ccd0, { radius: 0.1 });
       }
   // The handrail along the back of the slope.
   for (let x = LANE_BRIDGE.x0; x < LANE_BRIDGE.x1; x += 2.5) {
-    rod(w.pen, s.plain, [x, floorAt(x) + 0.95, -5.4], [x + 2.5, floorAt(x + 2.5) + 0.95, -5.4], 0.045, PALETTE.brass, 8);
+    rod(w.pen, s.plain, [x, floorAt(x) + 0.95, -5.4], [x + 2.5, floorAt(x + 2.5) + 0.95, -5.4], 0.045, SLATE, 8);
     rod(w.pen, s.plain, [x, floorAt(x), -5.4], [x, floorAt(x) + 0.95, -5.4], 0.03, STEEL);
   }
   laneSign(w.pen, w.signs.signs, 'gate', 252.5, floorAt(252) + 4.6, -4.6, 3);
@@ -554,7 +614,7 @@ function fittings(w: Work): void {
   for (const c of CONTROL_POSTS) {
     const y = c.y - 1.12;
     shadowUnder(w, c.x, c.z, 0.9, 0.7);
-    turned(w.pen, s.plain, c.x, y, c.z, [[0, 0], [0.24, 0], [0.24, 0.05], [0.08, 0.1], [0.06, 0.8], [0.17, 0.9]], PALETTE.frame, 12);
+    turned(w.pen, s.plain, c.x, y, c.z, [[0, 0], [0.24, 0], [0.24, 0.05], [0.08, 0.1], [0.06, 0.8], [0.17, 0.9]], SLATE, 12);
     soft(w.pen, s.plain, c.x, y + 1.1, c.z - 0.06, 0.44, 0.5, 0.2, 0xe0b23c, { radius: 0.08, smooth: 2 });
   }
   // Each shutter's housing and its post at the back.

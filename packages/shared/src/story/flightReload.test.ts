@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import type { CharacterId } from '../characters';
+import { CHARACTER_IDS, type CharacterId } from '../characters';
 import { BASKET_SPOTS, placeOf, placePos, FLIGHT_STOPS } from '../courses/balloonLayout';
 import { vec3, type Vec3 } from '../math';
 import { basketY, flightPose, grab, newFlight, restoreFriend, stashFriend, stepFlight, type Flight, type FlightFriend } from './flight';
@@ -78,15 +78,16 @@ describe('leaving the flight and coming back', () => {
     const stash = p.leave('huu');
     p.run(95);
     expect(p.f.part).not.toBe('stop1');
-    expect(p.back('huu', stash)).toBeNull();
+    const spot = BASKET_SPOTS[CHARACTER_IDS.indexOf('huu')]!;
+    expect(p.back('huu', stash)).toMatchObject({ x: spot.x, z: spot.z });
     expect(p.f.items.filter((i) => i.owner === 'huu' && i.stop === 0).every((i) => i.state === 'lost')).toBe(true);
     expect(p.f.items.filter((i) => i.owner === 'huu')).toHaveLength(4);
   });
-  test('a friend the flight still has is left as he is', () => {
+  test('a friend the flight still has is placed again and left as he is', () => {
     const p = start();
     const stash = stashFriend(p.f, 'huu')!;
     p.f.friends.huu!.health = 12;
-    expect(restoreFriend(p.f, stash)).toBeNull();
+    expect(restoreFriend(p.f, stash)).toMatchObject({ y: basketY(p.f) });
     expect(p.f.friends.huu!.health).toBe(12);
     expect(stashFriend(p.f, 'mehdi' as CharacterId)).toBeNull();
   });

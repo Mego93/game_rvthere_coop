@@ -17,7 +17,8 @@ describe('the sounds of the run', () => {
     expect(sounds.effects([{ kind: 'opened', obstacle: 'shutter-1', by: 'huu' }])).toEqual(['roller']);
     expect(sounds.effects([{ kind: 'urgent', toilet: 't' }])).toContain('rumble');
     expect(sounds.effects([{ kind: 'done', onTime: true, happiness: 5 }])).toEqual(['fanfare']);
-    expect(sounds.effects([{ kind: 'done', onTime: false, happiness: 0 }])).toEqual(['clap']);
+    // A late run's clapping follows the passengers' hands instead.
+    expect(sounds.effects([{ kind: 'done', onTime: false, happiness: 0 }])).toEqual([]);
   });
 
   it('rolls the wheels only while the trolley moves, faster when it is faster', () => {
@@ -40,5 +41,14 @@ describe('the sounds of the run', () => {
     const count = [0, 1, 2, 7, 8].flatMap((now) => sounds.frame(view({ nausea: 80 }), now).once).length;
     expect(count).toBe(2);
     expect(sounds.frame(view({ nausea: 40 }), 20).once).toEqual([]);
+  });
+
+  it('claps slowly, once a stroke, at the door of a late run only', () => {
+    const late = createTrolleySounds();
+    const heard = Array.from({ length: 100 }, (_, i) => late.frame(view({ done: true, left: -20 }), 10 + i * 0.05).once).flat();
+    expect(heard.every((name) => name === 'clap')).toBe(true);
+    expect(heard.length).toBeGreaterThanOrEqual(4);
+    expect(heard.length).toBeLessThanOrEqual(6);
+    expect(createTrolleySounds().frame(view({ done: true, left: 20 }), 10).once).toEqual([]);
   });
 });

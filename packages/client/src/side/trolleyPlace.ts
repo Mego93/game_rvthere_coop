@@ -7,7 +7,7 @@ import { createLaneOverlay } from '../render/trolley/laneOverlay';
 import { createLaneScene } from '../render/trolley/laneScene';
 import type { SidePlace } from './sideStage';
 import { blendTrolley, trolleyControls, trolleyHint, withPredicted, type Predicted } from './trolleyModel';
-import { createTrolleySounds } from './trolleySounds';
+import { applauded, createTrolleySounds } from './trolleySounds';
 
 // The dash through the airport: the finished scene and overlay, fed with the server's views.
 
@@ -64,13 +64,17 @@ export function createTrolleyPlace({ parent, me, appearances, lite, touch, reduc
       return own ? withPredicted(view, me, own) : view;
     },
     draw(view, seconds, now, aspect) {
-      lane.update({ view: view.run, present: view.present, figures: view.friends }, seconds, aspect);
+      const end = view.run.done ? PLANE_DOOR_WORDS : null;
+      // A late run is met by the plane's passengers.
+      lane.update({ view: view.run, present: view.present, figures: view.friends, ...(applauded(view) ? { applause: now } : {}) }, seconds, aspect);
       overlay.update(view.run, lane.arrows(), me);
+      // Nothing is called any more once the door is reached.
+      if (end) overlay.hush();
       const { once, loops } = heard.frame(view, now);
       for (const name of once) sounds.play(name);
       sounds.loop('trolleyRoll', loops.trolleyRoll.on, loops.trolleyRoll);
       sounds.loop('beltHum', loops.beltHum.on, loops.beltHum);
-      return { controls: trolleyControls(view, me), hint: trolleyHint(me, touch), end: view.run.done ? PLANE_DOOR_WORDS : null };
+      return { controls: trolleyControls(view, me), hint: trolleyHint(me, touch), end };
     },
     happened(effects) {
       const run = effects as readonly RunEffect[];

@@ -12,6 +12,7 @@ import { PALETTE } from '../terminal/terminalShell';
 import { rod, soft, turned } from './laneKit';
 import { piece } from './laneMovers';
 import type { LaneFigure, LaneFrame } from './laneScene';
+import { nameRows } from './nameRows';
 import { PLATFORM_Z } from './laneSet';
 import { LANE_PLATFORMS, PUSHER_BACK, TROLLEY_HALF_LENGTH, floorAt, slopeAt } from './shared';
 
@@ -35,6 +36,9 @@ const OVER = 1.32;
 const FACES = [45, 75] as const;
 const BAG_FROM = 60;
 const NAME_WIDTH = 1.9;
+// Metres between two lines of names, and what a letter of one takes.
+const NAME_LINE = 0.36;
+const LETTER = 0.13;
 const GREEN = new THREE.Color(0x8fb24e);
 
 const greener = (look: HumanLook, amount: number): HumanLook => ({ ...look, skin: `#${new THREE.Color(look.skin).lerp(GREEN, amount).getHexString()}` });
@@ -72,6 +76,23 @@ function trolleyPiece(p: Pour, game: ((key: ModelKey) => THREE.Object3D | null) 
     suitcase(pen, s, -0.52, DECK, -0.12, Math.PI / 2 + 0.1, 0);
     suitcase(pen, s, 0.56, DECK, -0.2, Math.PI / 2 - 0.15, 6);
   });
+}
+
+// A dark slip behind a name, so that white letters read against the white walls.
+function backName(label: THREE.Sprite, name: string): void {
+  const canvas = label.material.map?.image as HTMLCanvasElement | undefined;
+  const context = canvas?.getContext('2d');
+  if (!canvas || !context?.roundRect) return;
+  const wide = Math.min(canvas.width, context.measureText(name).width + 28);
+  context.save();
+  context.globalCompositeOperation = 'destination-over';
+  context.shadowColor = 'transparent';
+  context.fillStyle = 'rgba(38,50,62,0.72)';
+  context.beginPath();
+  context.roundRect((canvas.width - wide) / 2, 10, wide, canvas.height - 20, 14);
+  context.fill();
+  context.restore();
+  label.material.map!.needsUpdate = true;
 }
 
 export function createPeople(p: Pour, game: ((key: ModelKey) => THREE.Object3D | null) | null, me: CharacterId, appearances: Partial<Record<CharacterId, Appearance>>): People {
@@ -206,6 +227,7 @@ export function createPeople(p: Pour, game: ((key: ModelKey) => THREE.Object3D |
           if (label) {
             label.onBeforeRender = () => {};
             label.scale.set(NAME_WIDTH, NAME_WIDTH / 4, 1);
+            backName(label as THREE.Sprite, CHARACTER_NAMES[f.id]);
           }
           group.add(mesh);
           friends.set(f.id, (friend = { mesh, yaw, z }));
@@ -223,6 +245,15 @@ export function createPeople(p: Pour, game: ((key: ModelKey) => THREE.Object3D |
           const way = Math.sin(f.yaw) > 0 ? -1 : 1;
           carried.setMatrixAt(bottles++, matrix.compose(place.set(f.x + way * 0.3, f.y + 0.86, friend.z + 0.2), turn.identity(), size.setScalar(1)));
         }
+      }
+      // Friends close together have their names on lines of their own.
+      const tags = CHARACTER_IDS.flatMap((id) => {
+        const f = id === me ? undefined : frame.figures.find((other) => other.id === id);
+        return f ? [{ id, x: f.x, y: f.y, width: CHARACTER_NAMES[id].length * LETTER + 0.2 }] : [];
+      });
+      for (const [id, row] of Object.entries(nameRows(tags, NAME_LINE))) {
+        const label = friends.get(id as CharacterId)?.mesh.getObjectByName('label') as THREE.Sprite | undefined;
+        if (label?.center) label.center.y = 0.5 - (row * NAME_LINE) / (NAME_WIDTH / 4);
       }
       carried.count = bottles;
       carried.instanceMatrix.needsUpdate = true;

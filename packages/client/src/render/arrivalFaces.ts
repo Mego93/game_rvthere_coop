@@ -3,7 +3,7 @@ import { DECK_TOP, buildingOf, terminalDoors, terminalFront } from './arrivalLay
 
 // The faces of the arrival's buildings, as plain data: coloured boxes and textured panels in world space. The mesh builder merges them; a later texture pass swaps the panels' picture cells.
 
-export type FacePart = 'mullion' | 'transom' | 'pillar' | 'canopy' | 'fascia' | 'strip' | 'rail' | 'post' | 'lamp' | 'arm' | 'bulb' | 'awning' | 'stanchion' | 'belt' | 'pole' | 'frame' | 'plate' | 'foot';
+export type FacePart = 'eave' | 'transom' | 'pillar' | 'canopy' | 'fascia' | 'strip' | 'rail' | 'post' | 'lamp' | 'arm' | 'bulb' | 'awning' | 'stanchion' | 'belt' | 'pole' | 'frame' | 'plate' | 'foot';
 
 export interface FaceBox {
   part: FacePart;
@@ -113,10 +113,9 @@ export function drawAirportSign(context: CanvasRenderingContext2D, width: number
   context.direction = 'ltr';
 }
 
-const STONE = 0xe4ddcd;
-const ALUMINIUM = 0x3b434a;
+// The front is white, as its lattice is.
+const PIER = 0xf1efea;
 const STEEL = 0x6b747c;
-const TERRACOTTA = 0xa9442f;
 const WHITE = 0xf2efe6;
 const FRAME = 0x2e3338;
 const LAMP_LIGHT = 0xfff0cc;
@@ -161,14 +160,13 @@ const yawOut = (wall: Wall) => (wall.alongX ? (wall.out === 1 ? 0 : Math.PI) : w
 
 const GLASS_FOOT = 0.9;
 const PILLAR_SPACING = 5.5;
-const MULLION_SPACING = 2;
+const BAY_SPACING = 2;
 
 function terminalFaces(course: BuiltCourse, faces: Faces): void {
   const t = buildingOf('terminal');
   const walls = terminalWalls(course);
   const doors = terminalDoors(course);
   const front = terminalFront(course)[0]!;
-  const glassHead = t.size.y - 0.6;
   const frontOuter = front.center.z - front.halfExtents.z;
   const pillars: { wall: Wall; s: number; x: number; z: number; interior: boolean }[] = [];
   for (const wall of walls) {
@@ -178,23 +176,22 @@ function terminalFaces(course: BuiltCourse, faces: Faces): void {
     const spots = [{ s: -wall.halfLength + 0.3, interior: false }, { s: wall.halfLength - 0.3, interior: false }];
     for (let i = 1; i < n; i++) spots.push({ s: -wall.halfLength + (length * i) / n, interior: true });
     for (const spot of spots) {
-      const p = onWall('pillar', wall, spot.s, 0.3, t.size.y / 2, 0.5, t.size.y, 0.6, STONE);
+      const p = onWall('pillar', wall, spot.s, 0.3, t.size.y / 2, 0.26, t.size.y, 0.3, PIER);
       if (pillars.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < 0.7)) continue;
       pillars.push({ wall, s: spot.s, x: p.x, z: p.z, interior: spot.interior });
       faces.boxes.push(p);
     }
   }
-  // Glass bars: a mullion every two metres between the pillars, and a sill, a middle and a head bar across the glass.
+  // A white sill under the glass, and on the front a deep white eave along its top; the diamonds over the glass are the terminal scene's lattice.
   for (const wall of walls) {
     const glassHalf = wall.halfLength - 0.5;
     if (glassHalf < 1) continue;
-    const mine = pillars.filter((p) => p.wall === wall);
-    for (let s = -glassHalf; s <= glassHalf + 1e-6; s += MULLION_SPACING) {
-      if (mine.some((p) => Math.abs(p.s - s) < 0.55)) continue;
-      faces.boxes.push(onWall('mullion', wall, s, 0.13, (GLASS_FOOT + glassHead) / 2, 0.08, glassHead - GLASS_FOOT, 0.14, ALUMINIUM));
-    }
-    for (const y of [GLASS_FOOT, (GLASS_FOOT + glassHead) / 2, glassHead]) faces.boxes.push(onWall('transom', wall, 0, 0.13, y, glassHalf * 2, 0.09, 0.14, ALUMINIUM));
+    faces.boxes.push(onWall('transom', wall, 0, 0.13, GLASS_FOOT - 0.08, glassHalf * 2, 0.16, 0.14, PIER));
   }
+
+  faces.boxes.push(box('eave', t.center.x, t.size.y - 0.2, frontOuter - 1.3, t.size.x + 4, 0.34, 2.6, PIER));
+  // Its underside keeps its white in the shade.
+  faces.boxes.push(box('eave', t.center.x, t.size.y - 0.39, frontOuter - 1.3, t.size.x + 3.8, 0.04, 2.4, 0xd6d4ce, { glow: true }));
 
   // A canopy over each exit, cantilevered from the wall, with a terracotta fascia and a lit strip under it.
   const depth = 4;
@@ -203,7 +200,7 @@ function terminalFaces(course: BuiltCourse, faces: Faces): void {
     const x = (from + to) / 2;
     const width = to - from + 2;
     faces.boxes.push(box('canopy', x, slabY, frontOuter - depth / 2, width, 0.22, depth, WHITE));
-    faces.boxes.push(box('fascia', x, slabY + 0.05, frontOuter - depth - 0.07, width, 0.9, 0.14, TERRACOTTA));
+    faces.boxes.push(box('fascia', x, slabY + 0.05, frontOuter - depth - 0.07, width, 0.9, 0.14, PIER));
     for (const dz of [0.9, 2.0, 3.1]) faces.boxes.push(box('strip', x, slabY - 0.14, frontOuter - dz, width - 2, 0.04, 0.16, LAMP_LIGHT, { glow: true }));
     faces.lights.push({ kind: 'canopy', x, y: slabY - 0.2, z: frontOuter - depth / 2, size: 3.2, colour: LAMP_LIGHT });
     faces.panels.push({ atlas: 'signs', cell: WAY_CELLS[i % WAY_CELLS.length]!, x, y: slabY + 0.05, z: frontOuter - depth - 0.16, w: 3.6, h: 0.78, yaw: Math.PI });
@@ -235,7 +232,7 @@ function terminalFaces(course: BuiltCourse, faces: Faces): void {
     if (!wall.alongX || wall.out !== -1 || Math.abs(wall.across - front.center.z) > 0.2) continue;
     const glassHalf = wall.halfLength - 0.5;
     const bays: number[] = [];
-    for (let s = -glassHalf; s + MULLION_SPACING <= glassHalf + 1e-6; s += MULLION_SPACING) bays.push(s + MULLION_SPACING / 2);
+    for (let s = -glassHalf; s + BAY_SPACING <= glassHalf + 1e-6; s += BAY_SPACING) bays.push(s + BAY_SPACING / 2);
     const free = bays.filter((s) => !pillars.some((p) => p.wall === wall && Math.abs(p.s - s) < 1.1));
     const want = wall.halfLength > 5 ? [0.25, 0.75] : [0.2];
     for (const share of want) {

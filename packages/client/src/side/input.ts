@@ -7,7 +7,10 @@ export interface SidePressed {
   use: boolean;
 }
 
-export function sideFields(read: InputFields, arrows: -1 | 0 | 1, pressed: SidePressed, frozen: boolean): InputFields {
+// A stick this near its edge sprints, sideways.
+const STICK_EDGE = 0.95;
+
+export function sideFields(read: InputFields, arrows: -1 | 0 | 1, pressed: SidePressed, frozen: boolean, stick = false): InputFields {
   if (frozen) return NEUTRAL_INPUT;
   const jump = read.jump || pressed.jump;
   return {
@@ -16,7 +19,7 @@ export function sideFields(read: InputFields, arrows: -1 | 0 | 1, pressed: SideP
     jump,
     // E and F, or the phone's one button.
     use: read.use === true || read.interact === true || pressed.use,
-    ...(read.sprint ? { sprint: true } : {}),
+    ...(read.sprint || (stick && Math.abs(read.moveX) >= STICK_EDGE) ? { sprint: true } : {}),
     ...(read.crouch || pressed.crouch ? { crouch: true } : {}),
   };
 }

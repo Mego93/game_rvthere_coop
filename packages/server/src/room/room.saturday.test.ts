@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import {
+  BAY_FRONT,
   CASE_SPOTS,
   type TrolleyView,
   CHARACTER_IDS,
@@ -402,6 +403,24 @@ describe('the drive', () => {
     ctx.room.dispose();
   });
 
+  test('cannot drive through the terminal behind the bay', async () => {
+    const ctx = await saturday({ characters: ['luiz'] });
+    ctx.leave();
+    const { center, rot } = road().finish;
+    const ahead = rotate(rot, vec3(0, 0, -1));
+    ctx.world().parkVehicle({ pos: vec3(center.x, 0, center.z), rot });
+    ctx.holding.set(ctx.admin.playerId, { moveY: 1 });
+    let furthest = 0;
+    for (let i = 0; i < 50; i += 1) {
+      ctx.seconds(0.1);
+      const { pos } = ctx.world().snapshot().vehicle;
+      furthest = Math.max(furthest, (pos.x - center.x) * ahead.x + (pos.z - center.z) * ahead.z);
+    }
+    expect(furthest).toBeGreaterThan(12);
+    expect(furthest).toBeLessThan(BAY_FRONT);
+    ctx.room.dispose();
+  });
+
   test('is not ended by a car that is elsewhere', async () => {
     const ctx = await saturday();
     ctx.leave();
@@ -662,6 +681,13 @@ describe('the trolley run', () => {
     expect(ctx.state().leavingIn).toBe(5);
     ctx.seconds(5.2);
     expect(ctx.ofType('stage').at(-1)).toEqual({ type: 'stage', side: 'trolley' });
+    ctx.room.dispose();
+  });
+
+  test('reopened with the car given back: suitcases missed stay missed', async () => {
+    const ctx = await saturday({ week: (w) => { w.clock = 90; w.goals = [{ id: 'pack', status: 'missed' }, { id: 'returnCar', status: 'done' }, { id: 'plane', status: 'pending' }]; } });
+    expect(ctx.status('pack')).toBe('missed');
+    expect(ctx.cases().luiz).toBe('car');
     ctx.room.dispose();
   });
 

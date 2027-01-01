@@ -42,6 +42,7 @@ export interface SideRun {
   frame(seconds: number, now: number, alpha: number): void;
   pause(): void;
   say(playerId: string, line: number): void;
+  toast(text: string, now: number): void;
   emote(playerId: string, emote: Emote): void;
   // Another stage takes over, once this one may go.
   change(kind: SideKind): void;
@@ -156,6 +157,7 @@ export function createSideRun(first: SideKind, deps: SideRunDeps): SideRun {
       renderer.render(stage.scene, stage.camera);
     },
     pause: () => swap.stage().pause(),
+    toast: (text, now) => swap.stage().toast(text, now),
     say(playerId, line) {
       const id = characterOf(playerId);
       if (id) swap.stage().say(id, complaintText(line));

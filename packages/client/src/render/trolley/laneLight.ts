@@ -11,11 +11,11 @@ export interface Mood {
 }
 
 const MOODS: readonly Mood[] = [
-  { warm: 0.75, level: 0.9, day: 0.3 },
-  { warm: 0.5, level: 1.02, day: 0 },
+  { warm: 0.22, level: 0.96, day: 0.3 },
+  { warm: 0.14, level: 1.03, day: 0 },
   { warm: -0.12, level: 1.02, day: 0 },
-  { warm: 0.15, level: 0.98, day: 0.5 },
-  { warm: 0.05, level: 1.1, day: 0.4 },
+  { warm: 0.02, level: 1, day: 0.5 },
+  { warm: -0.02, level: 1.08, day: 0.4 },
 ];
 const BLEND = 4;
 export const LAMP_EVERY = 6;
@@ -52,8 +52,8 @@ export function laneLight(x: number, y: number, z: number, nx: number, ny: numbe
   const w = mood.warm;
   return [
     light * mood.level * (1 + 0.1 * w) + lamp + day * 0.9,
-    light * mood.level * (0.985 - 0.01 * w) + lamp * 0.8 + day,
-    light * mood.level * (0.97 - 0.15 * w) + lamp * 0.52 + day * 1.12,
+    light * mood.level * (0.985 - 0.01 * w) + lamp * 0.92 + day,
+    light * mood.level * (0.985 - 0.1 * w) + lamp * 0.8 + day * 1.08,
   ];
 }
 

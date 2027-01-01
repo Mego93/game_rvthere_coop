@@ -87,7 +87,7 @@ function dayModel(state: StoryStateMessage, me: CharacterId, present: readonly C
 export function fridayModel(state: StoryStateMessage, me: CharacterId, present: readonly CharacterId[], touch: boolean): FridayModel | null {
   if (state.dressing) return dressingModel(state.dressing, me, touch);
   if (state.search) return searchModel(state.search);
-  if (state.ride) return plain('ride', '6:30', state.ride.ending ? 'The flight is coming soon' : 'On the way to the balloons');
+  if (state.ride) return plain('ride', '6:30', 'On the way to the balloons');
   if (state.demo) return demoModel(state.demo, me, present);
   return dayModel(state, me, present);
 }
@@ -176,7 +176,7 @@ export function heardLine(kind: string, name: string | undefined, state: StorySt
 
 // The morning and the show take no spot; during the notice the board still calls it off.
 export const spotsShut = (state: StoryStateMessage | null | undefined): boolean =>
-  !!(state?.dressing || state?.search || state?.ride || (state?.demo && state.demo.phase !== 'notice'));
+  !!(state?.dressing || state?.search || state?.ride || state?.flight || (state?.demo && state.demo.phase !== 'notice'));
 
 // Whether Friday has its own use for this spot, so that the usual menu stays shut.
 export const takesSpot = (kind: string, state: StoryStateMessage | null | undefined): boolean =>

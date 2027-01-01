@@ -5,6 +5,8 @@ import { AIRPORT_SIGN, arrivalFaces, drawAirportSign, type FaceBox, type FaceLig
 import type { Atlas, CellRect } from './arrivalGround';
 import { canvasTexture } from './signTexture';
 
+// Of the eave's light (linear) without the sun.
+const EAVE_DIM = 0.12;
 const POSTER_W = 192;
 const POSTER_H = 272;
 const FLAG_W = 150;
@@ -285,6 +287,8 @@ export interface FaceMeshes {
   group: THREE.Group;
   // The draw calls these meshes add.
   drawCalls: number;
+  // Dims the eave's white underside, which no light of the scene shades.
+  setSun(shines: boolean): void;
 }
 
 export function createFaceMeshes(course: BuiltCourse, options: FaceMeshOptions): FaceMeshes {
@@ -302,7 +306,8 @@ export function createFaceMeshes(course: BuiltCourse, options: FaceMeshOptions):
   };
   const solid = boxesGeometry(faces.boxes.filter((b) => !b.glow));
   if (solid) add(new THREE.Mesh(solid, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.05 })), 'faces-solid', true);
-  const lamps = boxesGeometry(faces.boxes.filter((b) => b.glow));
+  const glowing = faces.boxes.filter((b) => b.glow);
+  const lamps = boxesGeometry(glowing);
   if (lamps) add(new THREE.Mesh(lamps, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })), 'faces-lamps');
   const atlas = options.atlas ?? defaultSignsAtlas();
   const panels = panelsGeometry(faces.panels, atlas);
@@ -329,5 +334,15 @@ export function createFaceMeshes(course: BuiltCourse, options: FaceMeshOptions):
     group.add(spill);
   }
   const drawCalls = group.children.filter((c) => (c as THREE.Mesh).isMesh || (c as THREE.Points).isPoints).length;
-  return { group, drawCalls };
+  const colours = lamps?.getAttribute('color') as THREE.BufferAttribute | undefined;
+  const bright = colours?.array.slice();
+  // Each box has 24 corners in the merged geometry, in the order of the list.
+  const setSun = (shines: boolean) => {
+    glowing.forEach((box, i) => {
+      if (box.part !== 'eave' || !colours || !bright) return;
+      for (let at = i * 72; at < (i + 1) * 72; at++) colours.array[at] = bright[at]! * (shines ? 1 : EAVE_DIM);
+      colours.needsUpdate = true;
+    });
+  };
+  return { group, drawCalls, setSun };
 }

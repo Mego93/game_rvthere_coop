@@ -31,6 +31,19 @@ describe('the input of a side stage', () => {
   });
 });
 
+describe('a phone has no sprint button', () => {
+  it('sprints when the stick is pushed sideways to its edge, and not before', () => {
+    expect(sideFields(read({ moveX: 1 }), 0, NONE, false, true).sprint).toBe(true);
+    expect(sideFields(read({ moveX: -0.97 }), 0, NONE, false, true).sprint).toBe(true);
+    expect(sideFields(read({ moveX: 0.8 }), 0, NONE, false, true).sprint).toBeUndefined();
+    expect(sideFields(read({ moveX: 0, moveY: 1 }), 0, NONE, false, true).sprint).toBeUndefined();
+  });
+
+  it('leaves a keyboard to Shift', () => {
+    expect(sideFields(read({ moveX: 1 }), 0, NONE, false).sprint).toBeUndefined();
+  });
+});
+
 describe('the arrow keys', () => {
   const key = (target: EventTarget, type: string, code: string, over: object = {}) => {
     const event = Object.assign(new Event(type, { cancelable: true }), { code, ...over });

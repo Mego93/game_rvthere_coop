@@ -519,10 +519,25 @@ export function stashFriend(f: Flight, id: CharacterId): FlightStash | null {
   return { id, part: f.part, friend: { ...friend, pos: { ...friend.pos }, bag: [], helping: null, help: 0 }, items: f.items.filter((i) => i.owner === id).map((i) => ({ ...i })) };
 }
 
-// Where to set him down, or null for the basket; a friend who was never taken off the flight is left alone.
-export function restoreFriend(f: Flight, stash: FlightStash): Vec3 | null {
+// Where a friend who is back is to be set down: the world has put him at y 0, which the basket may be well above.
+function returnSpot(f: Flight, stash: FlightStash): Vec3 {
+  if (isTipped(f)) return sandSpot(f, stash.id);
+  // His own place counts only on a balloon of the stop he left, which has not moved since.
+  const stop = FLIGHT_STOPS[f.stop]!;
+  const place = isStop(f) && stash.part === f.part ? placeAt(stop, basketY(f), stash.friend.pos) : null;
+  return place !== null && place !== '@' ? { ...stash.friend.pos } : spotOf(f, stash.id);
+}
+
+// Takes him back into the flight and says where he is to be; one never taken off it is only placed.
+export function restoreFriend(f: Flight, stash: FlightStash): Vec3 {
   const { id } = stash;
-  if (f.friends[id]) return null;
+  const present = f.friends[id];
+  if (present) {
+    const pose = flightPose(f, id);
+    if (pose) return pose.pos;
+    present.pos = returnSpot(f, stash);
+    return present.pos;
+  }
   // Stops before this one have been left.
   const behind = isCalm(f) ? FLIGHT_STOPS.length : f.part === 'takeoff' || isStop(f) ? f.stop : f.stop + 1;
   for (const item of stash.items) {
@@ -536,8 +551,8 @@ export function restoreFriend(f: Flight, stash: FlightStash): Vec3 | null {
   if (!same) Object.assign(friend, { t: 0, doomed: false });
   f.friends[id] = friend;
   f.present.push(id);
-  if (friend.state === 'up' && !same) friend.pos = spotOf(f, id);
-  return flightPose(f, id)?.pos ?? (same ? friend.pos : null);
+  if (friend.state === 'up') friend.pos = returnSpot(f, stash);
+  return flightPose(f, id)?.pos ?? friend.pos;
 }
 
 export function stepFlight(f: Flight, dt: number, friends: readonly FlightFriend[]): FlightEffect[] {

@@ -161,3 +161,23 @@ test('step 46: a course with loose road draws its asphalt stretches as gravel, a
 test('Sunday’s road has no finish marker: the villa’s gate is its end', () => {
   expect(createScene(getCourse('storm-home'), { flat: true }).getObjectByName('finish-ring')).toBeUndefined();
 });
+
+test('Saturday’s drive has no finish marker: the return bay is its end', () => {
+  expect(createScene(getCourse('airport-road'), { flat: true }).getObjectByName('finish-ring')).toBeDefined();
+  expect(createScene(getCourse('airport-road'), { flat: true, noFinish: true }).getObjectByName('finish-ring')).toBeUndefined();
+});
+
+test('a course that brings its own land has no surround under it', () => {
+  const flight = { ...getCourse('balloon'), ground: [], walls: [], terrain: [], checkpoints: [] };
+  const wide = (object: THREE.Object3D) => {
+    let found = 0;
+    object.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      o.geometry.computeBoundingSphere();
+      if (o.geometry.boundingSphere!.radius > 100) found++;
+    });
+    return found;
+  };
+  expect(wide(createScene(flight, { flat: true }))).toBeGreaterThan(0);
+  expect(wide(createScene(flight, { flat: true, surround: false }))).toBe(0);
+});
