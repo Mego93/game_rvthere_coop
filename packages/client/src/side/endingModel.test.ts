@@ -1,6 +1,6 @@
-import { homeFlightView, metroView, newHomeFlight, newMetro, type FlightSideView, type MetroSideView, type StreetSideView } from '@lodgy/shared';
+import { NEUTRAL_INPUT, homeFlightView, metroView, newHomeFlight, newMetro, type FlightSideView, type MetroSideView, type StreetSideView } from '@lodgy/shared';
 import { describe, expect, test } from 'vitest';
-import { blendFlight, blendMetro, blendStreet, carriageFigures, cutOff, myStop } from './endingModel';
+import { blendFlight, blendMetro, blendStreet, carriageFigures, cutOff, myStop, pressedToGetOff } from './endingModel';
 
 const flight = (): FlightSideView => ({ kind: 'flight', present: ['huu'], flight: homeFlightView(newHomeFlight({ seed: 1, moments: [], present: ['huu'] })) });
 const metro = (): MetroSideView => ({
@@ -53,4 +53,10 @@ describe('the carriage', () => {
     expect(carriageFigures(figures, 'huu', true, null)).toEqual([figures[0]]);
     expect(carriageFigures([figures[1]!], 'huu', true, figures[0]!)).toEqual([figures[0]]);
   });
+});
+
+test('a press to get off goes as interact too, which a server that skips inputs keeps', () => {
+  expect(pressedToGetOff(NEUTRAL_INPUT, true)).toMatchObject({ use: true, interact: true });
+  expect(pressedToGetOff({ ...NEUTRAL_INPUT, use: true }, false)).toMatchObject({ use: true, interact: true });
+  expect(pressedToGetOff(NEUTRAL_INPUT, false)).toEqual(NEUTRAL_INPUT);
 });

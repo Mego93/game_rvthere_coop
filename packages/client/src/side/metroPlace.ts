@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { loadModels, preloadAssets } from '../render/models';
 import { createHomewardOverlay, type HomewardOverlay } from '../render/homeward/homewardOverlay';
 import { createMetroScene, type MetroScene } from '../render/homeward/metroScene';
-import { blendMetro, carriageFigures, cutOff, myStop } from './endingModel';
+import { blendMetro, carriageFigures, cutOff, myStop, pressedToGetOff } from './endingModel';
 import { createMetroSounds } from './endingHeard';
 import { playHeard, type EndingSounds } from './endingPlay';
 import type { SidePlace } from './sideStage';
@@ -81,10 +81,10 @@ export function createMetroPlace({ parent, me, appearances, lite, touch, reduced
     },
     say: () => {},
     emote: (id, emote) => metro?.emote(id, emote),
-    amend(fields) {
-      if (!getOff) return fields;
+    amend: (fields) => {
+      const press = getOff;
       getOff = false;
-      return { ...fields, use: true };
+      return pressedToGetOff(fields, press);
     },
     leave() {
       told = true;

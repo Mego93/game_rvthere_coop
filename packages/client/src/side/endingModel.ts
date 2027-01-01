@@ -1,4 +1,4 @@
-import type { CarriageFigure, CharacterId, FlightSideView, MetroSideView, MetroView, StreetSideView } from '@lodgy/shared';
+import type { InputFields, CarriageFigure, CharacterId, FlightSideView, MetroSideView, MetroView, StreetSideView } from '@lodgy/shared';
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
@@ -35,3 +35,6 @@ export function carriageFigures(figures: CarriageFigure[], me: CharacterId, gone
   const own = figures.find((f) => f.id === me) ?? last;
   return own ? [own] : [];
 }
+
+// The server merges the interact of an input it skips, not its use, so a tap must go as both.
+export const pressedToGetOff = (fields: InputFields, button: boolean): InputFields => (button || fields.use ? { ...fields, use: true, interact: true } : fields);
