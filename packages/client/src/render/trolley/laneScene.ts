@@ -14,6 +14,7 @@ import { edgeArrows, type EdgeArrow } from './laneArrows';
 import { LaneBatch } from './laneBatch';
 import { createLaneCamera, type LaneCamera } from './laneCamera';
 import { pourCrowd } from './laneCrowd';
+import { createLatePassengers, type LatePassengers } from './latePassengers';
 import { createMovers, type Movers } from './laneMovers';
 import { createPeople, type People } from './lanePeople';
 import { buildLaneSet, type SetSurfaces } from './laneSet';
@@ -38,6 +39,8 @@ export interface LaneFrame {
   view: RunView;
   present: readonly CharacterId[];
   figures: readonly LaneFigure[];
+  // The clapping's clock while the passengers of a late run clap; absent otherwise.
+  applause?: number;
 }
 
 export const figureOf = (f: LaneFriend): LaneFigure => ({
@@ -116,6 +119,7 @@ export function createLaneScene(options: LaneSceneOptions): LaneScene {
   let set: THREE.Object3D | null = null;
   let movers: Movers | null = null;
   let people: People | null = null;
+  let passengers: LatePassengers | null = null;
   let last: LaneFrame | null = null;
   let now = 0;
   let fresh = true;
@@ -132,6 +136,7 @@ export function createLaneScene(options: LaneSceneOptions): LaneScene {
     for (const material of materials) material.dispose();
     movers?.dispose();
     people?.dispose();
+    passengers?.dispose();
     root.clear();
   };
 
@@ -146,7 +151,8 @@ export function createLaneScene(options: LaneSceneOptions): LaneScene {
     set = pour.batch.build({ shadows: false }).get('shell')!;
     movers = createMovers(pour, assets ? game : null);
     people = createPeople(pour, assets ? game : null, options.me, options.appearances ?? {});
-    root.add(light, set, movers.group, people.group);
+    passengers = createLatePassengers();
+    root.add(light, set, movers.group, people.group, passengers.group);
     fresh = true;
   };
 
@@ -166,6 +172,7 @@ export function createLaneScene(options: LaneSceneOptions): LaneScene {
       else camera.update(target, seconds, aspect);
       movers!.update(frame.view, seconds, now, fresh);
       people!.update(frame, seconds, now, fresh);
+      passengers!.update(frame.applause);
       for (const figure of frame.present) {
         const mesh = people!.figure(figure);
         if (mesh) tickBubble(mesh, now);
