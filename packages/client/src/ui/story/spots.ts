@@ -16,6 +16,7 @@ const PROMPTS: Record<SpotKind, string> = {
   tailor: 'F to see the tailor',
   gym: 'F on the beat to train',
   pool: 'Hold F in the water to float',
+  lounger: 'F to take a nap',
 };
 
 const EVENING_GATE: Readonly<Record<string, string>> = { palais: 'Go to the Palais Jade Mahalle', casino: 'Go to the casino' };
@@ -32,7 +33,7 @@ export function gateGoalLabel(day: number, goals: readonly GoalState[], night = 
   const def = STORY_DAYS[day];
   if (!def) return null;
   if (jamPending(day, goals)) return night || clock < MIDDAY_CLOCK ? null : 'Go to the riad';
-  const drive = def.goals.find((goal) => goal.kind === 'drive' && goals.some((state) => state.id === goal.id && state.status === 'pending'));
+  const drive = def.goals.find((goal) => (goal.kind === 'drive' || goal.kind === 'carReturn') && goals.some((state) => state.id === goal.id && state.status === 'pending'));
   const goal = outingAtGate(def, goals) ?? minigameAtGate(def, goals) ?? drive;
   if (goal) return goal.label;
   // A reopened day: the gate leads straight to the place. At night only the evening's places are still open.
@@ -42,7 +43,7 @@ export function gateGoalLabel(day: number, goals: readonly GoalState[], night = 
 }
 
 // The marker's short label above a spot.
-export const SPOT_LABELS: Record<SpotKind, string> = { kitchen: 'EAT', chef: 'PIZZA', laptop: 'CODE', bed: 'BED', couch: 'SOFA', board: 'GOALS', atm: 'ATM', shop: 'SHOP', gate: 'GO', tailor: 'TAILOR', gym: 'GYM', pool: 'POOL' };
+export const SPOT_LABELS: Record<SpotKind, string> = { kitchen: 'EAT', chef: 'PIZZA', laptop: 'CODE', bed: 'BED', couch: 'SOFA', board: 'GOALS', atm: 'ATM', shop: 'SHOP', gate: 'GO', tailor: 'TAILOR', gym: 'GYM', pool: 'POOL', lounger: 'NAP' };
 
 // What the use key does at a spot; a bed does nothing before night and a couch nothing at all, so they have no key.
 export function spotPrompt(kind: SpotKind, night: boolean, gateLabel: string | null = null, wait: string | null = null): string | null {
@@ -53,8 +54,16 @@ export function spotPrompt(kind: SpotKind, night: boolean, gateLabel: string | n
   return PROMPTS[kind];
 }
 
-// Whether a spot's marker is drawn: not for the couch seats, and only within range.
-export const markerShown = (spot: Spot, feet: Vec3 | null): boolean => spot.kind !== 'couch' && feet !== null && Math.hypot(spot.pos.x - feet.x, spot.pos.z - feet.z) <= SPOT_MARKER_RANGE;
+// m from a lounger's spot to the middle of one lying on it.
+const LYING = 1.6;
+
+// Whether a spot's marker is drawn: not for the couch seats, only within range, and not over the laptop or lounger one is at.
+export const markerShown = (spot: Spot, feet: Vec3 | null): boolean => {
+  if (spot.kind === 'couch' || feet === null) return false;
+  const distance = Math.hypot(spot.pos.x - feet.x, spot.pos.z - feet.z);
+  const own = spot.kind === 'laptop' ? spot.radius : spot.kind === 'lounger' ? LYING : 0;
+  return distance <= SPOT_MARKER_RANGE && !(own > 0 && distance <= own);
+};
 
 // The spot a use press would reach: the nearest whose radius holds the feet, as the world picks it.
 export function usableSpot(spots: readonly Spot[], feet: Vec3 | null, reachHeight = 1.5): Spot | null {

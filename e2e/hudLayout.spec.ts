@@ -65,6 +65,14 @@ test.describe('HUD layout (V8)', () => {
         const boxes = await measure(page, ids);
         const inset = size.touch ? INSETS : { left: 0, right: 0, bottom: 0 };
         fits(boxes, size, inset);
+        // The chat: bottom left, over the block with the money, the health and the chips.
+        const chat = (await measure(page, ['chat-toasts']))[0]!;
+        expect(chat.x).toBeLessThan(inset.left + size.width * 0.05);
+        expect(chat.y + chat.h).toBeGreaterThan(size.height / 2);
+        const under = (await measure(page, ['hud-cash', 'hud-health', 'hud-combat'])).filter((box) => box.h > 0 && box.x < chat.x + chat.w);
+        const gap = Math.min(...under.map((box) => box.y)) - (chat.y + chat.h);
+        expect(gap, 'directly above the block').toBeGreaterThanOrEqual(-0.5);
+        expect(gap, 'directly above the block').toBeLessThanOrEqual(16);
         // The prompt and the toast share the message bar: a prompt wins.
         await expect(page.locator('#hud-seat-toast')).toBeHidden();
 
@@ -140,6 +148,35 @@ test.describe('HUD layout (V8)', () => {
         await page.locator('#hud-team').tap();
         await expect(page.locator('#scoreboard')).toBeVisible();
       }
+      await context.close();
+    });
+  }
+
+  for (const size of sizes) {
+    test(`${size.name} hudtest=chat: the open chat has its history over one input line, above the HUD block`, async ({ browser }, info) => {
+      test.skip(info.project.name !== 'desktop', 'sizes and touch are set here, once');
+      const context = await browser.newContext({ viewport: { width: size.width, height: size.height }, hasTouch: size.touch, storageState: tutorialDone('http://localhost:3100') });
+      const page = await context.newPage();
+      await page.goto('/?hudtest=chat');
+      if (size.touch) await page.addStyleTag({ content: `:root { --safe-left: ${INSETS.left}px; --safe-right: ${INSETS.right}px; --safe-bottom: ${INSETS.bottom}px; }` });
+      await expect(page.locator('#chat-panel .chat-line')).toHaveCount(3);
+      await expect(page.locator('#chat-toasts')).toBeHidden();
+      const inset = size.touch ? INSETS : { left: 0, right: 0, bottom: 0 };
+      const [panel, lines, input, cash, health, radar] = await page.evaluate(() => ['#chat-panel', '#chat-panel .chat-lines', '#chat-panel input', '#hud-cash', '#hud-health', '#hud-minimap'].map((selector) => {
+        const rect = document.querySelector(selector)!.getBoundingClientRect();
+        return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, width: rect.width, height: rect.height };
+      }));
+      expect(panel!.left).toBeGreaterThanOrEqual(inset.left - 0.5);
+      expect(panel!.left).toBeLessThan(inset.left + size.width * 0.05);
+      expect(input!.top).toBeGreaterThanOrEqual(lines!.bottom - 0.5);
+      expect(panel!.bottom).toBeLessThanOrEqual(Math.min(cash!.top, health!.left < panel!.right ? health!.top : cash!.top) + 0.5);
+      expect(panel!.top).toBeGreaterThanOrEqual(0);
+      if (!size.touch) {
+        expect(panel!.width).toBeLessThanOrEqual(420.5);
+        expect(panel!.height).toBeLessThanOrEqual(size.height / 3 + 0.5);
+        expect(panel!.top).toBeGreaterThanOrEqual(radar!.bottom);
+      }
+      await expect(page.locator('#chat-panel .chat-phrases button').first()).toBeVisible();
       await context.close();
     });
   }

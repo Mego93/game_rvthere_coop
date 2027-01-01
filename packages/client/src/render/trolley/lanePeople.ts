@@ -72,6 +72,23 @@ function trolleyPiece(p: Pour, game: ((key: ModelKey) => THREE.Object3D | null) 
   });
 }
 
+// A dark slip behind a name, so that white letters read against the white walls.
+function backName(label: THREE.Sprite, name: string): void {
+  const canvas = label.material.map?.image as HTMLCanvasElement | undefined;
+  const context = canvas?.getContext('2d');
+  if (!canvas || !context?.roundRect) return;
+  const wide = Math.min(canvas.width, context.measureText(name).width + 28);
+  context.save();
+  context.globalCompositeOperation = 'destination-over';
+  context.shadowColor = 'transparent';
+  context.fillStyle = 'rgba(38,50,62,0.72)';
+  context.beginPath();
+  context.roundRect((canvas.width - wide) / 2, 10, wide, canvas.height - 20, 14);
+  context.fill();
+  context.restore();
+  label.material.map!.needsUpdate = true;
+}
+
 export function createPeople(p: Pour, game: ((key: ModelKey) => THREE.Object3D | null) | null, me: CharacterId, appearances: Partial<Record<CharacterId, Appearance>>): People {
   const group = new THREE.Group();
   group.name = 'lane-people';
@@ -203,6 +220,7 @@ export function createPeople(p: Pour, game: ((key: ModelKey) => THREE.Object3D |
           if (label) {
             label.onBeforeRender = () => {};
             label.scale.set(NAME_WIDTH, NAME_WIDTH / 4, 1);
+            backName(label as THREE.Sprite, CHARACTER_NAMES[f.id]);
           }
           group.add(mesh);
           friends.set(f.id, (friend = { mesh, yaw, z }));

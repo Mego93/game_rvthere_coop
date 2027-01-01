@@ -266,3 +266,58 @@ export const STORM_CLEAN_HAPPINESS = 5;
 // s between strikes, and from a strike to its thunder.
 export const LIGHTNING_SECONDS = Object.freeze({ min: 25, max: 35 });
 export const THUNDER_SECONDS = Object.freeze({ min: 1, max: 3 });
+
+// Friday, on the ground: the dressing, the search for the shuttle, the afternoon and demo night.
+export const DRESS_SECONDS = 60;
+export const DRESS_HORNS: readonly number[] = Object.freeze([30, 10]);
+export const DRESS_LOAD_SECONDS = 20;
+export const THROW_REACH = 6;
+export const THROW_ANGLE = Math.PI / 4;
+export const THING_REACH = 1.2;
+export const THING_LIT = 3;
+export const LOST_CLOTHES_MAX = 2;
+export const SEARCH_SECONDS = 180;
+export const SEARCH_SMALL_SECONDS = 240;
+export const SEARCH_WARN_SECONDS = 30;
+export const VEHICLE_REACH = 3.5;
+export const SHUTTLE_RADIUS = 6;
+export const SHUTTLE_HAPPINESS = 5;
+export const SHUTTLE_LATE_STOP = 15;
+export const BREAD_FOOD = 10;
+export const RIDE_SECONDS = 10;
+export const RIDE_ENDING_SECONDS = 6;
+export const RETURN_CLOCK = 120;
+export const EARLY_TIREDNESS = 30;
+export const NAP_RATE = 2;
+export const NAP_MAX = 30;
+export const NAP_SECONDS = 10;
+export const GAME_RATE = 1.25;
+export const GAME_FAST = 1.5;
+export const GAME_DONE = 50;
+export const EVENING_CLOCK = 440;
+export const DEMO_NOTICE = 10;
+export const DEMO_SECONDS = 20;
+export const BUG_FIRST = 3;
+export const BUG_LAST = 17;
+export const BUG_SECONDS = 2;
+export const CRASH_SECONDS = 2;
+export const CLAP_WANTED = 5;
+export const VOTE_SECONDS = 15;
+export const DEMO_BOARD_SECONDS = 8;
+export const WINNER_HAPPINESS = 15;
+export const VOTER_HAPPINESS = 5;
+
+// Saturday: m to reach one's suitcase and the car's back with it, and the walk while carrying it.
+export const CASE_TAKE_REACH = 1.6;
+export const CASE_LOAD_REACH = 3;
+export const CASE_WALK = 0.8;
+// What a friend's hands hold while he carries his suitcase.
+export const CASE_HANDS = 'case';
+// s of running time at the villa before everyone is put in the car, and when that is said.
+export const SATURDAY_LEAVE_SECONDS = 240;
+export const SATURDAY_WARN_SECONDS = 210;
+export const SATURDAY_FUEL = 0.5;
+// m/s the car must be under, for this many s, to stand in the return bay.
+export const BAY_SPEED = 0.5;
+export const BAY_STILL_SECONDS = 1;
+export const SOON_SECONDS = 6;

@@ -69,6 +69,8 @@ const STYLE = `
 .story-list.missed li::before { content: '✗ '; color: var(--danger); font-weight: 700; }
 .story-list.skipped li::before { content: '– '; color: var(--ink-soft); font-weight: 700; }
 @media (max-height: 420px) { .story-panel { gap: 4px; padding: 10px; } .story-panel .ui-btn { min-height: 38px; padding: 4px 12px; } .story-chart { height: 80px; } .story-error { min-height: 0; } }
+/* A phone on its side: Close stays at the bottom of the panel, over what scrolls. */
+@media (pointer: coarse) and (max-height: 500px) { .story-panel > .ui-btn:last-child { position: sticky; bottom: -10px; min-height: 44px; } }
 `;
 
 type FakeRepublicState = { phase: 'pick' } | { phase: 'waiting'; pick: 0 | 1 | 2 } | { phase: 'chart'; pick: 0 | 1 | 2; outcome: number; startedAt: number };

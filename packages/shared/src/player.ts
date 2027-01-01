@@ -31,6 +31,7 @@ import {
   GUN_AMMO_START,
   type ItemKind,
 } from './constants';
+import { CASE_HANDS, CASE_WALK } from './story/constants';
 import type { BuiltCourse } from './course';
 import type { PlayerHold } from './holds';
 import { damageAbove, relativeSpeed } from './health';
@@ -80,7 +81,7 @@ export interface PlayerState {
   noFall: boolean;
   ground: GroundRef | null;
   seat: string | null;
-  // The id of the prop being held, or 'hook' for the winch hook.
+  // The id of the prop being held, 'hook' for the winch hook, or 'case' for Saturday's suitcase.
   hands: 'hook' | string | null;
   // Seconds left below the kill plane.
   respawnIn: number | null;
@@ -166,7 +167,7 @@ export interface Players {
   // Rule K6: the held prop returns to its spawn. Nothing for the hook.
   resetHeld(id: string): void;
   // The winch hook in or out of the hands; the world owns the cable's side of it.
-  setHands(id: string, hands: 'hook' | null): void;
+  setHands(id: string, hands: 'hook' | typeof CASE_HANDS | null): void;
   // Where the player's held prop is placed: the hold pose, or null with empty hands.
   holdPose(id: string): Pose | null;
   // The inventory, copied in; the selected slot is the client's.
@@ -543,7 +544,7 @@ export function createPlayers(rapier: Rapier, physics: RapierWorld, vehicle: Veh
         moveX,
         moveY,
         yaw: state.yaw,
-        speedScale: state.treedent > 0 ? TREEDENT_SPEED : 1,
+        speedScale: (state.treedent > 0 ? TREEDENT_SPEED : 1) * (state.hands === CASE_HANDS ? CASE_WALK : 1),
       },
     );
     tickPowerUps(state);

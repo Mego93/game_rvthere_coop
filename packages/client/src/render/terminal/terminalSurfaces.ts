@@ -4,7 +4,7 @@ import { canvasTexture } from '../signTexture';
 import type { TerminalAssets } from './terminalAssets';
 import type { Surface } from './terminalBatch';
 
-// The terminal's materials. The pictures are drawn in code but for the zellige and the carved plaster; without a canvas (tests) a surface shows its flat colour.
+// The terminal's materials. The pictures are drawn in code but for the zellige; without a canvas (tests) a surface shows its flat colour.
 
 type Draw = (context: CanvasRenderingContext2D, width: number, height: number, rand: () => number) => void;
 
@@ -17,39 +17,62 @@ function drawn(width: number, height: number, seed: number, draw: Draw): THREE.C
   return texture;
 }
 
-// Polished stone: four tiles across, each its own shade, with soft veins and thin joints.
+// Pale polished stone: large slabs, each its own shade, with faint grey veins and thin joints.
 const stone: Draw = (context, w, h, rand) => {
   const tiles = 4;
   const size = w / tiles;
   for (let i = 0; i < tiles; i++) {
     for (let j = 0; j < tiles; j++) {
-      const l = 74 + rand() * 6;
-      context.fillStyle = `hsl(36, ${24 + rand() * 8}%, ${l}%)`;
+      context.fillStyle = `hsl(38, ${10 + rand() * 6}%, ${77 + rand() * 5}%)`;
       context.fillRect(i * size, j * size, size, size);
       context.save();
       context.beginPath();
       context.rect(i * size, j * size, size, size);
       context.clip();
-      for (let v = 0; v < 6; v++) {
-        context.strokeStyle = `hsla(${24 + rand() * 20}, 25%, ${55 + rand() * 30}%, ${0.14 + rand() * 0.2})`;
-        context.lineWidth = 0.6 + rand() * 2.4;
+      // Clouds and a few long soft veins.
+      for (let v = 0; v < 5; v++) {
+        const x = i * size + rand() * size;
+        const y = j * size + rand() * size;
+        const r = size * (0.2 + rand() * 0.35);
+        const cloud = context.createRadialGradient(x, y, 0, x, y, r);
+        const tone = rand() < 0.5 ? '255,255,252' : '150,148,144';
+        cloud.addColorStop(0, `rgba(${tone},0.09)`);
+        cloud.addColorStop(1, `rgba(${tone},0)`);
+        context.fillStyle = cloud;
+        context.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+      for (let v = 0; v < 2; v++) {
+        context.strokeStyle = `hsla(${200 + rand() * 20}, 8%, ${60 + rand() * 30}%, ${0.14 + rand() * 0.12})`;
+        context.lineWidth = 0.8 + rand() * 2;
         context.beginPath();
-        let x = i * size + rand() * size;
-        let y = j * size + rand() * size;
-        context.moveTo(x, y);
-        for (let k = 0; k < 4; k++) {
-          x += (rand() - 0.5) * size * 0.5;
-          y += (rand() - 0.5) * size * 0.5;
-          context.lineTo(x, y);
-        }
+        context.moveTo(i * size, j * size + rand() * size);
+        context.bezierCurveTo(i * size + size * 0.3, j * size + rand() * size, i * size + size * 0.65, j * size + rand() * size, (i + 1) * size, j * size + rand() * size);
         context.stroke();
       }
       context.restore();
-      context.strokeStyle = 'rgba(120,104,82,0.55)';
-      context.lineWidth = 1.5;
+      context.strokeStyle = 'rgba(128,128,124,0.4)';
+      context.lineWidth = 1.2;
       context.strokeRect(i * size + 0.5, j * size + 0.5, size - 1, size - 1);
     }
   }
+};
+
+// White wall panels with thin joints, two to a repeat each way, and a soft shade under each joint.
+const panels: Draw = (context, w, h) => {
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, w, h);
+  for (const y of [0, h / 2]) {
+    const soft = context.createLinearGradient(0, y, 0, y + h / 2);
+    soft.addColorStop(0, 'rgba(120,130,140,0.08)');
+    soft.addColorStop(0.25, 'rgba(120,130,140,0)');
+    context.fillStyle = soft;
+    context.fillRect(0, y, w, h / 2);
+    context.fillStyle = 'rgba(96,104,112,0.3)';
+    context.fillRect(0, y, w, 2);
+  }
+  context.fillStyle = 'rgba(96,104,112,0.3)';
+  context.fillRect(0, 0, 2, h);
+  context.fillRect(w / 2, 0, 2, h);
 };
 
 function diamond(context: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, colour: string): void {
@@ -63,22 +86,105 @@ function diamond(context: CanvasRenderingContext2D, x: number, y: number, rx: nu
   context.fill();
 }
 
-// The lounge's carpet: a deep red field with a lattice of small Berber diamonds.
+// The lounge's carpet: a quiet grey-blue with a faint lattice of diamonds.
 const carpet: Draw = (context, w, h, rand) => {
-  context.fillStyle = '#8c3b30';
+  context.fillStyle = '#7d93a6';
   context.fillRect(0, 0, w, h);
-  const step = w / 4;
-  for (let i = 0; i <= 4; i++) {
-    for (let j = 0; j <= 4; j++) {
-      diamond(context, i * step, j * step, step * 0.3, step * 0.3, '#a5533c');
-      diamond(context, i * step, j * step, step * 0.13, step * 0.13, '#d9b27c');
-      diamond(context, (i + 0.5) * step, (j + 0.5) * step, step * 0.1, step * 0.1, '#27455c');
+  const step = w / 2;
+  for (let i = 0; i <= 2; i++) {
+    for (let j = 0; j <= 2; j++) {
+      diamond(context, i * step, j * step, step * 0.42, step * 0.42, '#859bad');
+      diamond(context, i * step, j * step, step * 0.08, step * 0.08, '#a9bac7');
     }
   }
   for (let k = 0; k < 9000; k++) {
-    context.fillStyle = rand() < 0.5 ? 'rgba(0,0,0,0.12)' : 'rgba(255,220,180,0.09)';
+    context.fillStyle = rand() < 0.5 ? 'rgba(20,35,50,0.12)' : 'rgba(230,240,250,0.1)';
     context.fillRect(rand() * w, rand() * h, 2, 2);
   }
+};
+
+// The terminal's own rugs: pale stone-blue with one quiet diamond.
+const mat: Draw = (context, w, h, rand) => {
+  context.fillStyle = '#5f7488';
+  context.fillRect(0, 0, w, h);
+  context.fillStyle = '#c9d1d6';
+  context.fillRect(12, 12, w - 24, h - 24);
+  context.fillStyle = '#93a7b8';
+  context.fillRect(20, 20, w - 40, h - 40);
+  diamond(context, w / 2, h / 2, w * 0.38, h * 0.4, '#c9d1d6');
+  diamond(context, w / 2, h / 2, w * 0.31, h * 0.33, '#8298ab');
+  diamond(context, w / 2, h / 2, w * 0.08, h * 0.085, '#e8e6df');
+  for (let k = 0; k < 3000; k++) {
+    context.fillStyle = rand() < 0.5 ? 'rgba(20,35,50,0.1)' : 'rgba(255,255,255,0.09)';
+    context.fillRect(rand() * w, rand() * h, 2, 2);
+  }
+};
+
+// The glass's pattern, drawn in metres over one diamond of the lattice: small eight-point stars just inside its edges.
+function glassCell(context: CanvasRenderingContext2D, x0: number, y0: number, width: number, height: number, metres: number): void {
+  const cell = 3.2;
+  context.save();
+  context.translate(x0, y0);
+  context.scale(width / cell, height / metres);
+  context.fillStyle = 'rgba(196,222,236,0.13)';
+  context.fillRect(0, 0, cell, metres);
+  const edge = Math.hypot(cell / 2, metres / 2);
+  for (const [inset, size, alpha] of [[0.8, 0.12, 0.4], [0.64, 0.07, 0.22]] as const) {
+    const n = Math.max(2, Math.round((edge * inset) / 0.34));
+    const corners = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const;
+    for (let c = 0; c < 4; c++) {
+      const [ax, ay] = corners[c]!;
+      const [bx, by] = corners[(c + 1) % 4]!;
+      for (let i = 0; i < n; i++) {
+        const t = i / n;
+        star(context, cell / 2 + (ax + (bx - ax) * t) * (cell / 2) * inset, metres / 2 + (ay + (by - ay) * t) * (metres / 2) * inset, size, size * 0.45, 8, `rgba(255,255,255,${alpha})`);
+      }
+    }
+  }
+  // Half stars in the triangles between.
+  for (const [x, y] of [[0, 0], [cell, 0], [0, metres], [cell, metres]] as const) star(context, x, y, 0.3, 0.13, 8, 'rgba(255,255,255,0.4)');
+  context.restore();
+}
+
+const glazed: Draw = (context, w, h) => {
+  context.clearRect(0, 0, w, h);
+  glassCell(context, 0, 0, w, h / 2, 6.3);
+  glassCell(context, 0, h / 2, w, h / 2, 2.35);
+};
+
+// The lattice's light on a floor: its openings bright and soft, fading away from the glass. One repeat along x, the glass at the top.
+const sun: Draw = (context, w, h) => {
+  context.clearRect(0, 0, w, h);
+  // The shapes are drawn off the canvas and only their blurred shadows fall on it.
+  const away = h * 2;
+  context.shadowColor = 'rgba(255,232,178,1)';
+  context.shadowBlur = w * 0.035;
+  context.shadowOffsetY = away;
+  const shape = (points: readonly (readonly [number, number])[]) => {
+    context.fillStyle = '#000000';
+    context.beginPath();
+    for (const [i, [x, y]] of points.entries()) {
+      if (i === 0) context.moveTo(x * w, y * h - away);
+      else context.lineTo(x * w, y * h - away);
+    }
+    context.closePath();
+    context.fill();
+  };
+  shape([[0.5, 0.1], [0.9, 0.48], [0.5, 0.86], [0.1, 0.48]]);
+  for (const x of [0, 1]) {
+    shape([[x - 0.34, 0.06], [x + 0.34, 0.06], [x, 0.4]]);
+    shape([[x, 0.56], [x + 0.34, 0.9], [x - 0.34, 0.9]]);
+  }
+  context.shadowColor = 'transparent';
+  context.globalCompositeOperation = 'destination-in';
+  const fade = context.createLinearGradient(0, 0, 0, h);
+  fade.addColorStop(0, 'rgba(0,0,0,0.85)');
+  fade.addColorStop(0.2, 'rgba(0,0,0,1)');
+  fade.addColorStop(0.75, 'rgba(0,0,0,0.6)');
+  fade.addColorStop(1, 'rgba(0,0,0,0)');
+  context.fillStyle = fade;
+  context.fillRect(0, 0, w, h);
+  context.globalCompositeOperation = 'source-over';
 };
 
 const rubber: Draw = (context, w, h, rand) => {
@@ -161,34 +267,11 @@ export function star(context: CanvasRenderingContext2D, x: number, y: number, ou
   context.fill();
 }
 
-// The big zellige rosette in the middle of the hall: rings of stars round an eight-pointed one; clear outside the circle.
+// The large quiet diamond in the middle of the hall: nested diamonds of pale stone, clear outside.
 const medallion: Draw = (context, w) => {
   const c = w / 2;
-  const disc = (r: number, colour: string) => {
-    context.fillStyle = colour;
-    context.beginPath();
-    context.arc(c, c, r, 0, Math.PI * 2);
-    context.fill();
-  };
-  disc(c - 2, '#1d3a5f');
-  disc(c * 0.95, '#efe3c6');
-  disc(c * 0.92, '#1f7a78');
-  for (let i = 0; i < 32; i++) {
-    const a = (i * Math.PI) / 16;
-    star(context, c + Math.cos(a) * c * 0.83, c + Math.sin(a) * c * 0.83, c * 0.075, c * 0.036, 8, i % 2 ? '#efe3c6' : '#d9a23c', a);
-  }
-  disc(c * 0.73, '#efe3c6');
-  star(context, c, c, c * 0.72, c * 0.55, 16, '#b85c3c');
-  disc(c * 0.56, '#efe3c6');
-  for (let i = 0; i < 16; i++) {
-    const a = (i * Math.PI) / 8;
-    star(context, c + Math.cos(a) * c * 0.47, c + Math.sin(a) * c * 0.47, c * 0.085, c * 0.04, 8, i % 2 ? '#1d3a5f' : '#1f7a78', a);
-  }
-  disc(c * 0.37, '#1d3a5f');
-  star(context, c, c, c * 0.36, c * 0.26, 8, '#d9a23c');
-  star(context, c, c, c * 0.27, c * 0.2, 8, '#efe3c6', Math.PI / 8);
-  star(context, c, c, c * 0.19, c * 0.1, 8, '#1f7a78');
-  disc(c * 0.08, '#b85c3c');
+  for (const [r, colour] of [[1, '#5f7488'], [0.945, '#e4e0d6'], [0.8, '#93a5b5'], [0.76, '#d6d2c8'], [0.5, '#7b90a3'], [0.455, '#b9c4cc'], [0.22, '#5f7488'], [0.18, '#ece8df']] as const) diamond(context, c, c, c * r, c * r, colour);
+  star(context, c, c, c * 0.14, c * 0.06, 8, '#c47f5e');
 };
 
 // A soft round shadow.
@@ -225,21 +308,36 @@ const rug: Draw = (context, w, h) => {
 };
 
 export type SurfaceName =
-  | 'plain' | 'plaster' | 'zellige' | 'stone' | 'carpet' | 'rubber' | 'wood' | 'medallion' | 'rug' | 'blob' | 'paint' | 'glass' | 'glow' | 'lit' | 'shell' | 'concrete';
+  | 'plain' | 'zellige' | 'stone' | 'carpet' | 'rubber' | 'wood' | 'medallion' | 'rug' | 'mat' | 'panel' | 'glazing' | 'sun' | 'blob' | 'paint' | 'glass' | 'glow' | 'lit' | 'shell' | 'concrete';
 
 export type Surfaces = Record<SurfaceName, Surface>;
+
+// Without a canvas the pane is plain thin glass and there is no sun to see.
+function glazing(): Surface {
+  const map = drawn(256, 1024, 15, glazed);
+  return { key: 'glazing', kind: 'glass', map, opacity: map ? 1 : 0.16, fallback: 0x9fc6d8 };
+}
+
+function sunSurface(): Surface {
+  const map = drawn(256, 512, 16, sun);
+  if (map) map.wrapT = THREE.ClampToEdgeWrapping;
+  return { key: 'sun', kind: 'decal', map, layer: 3, opacity: map ? 1 : 0, fallback: 0xfff2d4, doubleSide: true };
+}
 
 export function createSurfaces(assets: TerminalAssets | null): Surfaces {
   return {
     plain: { key: 'plain', kind: 'baked', map: null },
-    plaster: { key: 'plaster', kind: 'baked', map: assets?.textures.plaster ?? null, repeat: 1.1, fallback: 0xdccfb4 },
     zellige: { key: 'zellige', kind: 'baked', map: assets?.textures.zellige ?? null, repeat: 1.1, fallback: 0x2f7d7a, layer: 1 },
-    stone: { key: 'stone', kind: 'baked', map: drawn(512, 512, 5, stone), repeat: 4.8, fallback: 0xd6c8ab },
-    carpet: { key: 'carpet', kind: 'baked', map: drawn(512, 512, 6, carpet), repeat: 2.4, fallback: 0x8c3b30 },
+    stone: { key: 'stone', kind: 'baked', map: drawn(512, 512, 5, stone), repeat: 4.8, fallback: 0xc9c5bc },
+    panel: { key: 'panel', kind: 'baked', map: drawn(256, 256, 13, panels), repeat: 2.4, fallback: 0xf2f2f0 },
+    carpet: { key: 'carpet', kind: 'baked', map: drawn(512, 512, 6, carpet), repeat: 2.4, fallback: 0x7d93a6 },
     rubber: { key: 'rubber', kind: 'baked', map: drawn(256, 256, 7, rubber), repeat: 1.6, fallback: 0x3d3f41, layer: 1 },
     wood: { key: 'wood', kind: 'baked', map: drawn(512, 256, 8, wood), repeat: 1.6, fallback: 0x8a5a35 },
-    medallion: { key: 'medallion', kind: 'baked', map: drawn(1024, 1024, 9, medallion), cutout: true, fallback: 0x1f7a78, layer: 2 },
+    medallion: { key: 'medallion', kind: 'baked', map: drawn(1024, 1024, 9, medallion), cutout: true, fallback: 0xc3ccd2, layer: 2 },
     rug: { key: 'rug', kind: 'baked', map: drawn(256, 384, 10, rug), fallback: 0x8f2f26, layer: 2, doubleSide: true },
+    mat: { key: 'mat', kind: 'baked', map: drawn(256, 384, 14, mat), fallback: 0x93a7b8, layer: 2, doubleSide: true },
+    glazing: glazing(),
+    sun: sunSurface(),
     blob: { key: 'blob', kind: 'decal', map: drawn(128, 128, 11, blob), fallback: 0x000000, layer: 3, opacity: 0.75 },
     paint: { key: 'paint', kind: 'lit', map: null, layer: 3 },
     glass: { key: 'glass', kind: 'glass', map: null },

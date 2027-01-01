@@ -168,7 +168,15 @@ export function createHud(root: HTMLElement, opts: HudOptions): Hud {
       team.update(extras.team, extras.clock, extras.sub, extras.subWarn);
       feed.update(extras.feed);
 
-      text(cashText, extras.cash);
+      // Two parts, so that a phone can stack them.
+      if (write.changed(cashText, 'cash', extras.cash)) {
+        const [first, coins] = extras.cash.split(' · ');
+        if (coins === undefined) cashText.textContent = extras.cash;
+        else {
+          cashText.textContent = '';
+          for (const [cls, value] of [['cash-first', first!], ['cash-gap', ' · '], ['cash-coins', coins]] as const) el('span', cashText, undefined, cls).textContent = value;
+        }
+      }
       toggle(shopKey, extras.shopKey === null);
       text(shopKey, extras.shopKey === null ? '' : `▾${extras.shopKey}`);
 

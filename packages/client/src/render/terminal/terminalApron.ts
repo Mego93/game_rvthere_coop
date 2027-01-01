@@ -15,25 +15,24 @@ const HOSE: readonly (readonly [number, number])[] = [[-20.6, 45.5], [-18.5, 46.
 function facade(pen: Brush, p: Pour): void {
   const { s } = p;
   const z = TERMINAL.z0 + 0.18;
-  // Arched windows along the ground floor, clear of the staff door.
+  // Windows along the ground floor, clear of the staff door.
   for (let x = -37; x <= 37; x += 4.6) {
     if (x > -33.5 && x < -26.5) continue;
-    for (const [grow, colour, depth] of [[0.14, PALETTE.cream, 0.04], [0, PALETTE.night, 0.08]] as const) {
+    for (const [grow, colour, depth] of [[0.1, PALETTE.steel, 0.04], [0, PALETTE.night, 0.08]] as const) {
       const w = 1.1 + grow;
       const outline = new THREE.Shape();
       outline.moveTo(-w, 0.95 - grow);
       outline.lineTo(w, 0.95 - grow);
-      outline.lineTo(w, 2.4);
-      outline.quadraticCurveTo(w, 3.1 + grow, 0, 3.35 + grow);
-      outline.quadraticCurveTo(-w, 3.1 + grow, -w, 2.4);
+      outline.lineTo(w, 3.2 + grow);
+      outline.lineTo(-w, 3.2 + grow);
       shape(pen, s.lit, outline, depth, at(x, 0, z), colour);
     }
-    block(pen, s.lit, x, 2.1, z + 0.05, 0.07, 2.3, 0.03, PALETTE.cream);
+    block(pen, s.lit, x, 2.1, z + 0.05, 0.07, 2.3, 0.03, PALETTE.white);
   }
   // Frames and piers on the lounge's wall of glass, and the roof's edge.
-  for (let x = TERMINAL.x0; x <= TERMINAL.x1; x += 8) block(pen, s.lit, x, 4, z + 0.05, 0.5, 8, 0.24, PALETTE.ochre);
-  block(pen, s.lit, 0, 4.15, z + 0.08, 80, 0.5, 0.2, PALETTE.cream);
-  block(pen, s.lit, 0, 8.05, z + 0.05, 80.6, 0.5, 0.4, PALETTE.clay);
+  for (let x = TERMINAL.x0; x <= TERMINAL.x1; x += 8) block(pen, s.lit, x, 4, z + 0.05, 0.3, 8, 0.24, PALETTE.white);
+  block(pen, s.lit, 0, 4.15, z + 0.08, 80, 0.5, 0.2, PALETTE.white);
+  block(pen, s.lit, 0, 8.05, z + 0.05, 80.6, 0.5, 0.4, PALETTE.white);
 }
 
 export function buildApron(p: Pour): void {

@@ -58,7 +58,8 @@ async function pretendAlbum(): Promise<Pick<Album, 'photos' | 'group'>> {
 await preloadAssets(touch);
 const assets = await loadWalkAssets();
 const pictures = createWalkPhotos({ album: query.has('photos') ? await pretendAlbum() : null, seed: 7 });
-const walk = createWalkScene({ lite: touch, me, assets, pictures, creditAt: creditsFor(me) });
+const credits = await fetch('/CREDITS.md').then((answer) => (answer.ok ? answer.text() : null), () => null);
+const walk = createWalkScene({ lite: touch, me, assets, pictures, creditAt: creditsFor(me, credits) });
 const scene = new THREE.Scene();
 scene.add(walk.root);
 const overlay = createWalkOverlay(document.body);

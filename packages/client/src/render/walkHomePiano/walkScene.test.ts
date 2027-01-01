@@ -22,7 +22,7 @@ const GAME: ModelKey[] = ['airport.suitcaseRolling', 'airport.bollard', 'airport
 const models = new Map<string, THREE.Object3D>();
 let assets: WalkAssets;
 const view = (x: number, extra: Partial<WalkView> = {}): WalkView => ({ x, facing: 1, speed: 1.4, auto: false, seated: false, canSit: false, canPlay: false, left: null, doorX: null, stage: 'street', into: 0, length: 0, pianist: 'game', ...extra });
-const make = (me: CharacterId): WalkScene => createWalkScene({ lite: true, me, assets, creditAt: creditsFor(me), game: (key) => models.get(key)?.clone() ?? null, pictures: { want: () => {}, at: () => null } });
+const make = (me: CharacterId): WalkScene => createWalkScene({ lite: true, me, assets, creditAt: creditsFor(me, null), game: (key) => models.get(key)?.clone() ?? null, pictures: { want: () => {}, at: () => null } });
 
 beforeAll(async () => {
   vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, style: {}, getContext: () => null, addEventListener: () => {} }) });

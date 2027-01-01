@@ -159,7 +159,7 @@ test('step 41b: Sunday is "Day 1", Monday is "Day 2", and every day beyond the t
   expect(day(3)).toBe('Day 3');
   // Step 41f: day 4 is Wednesday.
   expect(day(4)).toBe('Day 4');
-  for (const n of [5, 7, 12]) expect(day(n)).toBe(`Day ${n}: coming soon`);
+  for (const n of [5, 8, 12]) expect(day(n)).toBe(`Day ${n}: coming soon`);
 });
 
 test('step 41: a race lobby shows no story section, no Reset week, and keeps the course and the chain', () => {

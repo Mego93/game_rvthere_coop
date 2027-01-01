@@ -25,6 +25,22 @@ describe('spots', () => {
     expect(markerShown(at('couch-0'), { ...at('couch-0').pos })).toBe(false);
   });
 
+  it('takes the sign of one’s own laptop out of the way of its screen', () => {
+    const laptop = at('laptop-0');
+    expect(markerShown(laptop, { ...laptop.pos })).toBe(false);
+    expect(markerShown(laptop, { x: laptop.pos.x, y: laptop.pos.y, z: laptop.pos.z + 1.2 })).toBe(true);
+    expect(markerShown(at('laptop-1'), { ...laptop.pos })).toBe(true);
+    const kitchen = at('kitchen');
+    expect(markerShown(kitchen, { ...kitchen.pos })).toBe(true);
+  });
+
+  it('takes the sign of the lounger one lies on out of the picture', () => {
+    const lounger = at('lounger-0');
+    expect(markerShown(lounger, { x: lounger.pos.x, y: lounger.pos.y + 0.43, z: lounger.pos.z - 1.5 })).toBe(false);
+    expect(markerShown(lounger, { x: lounger.pos.x, y: lounger.pos.y, z: lounger.pos.z + 2.5 })).toBe(true);
+    expect(markerShown(at('lounger-1'), { x: lounger.pos.x, y: lounger.pos.y + 0.43, z: lounger.pos.z - 1.5 })).toBe(true);
+  });
+
   it('finds the spot a use press would reach, as the world does', () => {
     const laptop = at('laptop-0');
     expect(usableSpot(spots, { ...laptop.pos })?.id).toBe('laptop-0');
@@ -94,4 +110,8 @@ describe('the gate on Wednesday', () => {
     expect(gateWait(3, goals, false, 0)).toBeNull();
     expect(spotPrompt('gate', false, null, 'The appointment is at 14:00')).toBe('The appointment is at 14:00');
   });
+});
+
+it('the gate names Saturday’s way to the airport', () => {
+  expect(gateGoalLabel(7, [{ id: 'pack', status: 'pending' }, { id: 'returnCar', status: 'pending' }])).toBe('Give back the rental car');
 });
