@@ -825,14 +825,16 @@ export function createGame(
   const forward = new THREE.Vector3();
   // The menu is rebuilt only when its content changes, so a click is not lost to a rebuild.
   let runMenuKey = '';
+  // A stage seen from the side has no checkpoint to go back to or skip.
+  let sideOn = false;
   const updateRunMenu = () => {
     const isAdmin = lobby.adminId === playerId;
     const kickable = lobby.players.filter((entry) => entry.playerId !== playerId).map((entry) => ({ playerId: entry.playerId, name: entry.name }));
     const paused = lobby.paused === true && lobby.resumeIn === undefined;
-    const key = isAdmin ? JSON.stringify([kickable, paused]) : '';
+    const key = isAdmin ? JSON.stringify([kickable, paused, sideOn]) : '';
     if (runMenuKey === `${isAdmin}${key}`) return;
     runMenuKey = `${isAdmin}${key}`;
-    runMenu.update(isAdmin, kickable, paused, !isNight);
+    runMenu.update(isAdmin, kickable, paused, !isNight && !sideOn);
   };
   // The corner button is only for the run.
   const showMenuButton = () => {
@@ -975,6 +977,8 @@ export function createGame(
     for (const loop of LOOPS) audio.setLoop(loop, false);
     reconciler.reset();
     story?.closeActions();
+    sideOn = true;
+    updateRunMenu();
     side = createSideRun(kind, { doc: document, win: window, renderer, playerId, lobby: () => lobby, input, touchUi: view.touchUi, faces: (faces) => hud.faces(faces), audio: { play: (name) => audio.play(name), setLoop }, lite: view.touchUi !== null || view.softwareGl === true, rapier: view.rapier, send, complain: () => !menusBlock() && !anyOpen() && story?.complain() });
   };
 
