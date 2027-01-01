@@ -683,6 +683,13 @@ describe('the trolley run', () => {
     ctx.room.dispose();
   });
 
+  test('reopened with the car given back: suitcases missed stay missed', async () => {
+    const ctx = await saturday({ week: (w) => { w.clock = 90; w.goals = [{ id: 'pack', status: 'missed' }, { id: 'returnCar', status: 'done' }, { id: 'plane', status: 'pending' }]; } });
+    expect(ctx.status('pack')).toBe('missed');
+    expect(ctx.cases().luiz).toBe('car');
+    ctx.room.dispose();
+  });
+
   test('reopened with Luiz at the plane: the gate only says the flight is coming soon', async () => {
     const ctx = await saturday({ week: (w) => { w.clock = 90; w.goals = [{ id: 'pack', status: 'done' }, { id: 'returnCar', status: 'done' }, { id: 'plane', status: 'done' }]; } });
     ctx.useGate();

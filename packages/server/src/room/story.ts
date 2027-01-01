@@ -1223,8 +1223,11 @@ export function createStoryDirector(host: StoryHost) {
         kept = null;
       }
       const opening = nextOpening();
-      if (week!.clock > 0) week = { ...week!, goals: resumeGoals(dayOf(week!), week!.goals, present()) };
-      else setGoals();
+      if (week!.clock > 0) {
+        const saved = week!.goals;
+        week = { ...week!, goals: resumeGoals(dayOf(week!), saved, present()) };
+        saturday.resumed(saved);
+      } else setGoals();
       newWorldState();
       if (opening >= 0) enterOpening(opening);
       if (groupLeft()) tuesday.eveningOver();
