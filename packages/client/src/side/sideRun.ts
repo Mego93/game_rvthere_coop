@@ -36,6 +36,7 @@ export interface SideRun {
   frame(seconds: number, now: number, alpha: number): void;
   pause(): void;
   say(playerId: string, line: number): void;
+  toast(text: string, now: number): void;
   emote(playerId: string, emote: Emote): void;
   dispose(): void;
 }
@@ -94,6 +95,7 @@ export function createSideRun(kind: SideKind, deps: SideRunDeps): SideRun {
       renderer.render(stage.scene, stage.camera);
     },
     pause: () => stage.pause(),
+    toast: (text, now) => stage.toast(text, now),
     say(playerId, line) {
       const id = characterOf(playerId);
       if (id) stage.say(id, complaintText(line));

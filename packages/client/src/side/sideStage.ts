@@ -1,6 +1,7 @@
 import { INTERPOLATION_DELAY, type CharacterId, type Emote, type InputFields } from '@lodgy/shared';
 import type * as THREE from 'three';
 import { createViewBuffer } from './buffer';
+import { STORY_TOAST_SECONDS } from '../ui/hud/eventToast';
 import { createArrowKeys, sideFields, type SidePressed } from './input';
 import { createOwnedPress } from '../ui/ownedPress';
 
@@ -68,12 +69,14 @@ export interface SideStage<V> {
   frame(seconds: number, now: number, alpha: number, aspect: number): void;
   say(id: CharacterId, text: string): void;
   emote(id: CharacterId, emote: Emote): void;
+  // A line from the server to everyone, on the clock `frame` is given.
+  toast(text: string, now: number): void;
   dispose(): void;
 }
 
 // What stays of the usual screen: the friends' faces, the chat and the menu.
 const STYLE = `
-body.side-stage #touch-actions, body.side-stage #touch-slots, body.side-stage #touch-view, body.side-stage #story-needs, body.side-stage #story-goals-btn, body.side-stage #story-phone-btn, body.side-stage #hud > :not(#hud-team):not(style) { display: none !important; }
+body.side-stage #touch-actions, body.side-stage #touch-slots, body.side-stage #touch-view, body.side-stage #story-needs, body.side-stage #story-goals-btn, body.side-stage #story-phone-btn, body.side-stage #story-complain-btn, body.side-stage #saturday-ui, body.side-stage #hud > :not(#hud-team):not(style) { display: none !important; }
 body.side-stage #hud-team .centre { visibility: hidden; }
 #side-ui { position: fixed; inset: 0; z-index: 9; pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; color: var(--on-glass); font: 600 14px/1.2 var(--font-text); }
 #side-ui [hidden] { display: none; }
@@ -90,6 +93,8 @@ body.side-touch .lane-say { top: calc(var(--lane-below, 0px) + 8px); max-width: 
 body.side-touch .lane-tilt { width: min(240px, 36vw); }
 /* Clear of the buttons under them. */
 body.side-touch .lane-arrow { margin-top: -30px; }
+/* What the server tells everyone: at the bottom, clear of the clock and the stomach, between the hint and the buttons. */
+#side-toast { position: absolute; left: 50%; bottom: calc(8px + var(--safe-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 2 * (236px + var(--safe-right))); padding: 7px 14px; border-radius: 10px; background: var(--glass-strong); text-align: center; text-shadow: var(--glass-text-shadow); }
 #side-end { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); padding: 16px 30px; border-radius: 16px; border: 2px solid var(--glass-accent); background: var(--glass-strong); font: 700 clamp(20px, 3.4vw, 32px)/1.25 var(--font-display); text-align: center; width: max-content; max-width: calc(100vw - 32px); text-shadow: var(--glass-text-shadow); }
 `;
 
@@ -109,6 +114,11 @@ export function createSideStage<V>({ doc, keys, parent, place, touch, ready, com
   end.id = 'side-end';
   end.setAttribute('role', 'status');
   end.hidden = true;
+  const toast = doc.createElement('div');
+  toast.id = 'side-toast';
+  toast.setAttribute('role', 'status');
+  toast.hidden = true;
+  let toastUntil = 0;
   const buttons = doc.createElement('div');
   buttons.id = 'side-buttons';
   buttons.hidden = !touch;
@@ -166,7 +176,7 @@ export function createSideStage<V>({ doc, keys, parent, place, touch, ready, com
   };
   doc.addEventListener('visibilitychange', onHidden);
 
-  root.append(style, words, hint, buttons, end, cover);
+  root.append(style, words, hint, buttons, toast, end, cover);
   parent.append(root);
   doc.body.classList.add('side-stage');
   doc.body.classList.toggle('side-touch', touch);
@@ -214,6 +224,7 @@ export function createSideStage<V>({ doc, keys, parent, place, touch, ready, com
       if (gone) return;
       // The server sends nothing until it hears that the place is loaded.
       if (loaded && drawn < 3 && ++drawn === 3) ready();
+      toast.hidden = now >= toastUntil;
       const view = views.sample(now);
       if (!view) return;
       const shown = place.draw(place.ahead(view, seconds, alpha), seconds, now, aspect);
@@ -228,9 +239,14 @@ export function createSideStage<V>({ doc, keys, parent, place, touch, ready, com
       end.hidden = shown.end === null;
       if (shown.end !== null && end.textContent !== shown.end) end.textContent = shown.end;
       moan.hidden = shown.controls.moan !== true;
+      if (toast.textContent === shown.end) toast.hidden = true;
       if (loaded) cover.hidden = true;
     },
     say: (id, text) => place.say(id, text),
+    toast(text, now) {
+      toast.textContent = text;
+      toastUntil = now + STORY_TOAST_SECONDS;
+    },
     emote: (id, emote) => place.emote(id, emote),
     dispose() {
       if (gone) return;

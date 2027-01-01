@@ -1159,6 +1159,7 @@ export function createGame(
     const frameSeconds = frameClock(now);
     stepper.advance(frameSeconds);
     if (side) {
+      for (const text of story?.takeToasts() ?? []) side.toast(text, now / 1000);
       side.frame(frameSeconds, now / 1000, stepper.alpha());
       pauseOverlay.update(anyOpen() ? null : pauseView(lobby, playerId, pauseClock.state(now / 1000)));
       frameRequest = requestAnimationFrame(frame);
