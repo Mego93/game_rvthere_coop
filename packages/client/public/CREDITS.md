@@ -403,3 +403,9 @@ Wednesday's villa breakfast and the rainy street to the riad; phones load the `p
 The Paris street of the walk home. It also reuses the suitcase and trees credited above.
 
 - "Fontaine Wallace" by mauricesvay (https://sketchfab.com/mauricesvay). Source: https://sketchfab.com/3d-models/fontaine-wallace-5be06c9f4f904e71a4a85da53812b8e9 . Licence: CC BY 4.0. Used as `paris/fountain.glb`. Modified: the scanned ground removed, simplified, texture replaced by one bronze-green colour, scaled to 2.7 m.
+
+## models/walkHomePiano
+
+The walk home. Licensed CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/).
+
+- "Vintage Upright Piano" by Zack_Hawley (https://sketchfab.com/Zack_Hawley). Source: https://sketchfab.com/3d-models/vintage-upright-piano-535d2c6465d243c4a17dd87650fa2c88 . Licence: CC BY 4.0. Used as `walkHomePiano/upright-piano.glb`. Modified: floor removed, meshes joined, only the colour textures kept at 512 px.
