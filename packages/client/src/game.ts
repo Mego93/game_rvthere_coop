@@ -42,6 +42,7 @@ import {
   type SplashMessage,
   STORY_DAYS,
   jamFloor,
+  withBayFront,
 } from '@lodgy/shared';
 import * as THREE from 'three';
 import { engineRate, rainOn, winchOn } from './audio/engine';
@@ -56,6 +57,8 @@ import { createSnapshotBuffer } from './net/snapshotBuffer';
 import { predictionActive } from './prediction/gate';
 import { createReconciler } from './prediction/reconciler';
 import { BUGGY_OFFSET, updateFollowCamera } from './render/followCamera';
+import { createSaturday } from './ui/story/saturday/saturdayControl';
+import { caseHud, type SaturdayModel } from './ui/story/saturday/saturdayModel';
 import { createDemoView, DEMO_FOV } from './render/demoView';
 import { createFridayLook, lyingPose, sofaPose, type FridayLook } from './render/fridayLook';
 import { createPlayerMesh, disposePlayerMesh, LABEL_RANGE, placePlayerMesh, playEmote, playGetUp, playGolfStroke, playShot, seatPlayerMesh, setFigureDistance, setGolfClub, setNameVisible, posePlayerMesh } from './render/playerMesh';
@@ -296,8 +299,10 @@ export function createGame(
   const colourIn = (message: LobbyMessage) => message.players.find((info) => info.playerId === playerId)?.colour ?? '#ffffff';
   let ownColour = colourIn(firstLobby);
   const course = getCourse(lobby.courseId);
+  // Saturday's drive has the terminal's front to stop against, as the server has it.
+  const solid = lobby.mode === 'story' && view.story !== undefined && course.id === 'airport-road' ? withBayFront(course) : course;
   // The arrival's ceiling is drawn but not solid: the camera stops at it all the same.
-  const cameraBoxes = [...course.ground, ...(course.id === 'villa' ? [...VILLA_WALLS, ...VILLA_CAMERA_BOXES] : course.golf ? golfCameraWalls(course) : course.walls), ...(course.id === 'arrival' ? [ARRIVAL_CAMERA_CEILING] : [])];
+  const cameraBoxes = [...course.ground, ...(course.id === 'villa' ? [...VILLA_WALLS, ...VILLA_CAMERA_BOXES] : course.golf ? golfCameraWalls(course) : solid.walls), ...(course.id === 'arrival' ? [ARRIVAL_CAMERA_CEILING] : [])];
   const tint = tintFor(getCourseDef(course.id)?.theme);
   // PrimeGolf and the arrival draw their own ground and walls (the golf scene and the arrival scene below); the collision stays the shared course's.
   const isGolf = course.golf !== undefined;
@@ -321,7 +326,7 @@ export function createGame(
   const sceneCourse = isQuarter || isJam || course.id === 'lanes' ? { ...course, ground: [], walls: [], terrain: [], checkpoints: [] } : course.id === 'villa' && lobby.mode === 'story' && view.story !== undefined ? { ...course, ground: [], walls: [], terrain: [] } : isGolf ? { ...course, ground: [], walls: [], terrain: [] } : isSouk || isNight || isRiad || course.id === 'balloon' ? { ...course, ground: [], walls: [], terrain: [], checkpoints: [] } : isCamp ? { ...course, walls: [] } : isArrival ? { ...course, walls: [], ...(arrivalStory ? { ground: course.ground.filter((box) => !TERMINAL_GROUND.includes(box)) } : {}) } : course;
   const theme = getCourseDef(course.id)?.theme;
   const ground = theme && !isArrival ? createGroundLook(course.route, theme, { lite: view.touchUi !== null, flat: view.softwareGl === true, palette: isRace ? STONY_PALETTE : undefined }) : undefined;
-  const scene = createScene(sceneCourse, { lite: view.touchUi !== null, flat: view.softwareGl === true, tint, ground, looseRoad: isRace, ...(course.id === 'balloon' ? { surround: false } : {}), ...(isArrival ? { kerb: PODIUM_COLOUR, wholeTerrain: true } : {}) });
+  const scene = createScene(sceneCourse, { lite: view.touchUi !== null, flat: view.softwareGl === true, tint, ground, looseRoad: isRace, noFinish: lobby.mode === 'story' && view.story !== undefined && course.id === 'airport-road', ...(course.id === 'balloon' ? { surround: false } : {}), ...(isArrival ? { kerb: PODIUM_COLOUR, wholeTerrain: true } : {}) });
   // The course's own scenery is usually in from the lobby; when it is not, it appears as soon as it arrives.
   const light = view.touchUi !== null || view.softwareGl === true;
   const placements = forDevice(decorFor(course.id), light);
@@ -473,7 +478,7 @@ export function createGame(
   handsFeed.setSway(sway);
   scene.add(camera);
 
-  const predictor = createPredictor(rapier, course, vehicleConfig);
+  const predictor = createPredictor(rapier, solid, vehicleConfig);
   const reconciler = createReconciler(predictor);
   const resize = () => {
     renderer.setSize(window.innerWidth, window.innerHeight, false);
@@ -765,6 +770,13 @@ export function createGame(
       })
     : null;
   let fridayNow: FridayModel | null = null;
+  // Saturday: the suitcases at the villa and in the car, and the return bay at the end of the road.
+  let saturday: ReturnType<typeof createSaturday> | null = null;
+  let saturdayNow: SaturdayModel | null = null;
+  if (story && (course.id === 'villa' || course.id === 'airport-road')) withScenery(() => {
+    saturday = createSaturday(document, course, { lite: view.touchUi !== null, touch: view.touchUi !== null, vehicle: vehicleMesh });
+    scene.add(saturday.group);
+  });
   const night = story && isNight
     ? createNightRoom({ doc: document, course, scene, lite: view.touchUi !== null, touch: view.touchUi !== null, playerId, send, audio: view.audio, friend: () => story.friend(), releasePointer: releaseLock })
     : null;
@@ -1281,7 +1293,7 @@ export function createGame(
       const feet = local ? local.pos : null;
       const state = story.state();
       story.setPlace(feet, course.spots ?? []);
-      villa?.update({ feet, absent: buffer.latestAbsent(), now: now / 1000, night: state?.night === true, dark: fridayLook?.dark() === true, seated: fridayLook?.seated() === true, sunset: firstLobby.timeOfDay === 'sunset' || sunsetSkyShown, rain: rainOn(weatherTracker.weather()), wednesday: state ? STORY_DAYS[state.day]?.goals.some((goal) => goal.kind === 'jam') === true : false });
+      villa?.update({ feet, absent: buffer.latestAbsent(), now: now / 1000, night: state?.night === true, dark: fridayLook?.dark() === true, seated: fridayLook?.seated() === true, leaving: state?.saturday !== undefined, sunset: firstLobby.timeOfDay === 'sunset' || sunsetSkyShown, rain: rainOn(weatherTracker.weather()), wednesday: state ? STORY_DAYS[state.day]?.goals.some((goal) => goal.kind === 'jam') === true : false });
       seenPlayers = players;
       fridayLook?.frame({
         state: state ?? null,
@@ -1296,6 +1308,16 @@ export function createGame(
         now: now / 1000,
       });
       if (fridayLook?.hidesCar()) vehicleMesh.visible = false;
+      saturdayNow = saturday?.frame(state ?? null, {
+        friends: players.flatMap((player) => {
+          const info = lobby.players.find((candidate) => candidate.playerId === player.playerId);
+          return info ? [{ id: info.appearance.characterId as CharacterId, player: player.playerId === playerId && local ? { ...player, pos: local.pos, yaw: aim.yaw } : player }] : [];
+        }),
+        me: localCharacter() ?? null,
+        present: lobby.players.filter((entry) => entry.connected).map((entry) => entry.appearance.characterId as CharacterId),
+        car: vehicle ? { pos: vehicle.pos, rot: vehicle.rot } : null,
+        playing: lobby.phase === 'playing' && !anyOpen(),
+      }) ?? null;
       camp?.update({ feet, now: now / 1000 });
       quarter?.update({ camera, now: now / 1000, parked: state?.drive?.parked === true, signal: state?.drive?.signal ?? null }, vehicle ? { x: vehicle.pos.x, z: vehicle.pos.z, speed: Math.hypot(vehicle.linvel.x, vehicle.linvel.z) } : null);
       const traffic = isJam ? withFlankers(sampled?.traffic ?? []) : (sampled?.traffic ?? []);
@@ -1308,7 +1330,8 @@ export function createGame(
       spotAt = local && onFoot && local.downed === null && !spotsShut(state) ? usableSpot(course.spots ?? [], feet) : null;
       gateLabel = state ? gateGoalLabel(state.day, state.goals, state.night, state.clock) : null;
       const wait = state ? gateWait(state.day, state.goals, state.night, state.clock) : null;
-      const line = spotAt ? (spotAt.kind === 'board' && takesSpot('board', state) ? boardPrompt(state) : spotPrompt(spotAt.kind, state?.night === true, gateLabel, wait)) : null;
+      // Loading comes before the gate's own prompt.
+      const line = spotAt && !saturdayNow?.prompt ? (spotAt.kind === 'board' && takesSpot('board', state) ? boardPrompt(state) : spotPrompt(spotAt.kind, state?.night === true, gateLabel, wait)) : null;
       if (line) {
         const shown = view.touchUi ? touchWording(line) : line;
         hudModel = { ...hudModel, prompt: hudModel.prompt ? `${hudModel.prompt}   ${shown}` : shown };
@@ -1382,6 +1405,11 @@ export function createGame(
         villaSplash?.update(now / 1000);
       }
     }
+    hudModel = caseHud(hudModel, { mark: saturdayNow?.mark ?? null, from: local?.pos ?? null });
+    if (saturdayNow?.prompt) {
+      const shown = view.touchUi ? touchWording(saturdayNow.prompt) : saturdayNow.prompt;
+      hudModel = { ...hudModel, prompt: hudModel.prompt ? `${hudModel.prompt}   ${shown}` : shown };
+    }
     if (quarterData) hudModel = quarterHud(hudModel, { help: story?.state()?.drive?.help === true, bay: { x: quarterData.bay.center.x, z: quarterData.bay.center.z }, from: vehicle ? vehicle.pos : null, traffic: sampled?.traffic ?? [] });
     if (isLanes) hudModel = fridayHud(hudModel, { mark: shuttleMark(story?.state() ?? null), from: local?.pos ?? null });
     if (jamData) hudModel = jamHud(hudModel, { marker: jamData.marker, from: local?.pos ?? vehicle?.pos ?? null, traffic: sampled?.traffic ?? [] });
@@ -1438,7 +1466,8 @@ export function createGame(
       feed: feed.lines(seconds),
       place,
       // No time limit on the way home: no counter, only the way left to the villa under the day's clock.
-      clock: isStorm ? '' : centre.clock,
+      // Saturday's drive is no race: no counter either.
+      clock: isStorm || (saturday && course.id === 'airport-road') ? '' : centre.clock,
       sub: isStorm && storyModel && vehicle ? `Day ${storyModel.day} · ${wayHome(course.route, vehicle.pos)}` : centre.sub,
       subWarn: centre.warn,
       cash: walletText(hudModel.wallet, cash, sharedCoins),
@@ -1474,9 +1503,11 @@ export function createGame(
           ? { ...touch, useVisible: false, reelVisible: false, resetVisible: false, sprintVisible: false, fireVisible: golfAimNow, slots: [null, null, null] }
           : driveEnded || jamArrived ? { ...touch, useVisible: false, reelVisible: false, resetVisible: false, sprintVisible: false, fireVisible: false, slots: [null, null, null] }
           : beatRing?.visible() ? { ...touch, useVisible: false }
+          : saturdayNow?.prompt?.startsWith('F to') ? { ...touch, useVisible: true }
           : calmOffered || fridayNow?.part === 'dress' || fridayNow?.part === 'search' ? { ...touch, useVisible: true }
           : spotAt && spotPrompt(spotAt.kind, story?.state()?.night === true, gateLabel) !== null ? { ...touch, useVisible: true } : touch,
       );
+      view.touchUi.setSlotsShown(!saturdayNow?.carrying);
       view.touchUi.setJoystick(hasJoystick(input) ? input.joystick() : null);
     }
     audio.setListener(camera.position, camera.getWorldDirection(forward));
@@ -1517,7 +1548,7 @@ export function createGame(
       }
     }
     storm?.frame({ now: now / 1000, state: story?.state() ?? null, lobby, players, vehicle: vehicle ?? null, camera, playing: lobby.phase === 'playing' && !anyOpen(), halted: halted() });
-    arrivalScene?.update(camera.position, local?.pos);
+    arrivalScene?.update(camera.position, local?.pos, weatherTracker.weather());
     flight?.frame({ players, self: playerId, camera, seconds: now / 1000, dt: frameSeconds, playing: lobby.phase === 'playing' && !anyOpen() && !halted() });
     if (flight?.posing() && viewHands) viewHands.group.visible = false;
     const shownLook = conditions.setLook(lookNow(weatherTracker.weather(), now / 1000), sunsetSince === null ? weatherTracker.blend(now / 1000) : 1);
@@ -1731,6 +1762,7 @@ export function createGame(
       night?.dispose();
       massage?.dispose();
       friday?.dispose();
+      saturday?.dispose();
       storm?.dispose();
       villaSplash?.dispose();
       quarterUi?.dispose();

@@ -46,7 +46,7 @@ export interface FridayThings {
   dispose(): void;
 }
 
-function nameTexture(name: string, colour: string): THREE.Texture | null {
+export function nameTexture(name: string, colour: string): THREE.Texture | null {
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
   canvas.width = 256;

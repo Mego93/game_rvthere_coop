@@ -268,7 +268,7 @@ The goods of the souk; phones load the `phone/` copies. The souk also reuses the
 
 ## textures/terminal
 
-`zellige.jpg` and `plaster.jpg` are the project's own, drawn for this game.
+`zellige.jpg` is the project's own, drawn for this game.
 
 ## env
 

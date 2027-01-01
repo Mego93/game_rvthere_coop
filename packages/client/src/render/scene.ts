@@ -173,7 +173,7 @@ export function createScene(course: BuiltCourse, options: SceneOptions = {}): TH
   const finish = groundPad(course, course.finish, 0x22c55e, course.finish.center.y - course.finish.halfExtents.y);
   finish.name = 'finish-ring';
   // Sunday's road ends at the villa's own gate, which needs no marker.
-  if (course.id !== 'storm-home') scene.add(finish);
+  if (course.id !== 'storm-home' && !options.noFinish) scene.add(finish);
 
   for (const water of course.decor) {
     if (water.kind !== 'water' || !water.size) continue;

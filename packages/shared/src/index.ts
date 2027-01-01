@@ -67,6 +67,8 @@ export * from './story/massageSong';
 export * from './story/windscreen';
 export * from './story/beat';
 export * from './story/dressing';
+export * from './story/packing';
+export * from './story/returnBay';
 export * from './story/shuttle';
 export * from './story/ownGame';
 export * from './story/demo';

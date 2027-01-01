@@ -1,4 +1,5 @@
 import type { FlightBoard, FlightView } from './story/flight';
+import type { SaturdayView } from './story/packing';
 import { GARMENTS, type Garment } from './story/flightConstants';
 import { DINNER_PARTS, TIP_GESTURES } from './story/constants';
 import type { DinnerView, TipGesture } from './story/dinner';
@@ -466,6 +467,8 @@ export interface StoryStateMessage {
   ride?: RideView;
   // The balloon flight as this friend sees it; `board` from the moment it is put up.
   flight?: FlightView & { board?: FlightBoard };
+  // Saturday's suitcases and the wait at the return bay.
+  saturday?: SaturdayView;
   // Friday's afternoon and evening. `cup`: who has the winner's cup on the table.
   ownGames?: OwnGamesView;
   lying?: CharacterId[];
@@ -940,6 +943,8 @@ const isSky = (value: unknown): boolean =>
   isRecord(value) && [value.from, value.to, value.t, value.wait, value.move].every(finite) && (value.move as number) > 0 &&
   (value.stop === undefined || [0, 1, 2, 3].includes(value.stop as number)) && [value.lift, value.shut, value.landed].every((flag) => flag === undefined || flag === true);
 
+const isCaseAt = (value: unknown): boolean => value === 'bed' || value === 'hand' || value === 'car';
+
 const isStoryState = (data: Record<string, unknown>): boolean =>
   (data.areas === undefined || (Array.isArray(data.areas) && data.areas.every(isText))) &&
   Number.isSafeInteger(data.day) &&
@@ -966,6 +971,7 @@ const isStoryState = (data: Record<string, unknown>): boolean =>
   (data.search === undefined || isSearchView(data.search)) &&
   (data.ride === undefined || (isRecord(data.ride) && finite(data.ride.left) && typeof data.ride.ending === 'boolean')) &&
   (data.flight === undefined || isFlightView(data.flight)) &&
+  (data.saturday === undefined || (isRecord(data.saturday) && isByCharacter(data.saturday.cases, isCaseAt) && (data.saturday.soon === undefined || data.saturday.soon === true))) &&
   (data.ownGames === undefined || (isRecord(data.ownGames) && isByCharacter(data.ownGames.progress, finite) && isByCharacter(data.ownGames.helping, isCharacterId))) &&
   [data.lying, data.napped, data.cup].every((list) => list === undefined || isCharacterList(list)) &&
   (data.demo === undefined || isDemoView(data.demo));

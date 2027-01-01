@@ -306,3 +306,18 @@ export const VOTE_SECONDS = 15;
 export const DEMO_BOARD_SECONDS = 8;
 export const WINNER_HAPPINESS = 15;
 export const VOTER_HAPPINESS = 5;
+
+// Saturday: m to reach one's suitcase and the car's back with it, and the walk while carrying it.
+export const CASE_TAKE_REACH = 1.6;
+export const CASE_LOAD_REACH = 3;
+export const CASE_WALK = 0.8;
+// What a friend's hands hold while he carries his suitcase.
+export const CASE_HANDS = 'case';
+// s of running time at the villa before everyone is put in the car, and when that is said.
+export const SATURDAY_LEAVE_SECONDS = 240;
+export const SATURDAY_WARN_SECONDS = 210;
+export const SATURDAY_FUEL = 0.5;
+// m/s the car must be under, for this many s, to stand in the return bay.
+export const BAY_SPEED = 0.5;
+export const BAY_STILL_SECONDS = 1;
+export const SOON_SECONDS = 6;

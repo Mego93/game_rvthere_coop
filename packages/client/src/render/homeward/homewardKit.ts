@@ -120,7 +120,7 @@ export const GLASS: Surface = { key: 'glass', kind: 'glass', map: null };
 
 // What pourModel and the airport's solids need, with no drawn textures: our own models carry none.
 export function createPour(batch: HomewardBatch): Pour {
-  const names: SurfaceName[] = ['plain', 'plaster', 'zellige', 'stone', 'carpet', 'rubber', 'wood', 'medallion', 'rug', 'blob', 'paint', 'glass', 'glow', 'lit', 'shell', 'concrete'];
+  const names: SurfaceName[] = ['plain', 'panel', 'zellige', 'stone', 'carpet', 'rubber', 'wood', 'medallion', 'rug', 'mat', 'glazing', 'sun', 'blob', 'paint', 'glass', 'glow', 'lit', 'shell', 'concrete'];
   const s = Object.fromEntries(names.map((name) => [name, name === 'glow' ? GLOW : name === 'glass' ? GLASS : PLAIN])) as Surfaces;
   return { batch, s, textured: new Map() };
 }

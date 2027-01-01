@@ -12,8 +12,9 @@ export interface GoalDef {
   // 'opening' goals are done by finishing their world in the day's opening, never at a spot.
   // 'tailor' and 'souk' are done by what happens in their venue; 'gym', 'pool' and 'drive' by what the friends do there, 'dinner' and 'casino' by their evening running out.
   // 'vibeTogether' is done by everyone at a laptop at once, 'jam' by the way to the riad, 'massage' by the song and 'storm' by the way home.
+  // Saturday: 'pack' by every suitcase in the car, 'carReturn' by the inspection.
   // Friday: 'shuttle' by everyone at the right one, 'flight' by the landing, 'nap' and 'ownGame' by each friend's own, 'demo' by the vote.
-  kind: 'spot' | 'outing' | 'minigame' | 'opening' | 'tailor' | 'souk' | 'gym' | 'pool' | 'drive' | 'dinner' | 'casino' | 'vibeTogether' | 'jam' | 'massage' | 'storm' | 'shuttle' | 'nap' | 'ownGame' | 'demo' | 'flight';
+  kind: 'spot' | 'outing' | 'minigame' | 'opening' | 'tailor' | 'souk' | 'gym' | 'pool' | 'drive' | 'dinner' | 'casino' | 'vibeTogether' | 'jam' | 'massage' | 'storm' | 'shuttle' | 'nap' | 'ownGame' | 'demo' | 'flight' | 'pack' | 'carReturn';
   spot?: SpotKind;
   courseId?: string;
   minigame?: 'primegolf' | 'buggyRace' | 'quarter';
@@ -102,6 +103,13 @@ export const STORY_DAYS: Record<number, DayDef> = {
       { id: 'demo', label: 'Demo night', kind: 'demo' },
     ],
   },
+  // Saturday. The car return has no `after`: leaving unpacked is allowed.
+  7: {
+    goals: [
+      { id: 'pack', label: 'Pack the suitcases', kind: 'pack' },
+      { id: 'returnCar', label: 'Give back the rental car', kind: 'carReturn', spot: 'gate', venue: 'airport-road' },
+    ],
+  },
 };
 
 export const VILLA_VENUE = 'villa';
@@ -111,6 +119,9 @@ export function startGoals(day: DayDef, present: readonly CharacterId[]): GoalSt
   const skipped = (goal: GoalDef): boolean => goal.needs?.some((id) => !present.includes(id)) === true || goal.needsAny?.every((id) => !present.includes(id)) === true;
   return day.goals.map((goal) => ({ id: goal.id, status: skipped(goal) ? 'skipped' : 'pending' }));
 }
+
+// What is charged at the day's end; a goal may have been marked missed before it.
+export const missedGoals = (states: readonly GoalState[]): string[] => states.filter((state) => state.status === 'pending' || state.status === 'missed').map((state) => state.id);
 
 export function goalReady(day: DayDef, states: readonly GoalState[], goalId: string): boolean {
   const goal = day.goals.find((g) => g.id === goalId);
@@ -155,7 +166,7 @@ export function resumeGoals(day: DayDef, saved: readonly GoalState[], present: r
 // A week saved in the middle of this day while it had other goals.
 export const savedBeforeDay = (day: DayDef, saved: readonly GoalState[]): boolean => saved.length > 0 && !saved.some((state) => day.goals.some((goal) => goal.id === state.id));
 
-// The goal at a place only reached through another one, which the villa's gate leads to; its `venue` is that place. The evening and the riad have their own gate rule.
+// The goal at a place only reached through another one, which the villa's gate leads to; its `venue` is that place. The evening, the riad and the airport have their own gate rule.
 export function resumeAtGate(day: DayDef, states: readonly GoalState[]): GoalDef | null {
-  return day.goals.find((goal) => goal.venue !== undefined && goal.kind !== 'drive' && goal.kind !== 'jam' && goalReady(day, states, goal.id)) ?? null;
+  return day.goals.find((goal) => goal.venue !== undefined && goal.kind !== 'drive' && goal.kind !== 'jam' && goal.kind !== 'carReturn' && goalReady(day, states, goal.id)) ?? null;
 }
