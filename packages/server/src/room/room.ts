@@ -602,7 +602,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
   };
 
   // The dinner and the casino, whose only checkpoint is the car outside the walls.
-  const seatedPlace = () => storyCourse !== null && (world?.course.id === PALAIS_ID || world?.course.id === CASINO_ID || world?.course.id === RIAD_ID);
+  const seatedPlace = () => side !== null || (storyCourse !== null && (world?.course.id === PALAIS_ID || world?.course.id === CASINO_ID || world?.course.id === RIAD_ID));
 
   const enterLobby = () => {
     clearPause();
