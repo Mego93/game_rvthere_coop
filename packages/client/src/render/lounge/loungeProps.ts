@@ -58,25 +58,17 @@ export function ringLight(p: Pour, halo: Surface): RingLight {
   };
 }
 
-// The soft patch of light round the one who is lit, on the floor and behind him.
+// The soft pool of light at the feet of the one who is lit: nothing upright, which the pale room burns out to white.
 export function lightPatch(): THREE.Mesh {
   const map = canvasTexture(128, 128, (c) => {
     const round = c.createRadialGradient(64, 64, 0, 64, 64, 64);
-    for (const [stop, alpha] of [[0, 0.9], [0.55, 0.45], [1, 0]] as const) round.addColorStop(stop, `rgba(255,236,180,${alpha})`);
+    for (const [stop, alpha] of [[0, 0.9], [0.55, 0.45], [1, 0]] as const) round.addColorStop(stop, `rgba(255,214,130,${alpha})`);
     c.fillStyle = round;
     c.fillRect(0, 0, 128, 128);
   });
-  const geometry = new THREE.PlaneGeometry(1, 1);
-  const flat = geometry.clone().rotateX(-Math.PI / 2).scale(2, 1, 1.5).translate(0, 0.03, 0);
-  const up = geometry.clone().scale(1.7, 2.5, 1).translate(0, 1.05, -0.45);
-  const merged = new THREE.BufferGeometry();
-  for (const name of ['position', 'uv'] as const) {
-    const [a, b] = [flat.getAttribute(name), up.getAttribute(name)];
-    merged.setAttribute(name, new THREE.Float32BufferAttribute([...a.array, ...b.array], a.itemSize));
-  }
-  merged.setIndex([...flat.getIndex()!.array, ...[...up.getIndex()!.array].map((i) => i + 4)]);
-  for (const g of [geometry, flat, up]) g.dispose();
-  const mesh = new THREE.Mesh(merged, new THREE.MeshBasicMaterial({ map, color: map ? 0xffffff : 0xffecb4, transparent: true, opacity: map ? 0.55 : 0.15, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }));
+  const geometry = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).scale(2, 1, 1.5).translate(0, 0.03, 0);
+  geometry.setDrawRange(0, 6);
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map, color: map ? 0xffffff : 0xffecb4, transparent: true, opacity: map ? 0.55 : 0.15, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }));
   mesh.name = 'light-patch';
   mesh.renderOrder = 4;
   mesh.visible = false;
@@ -370,7 +362,7 @@ export function picture(): Picture {
   const group = new THREE.Group();
   group.name = 'picture';
   const white = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, fog: false, depthTest: false, transparent: true });
-  const shadow = new THREE.MeshBasicMaterial({ color: 0x000000, opacity: 0.35, toneMapped: false, fog: false, depthTest: false, transparent: true });
+  const shadow = new THREE.MeshBasicMaterial({ color: 0x1d262e, opacity: 0.6, toneMapped: false, fog: false, depthTest: false, transparent: true });
   // One L-shaped outline with rounded ends, for each corner.
   const ell = () => {
     const [a, w, r] = [ARM, LINE, LINE / 2];

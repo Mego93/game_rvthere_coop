@@ -36,7 +36,7 @@ export async function startLoungeDemo(query: URLSearchParams): Promise<void> {
 
   const [, assets] = await Promise.all([preloadAssets(phone), loadLoungeAssets(phone)]);
   const three = new THREE.Scene();
-  three.background = new THREE.Color(0xf3dcc0);
+  three.background = new THREE.Color(0xdde5ea);
   const piece = createLoungeScene({ lite: phone, me, appearances, reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches });
   three.add(piece.root);
   piece.build(assets);
