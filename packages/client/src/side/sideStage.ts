@@ -101,8 +101,9 @@ body.side-touch .lane-say { top: calc(var(--lane-below, 0px) + 8px); max-width: 
 body.side-touch .lane-tilt { width: min(240px, 36vw); }
 /* Between the faces and the emote, chat and menu buttons. */
 body.side-touch .hw-top { width: min(400px, calc(100% - 320px)); }
-/* Under the friends' faces. */
-body.side-stage .hw-top { top: calc(var(--lane-below, 0px) + 6px); }
+/* Line 14's card takes the faces' place, and one's own last word stands where the chat's lines show. */
+body.side-stage:has(.hw-card:not([hidden])) #hud-team { visibility: hidden; }
+body.side-stage:has(.hw-mine:not([hidden])) #chat-toasts { display: none !important; }
 /* Clear of the buttons under them. */
 body.side-touch .lane-arrow { margin-top: -30px; }
 #side-end { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); padding: 16px 30px; border-radius: 16px; border: 2px solid var(--glass-accent); background: var(--glass-strong); font: 700 clamp(20px, 3.4vw, 32px)/1.25 var(--font-display); text-align: center; width: max-content; max-width: calc(100vw - 32px); text-shadow: var(--glass-text-shadow); }
