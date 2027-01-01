@@ -34,9 +34,15 @@ export interface LaneWorld {
   friends(): readonly LaneFriend[];
   friend(id: CharacterId): LaneFriend | undefined;
   setPresent(ids: readonly CharacterId[]): void;
+  // The buttons a friend held at the last step.
+  held(id: CharacterId): LaneInput;
   // Puts a friend on the floor at x.
   place(id: CharacterId, x: number): void;
   step(inputs: Partial<Record<CharacterId, LaneInput>>): RunEffect[];
+  // One friend's own tick alone, as step walks him, for a game that goes ahead of the server.
+  walkAlone(friend: LaneFriend, input: LaneInput, before: Pick<LaneInput, 'jump' | 'crouch'>): void;
+  // Stands the solids where `run` now has them.
+  refresh(): void;
   dispose(): void;
 }
 
@@ -163,7 +169,7 @@ export function createLaneWorld(rapier: Rapier, options: { seed: number; present
     return groups(GROUP_WORLD, filter);
   };
 
-  const walk = (f: LaneFriend, input: LaneInput, before: LaneInput) => {
+  const walk = (f: LaneFriend, input: LaneInput, before: Pick<LaneInput, 'jump' | 'crouch'>) => {
     const fields = sideInput(input, before, f.yaw);
     f.yaw = fields.yaw;
     if (f.grounded) {
@@ -213,6 +219,7 @@ export function createLaneWorld(rapier: Rapier, options: { seed: number; present
     friends: () => [...entries.values()].map((e) => e.friend),
     friend: (id) => entries.get(id)?.friend,
     setPresent,
+    held: (id) => entries.get(id)?.before ?? LANE_NEUTRAL,
     place(id, x) {
       const entry = entries.get(id);
       if (entry) put(entry.friend, x, floorAt(x) + 0.02);
@@ -247,6 +254,14 @@ export function createLaneWorld(rapier: Rapier, options: { seed: number; present
       setMovers();
       physics.step();
       return effects;
+    },
+    walkAlone(friend, input, before) {
+      walk(friend, input, before);
+      freeOf(friend);
+    },
+    refresh() {
+      setMovers();
+      physics.step();
     },
     dispose() {
       physics.free();

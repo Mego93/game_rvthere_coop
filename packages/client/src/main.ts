@@ -351,15 +351,25 @@ function onLobby(message: LobbyMessage) {
   if (lastResults) results.show(lastResults, adminId === playerId);
 }
 
+const SIDE_TITLES = { trolley: 'Run for the plane' } as const;
+
 // A chained run moved to another stage: the course scene is rebuilt the way a Start builds it. The server keeps the players' state and the page keeps the pointer lock; the HUD is drawn again from the next snapshot.
 function onStage(message: StageMessage) {
   if (!latestLobby || latestLobby.phase !== 'playing') return;
+  // A side stage is run by the game already on the page, behind the same banner.
+  if (message.side !== undefined) {
+    stageBanner.show(SIDE_TITLES[message.side]);
+    golfResults.hide();
+    raceResults.hide();
+    game?.startSide(message.side);
+    return;
+  }
   stageBanner.show(stageBannerText(message, latestLobby.mode === 'story'));
   golfResults.hide();
   // The result arrives just before the stage change to the camp, which is where it is read.
   if (message.courseId !== 'camp') raceResults.hide();
   stageCourse = message.courseId;
-  if (game && game.courseId === message.courseId) return;
+  if (game && game.courseId === message.courseId && !game.inSide()) return;
   firstSeq = game?.lastSeq() ?? 0;
   game?.stop(true);
   game = null;
@@ -426,6 +436,9 @@ function onMessage(message: ServerMessage) {
       return;
     case 'snapshot':
       game?.pushSnapshot(message);
+      return;
+    case 'sideSnapshot':
+      game?.pushSide(message);
       return;
     case 'event':
       if (message.kind === 'spot' && message.spotKind && message.playerId === playerId) {

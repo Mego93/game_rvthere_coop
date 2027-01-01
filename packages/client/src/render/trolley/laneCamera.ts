@@ -32,7 +32,8 @@ export interface LaneCamera {
 
 const ease = (rate: number, seconds: number) => 1 - Math.exp(-rate * seconds);
 
-export function createLaneCamera(options: { reducedMotion?: boolean } = {}): LaneCamera {
+export function createLaneCamera(options: { reducedMotion?: boolean; middle?: number } = {}): LaneCamera {
+  const middle = options.middle ?? LANE_VIEW.middle;
   const camera = new THREE.PerspectiveCamera(LANE_VIEW.fov, 16 / 9, 1, 260);
   camera.rotation.x = -LANE_VIEW.tilt;
   let x = 0;
@@ -51,7 +52,7 @@ export function createLaneCamera(options: { reducedMotion?: boolean } = {}): Lan
       camera.updateProjectionMatrix();
     }
     const jolt = shaking * LANE_VIEW.shake;
-    camera.position.set(x, floor + LANE_VIEW.middle + distance * Math.sin(LANE_VIEW.tilt) + Math.sin(clock * 47 + 1) * jolt, distance * Math.cos(LANE_VIEW.tilt));
+    camera.position.set(x, floor + middle + distance * Math.sin(LANE_VIEW.tilt) + Math.sin(clock * 47 + 1) * jolt, distance * Math.cos(LANE_VIEW.tilt));
     camera.updateMatrixWorld(true);
   };
   const wanted = (t: LaneTarget, aspect: number) => clampX(t.x + Math.sign(t.facing) * LANE_VIEW.lead, aspect);

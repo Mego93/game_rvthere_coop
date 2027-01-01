@@ -61,7 +61,7 @@ export const FLIGHT_CALLS: readonly number[] = Object.freeze([120, 60, 30]);
 export const LATE_CALL_EVERY = 30;
 export const STAFF_PUSH_AFTER = 180;
 export const STAFF_SPEED = 3.2;
-export const ON_TIME_HAPPINESS = 5;
+export const RUN_ON_TIME_HAPPINESS = 5;
 // A friend this close to the plane's door is there.
 export const PLANE_DOOR = 297;
 export const PLANE_DOOR_RADIUS = 8;

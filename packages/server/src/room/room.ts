@@ -50,6 +50,8 @@ import {
   type ResultsMessage,
   type RoomSettings,
   type ServerMessage,
+  type SideEffect,
+  type SideSnapshotMessage,
   type SnapshotMessage,
   type StageMessage,
   type Tally,
@@ -71,6 +73,7 @@ import { BALLOON_ID } from './flight';
 import { LANES_ID } from './friday';
 import { createStoryDirector, VILLA_ID, type Look } from './story';
 import type { CarResult } from './saturday';
+import { createSideStage, type SideStage } from './sideStage';
 import type { Connection, WeekStore } from './types';
 import { createMemoryWeekStore } from './weekStore';
 
@@ -196,6 +199,8 @@ export interface Room {
   debugFlight(): Flight | null;
   // Tests only: what the car return will be handed.
   debugCarReturn(): CarResult | null;
+  // Tests only: the side stage in place of a world.
+  debugSide(): SideStage | null;
   dispose(): void;
 }
 
@@ -229,6 +234,10 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
   let phase: Phase = 'lobby';
   // Only exists while playing, and frozen while the results are shown.
   let world: World | null = null;
+  // A story stage with no world; never both.
+  let side: SideStage | null = null;
+  // What happened on it since the last snapshot.
+  let sideEffects: SideEffect[] = [];
   let settings: RoomSettings = { courseId: campaign[0]!, vehicleId: 'lodgy', timeOfDay: DEFAULT_TIME_OF_DAY, weather: DEFAULT_WEATHER, chain: false, mode: 'race' };
   let lastResults: ResultsMessage | null = null;
   // The latest final time of each course finished since the room was created.
@@ -304,7 +313,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
     resumeAt = null;
   };
 
-  // The course the story's world is on (the villa or an outing's stage), or null outside a story run.
+  // The course the story's world is on (the villa or an outing's stage), empty on a side stage, or null outside a story run.
   let storyCourse: string | null = null;
   // The story world's own time of day and weather, or null where the lobby's hold.
   let storyLook: Look | null = null;
@@ -404,8 +413,22 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
     return next;
   };
 
+  const friendsIn = () => players.filter((player) => player.connected).map((player) => ({ playerId: player.playerId, characterId: player.appearance.characterId }));
+
+  const sideMessage = (stage: SideStage, player: RoomPlayer, effects: SideEffect[]) => {
+    const view = stage.viewFor(player.playerId);
+    if (!view) return;
+    player.sentFull = true;
+    player.connection.send(JSON.stringify({ type: 'sideSnapshot', tick: worldTicks + tickOffset, ackSeq: player.queue.ackSeq(), side: view, ...(effects.length > 0 ? { effects } : {}) } satisfies SideSnapshotMessage));
+  };
+
+  const broadcastSide = (stage: SideStage) => {
+    for (const player of players) if (player.connected && lastNow >= player.loadingUntil) sideMessage(stage, player, sideEffects);
+    sideEffects = [];
+  };
+
   const stageMessage = (): StageMessage =>
-    storyCourse !== null ? { type: 'stage', courseId: storyCourse, index: 0, of: 1, ...storyLook } : { type: 'stage', courseId: campaign[chainIndex!]!, index: chainIndex!, of: campaign.length };
+    side ? { type: 'stage', side: side.kind } : storyCourse !== null ? { type: 'stage', courseId: storyCourse, index: 0, of: 1, ...storyLook } : { type: 'stage', courseId: campaign[chainIndex!]!, index: chainIndex!, of: campaign.length };
 
   const say = (player: RoomPlayer, text: string, now: number) => {
     const line: ChatMessage = { type: 'chat', id: chatId, playerId: player.playerId, name: player.name, text, at: Math.floor(now) };
@@ -422,10 +445,25 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
     random,
     days: { ...STORY_DAYS, ...config.days },
     log: (message, error) => config.log?.(message, error),
-    connected: () => players.filter((player) => player.connected).map((player) => ({ playerId: player.playerId, characterId: player.appearance.characterId })),
+    connected: friendsIn,
     characterOf: (playerId) => players.find((player) => player.playerId === playerId)?.appearance.characterId,
     world: () => world!,
     buildWorld: (courseId, story, vehicleId, race, look) => createRunWorld(story ? runNumber + 1 : runNumber, courseId, story, true, vehicleId, race, look?.weather),
+    buildSide: (kind) => createSideStage(rapier, kind, mixSeed(hashSeed(kind), runNumber), friendsIn()),
+    swapSide(next) {
+      const current = world;
+      world = null;
+      side = next;
+      sideEffects = [];
+      tickOffset += worldTicks;
+      worldTicks = 0;
+      storyCourse = '';
+      storyLook = null;
+      for (const player of players) player.sentFull = false;
+      current?.dispose();
+      broadcast(stageMessage());
+      broadcastSide(next);
+    },
     swapWorld(next, courseId, look) {
       const current = world!;
       world = next;
@@ -552,8 +590,22 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
     return allowed.includes(phase) ? null : 'bad_phase';
   };
 
-  // The dinner and the casino, whose only checkpoint is the car outside the walls; the balloon, whose only one is under the basket.
-  const seatedPlace = () => storyCourse !== null && (world?.course.id === PALAIS_ID || world?.course.id === CASINO_ID || world?.course.id === RIAD_ID || world?.course.id === BALLOON_ID);
+  // A side stage's tick, in the place of a world's.
+  const stepSide = (stage: SideStage): boolean => {
+    const inputs = new Map<string, InputFields>();
+    for (const player of players) if (player.connected) inputs.set(player.playerId, player.queue.next().input);
+    stage.step(TICK_DT, inputs);
+    sideEffects.push(...stage.effects());
+    tick += 1;
+    worldTicks += 1;
+    director.afterSide(stage.effects());
+    if (phase !== 'playing') return true;
+    if (tick % SNAPSHOT_EVERY_TICKS === 0) broadcastSide(stage);
+    return false;
+  };
+
+  // The dinner and the casino, whose only checkpoint is the car outside the walls; the balloon, whose only one is under the basket; a side stage has none.
+  const seatedPlace = () => side !== null || (storyCourse !== null && (world?.course.id === PALAIS_ID || world?.course.id === CASINO_ID || world?.course.id === RIAD_ID || world?.course.id === BALLOON_ID));
 
   const enterLobby = () => {
     clearPause();
@@ -562,6 +614,8 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
     storyLook = null;
     world?.dispose();
     world = null;
+    side?.dispose();
+    side = null;
     lastResults = null;
     chainIndex = null;
     stageCarry = null;
@@ -623,7 +677,10 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       if (token !== creatorToken) joinedByOthers = true;
       players.push(player);
       // In the lobby there is no world, and in the results the world is frozen, so a joiner there only joins the list.
-      if (phase === 'playing') world?.addPlayer(player.playerId);
+      if (phase === 'playing') {
+        world?.addPlayer(player.playerId);
+        side?.join(player.playerId, player.appearance.characterId);
+      }
       adminId ??= player.playerId;
       emptySince = null;
       return player;
@@ -641,6 +698,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       player.loadingUntil = Number.NEGATIVE_INFINITY;
       if (wasHeld && phase === 'playing') {
         world?.addPlayer(player.playerId);
+        side?.join(player.playerId, player.appearance.characterId);
         if (storyCourse !== null) director.returned(player.playerId);
       }
       adminId ??= player.playerId;
@@ -653,6 +711,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       player.connected = false;
       player.heldSince = now;
       world?.removePlayer(player.playerId, 'hold');
+      side?.leave(player.playerId);
       if (connectedCount() === 0) {
         clearPause();
         emptySince = now;
@@ -678,6 +737,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       if (storyCourse !== null) director.leaving(target.playerId);
       freeSlot(target);
       world?.removePlayer(target.playerId, 'leave');
+      side?.leave(target.playerId);
       broadcastLobby();
       return null;
     },
@@ -938,8 +998,8 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       return null;
     },
     emote(player, emote, now) {
-      if (phase !== 'playing' || paused || !world || !player.connected || !players.includes(player)) return;
-      if (!world.canEmote(player.playerId)) return;
+      if (phase !== 'playing' || paused || !player.connected || !players.includes(player)) return;
+      if (!(world ?? side)?.canEmote(player.playerId)) return;
       // The same 1e-6 allowance as the chat bucket.
       if (now - player.emoteAt < EMOTE_COOLDOWN - 1e-6) return;
       player.emoteAt = now;
@@ -954,7 +1014,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
     buy: (player, item) => (phase === 'playing' && world ? (paused ? 'ok' : world.buy(player.playerId, item)) : 'cannot_buy'),
     update(now) {
       lastNow = now;
-      if (phase !== 'playing' || !world) return;
+      if (phase !== 'playing' || (!world && !side)) return;
       if (connectedCount() === 0) {
         // An empty room is paused: the world keeps its state and no time is owed when someone returns.
         startTime = now - tick * TICK_DT;
@@ -971,7 +1031,9 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
         }
         // As for an empty room, no time is owed for the pause.
         startTime = now - tick * TICK_DT;
-        if (paused) sendPausedSnapshots(world);
+        if (paused && side) {
+          for (const player of players) if (player.connected && !player.sentFull && now >= player.loadingUntil) sideMessage(side, player, []);
+        } else if (paused) sendPausedSnapshots(world!);
         sendTally(now);
         return;
       }
@@ -983,18 +1045,20 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
         due = SERVER_MAX_CATCHUP_STEPS;
       }
       // After the win the world is frozen, even if more ticks are due.
-      for (let i = 0; i < due; i++) if (stepOnce(world!)) break;
+      for (let i = 0; i < due; i++) if (side ? stepSide(side) : stepOnce(world!)) break;
       sendTally(now);
     },
     emptySince: () => emptySince,
     everJoinedByOthers: () => joinedByOthers,
     debugWorld: () => world,
+    debugSide: () => side,
     debugFlight: () => director.debugFlight(),
     debugCarReturn: () => director.debugCarReturn(),
     debugWeek: () => director.debugWeek(),
     dispose() {
       if (director.active()) director.abandon();
       world?.dispose();
+      side?.dispose();
     },
   };
 }

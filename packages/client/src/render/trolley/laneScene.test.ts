@@ -254,6 +254,20 @@ describe('what moves', () => {
 });
 
 describe('the budget and the rights', () => {
+  it('seats passengers who clap in the cabin for two more calls at most, only while asked', () => {
+    const door = frame(294, ALL, { done: true, left: -30 });
+    scene.snap();
+    scene.update(door, 0.1, PHONE);
+    const without = cost(scene.root, scene.camera.camera);
+    scene.update({ ...door, applause: 5 }, 0.1, PHONE);
+    const withThem = cost(scene.root, scene.camera.camera);
+    expect(withThem.draws - without.draws).toBeGreaterThan(0);
+    expect(withThem.draws - without.draws).toBeLessThanOrEqual(2);
+    expect(withThem.triangles).toBeLessThan(450_000);
+    scene.update(door, 0.1, PHONE);
+    expect(cost(scene.root, scene.camera.camera).draws).toBe(without.draws);
+  });
+
   it('takes at most 110 draw calls and 450,000 triangles on a phone, anywhere, with everybody in the picture', () => {
     const over: string[] = [];
     let most = { draws: 0, triangles: 0 };

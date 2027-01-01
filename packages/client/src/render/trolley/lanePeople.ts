@@ -12,6 +12,7 @@ import { PALETTE } from '../terminal/terminalShell';
 import { rod, soft, turned } from './laneKit';
 import { piece } from './laneMovers';
 import type { LaneFigure, LaneFrame } from './laneScene';
+import { nameRows } from './nameRows';
 import { PLATFORM_Z } from './laneSet';
 import { LANE_PLATFORMS, PUSHER_BACK, TROLLEY_HALF_LENGTH, floorAt, slopeAt } from './shared';
 
@@ -20,6 +21,8 @@ import { LANE_PLATFORMS, PUSHER_BACK, TROLLEY_HALF_LENGTH, floorAt, slopeAt } fr
 export interface People {
   group: THREE.Group;
   update(frame: LaneFrame, seconds: number, now: number, snap: boolean): void;
+  // The figure of a friend, for what floats over his head.
+  figure(id: CharacterId): THREE.Group | null;
   dispose(): void;
 }
 
@@ -33,6 +36,9 @@ const OVER = 1.32;
 const FACES = [45, 75] as const;
 const BAG_FROM = 60;
 const NAME_WIDTH = 1.9;
+// Metres between two lines of names, and what a letter of one takes.
+const NAME_LINE = 0.36;
+const LETTER = 0.13;
 const GREEN = new THREE.Color(0x8fb24e);
 
 const greener = (look: HumanLook, amount: number): HumanLook => ({ ...look, skin: `#${new THREE.Color(look.skin).lerp(GREEN, amount).getHexString()}` });
@@ -159,6 +165,7 @@ export function createPeople(p: Pour, game: ((key: ModelKey) => THREE.Object3D |
 
   return {
     group,
+    figure: (id) => (id === 'luiz' ? luiz : (friends.get(id)?.mesh ?? null)),
     update(frame, seconds, now, snap) {
       const { view } = frame;
       const k = snap ? 1 : 1 - Math.exp(-10 * seconds);
@@ -238,6 +245,15 @@ export function createPeople(p: Pour, game: ((key: ModelKey) => THREE.Object3D |
           const way = Math.sin(f.yaw) > 0 ? -1 : 1;
           carried.setMatrixAt(bottles++, matrix.compose(place.set(f.x + way * 0.3, f.y + 0.86, friend.z + 0.2), turn.identity(), size.setScalar(1)));
         }
+      }
+      // Friends close together have their names on lines of their own.
+      const tags = CHARACTER_IDS.flatMap((id) => {
+        const f = id === me ? undefined : frame.figures.find((other) => other.id === id);
+        return f ? [{ id, x: f.x, y: f.y, width: CHARACTER_NAMES[id].length * LETTER + 0.2 }] : [];
+      });
+      for (const [id, row] of Object.entries(nameRows(tags, NAME_LINE))) {
+        const label = friends.get(id as CharacterId)?.mesh.getObjectByName('label') as THREE.Sprite | undefined;
+        if (label?.center) label.center.y = 0.5 - (row * NAME_LINE) / (NAME_WIDTH / 4);
       }
       carried.count = bottles;
       carried.instanceMatrix.needsUpdate = true;

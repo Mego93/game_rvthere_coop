@@ -12,9 +12,9 @@ export interface GoalDef {
   // 'opening' goals are done by finishing their world in the day's opening, never at a spot.
   // 'tailor' and 'souk' are done by what happens in their venue; 'gym', 'pool' and 'drive' by what the friends do there, 'dinner' and 'casino' by their evening running out.
   // 'vibeTogether' is done by everyone at a laptop at once, 'jam' by the way to the riad, 'massage' by the song and 'storm' by the way home.
-  // Saturday: 'pack' by every suitcase in the car, 'carReturn' by the inspection.
+  // Saturday: 'pack' by every suitcase in the car, 'carReturn' by the inspection, 'trolley' by Luiz at the plane.
   // Friday: 'shuttle' by everyone at the right one, 'flight' by the landing, 'nap' and 'ownGame' by each friend's own, 'demo' by the vote.
-  kind: 'spot' | 'outing' | 'minigame' | 'opening' | 'tailor' | 'souk' | 'gym' | 'pool' | 'drive' | 'dinner' | 'casino' | 'vibeTogether' | 'jam' | 'massage' | 'storm' | 'shuttle' | 'nap' | 'ownGame' | 'demo' | 'flight' | 'pack' | 'carReturn';
+  kind: 'spot' | 'outing' | 'minigame' | 'opening' | 'tailor' | 'souk' | 'gym' | 'pool' | 'drive' | 'dinner' | 'casino' | 'vibeTogether' | 'jam' | 'massage' | 'storm' | 'shuttle' | 'nap' | 'ownGame' | 'demo' | 'flight' | 'pack' | 'carReturn' | 'trolley';
   spot?: SpotKind;
   courseId?: string;
   minigame?: 'primegolf' | 'buggyRace' | 'quarter';
@@ -108,6 +108,7 @@ export const STORY_DAYS: Record<number, DayDef> = {
     goals: [
       { id: 'pack', label: 'Pack the suitcases', kind: 'pack' },
       { id: 'returnCar', label: 'Give back the rental car', kind: 'carReturn', spot: 'gate', venue: 'airport-road' },
+      { id: 'plane', label: 'Get Luiz to the plane', kind: 'trolley', after: 'returnCar' },
     ],
   },
 };
