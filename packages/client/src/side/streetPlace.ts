@@ -23,8 +23,8 @@ export interface StreetPlaceOptions {
   reducedMotion: boolean;
   sounds: EndingSounds;
   album: Album;
-  // Settles when the album has what it can get.
-  albumLoaded: Promise<unknown>;
+  // Asks for what is missing of the album, and settles when it has what it can get.
+  albumLoaded(): Promise<unknown>;
   // The served CREDITS.md, or null.
   credits(): Promise<string | null>;
 }
@@ -45,6 +45,10 @@ export function createStreetPlace({ parent, me, appearance, lite, touch, reduced
   const TOUCHES = ['pointerdown', 'keydown'] as const;
   for (const name of TOUCHES) page.defaultView?.addEventListener(name, touched, true);
 
+  const takeGroup = () => void albumLoaded().then(() => (gone ? null : pictures!.group())).then((group) => group && !gone && overlay.setGroup(group));
+  // A word typed during the walk is tried for the group photo when the phone buzzes.
+  let buzzed = false;
+
   // The order of the pictures comes with the first view, so the street is made then.
   const open = (seed: number) => {
     if (!loaded) return;
@@ -53,7 +57,7 @@ export function createStreetPlace({ parent, me, appearance, lite, touch, reduced
     camera = walk.camera;
     scene.add(walk.root);
     pictures = createStreetPictures({ album, seed });
-    void albumLoaded.then(() => (gone ? null : pictures!.group())).then((group) => group && !gone && overlay.setGroup(group));
+    takeGroup();
   };
 
   return {
@@ -81,6 +85,10 @@ export function createStreetPlace({ parent, me, appearance, lite, touch, reduced
     draw(view, seconds, now, aspect) {
       if (!walk && !gone) open(view.walk.seed);
       walk?.update(view.walk, seconds, aspect);
+      if (view.walk.phase === 'buzz' && pictures && !buzzed) {
+        buzzed = true;
+        takeGroup();
+      }
       overlay.update(view.walk.phase, view.walk.phaseSeconds);
       page.body.classList.toggle('side-quiet', menu.hidden(view.walk.phase, now));
       playHeard(sounds, heard(view.walk));

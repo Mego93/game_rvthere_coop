@@ -3,7 +3,7 @@ import type * as THREE from 'three';
 import type { GameAudio } from '../audio/audio';
 import type { GameInput } from '../input/source';
 import { hasJoystick } from '../input/touch';
-import { createAlbum, type Album } from '../net/album';
+import type { Album } from '../net/album';
 import { createSideReconciler } from '../prediction/sideReconciler';
 import { teamView } from '../ui/hud/teamView';
 import type { TeamView } from '../ui/hud/teamView';
@@ -33,6 +33,8 @@ export interface SideRunDeps {
   rapier: Rapier;
   send(message: ClientMessage): void;
   complain(): void;
+  // The page's album.
+  album: Album;
   // Closes the chat and the emote wheel.
   alone(): void;
 }
@@ -70,19 +72,6 @@ export function createSideRun(first: SideKind, deps: SideRunDeps): SideRun {
   const reducedMotion = deps.win.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const sounds: EndingSounds = { play: (name) => deps.audio.play(name), loop: (name, on, params) => deps.audio.setLoop(name, on, params) };
 
-  // Kept for the whole ending, so that the pictures are fetched once.
-  let album: { album: Album; loaded: Promise<unknown> } | null = null;
-  const openAlbum = () => {
-    if (album) return album;
-    let store: Storage | null = null;
-    try {
-      store = deps.win.localStorage;
-    } catch {
-      store = null;
-    }
-    const made = createAlbum({ fetch: (url, init) => deps.win.fetch(url, init), store });
-    return (album = { album: made, loaded: made.load().catch(() => {}) });
-  };
   const credits = () => deps.win.fetch('/CREDITS.md').then((r) => (r.ok ? r.text() : null)).catch(() => null);
 
   type Held = SideStage<never> & { holder: HTMLElement };
@@ -112,7 +101,7 @@ export function createSideRun(first: SideKind, deps: SideRunDeps): SideRun {
           }),
         );
       case 'flight':
-        openAlbum();
+        void deps.album.load();
         return make(
           createFlightPlace({ ...shared, renderer, appearances: looks, present: Object.keys(looks) as CharacterId[], beat: (press) => deps.send({ type: 'dinnerBeat', ...press }) }),
           '#14111c',
@@ -126,10 +115,8 @@ export function createSideRun(first: SideKind, deps: SideRunDeps): SideRun {
           }),
           '#0d0b12',
         );
-      case 'street': {
-        const { album: pictures, loaded } = openAlbum();
-        return make(createStreetPlace({ ...shared, appearance: looks[me], album: pictures, albumLoaded: loaded, credits }), '#fff');
-      }
+      case 'street':
+        return make(createStreetPlace({ ...shared, appearance: looks[me], album: deps.album, albumLoaded: () => deps.album.load(), credits }), '#fff');
     }
   };
 

@@ -1,3 +1,4 @@
+import type { AlbumField } from './albumField';
 import { swayLabel } from './sway';
 
 export interface RunMenuState {
@@ -71,7 +72,8 @@ const STYLE = `
 @media (pointer: coarse) { #run-menu.more::after { content: '▾ Scroll for more'; grid-column: 1 / -1; position: sticky; bottom: -10px; padding: 3px; text-align: center; font: 600 13px/1.2 var(--font-text); color: var(--ink); background: var(--saffron); border-radius: var(--radius-ctl); } }
 `;
 
-export function createRunMenu(doc: Document, handlers: RunMenuHandlers): RunMenu {
+// `album` is the field for the secret word, in a story.
+export function createRunMenu(doc: Document, handlers: RunMenuHandlers, album?: AlbumField): RunMenu {
   const root = doc.createElement('div');
   root.id = 'run-menu';
   root.className = 'ui-panel';
@@ -112,6 +114,8 @@ export function createRunMenu(doc: Document, handlers: RunMenuHandlers): RunMenu
   return {
     setOpen(open) {
       root.hidden = !open;
+      if (open) album?.show(true);
+      else album?.leave();
       if (open) hint();
     },
     setMuted(muted) {
@@ -126,10 +130,14 @@ export function createRunMenu(doc: Document, handlers: RunMenuHandlers): RunMenu
       title.textContent = 'Menu';
       const items = runMenuItems(isAdmin, paused, checkpoints).map((label) => button(actions[label]![0], label, actions[label]![1], label === 'Resume' ? 'ui-btn-primary' : ''));
       const kicks = isAdmin ? kickable.map((entry) => button(`run-kick-${entry.playerId}`, `Kick ${entry.name}`, () => handlers.onKick(entry.playerId), 'run-kick')) : [];
-      root.replaceChildren(style, title, ...items, muteButton, swayButton, helpButton, tutorialButton, ...kicks);
+      // Rebuilding must not take the focus from the word being typed.
+      const held = doc.activeElement as HTMLElement | null;
+      root.replaceChildren(style, title, ...items, muteButton, swayButton, helpButton, tutorialButton, ...(album ? [album.element] : []), ...kicks);
+      if (held && album?.element.contains(held)) held.focus();
       if (!root.hidden) hint();
     },
     dispose() {
+      album?.leave();
       root.remove();
     },
   };
