@@ -1,6 +1,6 @@
 import { EVENT_KINDS, type EventMessage } from '@lodgy/shared';
 import { expect, test } from 'vitest';
-import { SOUND_FILES, isMuteKey, soundFor } from './soundMap';
+import { LOOPS, SOUND_FILES, isMuteKey, soundFor } from './soundMap';
 
 const POS = { x: 1, y: 2, z: 3 };
 const event = (kind: EventMessage['kind'], extra: Partial<EventMessage> = {}) => ({ kind, ...extra });
@@ -100,4 +100,8 @@ test('T9: a goat or scooter hit plays the impact sound at half volume, at its pl
 test('a knock sets off the alarm and traffic honks, each at its place', () => {
   expect(soundFor({ kind: 'knock', pos: { x: 0, y: 0, z: 0 } }, 'p1')).toEqual({ kind: 'alarm', positional: true });
   expect(soundFor({ kind: 'honk', pos: { x: 0, y: 0, z: 0 } }, 'p1')).toMatchObject({ kind: 'honk', positional: true });
+});
+
+test('a hidden tab silences every loop of the ending, the trolley and the balloon', () => {
+  for (const name of ['jetHum', 'trainRoll', 'suitcaseWheels', 'streetPiano', 'metro1', 'metro2', 'metro3', 'metro4', 'metro5', 'wind', 'trolleyRoll', 'engine'] as const) expect(LOOPS).toContain(name);
 });

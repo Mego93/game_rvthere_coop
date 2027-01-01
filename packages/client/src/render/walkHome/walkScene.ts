@@ -12,7 +12,7 @@ import { createStreetPictures } from './streetPictures';
 import { createSky } from './streetSky';
 import { createWalkCamera } from './walkCamera';
 import { createWalker, doorState } from './walker';
-import { BAY, ENTER_SECONDS, LIGHT_SECONDS, bayX, type WalkView } from './shared';
+import { BAY, ENTER_SECONDS, LIGHT_SECONDS, bayX, type WalkView } from '@lodgy/shared';
 
 // The walk home seen from the side: give it his view each frame, and draw `root` with `camera`.
 

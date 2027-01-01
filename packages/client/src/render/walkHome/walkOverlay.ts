@@ -1,4 +1,4 @@
-import { BUZZ_SECONDS, DARK_SECONDS, GROUP_SECONDS, LAST_WORDS, WORDS_SECONDS, type WalkPhase } from './shared';
+import { BUZZ_SECONDS, DARK_SECONDS, GROUP_SECONDS, LAST_WORDS, WORDS_SECONDS, type WalkPhase } from '@lodgy/shared';
 
 // The phone, the black and the last words; all of it follows from the phase and its time, so a pause or a reconnect shows the right thing.
 

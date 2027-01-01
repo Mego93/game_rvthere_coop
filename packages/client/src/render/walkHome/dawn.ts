@@ -1,4 +1,4 @@
-import { LAST_SECONDS, type WalkView } from './shared';
+import { LAST_SECONDS, type WalkView } from '@lodgy/shared';
 
 const DAWN_SECONDS = 165;
 

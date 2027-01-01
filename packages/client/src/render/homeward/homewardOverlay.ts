@@ -3,9 +3,8 @@ import { beatIndex, type BeatPress } from '../../../../shared/src/story/beat';
 import { BEAT_WINDOW } from '../../../../shared/src/story/constants';
 import { EMOTE_LABELS } from '../../ui/emoteWheel';
 import {
-  LAST_PHRASES, LUIZ_THINGS, METRO_DOORS_SECONDS, TAXI_LINE, TURBULENCE_BEATS, TURBULENCE_LEAD, TURBULENCE_PERIOD, cardLine,
-  type FlightView, type LastWord, type LuizThing, type MetroView, type WeekCard,
-} from './shared';
+  LAST_PHRASES, LUIZ_THINGS, METRO_DOORS_SECONDS, TAXI_LINE, TURBULENCE_BEATS, TURBULENCE_LEAD, TURBULENCE_PERIOD, cardLine, type HomeFlightView as FlightView, type LastWord, type LuizThing, type MetroView, type WeekCard,
+} from '@lodgy/shared';
 
 // What is written over the flight and over Line 14.
 
@@ -43,6 +42,12 @@ export function ringAt(t: number): { beat: number | null; scale: number; open: b
   if (beat >= TURBULENCE_BEATS) return { beat: null, scale: 1, open: false };
   const until = beatTime(beat) - t;
   return { beat, scale: 1 + clamp(until / TURBULENCE_PERIOD) * RING_WIDE, open: Math.abs(until) <= BEAT_WINDOW + 1e-9 };
+}
+
+// Space closes on the ring, unless something is being typed.
+export function beatKey(event: { code: string; target: EventTarget | null }, ringShown: boolean): boolean {
+  const tag = (event.target as { tagName?: string } | null)?.tagName?.toUpperCase() ?? '';
+  return event.code === 'Space' && ringShown && !['INPUT', 'TEXTAREA', 'SELECT'].includes(tag);
 }
 
 export function pressAt(t: number): BeatPress | null {
@@ -246,7 +251,7 @@ export function createHomewardOverlay(parent: HTMLElement, options: HomewardOver
     if (event.detail === 0) press();
   });
   const key = (event: KeyboardEvent) => {
-    if (event.code !== 'Space' || beat.hidden || event.target === input) return;
+    if (!beatKey(event, !beat.hidden)) return;
     event.preventDefault();
     if (event.type === 'keydown' && !event.repeat) press();
   };

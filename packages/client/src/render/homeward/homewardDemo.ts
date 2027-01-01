@@ -11,9 +11,8 @@ import { createCabinScene } from './cabinScene';
 import { createHomewardOverlay } from './homewardOverlay';
 import { createMetroScene, type MetroFigure } from './metroScene';
 import {
-  LAST_PHRASES, TURBULENCE_BEATS, TURBULENCE_LEAD, TURBULENCE_PERIOD, canMeet, cardsFor, chooseMoments, flightBeat, flightView, lastWord,
-  leaveTrain, metroView, newFlight, newMetro, stepFlight, stepMetro, type FriendFacts, type LastWord, type WeekMoment,
-} from './shared';
+  LAST_PHRASES, TURBULENCE_BEATS, TURBULENCE_LEAD, TURBULENCE_PERIOD, canMeet, cardsFor, chooseMoments, flightBeat, homeFlightView as flightView, lastWord, leaveTrain, metroView, newHomeFlight as newFlight, newMetro, stepHomeFlight as stepFlight, stepMetro, type FriendFacts, type LastWord, type WeekMoment,
+} from '@lodgy/shared';
 import { createWeekPictures } from './weekPictures';
 
 // Development only (homeward.html, not in the build): the flight and Line 14 by themselves, played by one friend with bots for the rest.

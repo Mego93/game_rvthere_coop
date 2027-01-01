@@ -8,6 +8,7 @@ import {
   goalDone,
   newCasino,
   payCashThenBank,
+  withMoment,
   placeBet,
   ready,
   stepCasino,
@@ -28,6 +29,14 @@ export function createCasino(ctx: EveningContext) {
   // Players who have had their place at the table.
   const placed = new Set<string>();
   let shown = '';
+  // What each friend is up or down on the night.
+  const net = new Map<CharacterId, number>();
+  const record = (id: CharacterId, change: number) => {
+    const total = (net.get(id) ?? 0) + change;
+    net.set(id, total);
+    const moment = { day: 'tuesday' as const, kind: total > 0 ? ('casinoWon' as const) : ('casinoLost' as const), friends: [id], numbers: { dh: Math.abs(total) } };
+    ctx.setWeek(withMoment(ctx.week(), moment, (old) => (old.kind === 'casinoWon' || old.kind === 'casinoLost') && old.friends[0] === id));
+  };
 
   const present = (): CharacterId[] => host.connected().map((player) => player.characterId);
   const characterOf = (playerId: string) => host.connected().find((player) => player.playerId === playerId)?.characterId;
@@ -57,10 +66,12 @@ export function createCasino(ctx: EveningContext) {
         // A bet is spending, chips or not.
         week.friends[effect.id].lastSpend = week.clock;
         ctx.setWeek(week);
+        record(effect.id, -effect.own);
         break;
       }
       case 'pay':
         ctx.week().friends[effect.id].cash += effect.cash;
+        record(effect.id, effect.cash);
         break;
       case 'happiness': {
         const friend = ctx.week().friends[effect.id];
@@ -88,6 +99,7 @@ export function createCasino(ctx: EveningContext) {
     newEvening() {
       casino = newCasino();
       placed.clear();
+      net.clear();
       shown = '';
     },
 

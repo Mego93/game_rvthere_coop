@@ -342,12 +342,15 @@ describe('the tailor', () => {
     ctx.put(ctx.by('nandan'), TAILOR.x, TAILOR.z);
     ctx.run(1);
     ctx.room.outfit(ctx.by('nandan'), PICK);
+    expect(ctx.week().moments).toContainEqual({ day: 'monday', kind: 'outfits', friends: ['nandan'], numbers: {} });
     ctx.room.debugWorld()!.debugHurt(ctx.by('luiz').playerId, 100);
     ctx.seconds(STORY_DOWN_LOSE_SECONDS + 2);
     expect(ctx.course()).toBe('villa');
     expect(ctx.friend('nandan').bank).toBe(5000);
     expect(ctx.friend('nandan').outfit).toBeNull();
     expect(outfitOf(ctx, 'nandan')).toBeUndefined();
+    // The morning's list, so that the second try records nothing twice.
+    expect(ctx.week().moments).toEqual([]);
   });
 });
 
@@ -381,6 +384,7 @@ describe('haggling', () => {
     expect(result).toEqual({ type: 'haggleResult', sellerId: offer.sellerId, outcome: 'bought', price: offer.price, itemId: offer.itemId, fake: true, fakeText: soukItem(offer.itemId)!.fake });
     expect(ctx.friend('luiz').cash).toBe(5000 - offer.price);
     expect(ctx.friend('luiz').souvenirs).toEqual([offer.itemId]);
+    expect(ctx.week().moments).toContainEqual({ day: 'monday', kind: 'souvenirs', friends: ['luiz'], numbers: { count: 1 } });
     ctx.seconds(1);
     expect(ctx.sellers().find((s) => s.id === offer.sellerId)!.to).toBeUndefined();
     expect(ctx.lastOf('storyState').friends.luiz!.souvenirs).toEqual([offer.itemId]);
