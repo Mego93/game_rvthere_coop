@@ -77,7 +77,7 @@ body.side-stage #touch-actions, body.side-stage #touch-slots, body.side-stage #t
 body.side-stage #hud-team .centre { visibility: hidden; }
 #side-ui { position: fixed; inset: 0; z-index: 9; pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; color: var(--on-glass); font: 600 14px/1.2 var(--font-text); }
 #side-ui [hidden] { display: none; }
-#side-cover { position: absolute; inset: 0; background: #f3dcc0; }
+#side-cover { position: absolute; inset: 0; display: grid; place-items: center; background: #f3dcc0; color: #2a1d14; font: 700 clamp(20px, 3vw, 28px)/1.3 var(--font-display); }
 /* One row in the corner: the lane's floor is drawn above it. */
 #side-buttons { position: absolute; right: calc(12px + var(--safe-right)); bottom: calc(8px + var(--safe-bottom)); display: flex; gap: 10px; }
 #side-buttons button { width: 64px; height: 64px; pointer-events: auto; touch-action: none; -webkit-tap-highlight-color: transparent; border-radius: 50%; border: 2px solid var(--glass-line-strong); background: var(--glass-strong); color: var(--on-glass); font: inherit; font-size: 15px; padding: 0; text-shadow: var(--glass-text-shadow); }
@@ -101,6 +101,8 @@ export function createSideStage<V>({ doc, keys, parent, place, touch, ready, com
   const words = doc.createElement('div');
   const cover = doc.createElement('div');
   cover.id = 'side-cover';
+  cover.setAttribute('role', 'status');
+  cover.textContent = 'Loading…';
   const hint = doc.createElement('div');
   hint.id = 'side-hint';
   const end = doc.createElement('div');
@@ -201,7 +203,7 @@ export function createSideStage<V>({ doc, keys, parent, place, touch, ready, com
     fields(read, frozen) {
       const held = { jump: pressed.jump || tapped.jump, crouch: pressed.crouch || tapped.crouch, use: pressed.use || tapped.use };
       tapped.jump = tapped.crouch = tapped.use = false;
-      return sideFields(read, arrows.axis(), held, frozen);
+      return sideFields(read, arrows.axis(), held, frozen, touch);
     },
     record: (seq, fields) => place.record(seq, fields),
     pause() {
