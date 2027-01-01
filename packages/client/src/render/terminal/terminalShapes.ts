@@ -30,13 +30,13 @@ export function block(brush: Brush, surface: Surface, x: number, y: number, z: n
 
 export function tube(brush: Brush, surface: Surface, x: number, y: number, z: number, radius: number, height: number, colour?: number, segments = 10, top = radius, gain?: number): void {
   const far = Math.max(5, Math.ceil(segments / 2));
-  const levels = far < segments ? FULL | MID : EVERY;
+  const levels = brush.batch.detailed && far < segments ? FULL | MID : EVERY;
   pour(brush, surface, new THREE.CylinderGeometry(top, radius, height, segments), { matrix: at(x, y, z), colour, gain, levels });
   if (levels !== EVERY) pour(brush, surface, new THREE.CylinderGeometry(top, radius, height, far, 1), { matrix: at(x, y, z), colour, gain, levels: FAR });
 }
 
 export function ball(brush: Brush, surface: Surface, x: number, y: number, z: number, radius: number, colour?: number, gain?: number): void {
-  for (const [across, down, levels] of [[8, 6, FULL], [7, 5, MID], [5, 4, FAR]] as const) pour(brush, surface, new THREE.SphereGeometry(radius, across, down), { matrix: at(x, y, z), colour, gain, levels });
+  for (const [across, down, levels] of brush.batch.detailed ? ([[8, 6, FULL], [7, 5, MID], [5, 4, FAR]] as const) : ([[8, 6, EVERY]] as const)) pour(brush, surface, new THREE.SphereGeometry(radius, across, down), { matrix: at(x, y, z), colour, gain, levels });
 }
 
 // A flat rectangle facing up (or down), cut into cells of about `step` metres.

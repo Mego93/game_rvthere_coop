@@ -37,17 +37,18 @@ test('story messages are routed: resetWeek is admin-only, phone and complain nee
   guest.send({ type: 'complain' });
   expect(guest.ofType('error')).toHaveLength(2);
 
-  await store.save('camel', serialiseWeek({ ...newWeek(), day: 5, finishedDays: [1, 2, 3, 4] }));
+  await store.save('camel', serialiseWeek({ ...newWeek(), day: 7, finishedDays: [1, 2, 3, 4, 6] }));
   admin.send(story);
   await flush();
   fake.advance(0.1);
-  expect(admin.last('lobby').story).toEqual({ day: 5, finishedDays: [1, 2, 3, 4] });
+  expect(admin.last('lobby').story).toEqual({ day: 7, finishedDays: [1, 2, 3, 4, 6] });
 
   guest.send({ type: 'appearance', ...defaultAppearance('luiz') });
   guest.send({ type: 'ready', ready: true });
   admin.send({ type: 'start' });
   fake.advance(0.2);
-  expect(admin.last('stage')).toEqual({ type: 'stage', courseId: 'villa', index: 0, of: 1 });
+  // Saturday, day 7, has its own daylight.
+  expect(admin.last('stage')).toEqual({ type: 'stage', courseId: 'villa', index: 0, of: 1, timeOfDay: 'midday', weather: 'clear' });
   guest.send({ type: 'phone', action: { kind: 'withdraw', amount: 100 } });
   expect(guest.ofType('error')).toHaveLength(2);
   guest.send({ type: 'phone', action: { kind: 'withdraw', amount: 100000 } });

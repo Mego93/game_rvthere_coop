@@ -184,6 +184,16 @@ describe('the terminal over the shared layout', () => {
     expect(triangles()).toBeLessThan(whole * 0.6);
   });
 
+  it('takes the sun\'s patches away in rain and lays them again after it, with the camera still', () => {
+    const patches = terminal.group.getObjectByName('terminal:sun')!;
+    const step = (shines: boolean) => {
+      terminal.setSun(shines);
+      terminal.update({ x: 0, y: 2, z: -15 });
+      return patches.visible;
+    };
+    expect([true, false, true].map(step)).toEqual([true, false, true]);
+  });
+
   it('stays light all along the three routes', () => {
     let most = 0;
     for (const route of ARRIVAL_ROUTES) {
@@ -231,6 +241,14 @@ describe('the terminal signs', () => {
     const english = SIGNS.map((s) => s.en).join(' · ');
     for (const word of ['Arrivals', 'Baggage', 'Passport control', 'Gate 2', 'Duty Free', 'Coffee', 'Lounge', 'Exit', 'Toilets']) expect(english).toContain(word);
     for (const s of SIGNS) expect(s.ar, s.id).toMatch(/[\u0600-\u06ff]/);
+  });
+
+  // Each sign's backing slab reaches 6 cm behind its face.
+  it('hides no face behind the slab of the sign hung back to back with it', () => {
+    for (const s of SIGNS.filter((s) => s.id.startsWith('checkin-back'))) {
+      const front = SIGNS.find((other) => other.id === s.id.replace('-back', ''))!;
+      expect(front.z - s.z, s.id).toBeGreaterThan(0.06);
+    }
   });
 
   it('never points back at the reader', () => {

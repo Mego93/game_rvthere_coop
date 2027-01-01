@@ -34,6 +34,8 @@ export interface Terminal {
   group: THREE.Group;
   // Draws everything again with the files that loaded; null draws the bare building.
   build(assets: TerminalAssets | null, light?: LightPack | null): void;
+  // The patches the sun lays through the lattice.
+  setSun(shines: boolean): void;
   // Whether anything of a group is drawn.
   shows(group: GroupName): boolean;
   // Leaves out what the camera cannot see through the building's openings, and draws what is far off more simply; the zone the player stands in is always drawn.
@@ -57,7 +59,7 @@ export function createTerminal(options: TerminalOptions): Terminal {
   const lamps: THREE.PointLight[] = [];
   if (!options.lite) {
     for (let i = 0; i < REAL_LAMPS; i++) {
-      const light = new THREE.PointLight(0xffd9a6, 0, 9, 1.6);
+      const light = new THREE.PointLight(0xfff2e0, 0, 9, 1.6);
       light.name = 'terminal-lamp';
       lamps.push(light);
       group.add(light);
@@ -82,6 +84,7 @@ export function createTerminal(options: TerminalOptions): Terminal {
   const steps = TERMINAL_STEPS[options.lite ? 'phone' : 'desktop'];
   let sheet: PictureSheet | null = null;
   let disposed = false;
+  let sun = true;
   let last: { x: number; y?: number; z: number } | null = null;
 
   const clear = () => {
@@ -94,6 +97,11 @@ export function createTerminal(options: TerminalOptions): Terminal {
     });
     for (const material of materials) material.dispose();
     meshes.clear();
+  };
+
+  const setSun = (shines: boolean) => {
+    sun = shines;
+    if (last) update(last);
   };
 
   const update = (camera: { x: number; y?: number; z: number }, player?: { x: number; y: number; z: number }) => {
@@ -110,7 +118,10 @@ export function createTerminal(options: TerminalOptions): Terminal {
       if (group === 'shell') return SHELL.some((side) => inSight(sight, side, bounds));
       return inSight(sight, group, bounds);
     });
-    for (const mesh of drawn) mesh.refresh();
+    for (const mesh of drawn) {
+      mesh.refresh();
+      if (mesh.name === 'terminal:sun') mesh.visible = sun && mesh.geometry.drawRange.count > 0;
+    }
     beacons.visible = sight.has('baggage');
     amber.color.setHex(Math.floor(performance.now() / 500) % 2 ? 0xffa21f : 0x5a3a10);
     if (lamps.length === 0) return;
@@ -127,9 +138,8 @@ export function createTerminal(options: TerminalOptions): Terminal {
     if (disposed) return;
     clear();
     textured.clear();
-    surfaces.plaster.map = assets?.textures.plaster ?? null;
     surfaces.zellige.map = assets?.textures.zellige ?? null;
-    const batch = new TerminalBatch();
+    const batch = new TerminalBatch({ detailed: true });
     const game = options.game ?? instantiate;
     sheet?.texture.dispose();
     const pictured = assets ? [...TERMINAL_MODEL_NAMES.map((name) => assets.model(name)), ...Object.values(GAME_MODELS).map((key) => game(key)), game('airport.bin')] : [];
@@ -143,11 +153,11 @@ export function createTerminal(options: TerminalOptions): Terminal {
       furnish(pour, sources, options.lite, signs);
       buildStaging(pour, options.lite, signs);
       cabinEnds(pour);
-      buildDressing(pour, game, options.lite);
+      buildDressing(pour, game, options.lite, signs);
       buildApron(pour);
       contactShadows(pour);
     }
-    const built = batch.build({ shadows: !options.lite });
+    const built = batch.meshes({ shadows: !options.lite });
     pieces = built.pieces;
     drawn = built.meshes;
     for (const mesh of drawn) {
@@ -162,6 +172,7 @@ export function createTerminal(options: TerminalOptions): Terminal {
     group,
     build,
     shows: (group) => pieces?.list.some((piece, i) => piece.group === group && pieces!.levels[i]! >= 0) === true,
+    setSun,
     update,
     dispose: () => {
       disposed = true;

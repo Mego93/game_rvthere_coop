@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { applyConditions, conditionsLook } from './conditions';
 import { SKY_FILES, skyFor } from './environment';
-import { ARRIVAL_SUN_BOOST, WARM_HEMISPHERE_SKY, arrivalLook, arrivalSkyTime, signsLit, warmHemisphere } from './arrivalLighting';
+import { ARRIVAL_SUN_BOOST, WARM_HEMISPHERE_SKY, arrivalLook, arrivalSkyTime, signsLit, warmHemisphere, sunShines } from './arrivalLighting';
 
 describe('arrival lighting', () => {
   it('gives a clear day a slightly stronger, warmer sun and a warm haze, and a night nothing', () => {
@@ -48,5 +48,13 @@ describe('arrival lighting', () => {
     expect(signsLit('dawn', false)).toBe(false);
     expect(signsLit('night', true)).toBe(false);
     expect(signsLit(undefined, false)).toBe(false);
+  });
+});
+
+describe('the sun on the terminal', () => {
+  it('lays no patches and leaves the eave dim at night or in rain', () => {
+    for (const time of ['dawn', 'midday', 'sunset'] as const) expect(sunShines(time, 'clear'), time).toBe(true);
+    for (const weather of ['clear', 'rain', 'sandstorm'] as const) expect(sunShines('night', weather)).toBe(false);
+    for (const time of ['dawn', 'midday', 'sunset'] as const) for (const weather of ['rain', 'sandstorm'] as const) expect(sunShines(time, weather), `${time} ${weather}`).toBe(false);
   });
 });

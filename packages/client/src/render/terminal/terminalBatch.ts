@@ -70,6 +70,12 @@ export class TerminalBatch {
   private readonly known = new Map<string, number>();
   private things = 0;
   private thing: number | null = null;
+  // Whether it tells near from far. The trolley run and the flight home have batches of their own that do not: they take every shape once.
+  readonly detailed: boolean;
+
+  constructor(options: { detailed?: boolean } = {}) {
+    this.detailed = options.detailed === true;
+  }
 
   // Everything poured by `pour` is one thing: near or far, seen or not, as a whole.
   one(pour: () => void): void {
@@ -153,7 +159,14 @@ export class TerminalBatch {
     }
   }
 
-  build(options: { shadows: boolean }): Built {
+  // All of it as one group.
+  build(options: { shadows: boolean }): Map<GroupName, THREE.Group> {
+    const group = new THREE.Group();
+    group.add(...this.meshes(options).meshes);
+    return new Map([['shell', group]]);
+  }
+
+  meshes(options: { shadows: boolean }): Built {
     const material = (s: Surface): THREE.Material => {
       const side = s.doubleSide ? THREE.DoubleSide : THREE.FrontSide;
       const shared = { map: s.map, vertexColors: true, side, ...(s.cutout ? { alphaTest: 0.45 } : {}) };

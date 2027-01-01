@@ -6,21 +6,28 @@ import {
   copyState,
   type InputFields,
   type PredictedState,
-  type Predictor,
   type Vec3,
 } from '@lodgy/shared';
 
-export interface Reconciler {
+// What a reconciler steps with: the game's predictor, or a side stage's.
+export interface Stepper<S extends PredictedState> {
+  stepPlayer(state: S, input: InputFields, previous: { jump: boolean; crouch: boolean }): S;
+  floor(state: S): number | null;
+}
+
+export interface Reconciler<S extends PredictedState = PredictedState> {
   // Stores the input just sent (always) and, while active, predicts one tick with it; returns the predicted state (the last one while inactive).
-  record(seq: number, input: InputFields): PredictedState | null;
+  record(seq: number, input: InputFields): S | null;
   // A snapshot arrived with the local player unseated and not on the vehicle: reset to the server's state and replay the inputs after `ackSeq`. The first call activates the reconciler.
-  correct(server: PredictedState, ackSeq: number): void;
+  correct(server: S, ackSeq: number): void;
   // The state to draw: the previous and current predicted positions blended by `alpha` (0 to 1, from the fixed stepper) plus the fading offset; `dt` advances the fade. `crouched` and `sliding` are the newest predicted tick's.
-  view(dt: number, alpha: number): { pos: Vec3; snapped: boolean; crouched: boolean; sliding: boolean } | null;
+  view(dt: number, alpha: number): { pos: Vec3; snapped: boolean; crouched: boolean; sliding: boolean; floor?: number } | null;
   // Prediction off (seated, on the vehicle, missing from the snapshot): stop predicting and clear the offset. The recorded inputs are kept.
   suspend(): void;
   // A pause: the server drops what it has not applied, so nothing sent before is replayed.
   reset(): void;
+  // The newest predicted state, without the fading offset; null while inactive or before any.
+  state(): S | null;
   readonly active: boolean;
 }
 
@@ -31,7 +38,7 @@ interface Pending {
 
 const length = (v: Vec3) => Math.hypot(v.x, v.y, v.z);
 
-export function createReconciler(predictor: Predictor): Reconciler {
+export function createReconciler<S extends PredictedState = PredictedState>(predictor: Stepper<S>, copy: (state: S) => S = copyState as unknown as (state: S) => S): Reconciler<S> {
   let pending: Pending[] = [];
   let lastJump = false; // jump flag of the newest recorded input
   let lastCrouch = false;
@@ -39,7 +46,7 @@ export function createReconciler(predictor: Predictor): Reconciler {
   let ackedCrouch = false;
   let lastAck = -1;
   let active = false;
-  let current: PredictedState | null = null;
+  let current: S | null = null;
   let previous: Vec3 = { x: 0, y: 0, z: 0 };
   let offset: Vec3 = { x: 0, y: 0, z: 0 };
   let snapped = false;
@@ -49,6 +56,7 @@ export function createReconciler(predictor: Predictor): Reconciler {
   };
 
   return {
+    state: () => (active ? current : null),
     get active() {
       return active;
     },
@@ -79,7 +87,7 @@ export function createReconciler(predictor: Predictor): Reconciler {
       const lost = pending.length > 0 && ackSeq + 1 < pending[0]!.seq;
       pending = pending.slice(discarded);
 
-      let state: PredictedState = copyState(server);
+      let state: S = copy(server);
       let before = state.pos;
       let jump = ackedJump;
       let crouch = ackedCrouch;
@@ -120,7 +128,9 @@ export function createReconciler(predictor: Predictor): Reconciler {
         y: previous.y * b + current.pos.y * a + offset.y,
         z: previous.z * b + current.pos.z * a + offset.z,
       };
-      const result = { pos, snapped, crouched: current.crouched, sliding: current.slideTicks > 0 };
+      // On the flight the basket is drawn where the prediction has it, so that its rider never sinks or floats.
+      const floor = predictor.floor(current);
+      const result = { pos, snapped, crouched: current.crouched, sliding: current.slideTicks > 0, ...(floor === null ? {} : { floor }) };
       snapped = false;
       return result;
     },

@@ -1,5 +1,6 @@
 import {
   CHARACTER_IDS,
+  CHARACTER_NAMES,
   NEUTRAL_INPUT,
   TERMINAL_GROUND,
   PLAYER_CROUCH_EYE_HEIGHT,
@@ -41,6 +42,9 @@ import {
   type SplashMessage,
   STORY_DAYS,
   jamFloor,
+  type SideKind,
+  type SideSnapshotMessage,
+  withBayFront,
 } from '@lodgy/shared';
 import * as THREE from 'three';
 import { engineRate, rainOn, winchOn } from './audio/engine';
@@ -55,6 +59,10 @@ import { createSnapshotBuffer } from './net/snapshotBuffer';
 import { predictionActive } from './prediction/gate';
 import { createReconciler } from './prediction/reconciler';
 import { BUGGY_OFFSET, updateFollowCamera } from './render/followCamera';
+import { createSaturday } from './ui/story/saturday/saturdayControl';
+import { caseHud, type SaturdayModel } from './ui/story/saturday/saturdayModel';
+import { createDemoView, DEMO_FOV } from './render/demoView';
+import { createFridayLook, lyingPose, sofaPose, type FridayLook } from './render/fridayLook';
 import { createPlayerMesh, disposePlayerMesh, LABEL_RANGE, placePlayerMesh, playEmote, playGetUp, playGolfStroke, playShot, seatPlayerMesh, setFigureDistance, setGolfClub, setNameVisible, posePlayerMesh } from './render/playerMesh';
 import { setLiteHumans, lookFor as figureLookFor } from './render/humanRig';
 import { createCoinMeshes } from './render/coinMesh';
@@ -95,7 +103,7 @@ import { createCampScene, type CampScene } from './render/campScene';
 import { soukLook } from './render/soukLook';
 import { createSoukScene, stripPlainGround, type SoukScene } from './render/soukScene';
 import { createVillaScene, type VillaScene } from './render/villaScene';
-import { VILLA_CAMERA_BOXES, VILLA_WATER_Y } from './render/villaLayout';
+import { SOFA_SEATS, VILLA_CAMERA_BOXES, VILLA_WATER_Y } from './render/villaLayout';
 import { createVillaSplash } from './render/villaSplash';
 import { createPauseOverlay } from './ui/pause/pauseOverlay';
 import { createPauseClock, pauseView } from './ui/pause/pauseView';
@@ -109,6 +117,10 @@ import { createJamUi } from './ui/story/jamUi';
 import { connectedCount, jamHud, jamModel, riadMap, vibeLine } from './ui/story/jamModel';
 import { createTrafficView, type TrafficView } from './render/trafficView';
 import { createDayHud } from './ui/story/dayHud';
+import { createFlightGame } from './render/flight/flightGame';
+import { createFridayControl } from './ui/story/friday/fridayControl';
+import { fridayHud, nearestVehicle, shuttleMark, spotsShut, takesSpot, boardPrompt, type FridayModel } from './ui/story/friday/fridayModel';
+import { createFridayUi } from './ui/story/friday/fridayUi';
 import { attendantMoved, parkingCard, parkingTop, quarterHud, wheelsInBay, type ParkingTop, type TrackedPos } from './ui/story/driveView';
 import { createQuarterUi } from './ui/story/quarterUi';
 import { mapAllowed } from './ui/story/touristMap';
@@ -156,12 +168,13 @@ import { teamView } from './ui/hud/teamView';
 import { buildHudModel } from './ui/hud/hudModel';
 import { projectMarker } from './ui/hud/downedMarkers';
 import { CLOSED, createShopMenu, gateControl, menuFeet, menuInput, shopMenuState, type ShopMenuState } from './ui/shopMenu';
-import { createRunMenu, inputFrozen, runMenuState, type RunMenuEvent, type RunMenuState } from './ui/runMenu';
+import { checkpointsOffered, createRunMenu, inputFrozen, runMenuState, type RunMenuEvent, type RunMenuState } from './ui/runMenu';
 import { isChatKey } from './ui/chat';
 import { isViewKey } from './ui/controls';
 import { MAX_TILT, MAX_TILT_RV, bodyBob, cameraShake } from './render/bodyBob';
 import { emoteWheelAllowed, isEmoteKey } from './ui/emoteWheel';
 import type { TouchUi } from './ui/touchUi';
+import { createSideRun, type SideRun } from './side/sideRun';
 import { touchView } from './ui/touchView';
 
 // Survives a restart of the run, so an F3 toggle sticks; the stored flag only sets the first value.
@@ -180,7 +193,7 @@ const THIRD_PERSON_FOV = 60;
 const BOB_RATE = 10;
 // The camera eye eases to a new stance's height in about this long.
 const EYE_EASE_SECONDS = 0.1;
-const LOOPS = ['engine', 'winch', 'rain', 'crowd', 'dinnerMusic', 'finaleMusic', 'casinoMusic', 'wheel', 'roofRain', 'mumble', 'massageSoft', 'massageDrums', 'traffic'] as const;
+const LOOPS = ['engine', 'winch', 'rain', 'crowd', 'dinnerMusic', 'finaleMusic', 'casinoMusic', 'wheel', 'roofRain', 'mumble', 'massageSoft', 'massageDrums', 'traffic', 'trolleyRoll', 'beltHum'] as const;
 // The murmur at full is heard with this many people within the radius.
 const CROWD_RADIUS = 14;
 const CROWD_FULL = 10;
@@ -204,6 +217,10 @@ export interface Game {
   onEmote(message: { playerId: string; emote: Emote }): void;
   // Luiz complained: a speech bubble over his figure.
   onComplain(message: { playerId: string; line: number }): void;
+  // A stage seen from the side begins over this run, and its snapshots.
+  startSide(kind: SideKind): void;
+  pushSide(message: SideSnapshotMessage): void;
+  inSide(): boolean;
   // A friend jumped into the villa's pool.
   onSplash(message: SplashMessage): void;
   // Whether M opens the quarter's map here instead of muting.
@@ -289,8 +306,10 @@ export function createGame(
   const colourIn = (message: LobbyMessage) => message.players.find((info) => info.playerId === playerId)?.colour ?? '#ffffff';
   let ownColour = colourIn(firstLobby);
   const course = getCourse(lobby.courseId);
+  // Saturday's drive has the terminal's front to stop against, as the server has it.
+  const solid = lobby.mode === 'story' && view.story !== undefined && course.id === 'airport-road' ? withBayFront(course) : course;
   // The arrival's ceiling is drawn but not solid: the camera stops at it all the same.
-  const cameraBoxes = [...course.ground, ...(course.id === 'villa' ? [...VILLA_WALLS, ...VILLA_CAMERA_BOXES] : course.golf ? golfCameraWalls(course) : course.walls), ...(course.id === 'arrival' ? [ARRIVAL_CAMERA_CEILING] : [])];
+  const cameraBoxes = [...course.ground, ...(course.id === 'villa' ? [...VILLA_WALLS, ...VILLA_CAMERA_BOXES] : course.golf ? golfCameraWalls(course) : solid.walls), ...(course.id === 'arrival' ? [ARRIVAL_CAMERA_CEILING] : [])];
   const tint = tintFor(getCourseDef(course.id)?.theme);
   // PrimeGolf and the arrival draw their own ground and walls (the golf scene and the arrival scene below); the collision stays the shared course's.
   const isGolf = course.golf !== undefined;
@@ -310,10 +329,11 @@ export function createGame(
   const isNight = lobby.mode === 'story' && view.story !== undefined && isNightRoom(course.id);
   const isRiad = lobby.mode === 'story' && view.story !== undefined && course.id === 'riad';
   const isStorm = lobby.mode === 'story' && view.story !== undefined && course.id === 'storm-home';
-  const sceneCourse = isQuarter || isJam ? { ...course, ground: [], walls: [], terrain: [], checkpoints: [] } : course.id === 'villa' && lobby.mode === 'story' && view.story !== undefined ? { ...course, ground: [], walls: [], terrain: [] } : isGolf ? { ...course, ground: [], walls: [], terrain: [] } : isSouk || isNight || isRiad ? { ...course, ground: [], walls: [], terrain: [], checkpoints: [] } : isCamp ? { ...course, walls: [] } : isArrival ? { ...course, walls: [], ...(arrivalStory ? { ground: course.ground.filter((box) => !TERMINAL_GROUND.includes(box)) } : {}) } : course;
+  const isLanes = lobby.mode === 'story' && view.story !== undefined && course.id === 'lanes';
+  const sceneCourse = isQuarter || isJam || course.id === 'lanes' ? { ...course, ground: [], walls: [], terrain: [], checkpoints: [] } : course.id === 'villa' && lobby.mode === 'story' && view.story !== undefined ? { ...course, ground: [], walls: [], terrain: [] } : isGolf ? { ...course, ground: [], walls: [], terrain: [] } : isSouk || isNight || isRiad || course.id === 'balloon' ? { ...course, ground: [], walls: [], terrain: [], checkpoints: [] } : isCamp ? { ...course, walls: [] } : isArrival ? { ...course, walls: [], ...(arrivalStory ? { ground: course.ground.filter((box) => !TERMINAL_GROUND.includes(box)) } : {}) } : course;
   const theme = getCourseDef(course.id)?.theme;
   const ground = theme && !isArrival ? createGroundLook(course.route, theme, { lite: view.touchUi !== null, flat: view.softwareGl === true, palette: isRace ? STONY_PALETTE : undefined }) : undefined;
-  const scene = createScene(sceneCourse, { lite: view.touchUi !== null, flat: view.softwareGl === true, tint, ground, looseRoad: isRace, ...(isArrival ? { kerb: PODIUM_COLOUR, wholeTerrain: true } : {}) });
+  const scene = createScene(sceneCourse, { lite: view.touchUi !== null, flat: view.softwareGl === true, tint, ground, looseRoad: isRace, noFinish: lobby.mode === 'story' && view.story !== undefined && course.id === 'airport-road', ...(course.id === 'balloon' ? { surround: false } : {}), ...(isArrival ? { kerb: PODIUM_COLOUR, wholeTerrain: true } : {}) });
   // The course's own scenery is usually in from the lobby; when it is not, it appears as soon as it arrives.
   const light = view.touchUi !== null || view.softwareGl === true;
   const placements = forDevice(decorFor(course.id), light);
@@ -391,8 +411,18 @@ export function createGame(
   };
   // The night that falls on it brings its own sky.
   let nightFallen = firstLobby.timeOfDay === 'night';
+  // Friday's balloon: its scene, its screen and its keys.
+  let latestSky: SnapshotMessage['sky'];
+  const flight = view.story !== undefined && course.id === 'balloon'
+    ? createFlightGame({ doc: document, touch: view.touchUi !== null, lite: view.touchUi !== null, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, send, audio: view.audio, aim: () => input.aim(), turn: (yaw, pitch) => input.turn?.(yaw, pitch) })
+    : null;
   // The look at this moment: the weather's, on its way to the sunset's once the villa's evening has begun.
+  // Friday: the clothes, the torches and the demo screen at the villa; the lanes and the ride.
+  let fridayLook: FridayLook | null = null;
+  let seenPlayers: PlayerSnapshot[] = [];
   const lookNow = (weather: Weather, now: number): Look => {
+    const friday = fridayLook?.look() ?? flight?.look();
+    if (friday) return friday;
     const wet = wetLook();
     if (wet) return wet;
     const blend = sunsetBlend(sunsetSince, now);
@@ -410,7 +440,7 @@ export function createGame(
   const isTouch = view.touchUi !== null;
   // Software GL cannot afford shadows or image-based light.
   const shadows = !isTouch && !view.softwareGl;
-  const imageLight = hasSky(skyTime, startWeather) && hasSky(firstLobby.timeOfDay, startWeather) && !view.softwareGl;
+  const imageLight = course.id !== 'balloon' && hasSky(skyTime, startWeather) && hasSky(firstLobby.timeOfDay, startWeather) && !view.softwareGl;
   const conditions = applyConditions(scene, look, isTouch, vehicleConfig.halfExtents, imageLight, shadows);
   if (arrivalStory) warmHemisphere(scene);
   applySky(renderer, scene, look, skyTime, imageLight, startWeather, firstLobby.timeOfDay);
@@ -455,7 +485,7 @@ export function createGame(
   handsFeed.setSway(sway);
   scene.add(camera);
 
-  const predictor = createPredictor(rapier, course, vehicleConfig);
+  const predictor = createPredictor(rapier, solid, vehicleConfig);
   const reconciler = createReconciler(predictor);
   const resize = () => {
     renderer.setSize(window.innerWidth, window.innerHeight, false);
@@ -495,6 +525,8 @@ export function createGame(
   // A loop is silent while the world stands still.
   const setLoop: typeof audio.setLoop = (name, on, options) => audio.setLoop(name, on && !halted(), options);
   const anyOpen = () => menuState.open || runState.open || controlsOpen || chatOpen || emoteOpen;
+  // The open chat stands on the HUD's bottom row, so the HUD stays under it.
+  const hudCovered = () => menuState.open || runState.open || controlsOpen || emoteOpen;
   const frozen = () => inputFrozen(anyOpen(), lobby.phase);
   // The lock change this causes is not the player's Esc.
   let releasedByGame = false;
@@ -590,6 +622,13 @@ export function createGame(
       scene.add(villa.group);
     });
   }
+  if (story && (course.id === 'villa' || course.id === 'lanes')) {
+    withScenery(() => {
+      fridayLook = createFridayLook(course, { lite: view.touchUi !== null, flat: view.softwareGl === true });
+      scene.add(fridayLook.group);
+    });
+  }
+  if (flight) withScenery(() => scene.add(flight.group));
   // Tuesday at the villa: the gym's beat, floating, the cannonball and what is seen of friends doing them.
   const atVilla = story !== undefined && course.id === 'villa';
   const beatRing = atVilla
@@ -615,9 +654,19 @@ export function createGame(
     // His own back is shown at once; the others' as the server tells it.
     return player.playerId === playerId ? floating : story?.state()?.pool?.floating?.includes(characterId as CharacterId) === true;
   };
+  const onSofa = (player: PlayerSnapshot): boolean => {
+    const demo = story?.state()?.demo;
+    return atVilla && demo !== undefined && demo.phase !== 'notice' && (course.spots ?? []).some((spot) => spot.kind === 'couch' && Math.hypot(spot.pos.x - player.pos.x, spot.pos.z - player.pos.z) < 0.15);
+  };
+  const demoView = createDemoView();
   // A friend at an exercise or on his back in the water is drawn there instead of standing.
   const villaPose = (player: PlayerSnapshot, characterId: string, clock: number): Parameters<typeof posePlayerMesh>[1] | null => {
+    if (flight) return flight.pose(player, characterId as CharacterId);
     if (!atVilla) return null;
+    const today = story?.state();
+    if (today?.lying?.includes(characterId as CharacterId)) return lyingPose(player.pos);
+    // Seated for demo night: drawn on the sofa, not on the spot in front of it that the server holds him at.
+    if (onSofa(player)) return sofaPose(CHARACTER_IDS.indexOf(characterId as CharacterId));
     if (floats(player, characterId)) {
       const back = PLAYER_HEIGHT / 2;
       return { x: player.pos.x - Math.sin(player.yaw) * back, y: VILLA_WATER_Y - 0.06 + Math.sin(clock * 1.7 + player.pos.x) * 0.02, z: player.pos.z - Math.cos(player.yaw) * back, yaw: player.yaw, base: 'idle', lie: true, arms: -0.25, spine: 0 };
@@ -689,7 +738,7 @@ export function createGame(
       })
     : null;
   // The camp is walked like the villa (its clock and goals, no race gauges); the buggy race has its own timer.
-  storyHud?.setVenue(course.id === 'villa' || isCamp ? 'villa' : isSouk ? 'souk' : isArrival ? 'foot' : isRace ? 'race' : 'outing');
+  storyHud?.setVenue(course.id === 'villa' || isCamp ? 'villa' : isSouk ? 'souk' : isArrival || isLanes || flight ? 'foot' : isRace ? 'race' : 'outing');
   // The terminal's exits and the car park's cut are clipping planes on the models.
   if (story && isArrival) renderer.localClippingEnabled = true;
   const arrivalScene = story && isArrival ? createArrivalScene(course, { lite: view.touchUi !== null, flat: view.softwareGl === true, timeOfDay: firstLobby.timeOfDay }) : null;
@@ -719,6 +768,22 @@ export function createGame(
   let insideGiven = false;
   if (isRiad) withScenery(() => (massage = createMassageRoom({ doc: document, course, scene, lite: view.touchUi !== null, touch: view.touchUi !== null, playerId, send, audio: view.audio })));
   if (isStorm) withScenery(() => (storm = createStormRide({ doc: document, course, scene, lite: view.touchUi !== null, touch: view.touchUi !== null, playerId, audio: view.audio })));
+  const friday = story && (course.id === 'villa' || isLanes)
+    ? createFridayControl({
+        ui: createFridayUi(document, { touch: view.touchUi !== null }, (action) => friday?.press(action)),
+        send,
+        play: (sound) => view.audio.play(sound),
+        now: () => performance.now() / 1000,
+      })
+    : null;
+  let fridayNow: FridayModel | null = null;
+  // Saturday: the suitcases at the villa and in the car, and the return bay at the end of the road.
+  let saturday: ReturnType<typeof createSaturday> | null = null;
+  let saturdayNow: SaturdayModel | null = null;
+  if (story && (course.id === 'villa' || course.id === 'airport-road')) withScenery(() => {
+    saturday = createSaturday(document, course, { lite: view.touchUi !== null, touch: view.touchUi !== null, vehicle: vehicleMesh });
+    scene.add(saturday.group);
+  });
   const night = story && isNight
     ? createNightRoom({ doc: document, course, scene, lite: view.touchUi !== null, touch: view.touchUi !== null, playerId, send, audio: view.audio, friend: () => story.friend(), releasePointer: releaseLock })
     : null;
@@ -780,14 +845,16 @@ export function createGame(
   const forward = new THREE.Vector3();
   // The menu is rebuilt only when its content changes, so a click is not lost to a rebuild.
   let runMenuKey = '';
+  // A stage seen from the side has no checkpoint to go back to or skip.
+  let sideOn = false;
   const updateRunMenu = () => {
     const isAdmin = lobby.adminId === playerId;
     const kickable = lobby.players.filter((entry) => entry.playerId !== playerId).map((entry) => ({ playerId: entry.playerId, name: entry.name }));
     const paused = lobby.paused === true && lobby.resumeIn === undefined;
-    const key = isAdmin ? JSON.stringify([kickable, paused]) : '';
+    const key = isAdmin ? JSON.stringify([kickable, paused, sideOn]) : '';
     if (runMenuKey === `${isAdmin}${key}`) return;
     runMenuKey = `${isAdmin}${key}`;
-    runMenu.update(isAdmin, kickable, paused, !isNight);
+    runMenu.update(isAdmin, kickable, paused, !sideOn && checkpointsOffered(course.id, isNight));
   };
   // The corner button is only for the run.
   const showMenuButton = () => {
@@ -828,6 +895,10 @@ export function createGame(
     if (lobby.phase === 'playing' && !anyOpen()) view.onChat();
   };
   const requestEmote = () => {
+    if (side) {
+      if (!halted() && !anyOpen() && lobby.phase === 'playing') view.onEmoteWheel();
+      return;
+    }
     const entry = latestLocal;
     if (!halted() && emoteWheelAllowed({ phase: lobby.phase, seated: entry === null || entry.seat !== null, downed: entry === null || entry.downed !== null, carrying: entry !== null && entry.hands !== null, open: anyOpen() })) view.onEmoteWheel();
   };
@@ -839,6 +910,7 @@ export function createGame(
     view.onViewChange?.(on);
   };
   const onKeyUp = (event: KeyboardEvent) => {
+    flight?.key(event.code, false);
     if (event.code === 'Tab') boardHeld = false;
   };
   const onWindowBlur = () => {
@@ -860,6 +932,11 @@ export function createGame(
       return;
     }
     if (night && !anyOpen() && !halted() && night.key(event)) return;
+    if (friday && !anyOpen() && !halted() && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey && friday.key(event.code)) return;
+    if (flight && !anyOpen() && !halted() && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey && flight.key(event.code, true)) {
+      event.preventDefault();
+      return;
+    }
     if (massage && !anyOpen() && !halted() && massage.key(event)) return;
     if (quarterUi && !anyOpen() && !halted()) {
       if (quarterUi.key(event)) return;
@@ -918,6 +995,18 @@ export function createGame(
   };
   document.addEventListener('pointerlockchange', onLockChange);
 
+  // A stage seen from the side takes the screen and the controls; the course behind it stands still.
+  let side: SideRun | null = null;
+  const startSide = (kind: SideKind) => {
+    if (side) return;
+    for (const loop of LOOPS) audio.setLoop(loop, false);
+    reconciler.reset();
+    story?.closeActions();
+    sideOn = true;
+    updateRunMenu();
+    side = createSideRun(kind, { doc: document, win: window, renderer, playerId, lobby: () => lobby, input, touchUi: view.touchUi, faces: (faces) => hud.faces(faces), audio: { play: (name) => audio.play(name), setLoop }, lite: view.touchUi !== null || view.softwareGl === true, rapier: view.rapier, send, complain: () => !menusBlock() && !anyOpen() && story?.complain() });
+  };
+
   const stepper = createFixedStepper(() => {
     // Nothing is sent or predicted; sampling still takes the presses, so none is left over for the resume.
     if (halted()) {
@@ -925,9 +1014,12 @@ export function createGame(
       return;
     }
     seq += 1;
-    const sampled = input.sample();
+    const read = input.sample();
+    // The phone's large button, shown while something is in the hands.
+    const sampled = friday?.takeDrop() ? { ...read, drop: true } : read;
     const pressed = sampled.interact && !wasInteract;
     wasInteract = sampled.interact;
+    if (side) return side.tick(seq, sampled, frozen());
     // On turn in PrimeGolf the player only aims: no walking, and the shoot button makes the shot instead of firing.
     const golfAiming = golfNow !== null && canShoot(golfNow, localCharacter()) && !frozen();
     if (golfScene) {
@@ -975,7 +1067,8 @@ export function createGame(
       if (!info) continue;
       present.add(player.playerId);
       const { characterId, glasses, top, hat, skin, eyes, smile } = info.appearance;
-      const look = `${characterId}|${glasses}|${top}|${hat}|${skin}|${eyes}|${smile}|${JSON.stringify(info.appearance.outfit)}`;
+      const wear = (flight ?? fridayLook)?.wear(characterId as CharacterId, info.appearance) ?? null;
+      const look = `${characterId}|${glasses}|${top}|${hat}|${skin}|${eyes}|${smile}|${JSON.stringify(info.appearance.outfit)}|${wear?.key ?? ''}`;
       const sitting = seatsShown(vehicleConfig) && player.seat !== null ? seatedFigureAt(vehicleConfig, player.seat) : null;
       let entry = playerMeshes.get(player.playerId);
       if (entry && (entry.name !== info.name || entry.colour !== info.colour || entry.look !== look || entry.seated !== (sitting !== null))) {
@@ -984,7 +1077,7 @@ export function createGame(
         entry = undefined;
       }
       if (!entry) {
-        entry = { mesh: createPlayerMesh(info.name, info.colour, info.appearance), name: info.name, colour: info.colour, look, seated: sitting !== null };
+        entry = { mesh: createPlayerMesh(info.name, info.colour, info.appearance, wear ?? undefined), name: info.name, colour: info.colour, look, seated: sitting !== null };
         playerMeshes.set(player.playerId, entry);
         // A seated figure rides in the buggy's frame, so it follows the body's bounce.
         if (sitting) vehicleMesh.add(entry.mesh);
@@ -998,7 +1091,7 @@ export function createGame(
         entry.mesh.visible = !(firstPerson && player.playerId === playerId);
         seatPlayerMesh(entry.mesh, player.seat === 'driver' ? 'drive' : 'sit', seconds, clock);
       } else {
-        entry.mesh.visible = player.seat === null && !(firstPerson && player.playerId === playerId);
+        entry.mesh.visible = player.seat === null && !(firstPerson && player.playerId === playerId && !flight?.posing());
         const posed = villaPose(player, characterId, clock);
         if (posed) posePlayerMesh(entry.mesh, posed, seconds, clock);
         else if (!night?.figure(entry.mesh, player, characterId as CharacterId, seconds, clock)) placePlayerMesh(entry.mesh, player, seconds, clock);
@@ -1065,6 +1158,13 @@ export function createGame(
   let frameRequest = requestAnimationFrame(function frame(now: number) {
     const frameSeconds = frameClock(now);
     stepper.advance(frameSeconds);
+    if (side) {
+      for (const text of story?.takeToasts() ?? []) side.toast(text, now / 1000);
+      side.frame(frameSeconds, now / 1000, stepper.alpha());
+      pauseOverlay.update(anyOpen() ? null : pauseView(lobby, playerId, pauseClock.state(now / 1000)));
+      frameRequest = requestAnimationFrame(frame);
+      return;
+    }
     if (frameSeconds > 0) fps += (1 / frameSeconds - fps) * 0.05;
 
     const aim = input.aim();
@@ -1089,7 +1189,7 @@ export function createGame(
     lastDrawn = drawnPosition;
     coinMeshes.update(new Set(buffer.latestCoinsLeft()), now / 1000);
     if (vehicle) {
-      vehicleMesh.visible = night === null && !isRiad;
+      vehicleMesh.visible = night === null && !isRiad && !flight;
       placeVehicleMesh(vehicleMesh, vehicle);
       // The body bobs on its own frame: wheel spin above used the plain pose.
       bobVelocity.set(vehicle.linvel.x, vehicle.linvel.y, vehicle.linvel.z).applyQuaternion(bobInverse.copy(vehicleMesh.quaternion).invert());
@@ -1106,6 +1206,7 @@ export function createGame(
         vehicleMesh.position.y += bobState.lift;
       }
     } else bobFresh = true;
+    if (flight) players = lastPlayers = flight.players(players, { state: story?.state() ?? null, lobby, sky: latestSky, floor: predictedView?.floor, self: playerId, dt: frameSeconds, halted: halted() });
     syncPlayerMeshes(players, frameSeconds, now / 1000);
     const cable = sampled?.cable;
     winchMesh.visible = vehicle !== null && cable !== undefined;
@@ -1129,7 +1230,15 @@ export function createGame(
       const eyeTarget = isCrouchedStance(drawnStance) ? PLAYER_CROUCH_EYE_HEIGHT : PLAYER_EYE_HEIGHT;
       eyeHeight += (eyeTarget - eyeHeight) * (1 - Math.exp(-frameSeconds / EYE_EASE_SECONDS));
       const head = vec3(local.pos.x, local.pos.y + eyeHeight, local.pos.z);
-      const placement = firstPerson ? onFootPose(local.pos, eyeHeight, aim.yaw, aim.pitch) : cameraPlacement(head, aim.yaw, aim.pitch, cameraBoxes);
+      // On the sofa for demo night one looks at the screen, closer in.
+      const mine = onSofa(local) ? lobby.players.find((candidate) => candidate.playerId === playerId)?.appearance.characterId : undefined;
+      const watching = demoView.update(mine ? SOFA_SEATS[CHARACTER_IDS.indexOf(mine as CharacterId)]! : null, aim, firstPerson);
+      const fov = watching ? DEMO_FOV : firstPerson ? FIRST_PERSON_FOV : THIRD_PERSON_FOV;
+      if (atVilla && camera.fov !== fov) {
+        camera.fov = fov;
+        camera.updateProjectionMatrix();
+      }
+      const placement = watching ?? (firstPerson ? onFootPose(local.pos, eyeHeight, aim.yaw, aim.pitch) : cameraPlacement(head, aim.yaw, aim.pitch, cameraBoxes));
       camera.position.set(placement.position.x, placement.position.y, placement.position.z);
       camera.lookAt(placement.target.x, placement.target.y, placement.target.z);
     } else if (vehicle) {
@@ -1201,6 +1310,7 @@ export function createGame(
       touch: view.touchUi !== null,
       weather: weatherTracker.weather(),
       ...(local && onFoot ? { eye: eyeHeight } : {}),
+      ...(fridayLook?.dark() ? { vehicleShut: true } : {}),
     };
     overlay.textContent = overlayText(overlayData);
     // In the souk the compass points back to the parked car.
@@ -1216,7 +1326,31 @@ export function createGame(
       const feet = local ? local.pos : null;
       const state = story.state();
       story.setPlace(feet, course.spots ?? []);
-      villa?.update({ feet, absent: buffer.latestAbsent(), now: now / 1000, night: state?.night === true, sunset: firstLobby.timeOfDay === 'sunset' || sunsetSkyShown, rain: rainOn(weatherTracker.weather()), wednesday: state ? STORY_DAYS[state.day]?.goals.some((goal) => goal.kind === 'jam') === true : false });
+      villa?.update({ feet, absent: buffer.latestAbsent(), now: now / 1000, night: state?.night === true, dark: fridayLook?.dark() === true, seated: fridayLook?.seated() === true, leaving: state?.saturday !== undefined, sunset: firstLobby.timeOfDay === 'sunset' || sunsetSkyShown, rain: rainOn(weatherTracker.weather()), wednesday: state ? STORY_DAYS[state.day]?.goals.some((goal) => goal.kind === 'jam') === true : false });
+      seenPlayers = players;
+      fridayLook?.frame({
+        state: state ?? null,
+        friends: players.flatMap((player) => {
+          const info = lobby.players.find((candidate) => candidate.playerId === player.playerId);
+          return info ? [{ player: player.playerId === playerId && local ? { ...player, pos: local.pos, yaw: aim.yaw } : player, id: info.appearance.characterId as CharacterId }] : [];
+        }),
+        present: lobby.players.map((candidate) => candidate.appearance.characterId as CharacterId),
+        self: playerId,
+        aim,
+        camera,
+        now: now / 1000,
+      });
+      if (fridayLook?.hidesCar()) vehicleMesh.visible = false;
+      saturdayNow = saturday?.frame(state ?? null, {
+        friends: players.flatMap((player) => {
+          const info = lobby.players.find((candidate) => candidate.playerId === player.playerId);
+          return info ? [{ id: info.appearance.characterId as CharacterId, player: player.playerId === playerId && local ? { ...player, pos: local.pos, yaw: aim.yaw } : player }] : [];
+        }),
+        me: localCharacter() ?? null,
+        present: lobby.players.filter((entry) => entry.connected).map((entry) => entry.appearance.characterId as CharacterId),
+        car: vehicle ? { pos: vehicle.pos, rot: vehicle.rot } : null,
+        playing: lobby.phase === 'playing' && !anyOpen(),
+      }) ?? null;
       camp?.update({ feet, now: now / 1000 });
       quarter?.update({ camera, now: now / 1000, parked: state?.drive?.parked === true, signal: state?.drive?.signal ?? null }, vehicle ? { x: vehicle.pos.x, z: vehicle.pos.z, speed: Math.hypot(vehicle.linvel.x, vehicle.linvel.z) } : null);
       const traffic = isJam ? withFlankers(sampled?.traffic ?? []) : (sampled?.traffic ?? []);
@@ -1226,10 +1360,11 @@ export function createGame(
       for (const text of story.takeToasts()) eventToast.showText(text, now / 1000);
       const friend = story.friend();
       storyHud.update(state ? storyHudModel(state, story.character()) : null, story.canComplain());
-      spotAt = local && onFoot && local.downed === null ? usableSpot(course.spots ?? [], feet) : null;
+      spotAt = local && onFoot && local.downed === null && !spotsShut(state) ? usableSpot(course.spots ?? [], feet) : null;
       gateLabel = state ? gateGoalLabel(state.day, state.goals, state.night, state.clock) : null;
       const wait = state ? gateWait(state.day, state.goals, state.night, state.clock) : null;
-      const line = spotAt ? spotPrompt(spotAt.kind, state?.night === true, gateLabel, wait) : null;
+      // Loading comes before the gate's own prompt.
+      const line = spotAt && !saturdayNow?.prompt ? (spotAt.kind === 'board' && takesSpot('board', state) ? boardPrompt(state) : spotPrompt(spotAt.kind, state?.night === true, gateLabel, wait)) : null;
       if (line) {
         const shown = view.touchUi ? touchWording(line) : line;
         hudModel = { ...hudModel, prompt: hudModel.prompt ? `${hudModel.prompt}   ${shown}` : shown };
@@ -1303,7 +1438,13 @@ export function createGame(
         villaSplash?.update(now / 1000);
       }
     }
+    hudModel = caseHud(hudModel, { mark: saturdayNow?.mark ?? null, from: local?.pos ?? null });
+    if (saturdayNow?.prompt) {
+      const shown = view.touchUi ? touchWording(saturdayNow.prompt) : saturdayNow.prompt;
+      hudModel = { ...hudModel, prompt: hudModel.prompt ? `${hudModel.prompt}   ${shown}` : shown };
+    }
     if (quarterData) hudModel = quarterHud(hudModel, { help: story?.state()?.drive?.help === true, bay: { x: quarterData.bay.center.x, z: quarterData.bay.center.z }, from: vehicle ? vehicle.pos : null, traffic: sampled?.traffic ?? [] });
+    if (isLanes) hudModel = fridayHud(hudModel, { mark: shuttleMark(story?.state() ?? null), from: local?.pos ?? null });
     if (jamData) hudModel = jamHud(hudModel, { marker: jamData.marker, from: local?.pos ?? vehicle?.pos ?? null, traffic: sampled?.traffic ?? [] });
     const announced = seatAnnouncer.update(hudModel.ownSeat, now / 1000);
     placeSeatRing(seatRing, vehicleMesh, vehicleConfig, hudModel.ownSeat?.id ?? null, ownColour, announced.ringAge);
@@ -1346,7 +1487,9 @@ export function createGame(
     lastFeet = local?.pos ?? null;
     const outing = story !== undefined && course.id !== 'villa' && course.id !== 'camp' && !isSouk && !night && !isRiad;
     const sharedCoins = outing && (course.coins.length > 0 || course.stops.some((stop) => stop.shopCounter));
-    const centre = centreText({ timer: hudModel.timer, goal: hudModel.goal, story: storyModel, race: raceHud !== null, outing });
+    const still = !!(storyState?.dressing || storyState?.search || storyState?.ride || storyState?.flight);
+    // In the air there is nowhere to measure to.
+    const centre = centreText({ timer: hudModel.timer, goal: hudModel.goal, story: storyModel, race: raceHud !== null, outing: outing && !storyState?.flight, still });
     const place = placeHere();
     const board = boardOpen({ held: boardHeld, tapped: boardTapped }, lobby.phase === 'playing' && !anyOpen());
     boardHeld = board.held;
@@ -1356,19 +1499,20 @@ export function createGame(
       feed: feed.lines(seconds),
       place,
       // No time limit on the way home: no counter, only the way left to the villa under the day's clock.
-      clock: isStorm ? '' : centre.clock,
+      // Saturday's drive is no race: no counter either.
+      clock: isStorm || (saturday && course.id === 'airport-road') ? '' : centre.clock,
       sub: isStorm && storyModel && vehicle ? `Day ${storyModel.day} · ${wayHome(course.route, vehicle.pos)}` : centre.sub,
       subWarn: centre.warn,
       cash: walletText(hudModel.wallet, cash, sharedCoins),
       shopKey: !view.touchUi && (hudModel.shopInReach || spotAt?.kind === 'shop') ? 'E' : null,
-      goal: goalNotice.update(storyModel?.goals.find((goal) => goal.status === 'pending')?.label ?? null, seconds),
+      goal: fridayNow && fridayNow.part !== 'day' ? null : goalNotice.update(storyModel?.goals.find((goal) => goal.status === 'pending')?.label ?? null, seconds),
       crosshair: {
         shown: golfScene === null && crosshairShown({ onFoot: onFoot && local.downed === null, firstPerson, armed: hudModel.gun.drawn }),
         open: crosshairOpen(speed, seconds - lastShot),
       },
       board: boardData(board.open, seconds),
     });
-    hud.setVisible(lobby.phase === 'playing' && !anyOpen() && !driveEnded);
+    hud.setVisible(lobby.phase === 'playing' && !hudCovered() && !driveEnded);
     if (isSouk) {
       const feet = local?.pos ?? null;
       const people = sampled?.sellers ?? [];
@@ -1376,12 +1520,12 @@ export function createGame(
       const around = feet ? people.filter((s) => Math.hypot(s.x - feet.x, s.z - feet.z) <= CROWD_RADIUS).length : 0;
       setLoop('crowd', around > 0 && lobby.phase === 'playing', { volume: Math.min(1, around / CROWD_FULL) * 0.3 });
     }
-    storyHud?.setVisible(lobby.phase === 'playing' && !anyOpen() && golfScene === null && !driveEnded && !jamArrived);
+    storyHud?.setVisible(lobby.phase === 'playing' && !hudCovered() && golfScene === null && !driveEnded && !jamArrived);
     if (raceHud) {
       raceHud.update(raceHudView(buffer.latestStatus()?.elapsed ?? 0, course.targetTime));
-      raceHud.setVisible(lobby.phase === 'playing' && !anyOpen());
+      raceHud.setVisible(lobby.phase === 'playing' && !hudCovered());
     }
-    golfHud?.setVisible(lobby.phase === 'playing' && !anyOpen());
+    golfHud?.setVisible(lobby.phase === 'playing' && !hudCovered());
     if (view.touchUi) {
       const touch = touchView({ config: vehicleConfig, vehicle, players, localId: playerId, aim, cable: latestCable });
       // Near a spot the Use button is shown, since a use press is how a spot is worked.
@@ -1392,9 +1536,11 @@ export function createGame(
           ? { ...touch, useVisible: false, reelVisible: false, resetVisible: false, sprintVisible: false, fireVisible: golfAimNow, slots: [null, null, null] }
           : driveEnded || jamArrived ? { ...touch, useVisible: false, reelVisible: false, resetVisible: false, sprintVisible: false, fireVisible: false, slots: [null, null, null] }
           : beatRing?.visible() ? { ...touch, useVisible: false }
-          : calmOffered ? { ...touch, useVisible: true }
+          : saturdayNow?.prompt?.startsWith('F to') ? { ...touch, useVisible: true }
+          : calmOffered || fridayNow?.part === 'dress' || fridayNow?.part === 'search' ? { ...touch, useVisible: true }
           : spotAt && spotPrompt(spotAt.kind, story?.state()?.night === true, gateLabel) !== null ? { ...touch, useVisible: true } : touch,
       );
+      view.touchUi.setSlotsShown(!saturdayNow?.carrying);
       view.touchUi.setJoystick(hasJoystick(input) ? input.joystick() : null);
     }
     audio.setListener(camera.position, camera.getWorldDirection(forward));
@@ -1413,8 +1559,18 @@ export function createGame(
     quarterCamera(vehicle?.pos ?? null);
     night?.frame({ now: now / 1000, seconds: frameSeconds, state: story?.state() ?? null, lobby, players, local, yaw: aim.yaw, camera, playing: lobby.phase === 'playing' && !anyOpen(), halted: halted(), figures: playerMeshes });
     if (night?.cameraTaken() && viewHands) viewHands.group.visible = false;
+    if (friday) {
+      const state = story?.state() ?? null;
+      const me = localCharacter();
+      const present = lobby.players.filter((entry) => entry.connected).map((entry) => entry.appearance.characterId);
+      fridayNow = me ? friday.frame(state, { me, present, touch: view.touchUi !== null, playing: lobby.phase === 'playing' && !anyOpen() && !halted(), halted: halted() }) : null;
+      const engine = isLanes && local && state?.search && lobby.phase === 'playing' && !halted() ? nearestVehicle(local.pos) : null;
+      if (isLanes) setLoop('traffic', engine !== null, engine ? { at: engine, volume: 0.25, rate: 0.7 } : undefined);
+    }
     massage?.frame({ now: now / 1000, seconds: frameSeconds, state: story?.state() ?? null, lobby, players, camera, playing: lobby.phase === 'playing' && !anyOpen(), halted: halted() });
     if (isRiad && viewHands) viewHands.group.visible = false;
+    // Sat watching the show, the hands hold nothing.
+    if (local && onSofa(local) && viewHands) viewHands.group.visible = false;
     // The driver starts with the view from inside; the saved choice of view is left as it was.
     if (isStorm && !insideGiven && local?.seat === 'driver') {
       insideGiven = true;
@@ -1425,7 +1581,9 @@ export function createGame(
       }
     }
     storm?.frame({ now: now / 1000, state: story?.state() ?? null, lobby, players, vehicle: vehicle ?? null, camera, playing: lobby.phase === 'playing' && !anyOpen(), halted: halted() });
-    arrivalScene?.update(camera.position, local?.pos);
+    arrivalScene?.update(camera.position, local?.pos, weatherTracker.weather());
+    flight?.frame({ players, self: playerId, camera, seconds: now / 1000, dt: frameSeconds, playing: lobby.phase === 'playing' && !anyOpen() && !halted() });
+    if (flight?.posing() && viewHands) viewHands.group.visible = false;
     const shownLook = conditions.setLook(lookNow(weatherTracker.weather(), now / 1000), sunsetSince === null ? weatherTracker.blend(now / 1000) : 1);
     renderer.toneMappingExposure = shownLook.exposure;
     backdrop?.update(shownLook, frameSeconds);
@@ -1465,6 +1623,7 @@ export function createGame(
     if (on && lobby.adminId === playerId && lobby.resumeIn === undefined) releaseLock();
     if (!on || was) return;
     reconciler.reset();
+    side?.pause();
     lastSent = NEUTRAL_INPUT;
     story?.closeActions();
     if (emoteOpen) view.onEmoteWheelClose();
@@ -1502,6 +1661,8 @@ export function createGame(
       predictor.setVehicle(snapshot.vehicle.pos, snapshot.vehicle.rot);
       const held = new Set(snapshot.players.flatMap((player) => (player.hands === null || player.hands === 'hook' ? [] : [player.hands])));
       predictor.setProps(buffer.latestProps().filter((prop) => !held.has(prop.id)));
+      predictor.setSky(snapshot.sky);
+      latestSky = snapshot.sky;
       const entry = snapshot.players.find((player) => player.playerId === playerId);
       latestLocal = entry ?? null;
       const golfBefore = golfNow;
@@ -1523,7 +1684,14 @@ export function createGame(
     onEvent(message) {
       const at = performance.now() / 1000;
       night?.event(message, at);
+      const heardFrom = lobby.players.find((entry) => entry.playerId === message.playerId);
+      friday?.heard(message.kind, heardFrom && CHARACTER_NAMES[heardFrom.appearance.characterId]);
+      flight?.heard(message.kind);
       storm?.event(message, at);
+      fridayLook?.event(message.kind, message.playerId, seenPlayers.flatMap((player) => {
+        const info = lobby.players.find((candidate) => candidate.playerId === player.playerId);
+        return info ? [{ player, id: info.appearance.characterId as CharacterId }] : [];
+      }), at);
       if (message.kind === 'shot' && message.playerId === playerId) lastShot = at;
       feed.add(message, (id) => lobby.players.find((entry) => entry.playerId === id)?.name, at);
       if (message.kind === 'golfLand' && golfScene) {
@@ -1556,7 +1724,11 @@ export function createGame(
     },
     requestChat,
     requestEmote,
+    startSide,
+    pushSide: (message) => side?.push(message),
+    inSide: () => side !== null,
     onComplain(message) {
+      if (side) return side.say(message.playerId, message.line);
       const entry = playerMeshes.get(message.playerId);
       if (entry) showBubble(entry.mesh, complaintText(message.line), performance.now() / 1000);
     },
@@ -1567,6 +1739,7 @@ export function createGame(
       if (wetBy(message.playerId, message.pos, playerId, lastPlayers.find((player) => player.playerId === playerId)?.pos ?? null)) dayHud?.splash();
     },
     onEmote(message) {
+      if (side) return side.emote(message.playerId, message.emote);
       const entry = playerMeshes.get(message.playerId);
       if (entry) playEmote(entry.mesh, message.emote, performance.now() / 1000);
     },
@@ -1592,6 +1765,8 @@ export function createGame(
     courseId: course.id,
     lastSeq: () => seq,
     stop(keepPointerLock = false) {
+      side?.dispose();
+      side = null;
       stopped = true;
       cancelAnimationFrame(frameRequest);
       for (const loop of LOOPS) audio.setLoop(loop, false);
@@ -1619,12 +1794,16 @@ export function createGame(
       desert?.dispose();
       view.touchUi?.setFireLabel('Fire');
       villa?.dispose();
+      fridayLook?.dispose();
+      flight?.dispose();
       beatRing?.dispose();
       pauseOverlay.dispose();
       view.souk?.setPaused(false);
       dayHud?.dispose();
       night?.dispose();
       massage?.dispose();
+      friday?.dispose();
+      saturday?.dispose();
       storm?.dispose();
       villaSplash?.dispose();
       quarterUi?.dispose();

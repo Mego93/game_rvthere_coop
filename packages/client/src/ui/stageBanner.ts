@@ -1,4 +1,4 @@
-import { getCourseDef, type StageMessage } from '@lodgy/shared';
+import { getCourseDef, type CourseStageMessage } from '@lodgy/shared';
 
 export const STAGE_BANNER_MS = 3000;
 
@@ -6,7 +6,7 @@ export const STAGE_BANNER_MS = 3000;
 export const labelWithoutNumber = (label: string): string => label.replace(/^\d+\s+/, '');
 
 // Places whose course has no label of its own.
-export const ROOM_NAMES: Readonly<Record<string, string>> = Object.freeze({ palais: 'Palais Jade Mahalle', casino: 'Casino Thé à la Menthe' });
+export const ROOM_NAMES: Readonly<Record<string, string>> = Object.freeze({ palais: 'Palais Jade Mahalle', casino: 'Casino Thé à la Menthe', lanes: 'The lanes' });
 
 const STORY_TITLES: Readonly<Record<string, string>> = Object.freeze({
   arrival: 'Arrival in Marrakech',
@@ -22,7 +22,7 @@ const STORY_TITLES: Readonly<Record<string, string>> = Object.freeze({
 });
 
 // "Stage 2 of 5: Bridge and forest"; a course with no label shows its id. In story mode a title, never a stage count.
-export function stageBannerText(message: Pick<StageMessage, 'courseId' | 'index' | 'of'>, story = false): string {
+export function stageBannerText(message: Pick<CourseStageMessage, 'courseId' | 'index' | 'of'>, story = false): string {
   const label = getCourseDef(message.courseId)?.label ?? message.courseId;
   if (story) return STORY_TITLES[message.courseId] ?? labelWithoutNumber(label);
   return `Stage ${message.index + 1} of ${message.of}: ${labelWithoutNumber(label)}`;
@@ -31,6 +31,8 @@ export function stageBannerText(message: Pick<StageMessage, 'courseId' | 'index'
 const STYLE = `
 #stage-banner { position: fixed; top: max(72px, calc(var(--safe-top) + 56px)); left: 50%; z-index: 15; max-width: calc(100vw - 32px); transform: translateX(-50%); pointer-events: none; }
 #stage-banner[hidden] { display: none; }
+/* Below the story's Goals and Phone. */
+@media (pointer: coarse) { #stage-banner { top: calc(142px + var(--safe-top)); } }
 #stage-banner .ui-toast { display: block; padding: 12px 28px; font: 700 clamp(18px, 3.2vw, 28px)/1.2 var(--font-display); color: var(--on-glass); background: var(--glass-strong); border: 2px solid var(--glass-accent); text-align: center; text-shadow: var(--glass-text-shadow); animation: stage-banner 3s var(--ease) both; }
 @keyframes stage-banner { 0% { opacity: 0; transform: translateY(-10px); } 10%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-6px); } }
 @media (prefers-reduced-motion: reduce) { #stage-banner .ui-toast { animation: none; } }

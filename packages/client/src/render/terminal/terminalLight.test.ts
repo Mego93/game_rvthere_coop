@@ -30,4 +30,4 @@ describe('the terminal\'s baked light', () => {
   });
 });
 
-const PINNED = [7, 351564, 'c2d38d6e'];
+const PINNED = [7, 351564, '8f8422c1'];

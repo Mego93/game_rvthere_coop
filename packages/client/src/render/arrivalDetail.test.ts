@@ -117,6 +117,27 @@ describe('where the camera looks', () => {
     }
   });
 
+  it('still leaves out what is behind on a wide phone held in first person, and keeps the corners of a tilted picture', () => {
+    for (const aspect of [844 / 390, 2.4]) {
+      for (const y of [1.6, -3, 6.4]) {
+        const camera = new THREE.PerspectiveCamera(75, aspect);
+        camera.position.set(0, 1.6, 0);
+        camera.lookAt(0, y, 10);
+        camera.updateMatrixWorld();
+        const gaze = new Gaze();
+        gaze.camera = camera;
+        gaze.follow();
+        expect(gaze.sees(eye, box(0, -30))).toBe(false);
+        for (const u of [-1, 1]) {
+          for (const v of [-1, 1]) {
+            const ray = new THREE.Vector3(u, v, 0.5).unproject(camera).sub(camera.position).setY(0).normalize();
+            expect(gaze.sees(eye, box(ray.x * 30, ray.z * 30)), `${aspect} ${y} ${u} ${v}`).toBe(true);
+          }
+        }
+      }
+    }
+  });
+
   it('is everywhere when the camera looks steeply down', () => {
     expect(looking(0, -10, 5).gaze.sees(eye, box(0, -20))).toBe(true);
   });

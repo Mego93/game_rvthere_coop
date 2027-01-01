@@ -67,6 +67,8 @@ const TURN = 0.2;
 const SIDE = 0.4;
 // Steeper than this, up or down, the picture's corners reach all round.
 const STEEP = 0.5;
+// The wedge is cut by two planes, which takes less than a half turn.
+const WIDEST = 1.55;
 // What stands this near is always drawn, in metres.
 const CLOSE = 4;
 
@@ -82,8 +84,11 @@ export class Gaze {
     if (!this.camera) return;
     this.camera.updateMatrixWorld();
     const { x, y, z } = this.camera.getWorldDirection(this.ahead);
-    const half = Math.atan(Math.tan((this.camera.fov * Math.PI) / 360) * this.camera.aspect) + TURN + SIDE;
-    if (Math.abs(y) > STEEP || half > 1.5) {
+    const up = Math.tan((this.camera.fov * Math.PI) / 360);
+    const half = Math.min(WIDEST, Math.atan(up * this.camera.aspect) + TURN + SIDE);
+    // How far round the corners of a tilted picture reach.
+    const ahead = Math.sqrt(1 - y * y) - up * Math.abs(y);
+    if (Math.abs(y) > STEEP || ahead <= 0 || Math.atan((up * this.camera.aspect) / ahead) + TURN > half) {
       this.yaw = this.sides = null;
       return;
     }

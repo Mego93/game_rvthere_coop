@@ -1,10 +1,12 @@
 import type { BuiltCourse } from '@lodgy/shared';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { AIRPORT_SIGN, LATTICE_TILE, arrivalFaces, drawAirportSign, drawLattice, latticeScreen, type FaceBox, type FaceLight, type FacePanel } from './arrivalFaces';
+import { AIRPORT_SIGN, arrivalFaces, drawAirportSign, type FaceBox, type FaceLight, type FacePanel } from './arrivalFaces';
 import type { Atlas, CellRect } from './arrivalGround';
 import { canvasTexture } from './signTexture';
 
+// Of the eave's light (linear) without the sun.
+const EAVE_DIM = 0.12;
 const POSTER_W = 192;
 const POSTER_H = 272;
 const FLAG_W = 150;
@@ -274,23 +276,6 @@ function glowPoints(lights: readonly FaceLight[]): THREE.Points {
   return points;
 }
 
-// The lattice in two sheets, the shaded one behind giving it a thickness.
-function latticeMesh(course: BuiltCourse): THREE.Mesh | null {
-  const map = canvasTexture(256, Math.round((256 * LATTICE_TILE.h) / LATTICE_TILE.w), drawLattice);
-  if (!map) return null;
-  map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  const { x0, x1, y0, y1, z } = latticeScreen(course);
-  const sheets = [{ back: 0.16, shade: 0.62 }, { back: 0, shade: 1 }].map(({ back, shade }) => {
-    const sheet = new THREE.PlaneGeometry(x1 - x0, y1 - y0).rotateY(Math.PI).translate((x0 + x1) / 2, (y0 + y1) / 2, z + back);
-    const uv = sheet.getAttribute('uv');
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * (x1 - x0)) / LATTICE_TILE.w, (uv.getY(i) * (y1 - y0)) / LATTICE_TILE.h);
-    sheet.setAttribute('color', new THREE.BufferAttribute(new Float32Array(12).fill(shade), 3));
-    return sheet;
-  });
-  // The front looks north, away from the sun: a little light of its own keeps it white.
-  return new THREE.Mesh(mergeGeometries(sheets), new THREE.MeshStandardMaterial({ map, vertexColors: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.9, metalness: 0, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.12 }));
-}
-
 export interface FaceMeshOptions {
   phone: boolean;
   // Desktop at dusk or night: the signs and the lamps are lit and glow.
@@ -302,6 +287,8 @@ export interface FaceMeshes {
   group: THREE.Group;
   // The draw calls these meshes add.
   drawCalls: number;
+  // Dims the eave's white underside, which no light of the scene shades.
+  setSun(shines: boolean): void;
 }
 
 export function createFaceMeshes(course: BuiltCourse, options: FaceMeshOptions): FaceMeshes {
@@ -319,7 +306,8 @@ export function createFaceMeshes(course: BuiltCourse, options: FaceMeshOptions):
   };
   const solid = boxesGeometry(faces.boxes.filter((b) => !b.glow));
   if (solid) add(new THREE.Mesh(solid, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.05 })), 'faces-solid', true);
-  const lamps = boxesGeometry(faces.boxes.filter((b) => b.glow));
+  const glowing = faces.boxes.filter((b) => b.glow);
+  const lamps = boxesGeometry(glowing);
   if (lamps) add(new THREE.Mesh(lamps, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })), 'faces-lamps');
   const atlas = options.atlas ?? defaultSignsAtlas();
   const panels = panelsGeometry(faces.panels, atlas);
@@ -328,8 +316,6 @@ export function createFaceMeshes(course: BuiltCourse, options: FaceMeshOptions):
     if (atlas.texture) atlas.texture.anisotropy = options.phone ? 1 : 4;
     add(new THREE.Mesh(panels, new THREE.MeshStandardMaterial({ map: atlas.texture, emissiveMap: atlas.texture, emissive: 0xffffff, emissiveIntensity: glow, roughness: 0.7, metalness: 0, side: THREE.DoubleSide })), 'faces-signs');
   }
-  const lattice = latticeMesh(course);
-  if (lattice) add(lattice, 'faces-lattice');
   // The big sign has a texture of its own, drawn in code.
   const s = AIRPORT_SIGN;
   const width = 2048;
@@ -348,5 +334,15 @@ export function createFaceMeshes(course: BuiltCourse, options: FaceMeshOptions):
     group.add(spill);
   }
   const drawCalls = group.children.filter((c) => (c as THREE.Mesh).isMesh || (c as THREE.Points).isPoints).length;
-  return { group, drawCalls };
+  const colours = lamps?.getAttribute('color') as THREE.BufferAttribute | undefined;
+  const bright = colours?.array.slice();
+  // Each box has 24 corners in the merged geometry, in the order of the list.
+  const setSun = (shines: boolean) => {
+    glowing.forEach((box, i) => {
+      if (box.part !== 'eave' || !colours || !bright) return;
+      for (let at = i * 72; at < (i + 1) * 72; at++) colours.array[at] = bright[at]! * (shines ? 1 : EAVE_DIM);
+      colours.needsUpdate = true;
+    });
+  };
+  return { group, drawCalls, setSun };
 }

@@ -11,7 +11,7 @@ export const TERMINAL_MODEL_NAMES = [
   'lounge-armchair', 'plane-seats', 'galley', 'baggage-tug', 'fuel-truck', 'floodlight',
 ] as const;
 export type TerminalModelName = (typeof TERMINAL_MODEL_NAMES)[number];
-export const TERMINAL_TEXTURE_FILES = { zellige: 'terminal/zellige.jpg', plaster: 'terminal/plaster.jpg' } as const;
+export const TERMINAL_TEXTURE_FILES = { zellige: 'terminal/zellige.jpg' } as const;
 
 export interface TerminalAssets {
   // The loaded scene of a file, in its own metres and origin; null when it did not load.

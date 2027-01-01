@@ -1,8 +1,8 @@
 import type { EventMessage } from '@lodgy/shared';
 
-export type SoundName = 'impact' | 'hookAttach' | 'pickup' | 'use' | 'coin' | 'purchase' | 'hurt' | 'downed' | 'revive' | 'checkpoint' | 'vehicleLost' | 'click' | 'win' | 'beat' | 'honk' | 'splash' | 'alarm' | 'chime' | 'whoosh' | 'laugh' | 'shutter' | 'fanfare' | 'ballDrop' | 'oranges' | 'door' | 'crack' | 'aie' | 'thunder';
+export type SoundName = 'impact' | 'hookAttach' | 'pickup' | 'use' | 'coin' | 'purchase' | 'hurt' | 'downed' | 'revive' | 'checkpoint' | 'vehicleLost' | 'click' | 'win' | 'beat' | 'honk' | 'splash' | 'alarm' | 'chime' | 'whoosh' | 'laugh' | 'shutter' | 'fanfare' | 'ballDrop' | 'oranges' | 'door' | 'crack' | 'aie' | 'thunder' | 'cluck' | 'clap' | 'boo' | 'roller' | 'rumble' | 'burner';
 // 'crowd' has no file: it is synthesised.
-export type LoopName = 'engine' | 'winch' | 'rain' | 'crowd' | 'traffic' | 'dinnerMusic' | 'finaleMusic' | 'casinoMusic' | 'wheel' | 'roofRain' | 'mumble' | 'massageSoft' | 'massageDrums';
+export type LoopName = 'engine' | 'winch' | 'rain' | 'crowd' | 'traffic' | 'dinnerMusic' | 'finaleMusic' | 'casinoMusic' | 'wheel' | 'roofRain' | 'mumble' | 'massageSoft' | 'massageDrums' | 'trolleyRoll' | 'beltHum' | 'wind';
 
 // Absolute paths under public/; null means no file, and the sound is skipped.
 export const SOUND_FILES: Record<SoundName | Exclude<LoopName, 'crowd'>, string | null> = {
@@ -38,6 +38,15 @@ export const SOUND_FILES: Record<SoundName | Exclude<LoopName, 'crowd'>, string 
   crack: null,
   aie: null,
   thunder: null,
+  cluck: null,
+  clap: null,
+  trolleyRoll: null,
+  beltHum: null,
+  roller: null,
+  rumble: null,
+  boo: null,
+  burner: null,
+  wind: null,
   massageSoft: null,
   massageDrums: null,
   dinnerMusic: null,
@@ -55,6 +64,15 @@ const SOUND_OF_EVENT: Record<EventMessage['kind'], SoundName | null> = {
   // Seen, not heard: its thunder follows.
   lightning: null,
   thunder: 'thunder',
+  bread: 'pickup',
+  chickens: 'cluck',
+  tourists: 'aie',
+  taxi: 'door',
+  clap: 'clap',
+  boo: 'boo',
+  burner: 'burner',
+  horn: 'honk',
+  cloth: 'whoosh',
   impact: 'impact',
   checkpoint: 'checkpoint',
   vehicleLost: 'vehicleLost',

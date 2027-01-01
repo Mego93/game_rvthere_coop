@@ -1,4 +1,4 @@
-import { ARRIVAL_WALL_BOXES, type Box, type BuiltCourse, type TimeOfDay } from '@lodgy/shared';
+import { ARRIVAL_WALL_BOXES, type Box, type BuiltCourse, type TimeOfDay, type Weather } from '@lodgy/shared';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { DECK_TOP, BACKDROPS, BACKDROP_SINK, PARAPET_COLOUR, PODIUM_COLOUR, RENTAL_SIGN, buildingOf, coverPieces, officeContainers, terminalRoof, roofBlocks, HALL_WALL_COLOUR, type CoverKind } from './arrivalLayout';
@@ -8,7 +8,7 @@ import { groupPlacements } from './arrivalGroups';
 import { CAR_PAINTS, createDeck, createDepot, createGardens } from './arrivalYards';
 import { OCHRE, createStreet, streetBoxes, streetPlacements } from './arrivalStreet';
 import { createGroundDetail } from './arrivalGround';
-import { signsLit } from './arrivalLighting';
+import { signsLit, sunShines } from './arrivalLighting';
 import { flattenPictures, mergeStatic } from './mergeStatic';
 import { Gaze, type DetailSteps } from './arrivalDetail';
 import { loadLightPack, type LightPack } from './arrivalLight';
@@ -27,7 +27,7 @@ import { zoneAt } from './terminal/terminalZones';
 export interface ArrivalScene {
   group: THREE.Group;
   // Each frame: draws what is far off more simply, leaves out what the camera cannot see through the terminal's openings, and hides the hall's roof while the camera is over the hall inside it.
-  update(camera: { x: number; y?: number; z: number }, player?: { x: number; y: number; z: number }): void;
+  update(camera: { x: number; y?: number; z: number }, player?: { x: number; y: number; z: number }, weather?: Weather): void;
   // The cars, the palms, the luggage and the other things outside; null until their simpler versions are in.
   outdoors: Outdoors | null;
   terminal: Terminal;
@@ -134,6 +134,9 @@ function paintOchre(): void {
   });
 }
 
+// The white canopy's own soft light, with the sun and without.
+const ROOF_GLOW = { sun: 0x56585a, dim: 0x1c1d1f };
+
 // The airport district the friends arrive at, drawn over the shared course's boxes: the plain walls inside, the painted ground and the building faces, the terminal, the car park and the rental office as models, a real model on every cover box, the fountain, flags and palms by hand, and the rest dressed by the rules of dressMap. Purely visual; the shared course owns every collision.
 export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOptions = {}): ArrivalScene {
   const group = new THREE.Group();
@@ -167,11 +170,15 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
   const roof = hasModel('airport.concourse') ? modelAt('airport.concourse', fit.center.x, fit.lift, fit.center.z, fit.size) : null;
   if (roof) {
     group.add(clippedTo(roof, [new THREE.Plane(new THREE.Vector3(0, 1, 0), -fit.clipY)]));
-    // Seen from the forecourt only its underside and rim show, and they are black in the shade: a soft glow keeps the metal readable.
+    // A white canopy: seen from the forecourt only its underside and rim show, and a soft glow keeps them white in the shade.
     roof.traverse((object) => {
       const mesh = object as THREE.Mesh;
       if (!mesh.isMesh) return;
-      for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) (material as THREE.MeshStandardMaterial).emissive?.set(0x3a4654);
+      for (const material of (Array.isArray(mesh.material) ? mesh.material : [mesh.material]) as THREE.MeshStandardMaterial[]) {
+        material.map = null;
+        material.color?.setHex(0xeeece6);
+        material.emissive?.set(ROOF_GLOW.sun);
+      }
     });
     roofParts.push(roof);
   }
@@ -237,7 +244,8 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
 
   // The paving, the painted ground, the kerbs and the contact shadows (phones), then the faces of the buildings.
   group.add(createGroundDetail(course, { phone, flat: options.flat === true, seed: ARRIVAL_SEED, placements }).group);
-  group.add(createFaceMeshes(course, { phone, lit: signsLit(options.timeOfDay, phone) }).group);
+  const faces = createFaceMeshes(course, { phone, lit: signsLit(options.timeOfDay, phone) });
+  group.add(faces.group);
   // Everything so far is out of doors and is left out where the camera cannot see out. Lights stay: hiding one rebuilds every shader.
   const land: THREE.Object3D[] = [];
   const collect = (object: THREE.Object3D) => {
@@ -256,12 +264,28 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
   const gaze = shadows ? undefined : new Gaze();
   const terminal = createTerminal({ lite: phone, gaze });
   group.add(terminal.group);
+  const canopy: THREE.MeshStandardMaterial[] = [];
+  for (const part of roofParts) {
+    part.traverse((object) => {
+      const mesh = object as THREE.Mesh;
+      if (mesh.isMesh) canopy.push(...([mesh.material].flat() as THREE.MeshStandardMaterial[]));
+    });
+  }
+  let sun = true;
+  const setSun = (shines: boolean) => {
+    if (shines === sun) return;
+    sun = shines;
+    terminal.setSun(shines);
+    faces.setSun(shines);
+    for (const material of canopy) material.emissive?.set(shines ? ROOF_GLOW.sun : ROOF_GLOW.dim);
+  };
+  const time = options.timeOfDay ?? 'midday';
+  setSun(sunShines(time, 'clear'));
 
   let outdoors: Outdoors | null = null;
   let disposed = false;
   let last: Parameters<ArrivalScene['update']> | null = null;
   const pour = (light: LightPack | null) => {
-    if (disposed) return;
     outdoors = pourOutdoors(things, { phone, light });
     for (const mesh of outdoors.meshes) {
       mesh.gaze = gaze ?? null;
@@ -273,15 +297,18 @@ export function createArrivalScene(course: BuiltCourse, options: ArrivalSceneOpt
   // The things outside wait for their simpler versions, so that they are poured once only.
   if (typeof window === 'undefined') pour(null);
   else {
+    const furniture = loadTerminalAssets();
     void loadLightPack().then((light) => {
+      if (disposed) return;
       pour(light);
       // A frame is drawn between the two.
-      setTimeout(() => void loadTerminalAssets().then((assets) => terminal.build(assets, light)));
+      setTimeout(() => void furniture.then((assets) => terminal.build(assets, light)));
     });
   }
 
-  const update: ArrivalScene['update'] = (camera, player) => {
-    last = [camera, player];
+  const update: ArrivalScene['update'] = (camera, player, weather = 'clear') => {
+    last = [camera, player, weather];
+    setSun(sunShines(time, weather));
     gaze?.follow();
     terminal.update(camera, player);
     const eye = { x: camera.x, y: camera.y ?? 2, z: camera.z };

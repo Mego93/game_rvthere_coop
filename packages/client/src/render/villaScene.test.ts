@@ -151,3 +151,13 @@ test('the gym pavilion is lit by day and warmly at sunset, and the sun gets in',
   expect(inside).toBeGreaterThan(0);
   villa.update({ feet: null, absent: [], now: 30, night: false });
 });
+
+test('shows no sign from the sofa on demo night', () => {
+  const { group, update } = scene();
+  const board = getCourse('villa').spots!.find((spot) => spot.kind === 'board')!;
+  const args = { feet: { ...board.pos }, absent: [], now: 0, night: false };
+  update(args);
+  expect(group.getObjectByName('marker-board')!.visible).toBe(true);
+  update({ ...args, seated: true });
+  expect(group.getObjectByName('marker-board')!.visible).toBe(false);
+});

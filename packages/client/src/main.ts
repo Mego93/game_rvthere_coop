@@ -33,6 +33,7 @@ import { worldLobby } from './ui/story/worldLobby';
 import { WARM_BUDGET_DESKTOP_MS, WARM_BUDGET_TOUCH_MS, cancelWarm, warmCourse, warmTarget } from './render/warm';
 import { installTheme } from './ui/theme';
 import { createTouchUi } from './ui/touchUi';
+import { takesSpot } from './ui/story/friday/fridayModel';
 import { createStoryUi } from './ui/story/storyUi';
 import { createSoukUi } from './ui/souk/soukUi';
 import { createGolfResults } from './ui/golf/golfHud';
@@ -191,7 +192,7 @@ const credits = createCredits(document);
 // The tutorial first: both close on Escape in the capture phase, and the one on top (the tutorial) must take it.
 const tutorial = createTutorial(document, { touch: touchDevice, store: nameStore, onChange: () => game?.setControlsOpen(menuPanelOpen()) });
 
-const helpPanel = createControlsPanel(document, () => game?.setControlsOpen(menuPanelOpen()), () => credits.open());
+const helpPanel = createControlsPanel(document, () => game?.setControlsOpen(menuPanelOpen()), () => credits.open(), touchDevice);
 const menuPanelOpen = () => helpPanel.isOpen() || tutorial.isOpen() || storyUi.isOpen() || soukUi.isOpen();
 // Shown on its own the first time the lobby appears on this page load, unless it was finished or skipped before.
 let tutorialOffered = false;
@@ -317,6 +318,7 @@ function onLobby(message: LobbyMessage) {
   phase = message.phase;
   latestLobby = message;
   storyUi.setCharacter(message.players.find((entry) => entry.playerId === playerId)?.appearance.characterId ?? null);
+  chatPanel.setColours(new Map(message.players.map((entry) => [entry.playerId, entry.colour])));
   syncChatTimer();
   adminId = message.adminId;
   if (message.phase !== 'results') lastResults = null;
@@ -349,15 +351,25 @@ function onLobby(message: LobbyMessage) {
   if (lastResults) results.show(lastResults, adminId === playerId);
 }
 
+const SIDE_TITLES = { trolley: 'Run for the plane' } as const;
+
 // A chained run moved to another stage: the course scene is rebuilt the way a Start builds it. The server keeps the players' state and the page keeps the pointer lock; the HUD is drawn again from the next snapshot.
 function onStage(message: StageMessage) {
   if (!latestLobby || latestLobby.phase !== 'playing') return;
+  // A side stage is run by the game already on the page, behind the same banner.
+  if (message.side !== undefined) {
+    stageBanner.show(SIDE_TITLES[message.side]);
+    golfResults.hide();
+    raceResults.hide();
+    game?.startSide(message.side);
+    return;
+  }
   stageBanner.show(stageBannerText(message, latestLobby.mode === 'story'));
   golfResults.hide();
   // The result arrives just before the stage change to the camp, which is where it is read.
   if (message.courseId !== 'camp') raceResults.hide();
   stageCourse = message.courseId;
-  if (game && game.courseId === message.courseId) return;
+  if (game && game.courseId === message.courseId && !game.inSide()) return;
   firstSeq = game?.lastSeq() ?? 0;
   game?.stop(true);
   game = null;
@@ -425,9 +437,12 @@ function onMessage(message: ServerMessage) {
     case 'snapshot':
       game?.pushSnapshot(message);
       return;
+    case 'sideSnapshot':
+      game?.pushSide(message);
+      return;
     case 'event':
       if (message.kind === 'spot' && message.spotKind && message.playerId === playerId) {
-        storyUi.onSpot(message.spotKind);
+        if (!takesSpot(message.spotKind, storyUi.state())) storyUi.onSpot(message.spotKind);
         soukUi.onSpot(message.spotKind);
       }
       if ((message.kind === 'sellerGone' || message.kind === 'sellerHostile') && message.sellerId) soukUi.onSellerGone(message.sellerId);

@@ -1,9 +1,9 @@
-import type { LobbyMessage, StageMessage } from '@lodgy/shared';
+import type { LobbyMessage, CourseStageMessage } from '@lodgy/shared';
 import { describe, expect, it } from 'vitest';
 import { worldLobby } from './worldLobby';
 
 const lobby = { type: 'lobby', courseId: 'villa', timeOfDay: 'midday', weather: 'rain', mode: 'story' } as LobbyMessage;
-const stage = { type: 'stage', courseId: 'quarter', index: 0, of: 1 } as StageMessage;
+const stage = { type: 'stage', courseId: 'quarter', index: 0, of: 1 } as CourseStageMessage;
 
 describe('worldLobby', () => {
   it("takes the stage's course, time and weather", () => {

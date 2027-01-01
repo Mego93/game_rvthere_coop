@@ -1,7 +1,7 @@
 import { ARRIVAL_ROUTES, getCourse } from '@lodgy/shared';
 import { describe, expect, it } from 'vitest';
 import { DECK_TOP, buildingOf, terminalDoors, terminalFront } from './arrivalLayout';
-import { AIRPORT_SIGN, FLAG_CELLS, LATTICE_TILE, airportSignView, arrivalFaces, drawAirportSign, latticeScreen } from './arrivalFaces';
+import { AIRPORT_SIGN, FLAG_CELLS, airportSignView, arrivalFaces, drawAirportSign } from './arrivalFaces';
 import { groundYAt } from './dressMap';
 
 const arrival = getCourse('arrival');
@@ -75,23 +75,8 @@ describe('terminal faces', () => {
     }
   });
 
-  it('hangs a lattice of white diamonds along the whole front, over the exits and the flags, in front of the pillars and behind the sign', () => {
-    const screen = latticeScreen(arrival);
-    const { center, size } = buildingOf('terminal');
-    expect(screen.x0).toBeLessThanOrEqual(center.x - size.x / 2 + 1);
-    expect(screen.x1).toBeGreaterThanOrEqual(center.x + size.x / 2 - 1);
-    const under = faces.boxes.filter((b) => ['fascia', 'pole'].includes(b.part) && b.z < frontZ && Math.abs(b.x) < size.x / 2).map((b) => b.y + b.h / 2);
-    expect(screen.y0).toBeGreaterThanOrEqual(Math.max(...under));
-    expect(screen.y1).toBeLessThanOrEqual(size.y + 0.1);
-    for (const p of faces.boxes.filter((b) => b.part === 'pillar' && Math.abs(b.z - frontZ) < 1)) expect(screen.z).toBeLessThan(p.z - p.d / 2);
-    expect(AIRPORT_SIGN.center.z).toBeLessThan(screen.z);
-    // Whole diamonds only.
-    expect((screen.x1 - screen.x0) / LATTICE_TILE.w % 1).toBeCloseTo(0, 6);
-    expect((screen.y1 - screen.y0) / LATTICE_TILE.h % 1).toBeCloseTo(0, 6);
-  });
-
-  it('puts glass mullions and pillars on the walls, and never a pillar across an exit', () => {
-    expect(faces.boxes.filter((b) => b.part === 'mullion').length).toBeGreaterThan(20);
+  it('puts slim pillars on the walls, never one across an exit, and a white eave along the whole front', () => {
+    expect(faces.boxes.find((b) => b.part === 'eave')!.w).toBeGreaterThan(buildingOf('terminal').size.x);
     const pillars = faces.boxes.filter((b) => b.part === 'pillar');
     expect(pillars.length).toBeGreaterThanOrEqual(8);
     for (const p of pillars) {

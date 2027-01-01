@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CHARACTER_IDS, type CharacterId } from '../characters';
-import { STORY_DAYS, goalReady, minigameAtGate, outingAtGate, spotGoalsDone, startGoals, togetherNear, resumeAtGate, resumeGoals, savedBeforeDay, type DayDef } from './days';
+import { SKIPPED_DAYS, STORY_DAYS, goalReady, minigameAtGate, outingAtGate, spotGoalsDone, startGoals, togetherNear, resumeAtGate, resumeGoals, savedBeforeDay, type DayDef } from './days';
 
 const day = STORY_DAYS[0]!;
 const spot = { x: 0, y: 0, z: 0 };
@@ -213,4 +213,10 @@ describe('day 4, the rainy morning and the way to the riad', () => {
     expect(savedBeforeDay(wednesday, [{ id: 'breakfast', status: 'done' }])).toBe(false);
     expect(savedBeforeDay(wednesday, [])).toBe(false);
   });
+});
+
+it('Friday is day 6, with the morning first; day 5 is skipped', () => {
+  expect(STORY_DAYS[6]!.goals.map((goal) => [goal.id, goal.kind])).toEqual([['shuttle', 'shuttle'], ['flight', 'flight'], ['nap', 'nap'], ['ownGame', 'ownGame'], ['demo', 'demo']]);
+  expect(STORY_DAYS[5]).toBeUndefined();
+  expect(SKIPPED_DAYS[5]).toBe('Thursday: the Ourika road is in the races');
 });

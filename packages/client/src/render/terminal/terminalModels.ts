@@ -14,9 +14,9 @@ export interface Pour {
   s: Surfaces;
   textured: Map<string, Surface>;
   // The simpler versions of the models, once they are in.
-  light: LightPack | null;
+  light?: LightPack | null;
   // The small pictures of the models put together; null draws each with its own.
-  sheet: PictureSheet | null;
+  sheet?: PictureSheet | null;
 }
 
 function surfaceFor(p: Pour, material: THREE.MeshStandardMaterial, outdoors: boolean, twoSided: boolean): { surface: Surface; colour: number; gain?: number; cell?: Cell } {

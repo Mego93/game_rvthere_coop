@@ -1,4 +1,4 @@
-import { CHARACTER_IDS, CHARACTER_NAMES, PLAYER_COLOURS, VILLA_SOLIDS, defaultAppearance, type BuiltCourse, type CharacterId, type Spot, type Vec3 } from '@lodgy/shared';
+import { CHARACTER_IDS, CHARACTER_NAMES, PLAYER_COLOURS, VILLA_DOORS, VILLA_FLOOR, VILLA_HOUSE_RECT, VILLA_SOLIDS, defaultAppearance, type BuiltCourse, type CharacterId, type Spot, type Vec3 } from '@lodgy/shared';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SPOT_LABELS, markerShown } from '../ui/story/spots';
@@ -10,6 +10,7 @@ import { BAKED, bakeRooms } from './villaBake';
 import { createGroundPatchMeshes } from './groundPatchMesh';
 import type { SceneOptions } from './groundTextures';
 import { atlasPictures, mergeStatic } from './mergeStatic';
+import { createCuller, type Cull } from './villaCull';
 import { fitted, hasModel, instantiate, instantiateFar, shadowed, type FitSize } from './models';
 import { createPlayerMesh, disposePlayerMesh, seatPlayerMesh } from './playerMesh';
 import { PATH_LAMPS, buildGrounds, groundAt } from './villaGrounds';
@@ -24,7 +25,8 @@ export interface VillaScene {
   group: THREE.Group;
   // Moves the markers' visibility, bobs them, and seats the absent friends on the couch.
   // `wednesday` lays the breakfast and opens the six screens.
-  update(args: { feet: Vec3 | null; absent: readonly CharacterId[]; now: number; night: boolean; rain?: boolean; sunset?: boolean; wednesday?: boolean }): void;
+  // `leaving` is Saturday, the suitcases put away; `dark` is Friday at five: the lamps off, the moon at the doors and only the gate's lantern. `seated` is demo night: only what the sofa sees.
+  update(args: { feet: Vec3 | null; absent: readonly CharacterId[]; now: number; night: boolean; rain?: boolean; sunset?: boolean; wednesday?: boolean; dark?: boolean; seated?: boolean; leaving?: boolean }): void;
   dispose(): void;
 }
 
@@ -39,6 +41,7 @@ const LAP = { y: 0.47, z: -0.09 };
 const DAY_GLOW = [0.45, 0.45, 0];
 const NIGHT_GLOW = [1.8, 2.2, 1.0];
 const RAIN_GLOW = [1.3, 0.45, 0.2];
+const DARK_GLOW = [0, 0, 0];
 
 function modelAt(key: string, x: number, y: number, z: number, size: FitSize, yaw: number): THREE.Group | null {
   if (!hasModel(key)) return null;
@@ -145,6 +148,39 @@ function nightGlows(course: BuiltCourse): { group: THREE.Group } {
   return { group };
 }
 
+// Friday at five: the moon's pale light falling through the doors that lead out, and the lantern left on at the gate.
+function moonlit(course: BuiltCourse): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'moonlight';
+  group.visible = false;
+  const spills = VILLA_DOORS.filter((door) => (door.along === 'x' && door.at === VILLA_HOUSE_RECT.z1) || (door.along === 'z' && door.at === VILLA_HOUSE_RECT.x1)).map((door) => {
+    const spill = new THREE.PlaneGeometry(door.width, 2.6, 6, 6);
+    const at = spill.getAttribute('position');
+    const shade = new Float32Array(at.count * 3);
+    for (let i = 0; i < at.count; i++) {
+      const fade = Math.max(0, 1 - Math.abs(at.getX(i) / door.width) * 2) ** 0.5 * (0.5 - at.getY(i) / 2.6);
+      shade.set([0.45 * fade, 0.62 * fade, fade], i * 3);
+    }
+    spill.setAttribute('color', new THREE.BufferAttribute(shade, 3));
+    // Its bright edge on the door's line, fading into the room.
+    spill.rotateX(-Math.PI / 2);
+    if (door.along === 'x') {
+      spill.rotateY(Math.PI);
+      spill.translate(door.centre, VILLA_FLOOR.house + 0.04, door.at - 1.3);
+    } else {
+      spill.rotateY(-Math.PI / 2);
+      spill.translate(door.at - 1.3, VILLA_FLOOR.house + 0.04, door.centre);
+    }
+    return spill;
+  });
+  const light = mergeGeometries(spills)!;
+  for (const spill of spills) spill.dispose();
+  group.add(new THREE.Mesh(light, new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.32, depthWrite: false })));
+  const lantern = new THREE.BufferGeometry().setFromPoints([-4.3, 4.3].map((x) => new THREE.Vector3(x, groundAt(course, x, 30) + 3.45, 30)));
+  group.add(new THREE.Points(lantern, new THREE.PointsMaterial({ color: 0xffc47a, size: 0.7, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })));
+  return group;
+}
+
 // Light dancing on the pool floor.
 const caustics = () =>
   painted(128, 5, (c, size, random) => {
@@ -228,12 +264,14 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
   const still = new THREE.Group();
   // Furniture has no cut-out leaves, so its pictures can share one sheet; the plants keep their own.
   const furniture = new THREE.Group();
+  // The open suitcases lying about, which are put away on Saturday.
+  const luggage = new THREE.Group();
   const lamps = PATH_LAMPS.map(([x, z]) => ({ key: 'villa.gardenLight' as const, x, y: groundAt(course, x, z), z, yaw: 0, size: { y: 0.6 } }));
   for (const placement of [...PLACEMENTS, ...TABLE_LAPTOPS, ...lamps]) {
     if (lite && PHONE_SKIPS.has(placement.key)) continue;
     const model = modelAt(placement.key, placement.x, placement.y, placement.z, placement.size, placement.yaw);
     if (!model) continue;
-    (placement.key === 'airport.hedge' ? still : furniture).add(model);
+    (placement.key === 'airport.hedge' ? still : placement.key === 'villa.suitcase' ? luggage : furniture).add(model);
   }
   const stand = (key: string, x: number, z: number, size: FitSize, yaw: number, shadow = true) => {
     // Phones take a tree's or a house's far version where it has one.
@@ -250,11 +288,11 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
   for (const shrub of SHRUBS) stand(shrub.key, shrub.x, shrub.z, { y: shrub.height }, shrub.x * 3 + shrub.z, false);
   for (const house of NEIGHBOURS) stand(house.key, house.x, house.z, {}, house.yaw, false);
   for (const palm of OUTSIDE_PALMS) stand(palm.key, palm.x, palm.z, {}, palm.x, false);
-  group.add(still, furniture);
-  atlasPictures([furniture], lite ? 128 : 256);
+  group.add(still, furniture, luggage);
+  atlasPictures([furniture, luggage], lite ? 128 : 256);
   // The furniture gives a little of its own colour back after dark, on its own copies of the materials.
   const copies = new Map<THREE.Material, THREE.MeshStandardMaterial>();
-  furniture.traverse((object) => {
+  for (const root of [furniture, luggage]) root.traverse((object) => {
     if (!(object instanceof THREE.Mesh) || !(object.material instanceof THREE.MeshStandardMaterial)) return;
     let copy = copies.get(object.material);
     if (!copy) {
@@ -269,11 +307,22 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
   });
   const furnishings = [...copies.values()];
   mergeStatic(group, [still, furniture]);
+  const suitcases = mergeStatic(group, [luggage]);
   // The town and the Atlas beyond the wall.
   group.add(createBackdrop(17, lite).group);
 
   const glows = nightGlows(course);
   group.add(glows.group);
+  const moon = moonlit(course);
+  group.add(moon);
+
+  const architecture: THREE.Mesh[] = [];
+  group.traverse((object) => {
+    const mesh = object as THREE.Mesh & { isInstancedMesh?: boolean };
+    if (mesh.isMesh && !mesh.isInstancedMesh && (mesh.name.startsWith('villa-') || mesh.name === 'outdoor-merged')) architecture.push(mesh);
+  });
+  let culler: ReturnType<typeof createCuller> | null = null;
+  let cull: Cull = 'none';
 
   // Spot markers: a pill with the spot's job above it, shown within range.
   const markers: { spot: Spot; sprite: THREE.Sprite }[] = [];
@@ -338,10 +387,12 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
   let lit: boolean | null = null;
   let sky: SkyTime | null = null;
   let lamplit: boolean | null = null;
+  let unlit: boolean | null = null;
   return {
     group,
-    update({ feet, absent, now, night, rain = false, sunset = false, wednesday = false }) {
-      const time: SkyTime = night ? 'night' : rain ? 'rain' : sunset ? 'sunset' : 'day';
+    update({ feet, absent, now, night, rain = false, sunset = false, wednesday = false, dark = false, seated = false, leaving = false }) {
+      for (const mesh of suitcases) mesh.visible = !leaving;
+      const time: SkyTime = night || dark ? 'night' : rain ? 'rain' : sunset ? 'sunset' : 'day';
       breakfast.group.visible = wednesday && breakfastSeen(feet, lite);
       screens.group.visible = false;
       if (wednesday) screens.update(now, feet);
@@ -357,9 +408,11 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
         }
       }
       const grey = rain && !night;
-      if (night !== lit || grey !== lamplit) {
+      if (night !== lit || grey !== lamplit || dark !== unlit) {
         lit = night;
         lamplit = grey;
+        unlit = dark;
+        moon.visible = dark;
         glows.group.visible = night;
         // The underwater lamps light the basin from inside.
         materials.get('poolTile').emissiveIntensity = night ? 1.5 : 0.16;
@@ -368,13 +421,24 @@ export function createVillaScene(course: BuiltCourse, options: SceneOptions & { 
         relight(night, grey);
         fill.value = night ? (lite ? 0.55 : 0.3) : grey ? (lite ? 0.42 : 0.24) : lite ? 0.25 : 0.12;
         for (const material of furnishings) material.emissiveIntensity = night ? 0.3 : grey ? 0.14 : 0;
-        materials.lamps.forEach((lamp, i) => (lamp.emissiveIntensity = (night ? NIGHT_GLOW : grey ? RAIN_GLOW : DAY_GLOW)[i]!));
+        materials.lamps.forEach((lamp, i) => (lamp.emissiveIntensity = (dark ? DARK_GLOW : night ? NIGHT_GLOW : grey ? RAIN_GLOW : DAY_GLOW)[i]!));
+        if (dark) {
+          // The torches want the surfaces as they are by day, and nothing shining of itself.
+          materials.setNight(false);
+          relight(false, false);
+          materials.get('poolTile').emissiveIntensity = 0.12;
+          fill.value = 0.03;
+          for (const material of furnishings) material.emissiveIntensity = 0;
+        }
       }
+      const wanted: Cull = seated ? 'seated' : dark ? 'dark' : 'none';
+      if (wanted !== cull) (culler ??= createCuller(architecture)).set((cull = wanted));
       ripples?.offset.set((now * 0.031) % 1, (now * 0.019) % 1);
       const seconds = last === null ? 0 : Math.max(0, now - last);
       last = now;
       for (const { spot, sprite } of markers) {
-        const shown = markerShown(spot, feet);
+        // In the dark of Friday morning nothing is used but what lies about.
+        const shown = !dark && !seated && markerShown(spot, feet);
         sprite.visible = shown;
         if (shown) sprite.position.y = spot.pos.y + (spot.kind === 'laptop' ? 1.3 : 2.1) + Math.sin(now * 3 + spot.pos.x) * 0.05;
       }
