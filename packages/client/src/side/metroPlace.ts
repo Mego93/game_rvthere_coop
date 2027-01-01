@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { loadModels, preloadAssets } from '../render/models';
 import { createHomewardOverlay, type HomewardOverlay } from '../render/homeward/homewardOverlay';
 import { createMetroScene, type MetroScene } from '../render/homeward/metroScene';
-import { blendMetro, carriageFigures, cutOff, myStop, pressedToGetOff } from './endingModel';
+import { blendMetro, carriageFigures, cutOff, myStop, offTrain } from './endingModel';
 import { createMetroSounds } from './endingHeard';
 import { playHeard, type EndingSounds } from './endingPlay';
 import type { SidePlace } from './sideStage';
@@ -31,6 +31,10 @@ export function createMetroPlace({ parent, me, appearances, lite, touch, reduced
   // Told by the next stage, or by the server's effects.
   let told = false;
   let alone = false;
+  // The carriage has been on screen.
+  let drawn = false;
+  let off: CharacterId[] = [];
+  const cuts = new Set<CharacterId>();
   let getOff = false;
   let gone = false;
   let effects: MetroEffect[] = [];
@@ -60,7 +64,9 @@ export function createMetroPlace({ parent, me, appearances, lite, touch, reduced
     draw(view, seconds, _now, aspect) {
       own = view.figures.find((figure) => figure.id === me) ?? own;
       const cut = cutOff(view.metro, me, told);
+      off = offTrain(view.metro, cuts);
       if (metro && overlay) {
+        drawn = true;
         metro.react(effects);
         metro.update({ view: view.metro, figures: carriageFigures(view.figures, me, cut, own), gone: cut }, seconds, aspect);
         if (!cut) overlay.metro(view.metro, view.card ?? null);
@@ -75,6 +81,7 @@ export function createMetroPlace({ parent, me, appearances, lite, touch, reduced
     },
     happened(seen) {
       for (const effect of seen as readonly MetroEffect[]) {
+        if (effect.kind === 'cut') cuts.add(effect.id);
         if (effect.kind === 'cut' && effect.id === me) told = true;
         effects.push(effect);
       }
@@ -84,13 +91,14 @@ export function createMetroPlace({ parent, me, appearances, lite, touch, reduced
     amend: (fields) => {
       const press = getOff;
       getOff = false;
-      return pressedToGetOff(fields, press);
+      return press ? { ...fields, use: true } : fields;
     },
     leave() {
       told = true;
-      return !metro || metro.white >= 1;
+      return !drawn || metro!.white >= 1;
     },
     alone: () => alone,
+    off: () => off,
     dispose() {
       gone = true;
       for (const name of ['trainRoll', 'metro1', 'metro2', 'metro3', 'metro4', 'metro5'] as const) sounds.loop(name, false);

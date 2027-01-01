@@ -1,4 +1,4 @@
-import type { InputFields, CarriageFigure, CharacterId, FlightSideView, MetroSideView, MetroView, StreetSideView } from '@lodgy/shared';
+import { CHARACTER_IDS, type CarriageFigure, type CharacterId, type FlightSideView, type MetroSideView, type MetroView, type StreetSideView, type WalkPhase } from '@lodgy/shared';
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
@@ -36,5 +36,22 @@ export function carriageFigures(figures: CarriageFigure[], me: CharacterId, gone
   return own ? [own] : [];
 }
 
-// The server merges the interact of an input it skips, not its use, so a tap must go as both.
-export const pressedToGetOff = (fields: InputFields, button: boolean): InputFields => (button || fields.use ? { ...fields, use: true, interact: true } : fields);
+
+export const offTrain = (view: Pick<MetroView, 'aboard' | 'current'>, cut: ReadonlySet<CharacterId>): CharacterId[] =>
+  CHARACTER_IDS.filter((id) => cut.has(id) || (!view.aboard.includes(id) && view.current !== id));
+
+const MENU_SECONDS = 3;
+
+// The menu button stands over the group photo and the last words for a moment after a touch or a key, so that nobody is locked in.
+export function createQuietMenu(): { touch(): void; hidden(phase: WalkPhase, now: number): boolean } {
+  let touched = false;
+  let until = 0;
+  return {
+    touch: () => (touched = true),
+    hidden(phase, now) {
+      if (touched) until = now + MENU_SECONDS;
+      touched = false;
+      return (phase === 'group' || phase === 'dark' || phase === 'words' || phase === 'done') && now >= until;
+    },
+  };
+}

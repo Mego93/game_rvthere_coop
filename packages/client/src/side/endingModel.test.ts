@@ -1,6 +1,6 @@
 import { NEUTRAL_INPUT, homeFlightView, metroView, newHomeFlight, newMetro, type FlightSideView, type MetroSideView, type StreetSideView } from '@lodgy/shared';
 import { describe, expect, test } from 'vitest';
-import { blendFlight, blendMetro, blendStreet, carriageFigures, cutOff, myStop, pressedToGetOff } from './endingModel';
+import { blendFlight, blendMetro, blendStreet, carriageFigures, createQuietMenu, cutOff, myStop, offTrain } from './endingModel';
 
 const flight = (): FlightSideView => ({ kind: 'flight', present: ['huu'], flight: homeFlightView(newHomeFlight({ seed: 1, moments: [], present: ['huu'] })) });
 const metro = (): MetroSideView => ({
@@ -55,8 +55,34 @@ describe('the carriage', () => {
   });
 });
 
-test('a press to get off goes as interact too, which a server that skips inputs keeps', () => {
-  expect(pressedToGetOff(NEUTRAL_INPUT, true)).toMatchObject({ use: true, interact: true });
-  expect(pressedToGetOff({ ...NEUTRAL_INPUT, use: true }, false)).toMatchObject({ use: true, interact: true });
-  expect(pressedToGetOff(NEUTRAL_INPUT, false)).toEqual(NEUTRAL_INPUT);
+
+describe('the menu button on the street', () => {
+  test('is there while walking, and gone over the group photo and the last words', () => {
+    const menu = createQuietMenu();
+    expect(menu.hidden('street', 0)).toBe(false);
+    expect(menu.hidden('buzz', 1)).toBe(false);
+    for (const phase of ['group', 'dark', 'words', 'done'] as const) expect(menu.hidden(phase, 10)).toBe(true);
+  });
+
+  test('comes back for 3 s on a touch or a key, and then goes again', () => {
+    const menu = createQuietMenu();
+    menu.touch();
+    expect(menu.hidden('words', 20)).toBe(false);
+    expect(menu.hidden('words', 22.9)).toBe(false);
+    expect(menu.hidden('words', 23)).toBe(true);
+    menu.touch();
+    expect(menu.hidden('done', 30)).toBe(false);
+  });
+});
+
+describe('who has got off line 14', () => {
+  const view = { aboard: ['huu', 'luiz'], current: 'nandan' } as Parameters<typeof offTrain>[0];
+
+  test('is everybody who is neither aboard nor at their own stop', () => {
+    expect(offTrain(view, new Set())).toEqual(['sounile', 'rafael', 'alexander']);
+  });
+
+  test('and whoever is cut, even while their stop is still named', () => {
+    expect(offTrain(view, new Set(['nandan']))).toContain('nandan');
+  });
 });
