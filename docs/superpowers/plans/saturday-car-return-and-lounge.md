@@ -105,7 +105,7 @@ The app is **Instaglam**; Nandan's card is the **Américain Excès** card.
 
 ## Drawing
 
-29. The lounge looks like the trolley run's: the same camera (field of view 30°, 7° down, 9 m high at the lane, its middle at 2.75 m), the same walls, tiles, carpet, arched windows, lanterns, airfield, furniture and baked light, the same dark chips and cream lines over the picture. It fills the picture on 19.5:9 without the camera moving.
+29. The lounge looks like the trolley run's: the same camera, a little wider on a desktop (field of view 30°, 7° down, at least 9 m high and 17.6 m wide at the lane, its middle at 2.75 m), the same wall panels, columns, carpet, diamond windows, lamps, airfield, furniture and baked light (its look on `main` since 26 December), the same dark chips and cream lines over the picture. It fills the picture on 19.5:9 without the camera moving.
 30. The phone's picture: four white corners round what it shows, a red dot, "REC" and the time. It is drawn in the scene, 3.2 m wide.
 31. Each star's things: sartorial, a round mirror and a dress form; buffet, a table with food that goes; card, a card of brushed metal 0.45 m wide that needs both hands and bends his knees; guide and review, nothing but what the lounge has. The light: a ring light on a stand. The phone: on a tripod, or in the hands of the one filming.
 32. The pose wanted is shown to the star as three buttons with the wanted one named, and the time left; to the others as nothing but his figure doing it.
