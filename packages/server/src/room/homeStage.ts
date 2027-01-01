@@ -1,5 +1,6 @@
 import {
   CHARACTER_IDS,
+  LAST_SECONDS,
   canMeet,
   dropRider,
   joinMetro,
@@ -26,6 +27,8 @@ import type { SideFriend, SideStage } from './sideStage';
 const CARRIAGE_END = 5.5;
 const CARRIAGE_SPEED = 2.2;
 const PLACES = [-1.75, 1.75, -3.1, 3.1, -4.45, 4.45];
+// s from the cut to the street on the screen of the one cut off, at its longest (reduced motion).
+const WHITE_SECONDS = 12;
 
 interface Place {
   x: number;
@@ -48,6 +51,12 @@ export function createHomeStage(seed: number, friends: readonly SideFriend[], ca
   const pressing = new Set<string>();
   let effects: SideEffect[] = [];
   let over = false;
+  // The walk's clock at the last cut.
+  let cutAt: number | null = null;
+  // The last seconds count for the last one off from when he sees his street.
+  const awaitLast = () => {
+    if (cutAt !== null && home.endAt !== null) home.endAt = Math.max(home.endAt, cutAt + WHITE_SECONDS + LAST_SECONDS);
+  };
 
   const meets = (id: CharacterId) => canMeet(metro, id, id);
 
@@ -78,10 +87,14 @@ export function createHomeStage(seed: number, friends: readonly SideFriend[], ca
       stepWalkHome(home, dt, moves);
       effects = rides;
       for (const effect of rides) {
-        if (effect.kind === 'cut') leaveMetro(home, effect.id);
+        if (effect.kind === 'cut') {
+          leaveMetro(home, effect.id);
+          cutAt = home.clock;
+        }
         // The train is empty: nobody else will get off.
         if (effect.kind === 'done') for (const id of [...home.riding]) dropRider(home, id);
       }
+      awaitLast();
       if (!over && metro.phase === 'done' && home.endAt !== null && phaseAt(home.clock - home.endAt).phase === 'done') {
         over = true;
         effects.push({ kind: 'over' });
@@ -94,6 +107,7 @@ export function createHomeStage(seed: number, friends: readonly SideFriend[], ca
         if (!home.riding.includes(id)) home.riding.push(id);
       } else if (home.riding.includes(id)) leaveMetro(home, id);
       else joinStreet(home, id);
+      awaitLast();
     },
     leave(playerId) {
       const id = players.get(playerId);
