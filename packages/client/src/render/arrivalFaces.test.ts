@@ -75,8 +75,8 @@ describe('terminal faces', () => {
     }
   });
 
-  it('puts glass mullions and pillars on the walls, and never a pillar across an exit', () => {
-    expect(faces.boxes.filter((b) => b.part === 'mullion').length).toBeGreaterThan(20);
+  it('puts slim pillars on the walls, never one across an exit, and a white eave along the whole front', () => {
+    expect(faces.boxes.find((b) => b.part === 'eave')!.w).toBeGreaterThan(buildingOf('terminal').size.x);
     const pillars = faces.boxes.filter((b) => b.part === 'pillar');
     expect(pillars.length).toBeGreaterThanOrEqual(8);
     for (const p of pillars) {

@@ -67,8 +67,8 @@ function tippedChair(p: Pour, x: number, z: number, yaw: number): void {
 function hung(p: Pour, zone: ZoneName, name: Parameters<typeof board>[1], x: number, y: number, z: number, w: number, h: number, yaw: number, roof: number): void {
   const b = pen(p, zone);
   block(b, p.s.plain, x, y, z, w + 0.16, h + 0.16, 0.12, PALETTE.frame, yaw);
-  block(b, p.s.plain, x, y + h / 2 + 0.11, z, w + 0.24, 0.07, 0.18, PALETTE.brass, yaw);
-  block(b, p.s.plain, x, y - h / 2 - 0.11, z, w + 0.24, 0.07, 0.18, PALETTE.brass, yaw);
+  block(b, p.s.plain, x, y + h / 2 + 0.11, z, w + 0.24, 0.07, 0.18, PALETTE.steel, yaw);
+  block(b, p.s.plain, x, y - h / 2 - 0.11, z, w + 0.24, 0.07, 0.18, PALETTE.steel, yaw);
   for (const side of [1, -1]) board(b, name, x + Math.sin(yaw) * side * 0.066, y, z + Math.cos(yaw) * side * 0.066, w, h, yaw + (side > 0 ? 0 : Math.PI));
   const top = y + h / 2 + 0.14;
   if (roof - top < 0.04) return;
@@ -99,11 +99,11 @@ function inlays(p: Pour): void {
   const { s } = p;
   const lay = (x: number, z: number, w: number, d: number, y = 0) => {
     const b = penAt(p, x, y, z);
-    slab(b, s.zellige, x - w / 2, x + w / 2, z - d / 2, z + d / 2, y + 0.024);
     const edge = { ...s.plain, key: 'inlay', layer: 2 };
+    slab(b, edge, x - w / 2, x + w / 2, z - d / 2, z + d / 2, y + 0.024, 0xd3d8dc);
     for (const side of [-1, 1]) {
-      slab(b, edge, x - w / 2 - 0.14, x + w / 2 + 0.14, z + side * (d / 2) - 0.07, z + side * (d / 2) + 0.07, y + 0.028, PALETTE.brass);
-      slab(b, edge, x + side * (w / 2) - 0.07, x + side * (w / 2) + 0.07, z - d / 2, z + d / 2, y + 0.028, PALETTE.brass);
+      slab(b, edge, x - w / 2 - 0.14, x + w / 2 + 0.14, z + side * (d / 2) - 0.07, z + side * (d / 2) + 0.07, y + 0.028, PALETTE.inlay);
+      slab(b, edge, x + side * (w / 2) - 0.07, x + side * (w / 2) + 0.07, z - d / 2, z + d / 2, y + 0.028, PALETTE.inlay);
     }
   };
   for (const [x, z, w, d] of [[-18, -10.8, 9, 2.2], [-11.5, -11.5, 1.8, 12], [-33, -10.5, 4, 3], [-25, -20, 5, 3], [20, -20.3, 7, 2.6]] as const) lay(x, z, w, d);
@@ -112,7 +112,7 @@ function inlays(p: Pour): void {
     const b = penAt(p, x, y, z);
     const geometry = new THREE.PlaneGeometry(w, d, 4, 4);
     geometry.rotateX(-Math.PI / 2);
-    p.batch.add(b.group, b.zone, s.rug, geometry, { matrix: at(x, y + 0.034, z, yaw) });
+    p.batch.add(b.group, b.zone, s.mat, geometry, { matrix: at(x, y + 0.034, z, yaw) });
     geometry.dispose();
   };
   for (const [x, z] of [[-15, -20.9], [-28, -8.4], [-28, -19.4], [17, -20.4], [-21, -1.4], [21, -1.6]] as const) rug(x, 0, z, 3.4, 4.6, Math.PI / 2);
@@ -133,14 +133,14 @@ function walls(p: Pour): void {
       // A cash machine.
       put(s.plain, 0, 0.95, 0.08, 0.8, 1.9, 0.16, 0x2f4f6e);
       put(s.glow, 0, 1.42, 0.165, 0.46, 0.34, 0.01, 0x8fd0e0);
-      put(s.plain, 0, 1.04, 0.18, 0.5, 0.06, 0.08, PALETTE.brass);
+      put(s.plain, 0, 1.04, 0.18, 0.5, 0.06, 0.08, PALETTE.steel);
       put(s.glow, 0, 1.8, 0.165, 0.6, 0.16, 0.01, 0xffd27a);
     } else if (kind === 1) {
       // A lit display case of pottery and lanterns.
       put(s.wood, 0, 1.3, 0.06, 1.7, 1.6, 0.12, 0xb08a68);
       put(s.glow, 0, 1.3, 0.125, 1.54, 1.44, 0.01, 0xffe3ac);
       for (const row of [0.82, 1.4]) {
-        put(s.plain, 0, row - 0.02, 0.18, 1.54, 0.04, 0.12, PALETTE.brass);
+        put(s.plain, 0, row - 0.02, 0.18, 1.54, 0.04, 0.12, PALETTE.steel);
         for (let i = 0; i < 4; i++) {
           const [wx, wz] = off(-0.54 + i * 0.36, 0.18);
           tube(b, s.plain, wx, y + row + 0.12, wz, 0.07 + (i % 2) * 0.02, 0.24, [0xb65f3a, 0x2f6d9a, 0x1f7a78, 0x8c3b30][(i + Math.round(row)) % 4], 10, 0.04);
@@ -230,7 +230,7 @@ function jetbridge(p: Pour, poster: (name: string) => [number, number, number, n
     geometry.dispose();
   };
   for (const [wall, side] of [[6, 1], [9, -1]] as const) {
-    run(wall + side * 0.09, 0.95, 0.05, 0.06, s.plain, PALETTE.brass);
+    run(wall + side * 0.09, 0.95, 0.05, 0.06, s.plain, PALETTE.steel);
     run(wall + side * 0.12, 0.02, 0.07, 0.02, s.glow, 0x9fe0ff);
     for (let z = 27.5; z < to; z += 2.4) block(b, s.plain, wall + side * 0.045, floor(z) + 0.93, z, 0.09, 0.03, 0.04, PALETTE.frame);
   }
@@ -239,7 +239,7 @@ function jetbridge(p: Pour, poster: (name: string) => [number, number, number, n
     const side = i % 2 ? -1 : 1;
     const x = (i % 2 ? 9 : 6) + side * 0.075;
     panel(b, posters, x, floor(z) + 1.6, z, 0.72, 0.98, (side * Math.PI) / 2, { cell: poster(names[i]!) });
-    block(b, s.plain, x - side * 0.015, floor(z) + 1.6, z, 0.02, 1.06, 0.8, PALETTE.brass);
+    block(b, s.plain, x - side * 0.015, floor(z) + 1.6, z, 0.02, 1.06, 0.8, PALETTE.steel);
   });
   for (const [x, yaw] of [[6.085, Math.PI / 2], [8.915, -Math.PI / 2]] as const) board(b, 'step', x, floor(54) + 1.75, 54, 1.3, 0.33, yaw);
 }
@@ -250,8 +250,8 @@ function lounge(p: Pour): void {
   const b = pen(p, 'lounge');
   const table = (x: number, z: number, n: number) => {
     tube(b, s.wood, x, U + 0.36, z, 0.5, 0.06, 0xc9a684, 18);
-    tube(b, s.plain, x, U + 0.33, z, 0.51, 0.02, PALETTE.brass, 18);
-    tube(b, s.plain, x, U + 0.17, z, 0.06, 0.32, PALETTE.brass, 8);
+    tube(b, s.plain, x, U + 0.33, z, 0.51, 0.02, PALETTE.steel, 18);
+    tube(b, s.plain, x, U + 0.17, z, 0.06, 0.32, PALETTE.steel, 8);
     tube(b, s.plain, x, U + 0.02, z, 0.26, 0.04, PALETTE.frame, 14);
     for (let i = 0; i < 3; i++) block(b, s.plain, x - 0.14 + i * 0.05, U + 0.397 + i * 0.012, z + 0.08, 0.26, 0.012, 0.34, [0x2b4a7a, 0xf1eee4, 0xb8322a][(i + n) % 3], n + i * 0.4);
     for (const [dx, dz] of [[0.22, -0.14], [0.12, -0.3]] as const) {
@@ -262,7 +262,7 @@ function lounge(p: Pour): void {
   const rug = (x: number, z: number, w: number, d: number, yaw = 0) => {
     const geometry = new THREE.PlaneGeometry(w, d, 4, 4);
     geometry.rotateX(-Math.PI / 2);
-    p.batch.add(b.group, b.zone, s.rug, geometry, { matrix: at(x, U + 0.036, z, yaw) });
+    p.batch.add(b.group, b.zone, s.mat, geometry, { matrix: at(x, U + 0.036, z, yaw) });
     geometry.dispose();
   };
   const pouf = (x: number, z: number, colour: number) => {
@@ -289,7 +289,7 @@ function lounge(p: Pour): void {
   for (const x of [-27, -12.5, -5.5, 2.5, 19, 35]) {
     block(b, s.plain, x, U + 0.55, TERMINAL.z0 - 0.21, 0.22, 1.1, 0.1, PALETTE.teal);
     block(b, s.glow, x, U + 0.9, TERMINAL.z0 - 0.265, 0.12, 0.2, 0.01, 0x9fe0c8);
-    block(b, s.plain, x, U + 1.12, TERMINAL.z0 - 0.21, 0.26, 0.04, 0.14, PALETTE.brass);
+    block(b, s.plain, x, U + 1.12, TERMINAL.z0 - 0.21, 0.26, 0.04, 0.14, PALETTE.steel);
   }
 }
 

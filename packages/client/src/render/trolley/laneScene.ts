@@ -93,7 +93,7 @@ const SHAKES: Partial<Record<RunEffect['kind'], number>> = { bump: 0.4, hardStop
 
 // The game's lights and fog for this place: the lane carries its own light in its colours, and its own lamps for the figures.
 export function laneLook(look: Look): Look {
-  return { ...look, sky: 0xf3dcc0, sunIntensity: 0, ambient: 0, environmentIntensity: 0, backgroundIntensity: 1, hdriBackground: false, exposure: 1, rain: false, headlights: false, playerLights: false, fog: { colour: 0xf3dcc0, near: 400, far: 500 } };
+  return { ...look, sky: 0xdde5ea, sunIntensity: 0, ambient: 0, environmentIntensity: 0, backgroundIntensity: 1, hdriBackground: false, exposure: 1, rain: false, headlights: false, playerLights: false, fog: { colour: 0xdde5ea, near: 400, far: 500 } };
 }
 
 export function createLaneScene(options: LaneSceneOptions): LaneScene {
@@ -105,16 +105,18 @@ export function createLaneScene(options: LaneSceneOptions): LaneScene {
   const signs: SetSurfaces = {
     signs: laneSignSurface(),
     posters: signSurfaces().posters,
-    sun: { key: 'sunpatch', kind: 'decal', map: null, layer: 4, opacity: 0.22, doubleSide: true },
+    sun: { ...surfaces.sun, key: 'sunpatch', layer: 4, opacity: surfaces.sun.map ? 0.55 : 0.1, doubleSide: true },
+    // Fainter than the terminal's, so that what stands before a window is not lost in its stars.
+    glazing: { ...surfaces.glazing, key: 'lane-glazing', opacity: surfaces.glazing.map ? 0.55 : 0.16 },
     halo: { key: 'halo', kind: 'decal', map: canvasTexture(128, 128, drawHalo), layer: 1, opacity: 0.6 },
   };
   const own = new Set<THREE.Texture>();
   for (const s of [...Object.values(surfaces), ...Object.values(signs)]) if (s.map) own.add(s.map);
 
-  const front = new THREE.DirectionalLight(0xfff1dc, 1.9);
+  const front = new THREE.DirectionalLight(0xfff8ee, 1.9);
   front.position.set(-4, 9, 12);
   const light = new THREE.Group();
-  light.add(new THREE.HemisphereLight(0xfff6ea, 0xb09a88, 1.9), front, front.target);
+  light.add(new THREE.HemisphereLight(0xfbfbfa, 0x9ea2a6, 1.9), front, front.target);
 
   let set: THREE.Object3D | null = null;
   let movers: Movers | null = null;
@@ -143,7 +145,6 @@ export function createLaneScene(options: LaneSceneOptions): LaneScene {
   const build = (assets: TerminalAssets | null) => {
     if (gone) return;
     clear();
-    surfaces.plaster.map = assets?.textures.plaster ?? null;
     surfaces.zellige.map = assets?.textures.zellige ?? null;
     const pour: Pour = { batch: new LaneBatch(), s: surfaces, textured: new Map() };
     buildLaneSet(pour, signs, assets ? { assets, game } : null, { lite: options.lite });

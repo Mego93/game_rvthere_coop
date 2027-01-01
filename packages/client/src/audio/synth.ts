@@ -3,13 +3,13 @@ import { eveningSamples, isEvening, LOOP_SECONDS } from './music';
 export { LOOP_SECONDS };
 
 // Tuesday's sounds are made here: no recording is shipped, so there is nothing to credit.
-export const SYNTHESISED = ['beat', 'honk', 'splash', 'alarm', 'chime', 'whoosh', 'laugh', 'shutter', 'fanfare', 'ballDrop', 'wheel', 'dinnerMusic', 'finaleMusic', 'casinoMusic', 'roofRain', 'mumble', 'oranges', 'door', 'massageSoft', 'massageDrums', 'crack', 'aie', 'thunder', 'cluck', 'clap', 'boo', 'trolleyRoll', 'beltHum', 'roller', 'rumble'] as const;
+export const SYNTHESISED = ['beat', 'honk', 'splash', 'alarm', 'chime', 'whoosh', 'laugh', 'shutter', 'fanfare', 'ballDrop', 'wheel', 'dinnerMusic', 'finaleMusic', 'casinoMusic', 'roofRain', 'mumble', 'oranges', 'door', 'massageSoft', 'massageDrums', 'crack', 'aie', 'thunder', 'cluck', 'clap', 'boo', 'trolleyRoll', 'beltHum', 'roller', 'rumble', 'burner', 'wind'] as const;
 export type SynthName = (typeof SYNTHESISED)[number];
 
 const TAU = Math.PI * 2;
 const PEAK = 0.7;
 
-const SECONDS = { beat: 0.12, honk: 0.45, splash: 1.1, alarm: 1.4, roofRain: 2, mumble: 2, oranges: 1.6, door: 1.2, cluck: 1.1, clap: 0.6, boo: 1, trolleyRoll: 1, beltHum: 1, roller: 0.9, rumble: 0.8 };
+const SECONDS = { beat: 0.12, honk: 0.45, splash: 1.1, alarm: 1.4, roofRain: 2, mumble: 2, oranges: 1.6, door: 1.2, cluck: 1.1, clap: 0.6, boo: 1, trolleyRoll: 1, beltHum: 1, roller: 0.9, rumble: 0.8, burner: 1.8, wind: 2 };
 
 const square = (phase: number) => Math.tanh(4 * Math.sin(TAU * phase));
 
@@ -36,6 +36,14 @@ export function synthSamples(name: SynthName, rate: number, rand: () => number =
       if (rand() < 90 / rate) drop = 1;
       drop *= Math.exp(-260 / rate);
       out[i] = (low * 0.6 + drop * Math.sin(TAU * 2100 * t) * 0.35) * Math.min(1, t * 100, left * 200);
+    } else if (name === 'burner') {
+      // Gas lit all at once, then its roar.
+      low += (rand() * 2 - 1 - low) * (0.12 + 0.5 * Math.exp(-t * 9));
+      out[i] = low * Math.min(1, t * 25, left * 3) * (0.85 + 0.15 * Math.sin(TAU * 31 * t));
+    } else if (name === 'wind') {
+      // Dark noise that swells twice a loop.
+      low += (rand() * 2 - 1 - low) * 0.035;
+      out[i] = low * (0.7 + 0.3 * Math.sin(TAU * t)) * Math.min(1, t * 50, left * 100);
     } else if (name === 'mumble') {
       // Two voices taking turns, syllables without words.
       const second = t % 1 >= 0.5;

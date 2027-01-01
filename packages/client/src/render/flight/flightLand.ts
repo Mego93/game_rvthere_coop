@@ -3,7 +3,7 @@ import { hash, merged, noise, type Part } from '../campGeometry';
 import { balloonMaterial, farBalloon } from './balloonShapes';
 import { CLOTH_DESIGNS, clothAtlas } from './cloth';
 import { SUN_AZIMUTH } from './dawnSky';
-import { fastNoise, FIELDS_Z, fieldDistance, GROUND_Y, GROVES, heightAt, LAND, plotAt, riverAt, smooth, trackAt, VILLAGES } from './landShape';
+import { duneAt, fastNoise, FIELDS_Z, fieldDistance, GROUND_Y, GROVES, heightAt, LAND, plotAt, riverAt, smooth, trackAt, VILLAGES } from './landShape';
 
 // The Agafay under the flight: stony hills, dry beds, tracks, groves, plots and earth villages, the Atlas under the sun, and far balloons.
 
@@ -21,14 +21,55 @@ const SCRUB = rgb(0x7a7650);
 const TRACK = rgb(0xe6cfa8);
 const SAND = rgb(0xdcb98a);
 const GROVE = rgb(0x776340);
+const DUNE_LIT = rgb(0xecc58c);
+const DUNE_SHADE = rgb(0x8a5744);
+const SHADOW = rgb(0x4a3040);
 const CROPS: readonly Rgb[] = [rgb(0x8a9040), rgb(0xc7a254), rgb(0xa06040), rgb(0x6f8a48)];
 
 const blend = (out: Rgb, to: Rgb, amount: number) => {
   for (let i = 0; i < 3; i++) out[i] = out[i]! + (to[i]! - out[i]!) * amount;
 };
 
+// Where a palm stands: the same for the tree and for its shadow.
+function palmSpots(count: number): { x: number; z: number; size: number; tall: number; yaw: number }[] {
+  const which: number[] = GROVES.flatMap((g, i) => Array.from({ length: Math.floor(g.share * count) }, () => i));
+  return which.map((grove, i) => {
+    const g = GROVES[grove]!;
+    const a = hash(i, 5) * Math.PI * 2;
+    const r = Math.sqrt(hash(i, 6));
+    const size = 0.75 + 0.6 * hash(i, 7);
+    return { x: g.x + Math.cos(a) * r * g.rx, z: g.z + Math.sin(a) * r * g.rz, size, tall: size * (0.85 + 0.35 * hash(i, 8)), yaw: hash(i, 9) * Math.PI * 2 };
+  });
+}
+
+interface Shade {
+  x: number;
+  z: number;
+  // m along the way from the sun, and across it.
+  along: number;
+  across: number;
+}
+
+// The long shadows of a low sun: each palm's thin trunk with its crown at the end, and the houses' in the villages.
+function shades(palmCount: number, sunX: number, sunZ: number): Shade[] {
+  const out: Shade[] = [];
+  const away = (x: number, z: number, at: number, along: number, across: number) => out.push({ x: x - sunX * at, z: z - sunZ * at, along, across });
+  for (const p of palmSpots(palmCount)) {
+    away(p.x, p.z, p.tall * 5, p.tall * 5, 0.7);
+    away(p.x, p.z, p.tall * 11, p.size * 3.6, p.size * 2.2);
+  }
+  for (const v of VILLAGES) {
+    for (let c = 0; c < v.houses / 3; c++) {
+      const a = c * 2.4 + v.turn;
+      const r = 9.5 * Math.sqrt(c);
+      away(v.x + Math.cos(a) * r * 1.25, v.z + Math.sin(a) * r, 8, 9, 4);
+    }
+  }
+  return out;
+}
+
 // The land's colours from above, painted once: finer than its triangles can show.
-function paintLand(lite: boolean): THREE.DataTexture {
+function paintLand(lite: boolean, palmCount: number): THREE.DataTexture {
   const width = lite ? 320 : 512;
   const height = lite ? 768 : 1280;
   const data = new Uint8Array(width * height * 4);
@@ -36,12 +77,14 @@ function paintLand(lite: boolean): THREE.DataTexture {
   const dz = (LAND.to - LAND.from) / height;
   const sunX = Math.sin(SUN_AZIMUTH);
   const sunZ = -Math.cos(SUN_AZIMUTH);
+  const cast = shades(palmCount, sunX, sunZ);
   // Small gullies, drawn lit from the sun's side.
   const crease = (x: number, z: number) => Math.abs(fastNoise(x + fastNoise(x, z, 27) * 16, z + fastNoise(z, x, 31) * 16, 19) - 0.5) * 2;
   for (let j = 0; j < height; j++) {
     const z = LAND.from + (j + 0.5) * dz;
     const groves = GROVES.filter((g) => Math.abs(g.z - z) < g.rz * 1.3);
     const villages = VILLAGES.filter((v) => Math.abs(v.z - z) < 40);
+    const near = cast.filter((c) => Math.abs(c.z - z) < c.along + c.across);
     for (let i = 0; i < width; i++) {
       const x = -LAND.halfX + (i + 0.5) * dx;
       const colour: Rgb = [...EARTH];
@@ -66,6 +109,14 @@ function paintLand(lite: boolean): THREE.DataTexture {
         const d = Math.hypot((x - g.x) / g.rx, (z - g.z) / g.rz) + (fastNoise(x, z, 13) - 0.5) * 0.7;
         blend(colour, GROVE, smooth(1.15, 0.75, d) * 0.85);
         scrub += smooth(1.2, 0.7, d) * 0.45;
+      }
+      const dune = duneAt(x, z);
+      if (dune) {
+        // Pale and rising on the windward side, a sharp crest, and the slip face in shadow.
+        const { share, phase } = dune;
+        blend(colour, DUNE_LIT, share * (0.45 + 0.5 * smooth(0.1, 0.7, phase)) * smooth(0.76, 0.7, phase));
+        blend(colour, DUNE_SHADE, share * smooth(0.7, 0.76, phase) * smooth(1, 0.8, phase) * 0.85);
+        scrub *= 1 - share;
       }
       const plot = plotAt(x, z);
       if (plot) {
@@ -93,6 +144,13 @@ function paintLand(lite: boolean): THREE.DataTexture {
         blend(colour, sand, smooth(34, 20, field) * 0.92);
       }
       scrub *= smooth(2, 4, track) * smooth(26, 40, field) * smooth(3, 7, river);
+      let shade = 0;
+      for (const c of near) {
+        const u = (x - c.x) * sunX + (z - c.z) * sunZ;
+        const v = (z - c.z) * sunX - (x - c.x) * sunZ;
+        shade = Math.max(shade, smooth(1.3, 0.7, Math.hypot(u / c.along, v / Math.max(c.across, dx * 0.8))));
+      }
+      blend(colour, SHADOW, shade * 0.55);
       const o = (j * width + i) * 4;
       data[o] = colour[0];
       data[o + 1] = colour[1];
@@ -326,13 +384,10 @@ function scatter(mesh: THREE.InstancedMesh, at: (i: number) => { x: number; z: n
 
 // Each grove gets its share of the palms.
 function palms(geometry: THREE.BufferGeometry, material: THREE.Material, count: number): THREE.InstancedMesh {
-  const which: number[] = GROVES.flatMap((g, i) => Array.from({ length: Math.floor(g.share * count) }, () => i));
-  return scatter(new THREE.InstancedMesh(geometry, material, which.length), (i) => {
-    const g = GROVES[which[i]!]!;
-    const a = hash(i, 5) * Math.PI * 2;
-    const r = Math.sqrt(hash(i, 6));
-    const size = 0.75 + 0.6 * hash(i, 7);
-    return { x: g.x + Math.cos(a) * r * g.rx, z: g.z + Math.sin(a) * r * g.rz, scale: [size, size * (0.85 + 0.35 * hash(i, 8)), size], yaw: hash(i, 9) * Math.PI * 2, y: -0.2 };
+  const spots = palmSpots(count);
+  return scatter(new THREE.InstancedMesh(geometry, material, spots.length), (i) => {
+    const { x, z, size, tall, yaw } = spots[i]!;
+    return { x, z, scale: [size, tall, size], yaw, y: -0.2 };
   });
 }
 
@@ -676,7 +731,8 @@ export function createFlightLand(lite: boolean): FlightLand {
   group.name = 'flight-land';
   const scroll = new THREE.Group();
   scroll.name = 'land-scroll';
-  const map = paintLand(lite);
+  const palmCount = lite ? 54 : 82;
+  const map = paintLand(lite, palmCount);
   const grain = paintGrain();
   const atlas = clothAtlas(true);
   const uniforms = { travel: { value: 0 }, rise: { value: 0 } };
@@ -694,7 +750,7 @@ export function createFlightLand(lite: boolean): FlightLand {
   const plain = new THREE.Mesh(apron(), far);
   plain.name = 'land-plain';
   plain.frustumCulled = false;
-  const trees = palms(palm(lite), leaves, lite ? 80 : 140);
+  const trees = palms(palm(lite), leaves, palmCount);
   trees.name = 'land-palms';
   const houses = new THREE.Mesh(villages(lite), matt);
   houses.name = 'land-villages';
