@@ -67,11 +67,11 @@ export function createAlbumField(doc: Document, word: AlbumWord): AlbumField {
   element.append(style, title, row, line, forget);
 
   input.addEventListener('keydown', (event) => {
-    const { key, isComposing } = event as KeyboardEvent;
+    const { key, isComposing, repeat } = event as KeyboardEvent;
     // Escape still closes the menu and Tab still moves on.
     if (key === 'Escape' || key === 'Tab') return;
     event.stopPropagation();
-    if (key === 'Enter' && !isComposing && !open.disabled) submit();
+    if (key === 'Enter' && !repeat && !isComposing && !open.disabled) submit();
   });
 
   let timer: number | null = null;
