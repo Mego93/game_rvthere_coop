@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { holdInRightHand } from './handItem';
 import { createAnimator, type Animator, type AnimatorMotion } from './humanAnimator';
 import { motionFor } from './humanMotion';
-import { createFigureClock, createHuman, disposeHuman, lookFor, type Human, type HumanLook } from './humanRig';
+import { attachToBone, createFigureClock, createHuman, disposeHuman, lookFor, type Human, type HumanLook } from './humanRig';
 import { hasModel, instantiate, shadowed } from './models';
 
 export const HEAD_RADIUS = 0.2 * CHARACTER_SCALE;
@@ -28,18 +28,23 @@ function nameSprite(name: string): THREE.Sprite {
   canvas.height = LABEL_HEIGHT;
   const context = canvas.getContext('2d');
   if (context) {
-    context.font = '600 30px system-ui, sans-serif';
+    context.font = '700 40px system-ui, sans-serif';
     context.textAlign = 'center';
     context.textBaseline = 'middle';
     context.shadowColor = 'rgba(0, 0, 0, 0.85)';
     context.shadowBlur = 6;
     context.shadowOffsetY = 1;
+    // A dark rim round the letters, so that they read against a pale sky too.
+    context.lineJoin = 'round';
+    context.lineWidth = 8;
+    context.strokeStyle = 'rgba(0, 0, 0, 0.75)';
+    context.strokeText(name, LABEL_WIDTH / 2, LABEL_HEIGHT / 2, LABEL_WIDTH - 8);
     context.fillStyle = '#fff';
     context.fillText(name, LABEL_WIDTH / 2, LABEL_HEIGHT / 2, LABEL_WIDTH - 8);
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true }));
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, fog: false, toneMapped: false }));
   sprite.scale.set(1.0, 0.25, 1);
   sprite.position.y = PLAYER_HEIGHT + NAME_TAG_OFFSET;
   sprite.name = 'label';
@@ -119,10 +124,25 @@ function headHeight(mesh: THREE.Group, figure: Figure): THREE.Vector3 {
   return mesh.worldToLocal(figure.human.bones.head.getWorldPosition(headPoint));
 }
 
+// What a friend has on instead of his own clothes, on Friday at five.
+export interface MorningWear {
+  look: HumanLook;
+  shoes: readonly (THREE.Object3D | null)[];
+}
+
 // The human in the look of its appearance or else its top in the player's colour, turned to face -Z; null when its files did not load.
-function createCharacter(colour: string, appearance?: Appearance): THREE.Group | null {
-  const human = createHuman(appearance ? lookFor(appearance) : plainLook(colour));
+function createCharacter(colour: string, appearance?: Appearance, morning?: MorningWear): THREE.Group | null {
+  const human = createHuman(morning?.look ?? (appearance ? lookFor(appearance) : plainLook(colour)));
   if (!human) return null;
+  // One shoe or both, set on the feet while the figure still stands in its rest pose.
+  morning?.shoes.forEach((shoe, i) => {
+    if (!shoe) return;
+    const bone = human.root.getObjectByName(i === 0 ? 'foot_l' : 'foot_r') as THREE.Bone | undefined;
+    if (!bone) return;
+    human.root.updateWorldMatrix(true, true);
+    const foot = human.root.worldToLocal(bone.getWorldPosition(new THREE.Vector3()));
+    attachToBone(human, bone, shoe, new THREE.Vector3(foot.x, 0, foot.z + 0.05));
+  });
   const group = new THREE.Group();
   group.add(human.root);
   // The file's front is +Z; players face -Z.
@@ -152,9 +172,9 @@ function createCharacter(colour: string, appearance?: Appearance): THREE.Group |
 }
 
 // The human (or a capsule body and a sphere head in the player's colour, a dark visor on the front (-Z), ignoring the appearance), and the name above.
-export function createPlayerMesh(name: string, colour: string, appearance?: Appearance): THREE.Group {
+export function createPlayerMesh(name: string, colour: string, appearance?: Appearance, morning?: MorningWear): THREE.Group {
   const safe = PLAYER_COLOUR_PATTERN.test(colour) ? colour : PLAYER_COLOURS[0];
-  const character = createCharacter(safe, appearance);
+  const character = createCharacter(safe, appearance, morning);
   if (character) {
     character.add(nameSprite(name));
     return character;

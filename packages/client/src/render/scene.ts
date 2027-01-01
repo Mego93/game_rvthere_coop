@@ -165,7 +165,8 @@ export function createScene(course: BuiltCourse, options: SceneOptions = {}): TH
   if (walls) scene.add(walls);
   if (deck.size > 0 || rails.size > 0) scene.add(createBridgeMeshes(bridges));
   scene.add(createWaterMeshes(course, options));
-  scene.add(createTerrainMesh(course, options));
+  // A course whose terrain was taken away has only the flat surround left: one draw, not a draw a square.
+  if (options.surround !== false) scene.add(createTerrainMesh(course, course.terrain?.length === 0 ? { ...options, wholeTerrain: true } : options));
   // Three logs an error for an add() with nothing in it, which a course without a Souleyman would cause.
   const figures = createSouleymanMeshes(souleymanPlacements(course.checkpoints));
   if (figures.length > 0) scene.add(...figures);

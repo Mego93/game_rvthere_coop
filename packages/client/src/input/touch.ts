@@ -154,6 +154,9 @@ export function createTouchSource({ surface, win, doc, width, controls }: TouchS
       drain();
       return { yaw: look.yaw(), pitch: look.pitch() };
     },
+    turn(yaw, pitch) {
+      look.apply(-yaw, -pitch, 1);
+    },
     joystick: () => tracker.joystick(),
     dispose() {
       cancelAll();

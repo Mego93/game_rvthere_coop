@@ -1,6 +1,12 @@
+import type { FlightBoard, FlightView } from './story/flight';
+import { GARMENTS, type Garment } from './story/flightConstants';
 import { DINNER_PARTS, TIP_GESTURES } from './story/constants';
 import type { DinnerView, TipGesture } from './story/dinner';
+import { DEMO_PHASES, type DemoView } from './story/demo';
+import { CLOTHES, type DressingView } from './story/dressing';
 import type { JamView } from './story/jam';
+import type { OwnGamesView } from './story/ownGame';
+import { LANE_VEHICLES, type RideView, type SearchView } from './story/shuttle';
 import type { MassageView } from './story/massage';
 import type { Lane } from './story/massageSong';
 import type { WindscreenView } from './story/windscreen';
@@ -104,6 +110,16 @@ export type ClientMessage =
   | { type: 'gesture'; choice: TipGesture; took: number }
   | { type: 'bet'; bet: Bet | null }
   | { type: 'betReady'; on: boolean }
+  // Demo night: the presenter's answer to a bug, the audience's noise, and the vote.
+  | { type: 'excuse'; choice: TipGesture; took: number }
+  | { type: 'clap' }
+  | { type: 'boo' }
+  | { type: 'demoVote'; for: CharacterId }
+  // The balloon flight: take or leave the burner, one level up or down, a thing or 'gas' from the deck, and who is being helped up (null lets go).
+  | { type: 'flightBurner'; take: boolean }
+  | { type: 'flightBurn'; way: 1 | -1 }
+  | { type: 'flightGrab'; what: string }
+  | { type: 'flightHelp'; id: CharacterId | null }
   // PrimeGolf: yaw in radians, power in [0, 1] and curve in [-1, 1]; accepted from the player on turn only.
   | { type: 'golfShot'; yaw: number; power: number; curve: number }
   | { type: 'resetWeek' }
@@ -238,7 +254,7 @@ export interface PlayerSnapshot {
   slide?: { ticks: number; cooldown: number; air: number; dirX: number; dirZ: number; launch?: number };
 }
 
-export const EVENT_KINDS = ['impact', 'checkpoint', 'vehicleLost', 'pickup', 'use', 'hookAttach', 'hookDetach', 'coin', 'buy', 'hurt', 'downed', 'revive', 'respawn', 'goatHit', 'scooterHit', 'outOfBounds', 'eat', 'shot', 'stab', 'spot', 'golfLand', 'golfEnd', 'sellerOffer', 'sellerGone', 'sellerHostile', 'knock', 'honk', 'invited', 'tipPaid', 'tipDodged', 'laugh', 'flash', 'cake', 'ballDrop', 'lightning', 'thunder', 'win'] as const;
+export const EVENT_KINDS = ['impact', 'checkpoint', 'vehicleLost', 'pickup', 'use', 'hookAttach', 'hookDetach', 'coin', 'buy', 'hurt', 'downed', 'revive', 'respawn', 'goatHit', 'scooterHit', 'outOfBounds', 'eat', 'shot', 'stab', 'spot', 'golfLand', 'golfEnd', 'sellerOffer', 'sellerGone', 'sellerHostile', 'knock', 'honk', 'invited', 'tipPaid', 'tipDodged', 'laugh', 'flash', 'cake', 'ballDrop', 'lightning', 'thunder', 'bread', 'chickens', 'tourists', 'taxi', 'clap', 'boo', 'burner', 'horn', 'cloth', 'win'] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 
 export interface EventMessage {
@@ -354,6 +370,15 @@ export interface DaySummaryMessage {
   done: string[];
   missed: string[];
   skipped: string[];
+  // Friday: what is worth remembering of the flight.
+  flight?: FlightMoments;
+}
+
+export interface FlightMoments {
+  late: boolean;
+  photo: boolean;
+  falls: Partial<Record<CharacterId, number>>;
+  back: { by: CharacterId; owner: CharacterId; garment: Garment }[];
 }
 
 export const HAGGLE_ACTIONS = ['refuse', 'accept', 'counter'] as const;
@@ -435,6 +460,18 @@ export interface StoryStateMessage {
   vibing?: CharacterId[];
   dinner?: DinnerView;
   casino?: CasinoView;
+  // Friday's morning: the dressing in the villa, the search in the lanes and the ride.
+  dressing?: DressingView;
+  search?: SearchView;
+  ride?: RideView;
+  // The balloon flight as this friend sees it; `board` from the moment it is put up.
+  flight?: FlightView & { board?: FlightBoard };
+  // Friday's afternoon and evening. `cup`: who has the winner's cup on the table.
+  ownGames?: OwnGamesView;
+  lying?: CharacterId[];
+  napped?: CharacterId[];
+  demo?: DemoView;
+  cup?: CharacterId[];
 }
 
 export interface ToastMessage {
@@ -673,6 +710,23 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       const { choice, took } = fields;
       return (TIP_GESTURES as readonly unknown[]).includes(choice) && finite(took) && took >= 0 ? { type: 'gesture', choice: choice as TipGesture, took } : null;
     }
+    case 'excuse': {
+      const { choice, took } = fields;
+      return (TIP_GESTURES as readonly unknown[]).includes(choice) && finite(took) && took >= 0 ? { type: 'excuse', choice: choice as TipGesture, took } : null;
+    }
+    case 'clap':
+    case 'boo':
+      return { type: fields.type };
+    case 'demoVote':
+      return isCharacterId(fields.for) ? { type: 'demoVote', for: fields.for } : null;
+    case 'flightBurner':
+      return typeof fields.take === 'boolean' ? { type: 'flightBurner', take: fields.take } : null;
+    case 'flightBurn':
+      return fields.way === 1 || fields.way === -1 ? { type: 'flightBurn', way: fields.way } : null;
+    case 'flightGrab':
+      return typeof fields.what === 'string' && fields.what !== '' && fields.what.length <= 40 ? { type: 'flightGrab', what: fields.what } : null;
+    case 'flightHelp':
+      return fields.id === null || isCharacterId(fields.id) ? { type: 'flightHelp', id: fields.id } : null;
     case 'bet': {
       const bet = fields.bet;
       if (bet === null) return { type: 'bet', bet: null };
@@ -852,6 +906,40 @@ const isCasinoView = (value: unknown): boolean =>
   isByCharacter(value.bets, isBet) && isCharacterList(value.ready) && isByCharacter(value.chips, finite) &&
   isByCharacter(value.results, (entry) => isRecord(entry) && finite(entry.net) && (entry.capped === undefined || entry.capped === true));
 
+const isThingAt = (value: unknown): boolean =>
+  isRecord(value) && (isCount(value.place) || isVec3(value.floor) || isCharacterId(value.held) || isCharacterId(value.worn));
+const isDressingView = (value: unknown): boolean =>
+  isRecord(value) && finite(value.left) && typeof value.waiting === 'boolean' && Array.isArray(value.things) &&
+  value.things.every((thing) => isRecord(thing) && isCharacterId(thing.owner) && (CLOTHES as readonly unknown[]).includes(thing.kind) && isThingAt(thing.at));
+const isSearchView = (value: unknown): boolean =>
+  isRecord(value) && finite(value.dawn) && Array.isArray(value.vehicles) && value.vehicles.every((entry) => (LANE_VEHICLES as readonly unknown[]).includes(entry)) &&
+  typeof value.called === 'boolean' && isCharacterList(value.bread) && (value.left === undefined || finite(value.left)) && (value.late === undefined || value.late === true);
+const isDemoView = (value: unknown): boolean =>
+  isRecord(value) && (DEMO_PHASES as readonly unknown[]).includes(value.phase) && (value.presenter === null || isCharacterId(value.presenter)) && finite(value.t) && isCharacterList(value.order) &&
+  (value.bug === null || (isRecord(value.bug) && finite(value.bug.id) && (TIP_GESTURES as readonly unknown[]).includes(value.bug.excuse))) && typeof value.frozen === 'boolean' &&
+  [value.scores, value.claps, value.boos].every((tally) => isByCharacter(tally, finite)) && isByCharacter(value.votes, isCharacterId) && isCharacterList(value.winners);
+
+const isGarments = (value: unknown): boolean => Array.isArray(value) && value.every((entry) => (GARMENTS as readonly unknown[]).includes(entry));
+const isMissingThing = (value: unknown): boolean => isRecord(value) && isText(value.id) && isCharacterId(value.owner) && (GARMENTS as readonly unknown[]).includes(value.garment);
+const isPlaceAt = (value: unknown): boolean => isRecord(value) && isText(value.place) && finite(value.level);
+const isFlightFriend = (value: unknown): boolean =>
+  isRecord(value) && ['up', 'chute', 'down', 'lift'].includes(value.state as string) && [value.left, value.help, value.health, value.falls].every(finite) &&
+  isGarments(value.missing) && Array.isArray(value.bag) && value.bag.every((entry) => entry === 'gas' || isMissingThing(entry));
+const isBoardRow = (value: unknown): boolean => isRecord(value) && finite(value.fetched) && finite(value.falls) && isGarments(value.missing);
+const isFlightView = (value: unknown): boolean =>
+  isRecord(value) && isText(value.part) && /^(takeoff|stop[1-4]|ride[1-3]|sunrise|board)$/.test(value.part) && [value.left, value.stop, value.level, value.basketY].every(finite) &&
+  (value.burn === null || (isRecord(value.burn) && (value.burn.way === 1 || value.burn.way === -1) && (value.burn.by === 'pilot' || isCharacterId(value.burn.by)) && typeof value.burn.warn === 'boolean')) &&
+  (value.burner === null || isCharacterId(value.burner)) && isByCharacter(value.friends, isFlightFriend) &&
+  Array.isArray(value.things) && value.things.every((thing) => isMissingThing(thing) && isPlaceAt(thing)) && Array.isArray(value.gas) && value.gas.every(isPlaceAt) &&
+  Array.isArray(value.absent) && value.absent.every(isText) && isRecord(value.drift) && isText(value.drift.part) && finite(value.drift.t) &&
+  (value.board === undefined || (isRecord(value.board) && isByCharacter(value.board.friends, isBoardRow) && isCharacterList(value.board.bestDressed) && isCharacterList(value.board.mostAir)));
+const isFlightMoments = (value: unknown): boolean =>
+  isRecord(value) && typeof value.late === 'boolean' && typeof value.photo === 'boolean' && isByCharacter(value.falls, finite) && Array.isArray(value.back) &&
+  value.back.every((entry) => isRecord(entry) && isCharacterId(entry.by) && isCharacterId(entry.owner) && (GARMENTS as readonly unknown[]).includes(entry.garment));
+const isSky = (value: unknown): boolean =>
+  isRecord(value) && [value.from, value.to, value.t, value.wait, value.move].every(finite) && (value.move as number) > 0 &&
+  (value.stop === undefined || [0, 1, 2, 3].includes(value.stop as number)) && [value.lift, value.shut, value.landed].every((flag) => flag === undefined || flag === true);
+
 const isStoryState = (data: Record<string, unknown>): boolean =>
   (data.areas === undefined || (Array.isArray(data.areas) && data.areas.every(isText))) &&
   Number.isSafeInteger(data.day) &&
@@ -873,7 +961,14 @@ const isStoryState = (data: Record<string, unknown>): boolean =>
   (data.storm === undefined || isWindscreenView(data.storm)) &&
   (data.vibing === undefined || isCharacterList(data.vibing)) &&
   (data.dinner === undefined || isDinnerView(data.dinner)) &&
-  (data.casino === undefined || isCasinoView(data.casino));
+  (data.casino === undefined || isCasinoView(data.casino)) &&
+  (data.dressing === undefined || isDressingView(data.dressing)) &&
+  (data.search === undefined || isSearchView(data.search)) &&
+  (data.ride === undefined || (isRecord(data.ride) && finite(data.ride.left) && typeof data.ride.ending === 'boolean')) &&
+  (data.flight === undefined || isFlightView(data.flight)) &&
+  (data.ownGames === undefined || (isRecord(data.ownGames) && isByCharacter(data.ownGames.progress, finite) && isByCharacter(data.ownGames.helping, isCharacterId))) &&
+  [data.lying, data.napped, data.cup].every((list) => list === undefined || isCharacterList(list)) &&
+  (data.demo === undefined || isDemoView(data.demo));
 
 // Checks one message from the server. Returns null for anything the page cannot use.
 // The server is trusted, but the page may be older than it, and one snapshot without finite numbers would spoil the interpolation for good.
@@ -918,7 +1013,7 @@ export function parseServerMessage(raw: string): ServerMessage | null {
         ? message
         : null;
     case 'daySummary':
-      return Number.isSafeInteger(data.day) && [data.done, data.missed, data.skipped].every((list) => Array.isArray(list) && list.every(isText)) ? message : null;
+      return Number.isSafeInteger(data.day) && [data.done, data.missed, data.skipped].every((list) => Array.isArray(list) && list.every(isText)) && (data.flight === undefined || isFlightMoments(data.flight)) ? message : null;
     case 'tally':
       return isRecord(data.players) && Object.values(data.players).every((row) => isRecord(row) && ['knockouts', 'revives', 'downs', 'ping'].every((key) => isCount(row[key]))) ? message : null;
     case 'toast':
@@ -966,6 +1061,7 @@ export function parseServerMessage(raw: string): ServerMessage | null {
         typeof data.assisted === 'boolean' &&
         typeof data.full === 'boolean' &&
         (data.absent === undefined || (Array.isArray(data.absent) && data.absent.every(isCharacterId))) &&
+        (data.sky === undefined || isSky(data.sky)) &&
         isVehicleState(data.vehicle) &&
         Array.isArray(data.players) &&
         data.players.every(isPlayerSnapshot) &&

@@ -16,7 +16,7 @@ export interface Reconciler {
   // A snapshot arrived with the local player unseated and not on the vehicle: reset to the server's state and replay the inputs after `ackSeq`. The first call activates the reconciler.
   correct(server: PredictedState, ackSeq: number): void;
   // The state to draw: the previous and current predicted positions blended by `alpha` (0 to 1, from the fixed stepper) plus the fading offset; `dt` advances the fade. `crouched` and `sliding` are the newest predicted tick's.
-  view(dt: number, alpha: number): { pos: Vec3; snapped: boolean; crouched: boolean; sliding: boolean } | null;
+  view(dt: number, alpha: number): { pos: Vec3; snapped: boolean; crouched: boolean; sliding: boolean; floor?: number } | null;
   // Prediction off (seated, on the vehicle, missing from the snapshot): stop predicting and clear the offset. The recorded inputs are kept.
   suspend(): void;
   // A pause: the server drops what it has not applied, so nothing sent before is replayed.
@@ -120,7 +120,9 @@ export function createReconciler(predictor: Predictor): Reconciler {
         y: previous.y * b + current.pos.y * a + offset.y,
         z: previous.z * b + current.pos.z * a + offset.z,
       };
-      const result = { pos, snapped, crouched: current.crouched, sliding: current.slideTicks > 0 };
+      // On the flight the basket is drawn where the prediction has it, so that its rider never sinks or floats.
+      const floor = predictor.floor(current);
+      const result = { pos, snapped, crouched: current.crouched, sliding: current.slideTicks > 0, ...(floor === null ? {} : { floor }) };
       snapped = false;
       return result;
     },

@@ -1,12 +1,11 @@
 import { CHAT_BURST, CHAT_MAX_LENGTH, CHAT_PHRASES, cleanChat, type ChatMessage } from '@lodgy/shared';
+import { CHAT_BLOCKS, chatBottom } from './chatPlace';
 
 export const CHAT_LIMIT = 50;
 export const TOAST_SECONDS = 6;
 export const TOAST_COUNT = 3;
 // A little slower than the server's refill, so latency never makes the server drop a line the client sent.
 export const CLIENT_REFILL_SECONDS = 1.6;
-// Lines the open in-game panel shows above its input.
-const PANEL_LINES = 6;
 
 export interface ChatLine {
   id: number;
@@ -191,7 +190,7 @@ export function createChatForm(doc: Document, onSubmit: (text: string) => Submit
 }
 
 // Names and texts go in with textContent, never as HTML.
-export function renderChatLines(doc: Document, container: HTMLElement, lines: readonly ChatLine[]): void {
+export function renderChatLines(doc: Document, container: HTMLElement, lines: readonly ChatLine[], colours: ReadonlyMap<string, string> = new Map()): void {
   const pinned = container.scrollTop + container.clientHeight >= container.scrollHeight - 4;
   container.replaceChildren(
     ...lines.map((line) => {
@@ -200,6 +199,7 @@ export function renderChatLines(doc: Document, container: HTMLElement, lines: re
       const name = doc.createElement('span');
       name.className = 'chat-name';
       name.textContent = line.name;
+      name.style.color = colours.get(line.playerId) ?? '';
       const text = doc.createElement('span');
       text.textContent = line.text;
       item.append(name, text);
@@ -209,24 +209,33 @@ export function renderChatLines(doc: Document, container: HTMLElement, lines: re
   if (pinned) container.scrollTop = container.scrollHeight;
 }
 
+// No panel and no box: bottom left, over whatever the screen has there, which `place` measures.
 const STYLE = `${CHAT_FORM_STYLE}
-#chat-panel { position: fixed; z-index: 15; top: max(8px, var(--safe-top)); left: max(8px, var(--safe-left)); width: min(440px, calc(100vw - 180px - var(--safe-left) - var(--safe-right))); display: grid; gap: 8px; padding: 10px; animation: chat-rise var(--dur) var(--ease) both; }
+#chat-panel, #chat-toasts { position: fixed; z-index: 15; left: calc(var(--hud-margin) + var(--safe-left)); bottom: max(var(--chat-bottom, 0px), calc(8px + var(--safe-bottom))); width: min(420px, 28vw); display: flex; flex-direction: column; color: var(--on-glass); text-shadow: 0 0 3px var(--hud-ink), 1px 1px 0 var(--hud-ink), -1px -1px 0 var(--hud-ink), 1px -1px 0 var(--hud-ink), -1px 1px 0 var(--hud-ink); }
 #chat-panel[hidden], #chat-toasts[hidden] { display: none; }
-#chat-panel .chat-lines { max-height: 9em; padding: 4px 8px; background: var(--paper); border-radius: var(--radius-ctl); }
-#chat-head { display: flex; align-items: center; justify-content: space-between; font: 700 18px/1.2 var(--font-display); color: var(--teal); }
-#chat-close { padding: 8px 12px; font-size: 14px; }
-@media (max-height: 500px) {
-  #chat-panel { gap: 4px; }
-  #chat-panel .chat-lines { max-height: 3.5em; order: 3; }
-}
-#chat-panel .chat-lines:empty { display: none; }
-#chat-toasts { position: fixed; z-index: 15; left: max(8px, var(--safe-left)); top: 50%; transform: translateY(-50%); width: max-content; max-width: min(360px, 30vw); display: grid; gap: 4px; pointer-events: none; }
-.chat-toast { padding: 4px 10px; font: 500 14px/1.35 var(--font-text); color: var(--on-glass); background: var(--glass-strong); border: 1px solid var(--glass-line); border-radius: 10px; text-shadow: var(--glass-text-shadow); overflow-wrap: anywhere; animation: chat-fade ${TOAST_SECONDS}s linear forwards; }
-.chat-toast .chat-name { font-weight: 700; margin-right: 6px; color: var(--glass-info); }
-.chat-toast.own .chat-name { color: var(--glass-accent); }
+#chat-panel { box-sizing: border-box; max-height: min(33vh, calc(100vh - var(--chat-bottom, 0px) - 8px)); gap: 4px; padding: 8px 6px 0; border-radius: 10px; background: linear-gradient(transparent, var(--hud-box) 30%, var(--hud-box)); animation: chat-rise var(--dur) var(--ease) both; }
+#chat-panel .chat-form { display: contents; }
+#chat-panel .chat-phrases { order: 1; flex: none; flex-wrap: wrap; }
+#chat-panel .chat-phrases button { flex: none; min-height: 30px; padding: 2px 10px; font-size: 12px; text-shadow: none; }
+#chat-panel .chat-lines { order: 2; display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; }
+#chat-panel .chat-line:first-child { margin-top: auto; }
+#chat-panel .chat-row { order: 3; flex: none; }
+#chat-panel .chat-row input { min-height: 34px; padding: 4px 10px; text-shadow: none; }
+#chat-panel .chat-row button { min-height: 34px; padding: 2px 12px; text-shadow: none; }
+#chat-panel .chat-note { order: 4; flex: none; min-height: 0; color: var(--glass-bad); }
+#chat-toasts { gap: 2px; align-items: flex-start; pointer-events: none; }
+.chat-toast { font: 600 14px/1.35 var(--font-text); overflow-wrap: anywhere; animation: chat-fade ${TOAST_SECONDS}s linear forwards; }
+.chat-toast .chat-name { font-weight: 700; margin-right: 6px; }
+/* Enter sends and Esc closes; a finger needs the buttons. */
+@media (pointer: fine) { #chat-panel .chat-row button, #chat-close { display: none; } }
 @media (pointer: coarse) {
-  #chat-toasts { top: calc(150px + var(--safe-top)); transform: none; max-width: 40vw; max-height: 64px; overflow: hidden; gap: 2px; }
-  .chat-toast { padding: 1px 8px; font-size: 12px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #chat-panel, #chat-toasts { left: calc(8px + var(--safe-left)); width: min(230px, calc(50% - 134px - var(--safe-left))); }
+  /* A third of a phone's height would not hold the phrases, a line and a 44 px input. */
+  #chat-panel { width: min(320px, 46vw); max-height: min(max(33vh, 150px), calc(100vh - var(--chat-bottom, 0px) - 8px)); }
+  #chat-panel .chat-phrases { flex-wrap: nowrap; overflow-x: auto; }
+  #chat-panel .chat-phrases button, #chat-panel .chat-row input, #chat-panel .chat-row button { min-height: 44px; }
+  #chat-toasts { max-height: 64px; overflow: hidden; justify-content: flex-end; }
+  .chat-toast { max-width: 100%; flex: none; font-size: 12px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 @keyframes chat-fade { 0%, 75% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes chat-rise { from { opacity: 0; } to { opacity: 1; } }
@@ -243,7 +252,9 @@ export interface ChatPanel {
   open(): void;
   close(): void;
   isOpen(): boolean;
-  // The last lines of the log, shown above the input while the panel is open.
+  // The friends' colours by player id; one who has left keeps theirs.
+  setColours(colours: ReadonlyMap<string, string>): void;
+  // The history, shown above the input while the panel is open.
   setLines(lines: readonly ChatLine[]): void;
   // The lines to show as fading toasts; they show only while the panel is closed.
   setToasts(lines: readonly ChatLine[]): void;
@@ -256,7 +267,6 @@ export function createChatPanel(doc: Document, handlers: ChatPanelHandlers): Cha
   style.textContent = STYLE;
   const root = doc.createElement('div');
   root.id = 'chat-panel';
-  root.className = 'ui-panel';
   root.hidden = true;
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-label', 'Chat');
@@ -266,16 +276,13 @@ export function createChatPanel(doc: Document, handlers: ChatPanelHandlers): Cha
     // A line sent, or Enter on nothing, closes the panel; a blocked line keeps it open.
     if (result === 'sent' || (result === 'empty' && fromInput)) set(false);
   });
-  const head = doc.createElement('div');
-  head.id = 'chat-head';
   const closeButton = doc.createElement('button');
   closeButton.id = 'chat-close';
   closeButton.type = 'button';
-  closeButton.className = 'ui-btn';
   closeButton.textContent = 'Close';
   closeButton.addEventListener('click', () => set(false));
-  head.append(doc.createTextNode('Chat'), closeButton);
-  root.append(head, lines, form.element);
+  form.input.parentElement!.append(closeButton);
+  root.append(lines, form.element);
   const toasts = doc.createElement('div');
   toasts.id = 'chat-toasts';
   toasts.setAttribute('aria-live', 'polite');
@@ -284,6 +291,31 @@ export function createChatPanel(doc: Document, handlers: ChatPanelHandlers): Cha
   const shown = new Map<number, HTMLElement>();
   let allowed = true;
   let currentToasts: readonly ChatLine[] = [];
+  const colours = new Map<string, string>();
+  const view = doc.defaultView;
+  // A panel that loses height fires no scroll event, so this still says where the reader was.
+  let atEnd = true;
+  lines.addEventListener('scroll', () => {
+    atEnd = lines.scrollTop + lines.clientHeight >= lines.scrollHeight - 4;
+  });
+  // Stands the chat on whatever is in that corner now.
+  function place(): void {
+    const element = root.hidden ? toasts : root;
+    if (!view || element.hidden || (root.hidden && toasts.childElementCount === 0)) return;
+    const column = element.getBoundingClientRect();
+    const blocks = CHAT_BLOCKS.flatMap((id) => doc.getElementById(id) ?? []);
+    const visual = view.visualViewport;
+    // What the on-screen keyboard covers at the bottom.
+    const keyboard = !root.hidden && visual ? Math.max(0, view.innerHeight - visual.height - visual.offsetTop) : 0;
+    const bottom = `${Math.round(chatBottom(blocks.map((block) => block.getBoundingClientRect()), column, view.innerHeight, 0, keyboard))}px`;
+    if (element.style.getPropertyValue('--chat-bottom') !== bottom) element.style.setProperty('--chat-bottom', bottom);
+    if (!root.hidden && atEnd) lines.scrollTop = lines.scrollHeight;
+  }
+  // The HUD's rows come and go without a word to the chat; with no lines up this reads nothing.
+  view?.setInterval(place, 200);
+  view?.addEventListener('resize', () => place());
+  view?.visualViewport?.addEventListener('resize', () => place());
+  view?.visualViewport?.addEventListener('scroll', () => place());
   const syncToasts = () => {
     const wanted = allowed && root.hidden ? currentToasts : [];
     const ids = new Set(wanted.map((line) => line.id));
@@ -299,12 +331,14 @@ export function createChatPanel(doc: Document, handlers: ChatPanelHandlers): Cha
       const name = doc.createElement('span');
       name.className = 'chat-name';
       name.textContent = line.name;
+      name.style.color = colours.get(line.playerId) ?? '';
       const text = doc.createElement('span');
       text.textContent = line.text;
       item.append(name, text);
       toasts.append(item);
       shown.set(line.id, item);
     }
+    place();
   };
 
   const set = (open: boolean) => {
@@ -313,6 +347,8 @@ export function createChatPanel(doc: Document, handlers: ChatPanelHandlers): Cha
     if (open) {
       // Synchronously, inside the user's gesture, so iOS shows the keyboard.
       form.input.focus();
+      atEnd = true;
+      lines.scrollTop = lines.scrollHeight;
     } else {
       form.input.blur();
       form.clear();
@@ -335,8 +371,12 @@ export function createChatPanel(doc: Document, handlers: ChatPanelHandlers): Cha
     open: () => set(true),
     close: () => set(false),
     isOpen: () => !root.hidden,
+    setColours(next) {
+      for (const [id, colour] of next) colours.set(id, colour);
+    },
     setLines(next) {
-      renderChatLines(doc, lines, next.slice(-PANEL_LINES));
+      renderChatLines(doc, lines, next, colours);
+      place();
     },
     setToasts(next) {
       currentToasts = next;

@@ -92,8 +92,6 @@ export const NIGHT_STYLE = `
 .night-bets .won { color: var(--hud); }
 .night-note-line { min-height: 16px; text-align: center; font-size: 12px; color: var(--hud); }
 .night-note-line.bad { color: var(--glass-bad); }
-#night-ui.touch #night-table { padding: 5px 8px; gap: 4px; bottom: calc(4px + var(--safe-bottom)); }
-#night-ui.touch #night-cloth { grid-template-rows: repeat(5, 29px); }
 #night-ui.touch .night-title { font-size: 14px; }
 #night-ui.touch .night-money, #night-ui.touch .night-bets { font-size: 11px; }
 #night-ui.touch .night-bets { min-height: 14px; gap: 0 10px; }
@@ -112,7 +110,21 @@ export const NIGHT_STYLE = `
 
 /* The beat ring from the gym, placed for the table. */
 #beat-ring.night { bottom: calc(24px + var(--safe-bottom)); width: 104px; height: 104px; }
-#beat-ring.night.touch { right: calc(28px + var(--safe-right)); bottom: calc(24px + var(--safe-bottom)); width: 100px; height: 100px; }
+#beat-ring.night.touch { top: auto; right: calc(28px + var(--safe-right)); bottom: calc(24px + var(--safe-bottom)); width: 100px; height: 100px; }
+
+/* A phone's table takes the screen but for a column at the left, where the corner buttons and Hide go. */
+body.night-touch.night-busy #touch-ui #touch-menu, body.night-touch.night-busy #touch-ui #touch-chat, body.night-touch.night-busy #touch-ui #touch-emote, #night-ui.touch #night-hide { right: auto; left: calc(4px + var(--safe-left)); }
+body.night-touch.night-busy #touch-ui #touch-menu { top: calc(4px + var(--safe-top)); }
+body.night-touch.night-busy #touch-ui #touch-chat { top: calc(52px + var(--safe-top)); }
+body.night-touch.night-busy #touch-ui #touch-emote { top: calc(100px + var(--safe-top)); }
+#night-ui.touch #night-hide { position: fixed; top: calc(148px + var(--safe-top)); width: 44px; height: 44px; padding: 0; background: var(--glass-strong); }
+body.night-touch.night-busy #chat-toasts { display: none !important; }
+#night-ui.touch #night-table { left: calc(52px + var(--safe-left)); right: calc(4px + var(--safe-right)); bottom: var(--safe-bottom); width: auto; max-width: 640px; margin: 0 auto; transform: none; grid-template-columns: auto minmax(0, 1fr); padding: 0 2px; gap: 2px 8px; }
+#night-ui.touch #night-table > * { grid-column: 1 / -1; min-width: 0; }
+#night-ui.touch #night-table > .night-row:first-child { grid-column: 1; }
+#night-ui.touch #night-table > .night-note-line { grid-column: 2; grid-row: 1; align-self: center; line-height: 1.1; }
+#night-ui.touch #night-cloth { grid-template-rows: repeat(5, 44px); gap: 2px; padding: 2px; }
+#night-ui.touch .night-amount button, #night-ui.touch #night-table .night-small, #night-ui.touch #night-clear { min-width: 44px; min-height: 44px; }
 
 /* Indoors there is no road to read: no radar, compass or gauges. */
 body.night-room #hud-minimap, body.night-room #hud-goal-notch, body.night-room #hud-vehicle, body.night-room #hud-dashboard, body.night-room #hud-place, body.night-room #hud-emblem, body.night-room #story-buttons { display: none !important; }

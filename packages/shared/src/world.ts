@@ -1,3 +1,5 @@
+import { carryRider, createBalloonSky, roundSky, type SkyState } from './balloonSky';
+import { balloon } from './courses/balloon';
 import { castShot } from './shots';
 import { createGolf, type GolfShot } from './golf';
 import type { CharacterId } from './characters';
@@ -132,6 +134,8 @@ export interface WorldSnapshot {
   assisted: boolean;
   // Ambient animals alive; absent when there are none.
   animals?: AnimalSnapshot[];
+  // The balloon flight only: the basket and the balloons this tick was stepped in.
+  sky?: SkyState;
   // Enemies alive (or lying for a moment); absent when there are none.
   enemies?: EnemySnapshot[];
   // The weather in force; present only when the world's setting is random.
@@ -200,6 +204,9 @@ export interface World {
   // Ends fly and infinite for everyone but `keepId` (null: everyone); the room calls it when the admin changes.
   clearAdminModes(keepId: string | null): void;
   teleportPlayer(id: string, pos: Vec3): void;
+  // The balloon flight only: moves the basket and whoever stands in it, and the balloons with it. Call before step.
+  setSky(sky: SkyState): void;
+  setPlayerHealth(id: string, health: number): void;
   // Holds a player in a place (a chair, a dance): no walking, the look and emotes stay; null lets go.
   pin(playerId: string, place: { x: number; y: number; z: number; yaw: number } | null): void;
   // Whether an emote may play: on foot, not downed, not respawning, nothing in the hands.
@@ -225,6 +232,8 @@ export interface World {
   openBlockage(index: number, by: 'friends' | 'drivers'): void;
   // The attendant has the car: it cannot move any more.
   holdVehicle(): void;
+  // Nobody gets into it any more, for good (Friday's car in the dark).
+  shutVehicle(): void;
   // Tests only: whether the blockage has been opened.
   debugBlockageOpen(index: number): boolean;
   // Tests only: the rigid body of the vehicle ('vehicle') or of a prop.
@@ -301,6 +310,8 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
   const props = createProps(rapier, physics, course);
   const items = createItems(rapier, physics, course);
   const players = createPlayers(rapier, physics, vehicle, props, course);
+  const balloons = course.id === balloon.id ? createBalloonSky(rapier, physics) : null;
+  let sky: SkyState | null = null;
   const winch = createWinch(rapier, physics, vehicle, props, course);
   const golf = createGolf(rapier, physics, course, (id, pos) => players.teleport(id, pos));
   const bounded = course.corridor !== undefined;
@@ -329,6 +340,7 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
     return physics.createCollider(shape.setCollisionGroups(groups(GROUP_TRAFFIC, GROUP_WORLD))).handle;
   });
   let vehicleHeld = false;
+  let vehicleShut = false;
   // Damage from being run down, applied with the other damage of the tick.
   let trafficDamage: PendingDamage[] = [];
   const neighbours = (course.quarter?.neighbours ?? []).map((index) => {
@@ -571,7 +583,7 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
       });
       if (action?.kind === 'board') {
         // No vehicle use in a golf world, or of a parked one.
-        if (golf || course.parked) continue;
+        if (golf || course.parked || vehicleShut) continue;
         // No boarding mid-slide.
         if (player.slideTicks > 0) continue;
         // Unreachable with the hook in the hands (interact drops it first); kept so a seat never holds it.
@@ -1165,6 +1177,16 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
   return {
     course,
     vehicleConfig,
+    setSky(next) {
+      if (!balloons) return;
+      sky = next;
+      const { from, to } = balloons.apply(next, 0);
+      for (const player of players.all()) if (player.seat === null && !player.pinned) carryRider(player, from, to);
+    },
+    setPlayerHealth(id, health) {
+      const player = players.get(id);
+      if (player) player.health = Math.max(0, Math.min(PLAYER_MAX_HEALTH, health));
+    },
     step(inputs, lost) {
       if (schedule) {
         const next = weatherAt(schedule, runTicks);
@@ -1284,6 +1306,7 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
     },
     snapshot: () => ({
       tick,
+      ...(sky ? { sky: roundSky(sky) } : {}),
       vehicle: resetReady ? { ...vehicle.state(), resetReady: true } : vehicle.state(),
       players: players.all().map((player) => ({
         playerId: player.id,
@@ -1500,6 +1523,9 @@ export function createWorld(rapier: Rapier, options: WorldOptions, builtCourse?:
       opened.add(index);
       jamTraffic!.open(index);
       clearThePath(index);
+    },
+    shutVehicle() {
+      vehicleShut = true;
     },
     holdVehicle() {
       vehicleHeld = true;

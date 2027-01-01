@@ -33,6 +33,7 @@ import { worldLobby } from './ui/story/worldLobby';
 import { WARM_BUDGET_DESKTOP_MS, WARM_BUDGET_TOUCH_MS, cancelWarm, warmCourse, warmTarget } from './render/warm';
 import { installTheme } from './ui/theme';
 import { createTouchUi } from './ui/touchUi';
+import { takesSpot } from './ui/story/friday/fridayModel';
 import { createStoryUi } from './ui/story/storyUi';
 import { createSoukUi } from './ui/souk/soukUi';
 import { createGolfResults } from './ui/golf/golfHud';
@@ -191,7 +192,7 @@ const credits = createCredits(document);
 // The tutorial first: both close on Escape in the capture phase, and the one on top (the tutorial) must take it.
 const tutorial = createTutorial(document, { touch: touchDevice, store: nameStore, onChange: () => game?.setControlsOpen(menuPanelOpen()) });
 
-const helpPanel = createControlsPanel(document, () => game?.setControlsOpen(menuPanelOpen()), () => credits.open());
+const helpPanel = createControlsPanel(document, () => game?.setControlsOpen(menuPanelOpen()), () => credits.open(), touchDevice);
 const menuPanelOpen = () => helpPanel.isOpen() || tutorial.isOpen() || storyUi.isOpen() || soukUi.isOpen();
 // Shown on its own the first time the lobby appears on this page load, unless it was finished or skipped before.
 let tutorialOffered = false;
@@ -317,6 +318,7 @@ function onLobby(message: LobbyMessage) {
   phase = message.phase;
   latestLobby = message;
   storyUi.setCharacter(message.players.find((entry) => entry.playerId === playerId)?.appearance.characterId ?? null);
+  chatPanel.setColours(new Map(message.players.map((entry) => [entry.playerId, entry.colour])));
   syncChatTimer();
   adminId = message.adminId;
   if (message.phase !== 'results') lastResults = null;
@@ -427,7 +429,7 @@ function onMessage(message: ServerMessage) {
       return;
     case 'event':
       if (message.kind === 'spot' && message.spotKind && message.playerId === playerId) {
-        storyUi.onSpot(message.spotKind);
+        if (!takesSpot(message.spotKind, storyUi.state())) storyUi.onSpot(message.spotKind);
         soukUi.onSpot(message.spotKind);
       }
       if ((message.kind === 'sellerGone' || message.kind === 'sellerHostile') && message.sellerId) soukUi.onSellerGone(message.sellerId);
