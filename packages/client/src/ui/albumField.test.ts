@@ -72,6 +72,19 @@ describe('the field', () => {
     expect(button('Forget the word').hidden).toBe(true);
   });
 
+  it('tries a wrong word once however long Enter is held', async () => {
+    const { input, settle, fetch, field } = make();
+    field.show(true);
+    input.value = 'purple teapot nin';
+    input.fire('keydown', { key: 'Enter' });
+    await settle();
+    for (let i = 0; i < 6; i++) {
+      input.fire('keydown', { key: 'Enter', repeat: true });
+      await settle();
+    }
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps a wrong word for a second look, until the field goes', async () => {
     const { input, button, settle, everything, field } = make();
     field.show(true);
