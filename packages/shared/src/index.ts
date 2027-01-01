@@ -69,7 +69,7 @@ export * from './story/beat';
 export * from './story/dressing';
 export * from './story/packing';
 export * from './story/trolley';
-export * from './story/walkHome';
+export * from './story/walkHomePiano';
 export * from './story/homeward';
 export * from './story/ending';
 // The flight home shares its names with Friday's flight, which keeps them.

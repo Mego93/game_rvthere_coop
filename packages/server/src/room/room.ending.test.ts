@@ -2,7 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import {
   CHARACTER_IDS,
   FLIGHT_PART_SECONDS,
-  LAST_PHRASES,
+  LAST_PHRASES, PACE, PIANO_X,
   METRO_DOORS_SECONDS,
   METRO_FIRST_STOP_AT,
   METRO_STOP_EVERY,
@@ -152,7 +152,7 @@ describe('the whole ending', () => {
       for (const player of ctx.players) expect(ctx.stage(player)).toBe('metro');
       ctx.run(cutAt(characters.length));
       for (const player of ctx.players) expect(ctx.stage(player)).toBe('street');
-      ctx.run(90);
+      ctx.run(135);
       await flush();
       expect(ctx.room.phase()).toBe('lobby');
       const week = parseWeek(await ctx.saved())!;
@@ -439,7 +439,7 @@ describe('a moment away is not a stop lost', () => {
       const ctx = await ending({ characters: ['huu'], random });
       ctx.toMetro();
       ctx.run(cutAt(1));
-      const { seed } = street(ctx, ctx.admin);
+      const { seed } = ctx.view(ctx.admin) as StreetSideView;
       ctx.room.dispose();
       return seed;
     };
@@ -451,7 +451,7 @@ describe('afterwards', () => {
   const finishedSave = async () => {
     const ctx = await ending({ characters: ['luiz', 'huu'] });
     ctx.toMetro();
-    ctx.run(cutAt(2) + 90);
+    ctx.run(cutAt(2) + 135);
     await flush();
     const json = await ctx.saved();
     ctx.room.dispose();
@@ -484,7 +484,7 @@ describe('afterwards', () => {
     expect(ctx.last(ctx.admin, 'lobby').phase).toBe('playing');
     ctx.hold(ctx.players[1]!);
     ctx.rejoin(ctx.players[1]!);
-    ctx.run(cutAt(2) + 90);
+    ctx.run(cutAt(2) + 135);
     await flush();
     expect(ctx.room.phase()).toBe('lobby');
     expect(await ctx.saved()).toBe(written);
@@ -500,6 +500,33 @@ describe('afterwards', () => {
   test('watching is only for a finished week', async () => {
     const ctx = await ending({ characters: ['huu'] });
     expect(ctx.room.watchEnding(ctx.admin)).toBe('bad_phase');
+    ctx.room.dispose();
+  });
+});
+
+describe('Huu’s piano', () => {
+  test('his notes reach a friend in his street, and nobody on the train', async () => {
+    const ctx = await ending({ characters: ['luiz', 'huu', 'rafael', 'nandan'] });
+    const [luiz, huu, rafael, nandan] = ctx.players as [RoomPlayer, RoomPlayer, RoomPlayer, RoomPlayer];
+    ctx.toMetro();
+    ctx.run(cutAt(2));
+    ctx.run(8);
+    const send = (player: RoomPlayer, fields: Partial<InputFields>, seconds: number) => {
+      ctx.holding.set(player.playerId, fields);
+      ctx.run(seconds);
+    };
+    send(huu, { moveX: 1 }, PIANO_X / PACE);
+    send(huu, {}, 0.1);
+    send(huu, { use: true }, 0.1);
+    send(huu, {}, 0.2);
+    const walk = (ctx.view(huu) as StreetSideView).walk;
+    expect(walk).toMatchObject({ seated: true, canPlay: true });
+    ctx.room.pianoNote(huu, { note: 60, strength: 84, at: 1 }, ctx.now());
+    ctx.room.pianoNote(huu, { note: 60, strength: 0, at: 1.4 }, ctx.now());
+    ctx.room.pianoNote(rafael, { note: 61, strength: 84, at: 2 }, ctx.now());
+    ctx.room.pianoNote(luiz, { note: 62, strength: 84, at: 2 }, ctx.now());
+    expect(ctx.of(luiz, 'pianoNote')).toEqual([{ type: 'pianoNote', note: 60, strength: 84, at: 1 }, { type: 'pianoNote', note: 60, strength: 0, at: 1.4 }]);
+    for (const player of [huu, rafael, nandan]) expect(ctx.of(player, 'pianoNote')).toEqual([]);
     ctx.room.dispose();
   });
 });

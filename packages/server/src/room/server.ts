@@ -27,6 +27,8 @@ interface Session {
   connection: Connection;
   address: string;
   limiter: RateLimiter;
+  // Huu's notes, counted apart so that fast playing never takes from his inputs.
+  notes: RateLimiter;
   lastHeard: number;
   // Silence drops nobody before this: a client loading a stage cannot answer.
   loadingUntil: number;
@@ -160,12 +162,13 @@ export function createRoomServer(deps: RoomDeps, options: RoomServerOptions = {}
     if (!sessions.has(session) || session.failed) return;
     const now = deps.clock();
     session.lastHeard = now;
-    const verdict = session.limiter.hit(now);
+    const note = raw.startsWith('{"type":"pianoNote"');
+    const verdict = (note ? session.notes : session.limiter).hit(now);
     if (verdict === 'close') return drop(session);
     if (verdict === 'drop') return;
 
     const message = parseClientMessage(raw);
-    if (!message) return refuse(session, 'bad_message');
+    if (!message || (note && message.type !== 'pianoNote')) return refuse(session, 'bad_message');
     switch (message.type) {
       case 'pong': {
         const sent = session.pings.shift();
@@ -332,6 +335,11 @@ export function createRoomServer(deps: RoomDeps, options: RoomServerOptions = {}
         if (!session.room || !session.player) return;
         session.room.emote(session.player, message.emote, now);
         return;
+      case 'pianoNote':
+        // Like chat, ignored before joining.
+        if (!session.room || !session.player) return;
+        session.room.pianoNote(session.player, message, now);
+        return;
       case 'kick':
         return kick(session, message.playerId);
       default:
@@ -429,6 +437,7 @@ export function createRoomServer(deps: RoomDeps, options: RoomServerOptions = {}
           },
         },
         limiter: createRateLimiter(),
+        notes: createRateLimiter(),
         lastHeard: now,
         loadingUntil: now,
         lastPing: now,

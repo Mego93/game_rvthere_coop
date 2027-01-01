@@ -973,3 +973,13 @@ test('a friend who is loading does not hold back the others', () => {
   advance(1);
   expect(other.ofType('snapshot').length).toBeGreaterThan(before + 10);
 });
+
+test('notes are counted apart, and nothing else can hide behind their start', () => {
+  const { connect } = setup();
+  const client = connect();
+  client.sendRaw('{"type":"pianoNote","note":60,"strength":80,"at":1,"type":"pong"}');
+  expect(client.ofType('error')).toHaveLength(1);
+  for (let i = 0; i < RATE_LIMIT_PER_SECOND; i++) client.sendRaw('{"type":"pianoNote","note":60,"strength":80,"at":1}');
+  for (let i = 0; i < RATE_LIMIT_PER_SECOND; i++) client.sendRaw('garbage');
+  expect(client.ofType('error')).toHaveLength(1 + RATE_LIMIT_PER_SECOND);
+});

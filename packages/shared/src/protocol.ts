@@ -18,6 +18,7 @@ import { courseIds } from './courses/index';
 import { SPOT_KINDS, type SpotKind } from './story/days';
 import { SELLER_STATES } from './sellers';
 import { cleanPick, isOutfitPick, type OutfitPick } from './story/outfit';
+import { isPianoNote, type PianoNote } from './story/walkHomePiano/notes';
 import type { RunEffect } from './story/trolley/run';
 import type { TrolleyView } from './story/trolley/view';
 import type { FlightSideView, MetroSideView, StreetSideView } from './story/ending/views';
@@ -97,6 +98,8 @@ export type ClientMessage =
   | { type: 'next' }
   | { type: 'chat'; text: string }
   | { type: 'emote'; emote: Emote }
+  // A note of Huu's piano, and the same to the friends who hear it.
+  | PianoNoteMessage
   | { type: 'phone'; action: PhoneAction }
   // Story mode, in the souk: an answer to a seller, and at the tailor's a choice of clothes.
   | { type: 'haggle'; sellerId: string; action: HaggleAction; amount?: number }
@@ -319,7 +322,10 @@ export interface SideSnapshotMessage {
   effects?: SideEffect[];
 }
 
+export type PianoNoteMessage = { type: 'pianoNote' } & PianoNote;
+
 export type ServerMessage =
+  | PianoNoteMessage
   | { type: 'welcome'; playerId: string; room: string }
   | LobbyMessage
   | SnapshotMessage
@@ -716,6 +722,8 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       const text = cleanChat(fields.text);
       return text ? { type: 'chat', text } : null;
     }
+    case 'pianoNote':
+      return isPianoNote(fields) ? { type: 'pianoNote', note: fields.note, strength: fields.strength, at: fields.at } : null;
     case 'emote':
       return isEmote(fields.emote) ? { type: 'emote', emote: fields.emote } : null;
     case 'haggle': {
@@ -829,8 +837,9 @@ const isMetroSideView = (value: Record<string, unknown>): boolean => {
 };
 const isStreetSideView = (value: Record<string, unknown>): boolean => {
   const walk = value.walk;
-  return finite(value.idle) && isRecord(walk) && [walk.x, walk.speed, walk.phaseSeconds, walk.seed].every(finite) && (walk.facing === 1 || walk.facing === -1) && typeof walk.alone === 'boolean' &&
-    (walk.door === null || isCount(walk.door)) && isText(walk.phase) && (walk.left === null || finite(walk.left));
+  return finite(value.idle) && finite(value.seed) && isRecord(walk) && [walk.x, walk.speed, walk.into, walk.length].every(finite) && (walk.facing === 1 || walk.facing === -1) &&
+    [walk.auto, walk.seated, walk.canSit, walk.canPlay].every((flag) => typeof flag === 'boolean') && (walk.left === null || finite(walk.left)) && (walk.doorX === null || finite(walk.doorX)) &&
+    isText(walk.stage) && (walk.pianist === null || isCharacterId(walk.pianist));
 };
 const isSideView = (value: unknown): boolean =>
   isRecord(value) && (value.kind === 'trolley' ? isTrolleyView(value) : value.kind === 'flight' ? isFlightSideView(value) : value.kind === 'metro' ? isMetroSideView(value) : value.kind === 'street' && isStreetSideView(value));
@@ -1072,6 +1081,8 @@ export function parseServerMessage(raw: string): ServerMessage | null {
       return (ERROR_REASONS as readonly string[]).includes(data.reason) ? message : { type: 'error', reason: 'bad_message' };
     case 'chat':
       return isCount(data.id) && isText(data.playerId) && isText(data.name) && isText(data.text) && isCount(data.at) && (data.replay === undefined || data.replay === true) ? message : null;
+    case 'pianoNote':
+      return isPianoNote(data) ? message : null;
     case 'emote':
       return isText(data.playerId) && isEmote(data.emote) ? { type: 'emote', playerId: data.playerId, emote: data.emote } : null;
     case 'lobby':
