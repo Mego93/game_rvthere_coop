@@ -56,7 +56,7 @@ Packing at the villa → drive → car return → lounge → trolley run → fli
 |---|---|---|
 | Pack the suitcases | villa | every present friend has put his suitcase in the Lodgy |
 | Give back the rental car | drive, at the gate | the inspection ends |
-| Film in the lounge | airport | the last video ends |
+| Film in the lounge | airport | Luiz has slid off his chair, after the last video |
 | Get Luiz to the plane | airport | the trolley and every present friend are at the plane's door |
 | The flight (part 2) | ending | the plane has landed |
 | Home (part 2) | ending | the last words have been shown |
