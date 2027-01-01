@@ -14,7 +14,7 @@ import { createPianoPanel } from './walkPianoPanel';
 import { createWalkScene } from './walkScene';
 import { createWalkSound } from './walkSound';
 
-// Development only (walk.html, not in the build): the walk home by itself.
+// Development only (walk-home-piano.html, not in the build): the walk home by itself.
 // ?me=huu (or another friend; with Huu open in a second tab, he hears him) &script (a Huu who plays by himself) &metro=20 (seconds until everyone has left the metro)
 // &at=30 (seconds gone by at the start) &photos (made-up pictures sent through the album's way) &phone &still (for pictures: nothing moves by itself)
 

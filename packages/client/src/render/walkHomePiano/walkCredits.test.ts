@@ -54,8 +54,8 @@ describe('the credits on the walls', () => {
   });
 
   it('credit every model of the walk in both files', () => {
-    const folder = new URL('../../../public/models/walkHome/', import.meta.url);
+    const folder = new URL('../../../public/models/walkHomePiano/', import.meta.url);
     const models = existsSync(folder) ? readdirSync(folder).filter((f) => f.endsWith('.glb')) : [];
-    for (const model of models) for (const file of [served, root]) expect(file).toContain(`walkHome/${model}`);
+    for (const model of models) for (const file of [served, root]) expect(file).toContain(`walkHomePiano/${model}`);
   });
 });

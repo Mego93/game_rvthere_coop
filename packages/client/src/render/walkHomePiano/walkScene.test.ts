@@ -30,7 +30,7 @@ beforeAll(async () => {
   for (const key of GAME) models.set(key, await loadManifestModel(key, true));
   const loader = new GLTFLoader();
   loader.register(() => ({ name: 'TEST_NO_TEXTURES', loadTexture: () => Promise.resolve(new THREE.Texture()) }));
-  const bytes = readFileSync(join(import.meta.dirname, '../../../public/models/walkHome/upright-piano.glb'));
+  const bytes = readFileSync(join(import.meta.dirname, '../../../public/models/walkHomePiano/upright-piano.glb'));
   const piano = (await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '')).scene;
   assets = { piano, textures: {} } as unknown as WalkAssets;
   setLiteHumans(true);

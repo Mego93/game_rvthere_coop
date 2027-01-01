@@ -5,7 +5,7 @@ import { markShared } from '../models';
 
 // The street's own files: the piano, and the pavement's texture the game already has.
 
-export const WALK_PIANO_FILE = 'walkHome/upright-piano.glb';
+export const WALK_PIANO_FILE = 'walkHomePiano/upright-piano.glb';
 export const WALK_TEXTURE_FILES = { paving: 'paving-large/diffuse.jpg' } as const;
 
 export interface WalkAssets {
