@@ -212,15 +212,29 @@ describe('line 14', () => {
     expect(ride(metro).order).toEqual(['huu']);
   });
 
-  it('is done at once when the last one aboard gets off, those away to the street', () => {
-    const metro = start(['luiz', 'huu']);
-    stepMetro(metro, 10);
-    quitMetro(metro, 'huu');
-    stepMetro(metro, 17.5);
-    expect(metroView(metro).phase).toBe('closing');
-    expect(joinMetro(metro, 'huu')).toBe('street');
-    expect(stepMetro(metro, 0.5).map((e) => e.kind)).toEqual(['cut', 'instruments', 'done']);
-    expect(joinMetro(metro, 'huu')).toBe('street');
+  it('waits for those away when the last one aboard gets off, and gives a returner the stop', () => {
+    const back = () => {
+      const metro = start(['luiz', 'huu']);
+      stepMetro(metro, 10);
+      quitMetro(metro, 'huu');
+      stepMetro(metro, 17.5);
+      expect(metroView(metro).phase).toBe('closing');
+      return metro;
+    };
+    const early = back();
+    expect(joinMetro(early, 'huu')).toBe('train');
+    expect(ride(early).order).toEqual(['huu']);
+    const later = back();
+    expect(stepMetro(later, 0.5).map((e) => e.kind)).toEqual(['cut', 'instruments']);
+    stepMetro(later, 20);
+    expect(joinMetro(later, 'nandan')).toBe('street');
+    expect(joinMetro(later, 'huu')).toBe('train');
+    expect(ride(later).order).toEqual(['huu']);
+    const never = back();
+    stepMetro(never, 0.5);
+    expect(stepMetro(never, 28.9)).toEqual([]);
+    expect(stepMetro(never, 0.1)).toEqual([{ kind: 'done' }]);
+    expect(joinMetro(never, 'huu')).toBe('street');
   });
 
   it('agrees between large and small steps with friends away', () => {

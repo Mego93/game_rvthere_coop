@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { bayKind, createBuilder, styleOf } from './streetBays';
 import { stubDocument } from './walkFixture';
-import { bayAt, bayX } from './shared';
+import { bayAt, bayX } from '@lodgy/shared';
 
 beforeAll(() => vi.stubGlobal('document', stubDocument()));
 afterAll(() => vi.unstubAllGlobals());

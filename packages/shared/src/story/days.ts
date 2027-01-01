@@ -14,7 +14,7 @@ export interface GoalDef {
   // 'vibeTogether' is done by everyone at a laptop at once, 'jam' by the way to the riad, 'massage' by the song and 'storm' by the way home.
   // Saturday: 'pack' by every suitcase in the car, 'carReturn' by the inspection, 'trolley' by Luiz at the plane.
   // Friday: 'shuttle' by everyone at the right one, 'flight' by the landing, 'nap' and 'ownGame' by each friend's own, 'demo' by the vote.
-  kind: 'spot' | 'outing' | 'minigame' | 'opening' | 'tailor' | 'souk' | 'gym' | 'pool' | 'drive' | 'dinner' | 'casino' | 'vibeTogether' | 'jam' | 'massage' | 'storm' | 'shuttle' | 'nap' | 'ownGame' | 'demo' | 'flight' | 'pack' | 'carReturn' | 'trolley';
+  kind: 'spot' | 'outing' | 'minigame' | 'opening' | 'tailor' | 'souk' | 'gym' | 'pool' | 'drive' | 'dinner' | 'casino' | 'vibeTogether' | 'jam' | 'massage' | 'storm' | 'shuttle' | 'nap' | 'ownGame' | 'demo' | 'flight' | 'pack' | 'carReturn' | 'trolley' | 'flightHome' | 'walkHome';
   spot?: SpotKind;
   courseId?: string;
   minigame?: 'primegolf' | 'buggyRace' | 'quarter';
@@ -109,6 +109,8 @@ export const STORY_DAYS: Record<number, DayDef> = {
       { id: 'pack', label: 'Pack the suitcases', kind: 'pack' },
       { id: 'returnCar', label: 'Give back the rental car', kind: 'carReturn', spot: 'gate', venue: 'airport-road' },
       { id: 'plane', label: 'Get Luiz to the plane', kind: 'trolley', after: 'returnCar' },
+      { id: 'flightHome', label: 'Fly home', kind: 'flightHome', after: 'plane' },
+      { id: 'walkHome', label: 'Go home', kind: 'walkHome', after: 'flightHome' },
     ],
   },
 };

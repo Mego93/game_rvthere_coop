@@ -8,7 +8,7 @@ import { STREET_MODELS, loadStreetAssets } from './streetAssets';
 import { createStreetPictures } from './streetPictures';
 import { createWalkOverlay } from './walkOverlay';
 import { createWalkScene } from './walkScene';
-import { leaveMetro, newWalkHome, stepWalkHome, walkView } from './shared';
+import { leaveMetro, newWalkHome, stepWalkHome, walkView } from '@lodgy/shared';
 
 // Development only (walk-home.html, not in the build): the walk by itself, the rules played here. No real album or word is ever used.
 // ?me=luiz &others=5 (friends still on the train, leaving 24 s apart) &at=30 (seconds played first) &phase=group &walk &phone &still &test-album

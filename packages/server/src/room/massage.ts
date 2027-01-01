@@ -12,6 +12,7 @@ import {
   massageView,
   newMassage,
   payCashThenBank,
+  withMoment,
   pressMove,
   sayPhrase,
   stepMassage,
@@ -70,6 +71,15 @@ export function createMassage(ctx: EveningContext) {
     for (const id of present()) if (!massage.present.includes(id)) joinMassage(massage, id, friend(id).health);
   };
 
+  // Who held the longest run, yelled the most and fainted the most; nobody for what nobody did.
+  const record = () => {
+    const results = Object.entries(massageResult(massage, present()).friends) as [CharacterId, { longest: number; yells: number; faints: number }][];
+    for (const [kind, key, unit] of [['longestRun', 'longest', 'moves'], ['yells', 'yells', 'times'], ['faints', 'faints', 'times']] as const) {
+      const [id, friend] = results.reduce((top, entry) => (entry[1][key] > top[1][key] ? entry : top));
+      ctx.setWeek(withMoment(ctx.week(), { day: 'wednesday', kind, friends: [id], numbers: { [unit]: friend[key] } }));
+    }
+  };
+
   // The song is over: the score's happiness, the rest, and the goal.
   const songEnd = () => {
     const { score } = massageResult(massage, present());
@@ -78,6 +88,7 @@ export function createMassage(ctx: EveningContext) {
       friend(id).happiness = clamp(friend(id).happiness + bonus);
       friend(id).tiredness = clamp(friend(id).tiredness + MASSAGE_TIREDNESS);
     }
+    record();
     const goal = ctx.day().goals.find((entry) => entry.kind === 'massage');
     if (goal) ctx.setWeek(goalDone(ctx.week(), goal.id, present()));
   };

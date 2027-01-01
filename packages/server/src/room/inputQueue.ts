@@ -61,6 +61,7 @@ export function createInputQueue(): InputQueue {
         result.jump ||= earlier.jump;
         result.interact ||= earlier.interact;
         result.drop ||= earlier.drop;
+        if (earlier.use) result.use = true;
       }
       return { input: result, fresh: true };
     },

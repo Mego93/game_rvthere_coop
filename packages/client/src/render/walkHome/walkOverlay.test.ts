@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BUZZ_SECONDS, DARK_SECONDS, GROUP_SECONDS, LAST_WORDS, WORDS_SECONDS } from './shared';
+import { BUZZ_SECONDS, DARK_SECONDS, GROUP_SECONDS, LAST_WORDS, WORDS_SECONDS } from '@lodgy/shared';
 import { createWalkOverlay, overlayLook } from './walkOverlay';
 
 const look = (phase: Parameters<typeof overlayLook>[0], seconds: number, reduced = false) => overlayLook(phase, seconds, reduced);

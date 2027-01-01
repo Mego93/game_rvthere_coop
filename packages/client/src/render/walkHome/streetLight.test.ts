@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BAY } from './shared';
+import { BAY } from '@lodgy/shared';
 import { LAMP_Y, LAMP_Z, WALL_Z, lampX, streetLight } from './streetLight';
 
 const sum = (c: readonly number[]) => c[0]! + c[1]! + c[2]!;

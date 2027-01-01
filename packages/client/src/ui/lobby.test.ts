@@ -1,6 +1,6 @@
 import { defaultAppearance, type LobbyMessage, type LobbyPlayer } from '@lodgy/shared';
 import { expect, test } from 'vitest';
-import { WEATHER_SETTINGS } from '@lodgy/shared';
+import { CHARACTER_IDS, PLAYER_COLOURS, WEATHER_SETTINGS } from '@lodgy/shared';
 import { CHAIN_LABEL, chainShown, courseLabel, courseOptions, lobbyView, modeOptions, nextResetStep, OSM_ATTRIBUTION, VEHICLE_LABELS, WEATHER_LABELS, weatherOptions } from './lobby';
 
 const player = (playerId: string, name: string, changes: Partial<LobbyPlayer> = {}): LobbyPlayer => ({
@@ -175,4 +175,24 @@ test('step 41: Reset week asks to confirm; a second press sends it and Cancel ba
   expect(nextResetStep('confirm', 'confirm')).toEqual({ step: 'idle', send: true });
   expect(nextResetStep('confirm', 'cancel')).toEqual({ step: 'idle', send: false });
   expect(nextResetStep('idle', 'confirm')).toEqual({ step: 'idle', send: false });
+});
+
+const card = { friend: 'huu' as const, id: 'name', title: 'A name to remember', number: 3, unit: ['letter', 'letters'] as [string, string] };
+const finished = { mode: 'story' as const, story: { day: 6, finishedDays: [1, 2], finished: true as const, cards: [card] } };
+
+test('a finished week says so, shows the cards and starts nothing', () => {
+  const view = lobbyView(message(trio, finished), 'p1');
+  expect(view.story).toEqual({ dayText: 'The week is finished', finishedText: '' });
+  expect(view.ending).toEqual({ watch: true, cards: [{ name: 'Huu', title: 'A name to remember', number: '3 letters', colour: PLAYER_COLOURS[CHARACTER_IDS.indexOf('huu')] }] });
+  expect(view.showStart).toBe(false);
+  expect(view.showReady).toBe(false);
+  expect(view.resetLabel).toBe('Start a new week');
+});
+
+test('only the admin of a finished week may watch the ending again', () => {
+  expect(lobbyView(message(trio, finished), 'p2').ending!.watch).toBe(false);
+  const running = lobbyView(message(trio, { mode: 'story', story: { day: 1, finishedDays: [] } }), 'p1');
+  expect(running.ending).toBeNull();
+  expect(running.resetLabel).toBe('Reset week');
+  expect(running.showStart).toBe(true);
 });

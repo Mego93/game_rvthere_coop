@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { LAMP_Y, LAMP_Z, WALL_Z, lampX } from './streetLight';
 import { Mesher, at, createKit, opening, type Kit, type PourOptions } from './streetKit';
-import { BAY, bayAt, bayX } from './shared';
+import { BAY, bayAt, bayX } from '@lodgy/shared';
 
 // One bay of the street, the same every time for an index and a seed: building or gap, pavement, road and what stands on them.
 

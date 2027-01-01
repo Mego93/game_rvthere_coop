@@ -3,7 +3,7 @@ import { CARD_SIZE, drawCard } from './cardArt';
 import type { CreditCard } from './creditCards';
 import { createBuilder, type Bay, type Builder } from './streetBays';
 import type { createStreetPictures } from './streetPictures';
-import { BAY, bayX } from './shared';
+import { BAY, bayX } from '@lodgy/shared';
 
 // Only the bays about the picture are there: one is built a frame as he walks on, and the ones left behind are thrown away.
 
