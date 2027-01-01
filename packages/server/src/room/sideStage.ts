@@ -35,16 +35,18 @@ export interface SideStage {
 export interface SideWeek {
   moments: readonly WeekMoment[];
   cards: readonly WeekCard[];
+  // The street's view sends its seed, so it is not the one the train's order comes from.
+  streetSeed: number;
 }
 
 // The street has no stage of its own: it runs beside the metro, in the same one.
-export function createSideStage(rapier: Rapier, kind: Exclude<SideKind, 'street'>, seed: number, friends: readonly SideFriend[], week: SideWeek = { moments: [], cards: [] }): SideStage {
+export function createSideStage(rapier: Rapier, kind: Exclude<SideKind, 'street'>, seed: number, friends: readonly SideFriend[], week: SideWeek = { moments: [], cards: [], streetSeed: 0 }): SideStage {
   switch (kind) {
     case 'trolley':
       return createTrolleyStage(rapier, seed, friends);
     case 'flight':
       return createFlightStage(seed, friends, week.moments);
     case 'metro':
-      return createHomeStage(seed, friends, week.cards);
+      return createHomeStage(seed, friends, week.cards, week.streetSeed);
   }
 }

@@ -174,7 +174,7 @@ export interface StoryHost {
   broadcast: (message: ServerMessage) => void;
   send: (playerId: string, message: ServerMessage) => void;
   // A side stage with every connected player in it, and the room's world replaced by it.
-  buildSide: (kind: Exclude<SideKind, 'street'>, week?: SideWeek) => SideStage;
+  buildSide: (kind: Exclude<SideKind, 'street'>, week?: Omit<SideWeek, 'streetSeed'>) => SideStage;
   swapSide: (next: SideStage) => void;
   // The same world under another light.
   relight: (look: Look) => void;
