@@ -1,3 +1,4 @@
+import type { AlbumField } from './albumField';
 import { swayLabel } from './sway';
 
 export interface RunMenuState {
@@ -62,6 +63,7 @@ const STYLE = `
 #run-menu[hidden] { display: none; }
 #run-menu h2 { margin: 0 0 2px; font-size: 22px; color: var(--teal); text-align: center; }
 #run-menu .ui-btn { width: 100%; }
+#run-menu .album-field-row .ui-btn { width: auto; }
 #run-menu .run-kick { color: var(--danger); background: var(--paper); border-color: var(--danger); box-shadow: 0 3px 0 var(--danger); }
 @media (max-height: 760px) {
   #run-menu { width: min(520px, calc(100vw - 32px)); grid-template-columns: 1fr 1fr; padding: 10px; }
@@ -71,7 +73,8 @@ const STYLE = `
 @media (pointer: coarse) { #run-menu.more::after { content: '▾ Scroll for more'; grid-column: 1 / -1; position: sticky; bottom: -10px; padding: 3px; text-align: center; font: 600 13px/1.2 var(--font-text); color: var(--ink); background: var(--saffron); border-radius: var(--radius-ctl); } }
 `;
 
-export function createRunMenu(doc: Document, handlers: RunMenuHandlers): RunMenu {
+// `album` is the field for the secret word, in a story.
+export function createRunMenu(doc: Document, handlers: RunMenuHandlers, album?: AlbumField): RunMenu {
   const root = doc.createElement('div');
   root.id = 'run-menu';
   root.className = 'ui-panel';
@@ -112,6 +115,8 @@ export function createRunMenu(doc: Document, handlers: RunMenuHandlers): RunMenu
   return {
     setOpen(open) {
       root.hidden = !open;
+      if (open) album?.show(true);
+      else album?.leave();
       if (open) hint();
     },
     setMuted(muted) {
@@ -126,10 +131,14 @@ export function createRunMenu(doc: Document, handlers: RunMenuHandlers): RunMenu
       title.textContent = 'Menu';
       const items = runMenuItems(isAdmin, paused, checkpoints).map((label) => button(actions[label]![0], label, actions[label]![1], label === 'Resume' ? 'ui-btn-primary' : ''));
       const kicks = isAdmin ? kickable.map((entry) => button(`run-kick-${entry.playerId}`, `Kick ${entry.name}`, () => handlers.onKick(entry.playerId), 'run-kick')) : [];
-      root.replaceChildren(style, title, ...items, muteButton, swayButton, helpButton, tutorialButton, ...kicks);
+      // Rebuilding must not take the focus from the word being typed.
+      const held = doc.activeElement as HTMLElement | null;
+      root.replaceChildren(style, title, ...items, muteButton, swayButton, helpButton, tutorialButton, ...(album ? [album.element] : []), ...kicks);
+      if (held && album?.element.contains(held)) held.focus();
       if (!root.hidden) hint();
     },
     dispose() {
+      album?.leave();
       root.remove();
     },
   };

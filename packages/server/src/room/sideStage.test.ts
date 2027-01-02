@@ -1,7 +1,9 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { BACK_DISTANCE, NEUTRAL_INPUT, TICK_DT } from '@lodgy/shared';
+import { BACK_DISTANCE, NEUTRAL_INPUT, TICK_DT, type TrolleyView } from '@lodgy/shared';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { createTrolleyStage } from './trolleyStage';
+
+const shown = (stage: ReturnType<typeof createTrolleyStage>, playerId: string) => stage.viewFor(playerId) as TrolleyView;
 
 beforeAll(async () => {
   await RAPIER.init();
@@ -23,8 +25,8 @@ describe('the trolley run as a side stage', () => {
     const from = huu(stage).x;
     go(stage, 1, -1);
     expect(huu(stage).x).toBeLessThan(from - 1);
-    expect(stage.viewFor('p2')!.me!.pos.x).toBeCloseTo(huu(stage).x, 1);
-    expect(stage.viewFor('p1')!.me).toBeUndefined();
+    expect(shown(stage, 'p2').me!.pos.x).toBeCloseTo(huu(stage).x, 1);
+    expect(shown(stage, 'p1').me).toBeUndefined();
     expect(stage.viewFor('p9')).toBeNull();
     stage.dispose();
   });
@@ -69,9 +71,9 @@ describe('the trolley run as a side stage', () => {
     stage.join('p3', 'nandan');
     expect(Math.abs(stage.debugLane().friend('nandan')!.x - run.trolley.x)).toBeLessThan(2.5);
     stage.leave('p1');
-    expect(stage.viewFor('p2')!.present).toEqual(['huu', 'nandan']);
+    expect(shown(stage, 'p2').present).toEqual(['huu', 'nandan']);
     stage.join('p4', 'luiz');
-    expect(stage.viewFor('p4')!.present).toContain('luiz');
+    expect(shown(stage, 'p4').present).toContain('luiz');
     expect(stage.debugLane().friend('luiz')).toBeUndefined();
     stage.dispose();
   });

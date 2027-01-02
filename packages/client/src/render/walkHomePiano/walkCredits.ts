@@ -1,5 +1,5 @@
 import { CHARACTER_IDS, CHARACTER_NAMES, PLAYER_COLOURS, type CharacterId } from '@lodgy/shared';
-import { creditMakers } from './creditMakers';
+import { creditCards } from '../walkHome/creditCards';
 
 // What the walls say, in order: the six friends, who made the game, and everyone whose work is in it. The licences stay in CREDITS.md.
 
@@ -33,7 +33,8 @@ const OTHERS: readonly CreditPanel[] = [
 // The authors of the models come from the game's own credits file, so that a new one appears by himself.
 export function creditPanels(credits: string | null): readonly CreditPanel[] {
   const named = new Set(OTHERS.flatMap((panel) => panel.lines.map((line) => line.text)));
-  const modellers = creditMakers(credits ?? '').filter((name) => !named.has(name));
+  const makers = creditCards(credits).filter((card) => card.title === 'With work by').flatMap((card) => card.lines);
+  const modellers = makers.filter((name) => !named.has(name));
   return [...FIRST, ...OTHERS, ...panels('Models', modellers, Math.max(PER_PANEL, Math.ceil(modellers.length / MODEL_PANELS)))];
 }
 

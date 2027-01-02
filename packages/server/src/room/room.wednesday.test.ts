@@ -825,6 +825,7 @@ describe('the riad', () => {
     expect(ctx.massage().part).toBe('tea');
     expect(ctx.status('massage')).toBe('done');
     expect(ctx.massage().result!.score).toBeGreaterThan(0.95);
+    expect(ctx.week().moments.map((m) => [m.day, m.kind])).toContainEqual(['wednesday', 'longestRun']);
     // 5 for the goal and 10 for the score.
     expect(ctx.friend('luiz').happiness - before.happiness).toBeCloseTo(15, 0);
     expect(ctx.friend('luiz').tiredness - before.tiredness).toBeCloseTo(-30, 0);

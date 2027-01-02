@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { captionOpacity, cardShown, emoteLine, holdLabel, pressAt, ringAt, taxiShown, wordLine } from './homewardOverlay';
+import { beatKey, captionOpacity, cardShown, emoteLine, holdLabel, pressAt, ringAt, taxiShown, wordLine } from './homewardOverlay';
 
 describe('the ring', () => {
   it('is closed and open exactly on a beat', () => {
@@ -88,5 +88,20 @@ describe('the card', () => {
     expect(cardShown({ ...open, phase: 'walking' }, card, 'huu')!.seconds).toBeNull();
     expect(cardShown({ ...open, phase: 'ride', current: null }, card, 'huu')).toBeNull();
     expect(cardShown({ ...open, current: null }, card, 'huu')).toBeNull();
+  });
+});
+
+describe('the keys during the turbulence', () => {
+  const key = (code: string, tagName?: string) => ({ code, target: tagName ? ({ tagName } as unknown as EventTarget) : null });
+
+  it('takes Space for the ring, and nothing else', () => {
+    expect(beatKey(key('Space'), true)).toBe(true);
+    expect(beatKey(key('Space', 'CANVAS'), true)).toBe(true);
+    expect(beatKey(key('KeyA'), true)).toBe(false);
+    expect(beatKey(key('Space'), false)).toBe(false);
+  });
+
+  it('leaves Space to any field being typed in', () => {
+    for (const tag of ['INPUT', 'TEXTAREA', 'SELECT', 'input']) expect(beatKey(key('Space', tag), true)).toBe(false);
   });
 });

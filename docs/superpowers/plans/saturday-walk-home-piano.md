@@ -20,7 +20,7 @@ Spec: `docs/superpowers/specs/2026-12-24-saturday-design.md`, "The walk home", "
 | `pictures.ts` | `pictureAt(slot, count, seed)` |
 | `index.ts` | all of it |
 
-`packages/client/src/render/walkHomePiano/`: `shared.ts` (the way to the rules until `@lodgy/shared` exports them), `walkSound.ts` + `walkSamples.ts`, `walkPianoPanel.ts`, `walkMade.ts` (pictures made by the game), `walkPhotos.ts` (album, trip or made), `walkCredits.ts` + `creditMakers.ts`, `walkOverlay.ts`, `walkBatch.ts`, `walkFacade.ts`, `walkFurniture.ts`, `walkSet.ts`, `walkAssets.ts`, `walkScene.ts`, `walkDemo.ts`, and the page `packages/client/walk-home-piano.html` (development only, not in the build).
+`packages/client/src/render/walkHomePiano/`: `shared.ts` (the way to the rules until `@lodgy/shared` exports them), `walkSound.ts` + `walkSamples.ts`, `walkPianoPanel.ts`, `walkMade.ts` (pictures made by the game), `walkPhotos.ts` (album, trip or made), `walkCredits.ts`, `walkOverlay.ts`, `walkBatch.ts`, `walkFacade.ts`, `walkFurniture.ts`, `walkSet.ts`, `walkAssets.ts`, `walkScene.ts`, `walkDemo.ts`, and the page `packages/client/walk-home-piano.html` (development only, not in the build).
 
 ## Shared types
 

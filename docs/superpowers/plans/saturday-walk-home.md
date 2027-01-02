@@ -1,7 +1,5 @@
 # Saturday, part 2: the walk home (a piece that stands alone)
 
-> **Replaced on 2027-01-01** by [the walk home with Huu's piano](saturday-walk-home-piano.md), as the owner chose. This street is removed; its made-up pictures of the trip and its reader of the credits file live on there.
-
 Spec: `docs/superpowers/specs/2026-12-24-saturday-design.md`, "The walk home", "Afterwards", "The private album". The owner asked for a short plan and no wait for a go-ahead.
 
 **In:** the street, the walk, the suitcase, the credits on the walls, the photos, the door, the phone, the light, the last words.
