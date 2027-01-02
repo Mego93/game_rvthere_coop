@@ -152,7 +152,8 @@ describe('the whole ending', () => {
       for (const player of ctx.players) expect(ctx.stage(player)).toBe('metro');
       ctx.run(cutAt(characters.length));
       for (const player of ctx.players) expect(ctx.stage(player)).toBe('street');
-      ctx.run(90);
+      // Huu alone has 90 s at his piano, a group 45.
+      ctx.run(characters.length === 1 ? 130 : 90);
       await flush();
       expect(ctx.room.phase()).toBe('lobby');
       const week = parseWeek(await ctx.saved())!;
@@ -378,6 +379,51 @@ describe('pause, reload and coming late', () => {
   });
 });
 
+describe("Huu's piano in the room", () => {
+  const atPiano = async () => {
+    const ctx = await ending({ characters: ['luiz', 'huu'] });
+    ctx.toMetro();
+    ctx.run(cutAt(2));
+    const [luiz, huu] = ctx.players as [RoomPlayer, RoomPlayer];
+    const walk = () => (ctx.view(huu) as StreetSideView).walk;
+    ctx.holding.set(huu.playerId, { moveX: 1 });
+    for (let i = 0; i < 400 && !walk().canSit; i++) ctx.run(0.05);
+    ctx.holding.set(huu.playerId, { use: true });
+    ctx.run(0.1);
+    ctx.holding.set(huu.playerId, {});
+    ctx.run(0.1);
+    expect(walk().seated).toBe(true);
+    const play = (strength: number, at: number) => ctx.room.piano(huu, [{ note: 60, strength, at }], ctx.now());
+    return { ctx, luiz, huu, play };
+  };
+
+  test('the friend in his street hears it, Huu is not sent his own notes, and a pause lets only releases through', async () => {
+    const { ctx, luiz, huu, play } = await atPiano();
+    play(80, 1);
+    expect(ctx.of(luiz, 'piano')).toEqual([{ type: 'piano', notes: [{ note: 60, strength: 80, at: 1 }] }]);
+    expect(ctx.of(huu, 'piano')).toEqual([]);
+    expect(ctx.room.pause(ctx.admin, true)).toBeNull();
+    play(0, 2);
+    play(80, 3);
+    expect(ctx.of(luiz, 'piano').map((message) => message.notes[0]!.strength)).toEqual([80, 0]);
+    ctx.room.dispose();
+  });
+
+  test('a friend who has gone is sent nothing, and nothing breaks outside the street', async () => {
+    const { ctx, luiz, play } = await atPiano();
+    ctx.hold(luiz);
+    play(80, 1);
+    expect(ctx.of(luiz, 'piano')).toEqual([]);
+    ctx.room.dispose();
+    const early = await ending({ characters: ['huu'] });
+    early.room.piano(early.admin, [{ note: 60, strength: 80, at: 1 }], 0);
+    early.toFlight();
+    early.room.piano(early.admin, [{ note: 60, strength: 80, at: 1 }], early.now());
+    expect(early.of(early.admin, 'piano')).toEqual([]);
+    early.room.dispose();
+  });
+});
+
 describe('a moment away is not a stop lost', () => {
   const METRO_GRACE = 30;
   const street = (ctx: Awaited<ReturnType<typeof ending>>, player: RoomPlayer) => (ctx.view(player) as StreetSideView).walk;
@@ -439,7 +485,7 @@ describe('a moment away is not a stop lost', () => {
       const ctx = await ending({ characters: ['huu'], random });
       ctx.toMetro();
       ctx.run(cutAt(1));
-      const { seed } = street(ctx, ctx.admin);
+      const { seed } = ctx.view(ctx.admin) as StreetSideView;
       ctx.room.dispose();
       return seed;
     };

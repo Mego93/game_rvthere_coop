@@ -19,6 +19,8 @@ export const GAME_PIANO_AFTER = 10;
 
 export const NOTE_MIN = 48;
 export const NOTE_MAX = 89;
+// Notes in one message: every key let go at once.
+export const PIANO_BATCH = 42;
 export const DEFAULT_STRENGTH = 84;
 export const STRIKES_PER_SECOND = 20;
 export const ARRIVALS_PER_SECOND = 40;

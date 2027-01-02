@@ -1,4 +1,4 @@
-import { TICK_DT, stepWalkHome, walkView, type CharacterId, type InputFields, type StreetSideView, type WalkHome, type WalkView } from '@lodgy/shared';
+import { TICK_DT, newWalkHome, stepWalkHome, walkView, type CharacterId, type InputFields, type StreetSideView, type WalkHomeState, type WalkView } from '@lodgy/shared';
 
 // The own walk home moved ahead of the views with the shared rules, so that a step is seen when it is pressed.
 
@@ -12,14 +12,13 @@ export interface WalkPredictor {
 
 export function createWalkPredictor(me: CharacterId): WalkPredictor {
   let pending: { seq: number; move: number }[] = [];
-  let home: WalkHome | null = null;
+  let home: WalkHomeState | null = null;
   let before = 0;
-  // The view's time in the street, which the replay starts from.
-  let since = 0;
+  // Sitting down is the server's to say.
   const step = (move: number) => {
     if (!home) return;
-    before = home.walkers[me]!.x;
-    stepWalkHome(home, TICK_DT, { [me]: move });
+    before = home.friends[me]!.x;
+    stepWalkHome(home, TICK_DT, { [me]: { move, use: false, played: false } });
   };
   return {
     record(seq, input) {
@@ -28,15 +27,13 @@ export function createWalkPredictor(me: CharacterId): WalkPredictor {
     },
     correct({ walk, idle }, ackSeq) {
       pending = pending.filter((sent) => sent.seq > ackSeq);
-      if (walk.phase !== 'street') {
+      if (walk.stage !== 'street' || walk.seated) {
         home = null;
         return;
       }
-      const { x, speed, facing, door, left } = walk;
-      // While somebody is still on the train the street has no end.
-      home = { clock: 0, riding: left === null ? [me] : [], walkers: { [me]: { id: me, x, speed, facing, door, idle } }, endAt: left, seed: walk.seed };
+      const { x, speed, facing, doorX, left } = walk;
+      home = { ...newWalkHome(), left, lit: doorX !== null, friends: { [me]: { x, speed, facing, doorX, idle, seated: false, away: false, use: false, held: false, sincePlay: 0, riseIn: null } } };
       before = x;
-      since = walk.phaseSeconds;
       for (const sent of pending) step(sent.move);
     },
     pause() {
@@ -45,8 +42,8 @@ export function createWalkPredictor(me: CharacterId): WalkPredictor {
     },
     view(alpha) {
       const drawn = home && walkView(home, me);
-      if (!drawn || drawn.phase !== 'street') return null;
-      return { ...drawn, x: before + (drawn.x - before) * alpha, phaseSeconds: since + home!.clock };
+      if (!drawn || drawn.stage !== 'street') return null;
+      return { ...drawn, x: before + (drawn.x - before) * alpha };
     },
   };
 }

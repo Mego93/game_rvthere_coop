@@ -8,7 +8,7 @@ import { setLiteHumans } from '../humanRig';
 import type { ModelKey } from '../modelManifest';
 import type { HumanSources } from '../models';
 import { loadHumanSources, loadManifestModel } from '../modelTestHelper';
-import type { WalkView } from './shared';
+import type { WalkView } from '@lodgy/shared';
 import { creditsFor } from './walkCredits';
 import type { WalkAssets } from './walkAssets';
 import { createWalkScene, homecoming, originFor, type WalkScene } from './walkScene';
@@ -55,6 +55,19 @@ function cost(root: THREE.Object3D, camera: THREE.PerspectiveCamera): { draws: n
   });
   return { draws, triangles };
 }
+
+describe('his suitcase', () => {
+  it("has the colour it had in the train: Huu's is pink", () => {
+    const grey = () => new THREE.Group().add(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.7, 0.3), new THREE.MeshStandardMaterial({ color: 0x404040 })));
+    const scene = createWalkScene({ lite: true, me: 'huu', assets: null, creditAt: creditsFor('huu', null), game: (key) => (key === 'airport.suitcaseRolling' ? grey() : null), pictures: { want: () => {}, at: () => null } });
+    let colour = 0;
+    scene.root.getObjectByName('suitcase')!.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) colour = ((o as THREE.Mesh).material as THREE.MeshStandardMaterial).color.getHex();
+    });
+    expect(colour).toBe(new THREE.Color(0x404040).lerp(new THREE.Color(0xffffff), 0.6).multiply(new THREE.Color(0xffbfd8)).getHex());
+    scene.dispose();
+  });
+});
 
 describe('the street\'s origin (rule 23)', () => {
   it('keeps what is drawn inside the camera\'s lane for any walk, in whole stretches, without going back and forth', () => {

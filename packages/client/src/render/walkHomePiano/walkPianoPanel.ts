@@ -1,4 +1,4 @@
-import { BLACK_CODES, createGuide, createHands, WHITE_CODES, type PianoNote } from './shared';
+import { BLACK_CODES, createGuide, createHands, WHITE_CODES, type PianoNote } from '@lodgy/shared';
 
 // The piano under the player's hands: a small keyboard with its letters on a desktop, large keys for several fingers on a phone.
 

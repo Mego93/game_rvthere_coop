@@ -1,4 +1,4 @@
-import type { WalkView } from './shared';
+import type { WalkView } from '@lodgy/shared';
 
 // What is laid over the street: the one prompt, the phone with the group's picture, the dark and the last words. It takes no input.
 

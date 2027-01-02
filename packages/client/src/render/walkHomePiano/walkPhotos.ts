@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Album } from '../../net/album';
 import { canvasTexture } from '../signTexture';
 import { drawGroup, MADE_PICTURES } from './walkMade';
-import { pictureAt } from './shared';
+import { pictureAt } from '@lodgy/shared';
 
 // The pictures on the walls: the album's, or the game's own where one is missing. None is kept longer than its stretch is near, and none is stored.
 

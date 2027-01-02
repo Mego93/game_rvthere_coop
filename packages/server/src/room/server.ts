@@ -332,6 +332,11 @@ export function createRoomServer(deps: RoomDeps, options: RoomServerOptions = {}
         if (!session.room || !session.player) return;
         session.room.emote(session.player, message.emote, now);
         return;
+      case 'piano':
+        // Like chat, ignored before joining.
+        if (!session.room || !session.player) return;
+        session.room.piano(session.player, message.notes, now);
+        return;
       case 'kick':
         return kick(session, message.playerId);
       default:

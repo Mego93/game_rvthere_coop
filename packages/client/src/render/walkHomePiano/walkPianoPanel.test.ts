@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPianoPanel, keyLetters, keyUnder } from './walkPianoPanel';
-import type { PianoNote } from './shared';
+import type { PianoNote } from '@lodgy/shared';
 
 class Target {
   listeners = new Map<string, Set<(e: any) => void>>();

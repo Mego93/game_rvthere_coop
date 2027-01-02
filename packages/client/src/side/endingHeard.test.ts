@@ -1,10 +1,9 @@
-import { homeFlightView, metroView, newHomeFlight, newMetro, type FlightSideView, type MetroSideView, type WalkView } from '@lodgy/shared';
+import { homeFlightView, metroView, newHomeFlight, newMetro, type FlightSideView, type MetroSideView } from '@lodgy/shared';
 import { describe, expect, test } from 'vitest';
-import { createFlightSounds, createMetroSounds, createStreetSounds } from './endingHeard';
+import { createFlightSounds, createMetroSounds } from './endingHeard';
 
 const flight = () => homeFlightView(newHomeFlight({ seed: 1, moments: [], present: ['huu'] })) as FlightSideView['flight'];
 const metro = () => metroView(newMetro({ seed: 1, present: ['huu', 'luiz'] })) as MetroSideView['metro'];
-const walk: WalkView = { x: 0, speed: 0, facing: 1, alone: false, door: null, phase: 'street', phaseSeconds: 0, left: null, seed: 1 };
 const on = (loops: Partial<Record<string, { on: boolean }>>) => Object.keys(loops).filter((name) => loops[name]!.on).sort();
 
 describe('the flight', () => {
@@ -31,16 +30,5 @@ describe('line 14', () => {
     const view = metro();
     expect(heard(view, false, [{ kind: 'arrive', id: 'huu' }]).once).toEqual(['trainDoors']);
     expect(on(heard({ ...view, instruments: 5, speed: 1 }, true, []).loops)).toEqual([]);
-  });
-});
-
-describe('the walk', () => {
-  test('the wheels while he walks, the piano until the black, and the phone buzzes once', () => {
-    const heard = createStreetSounds();
-    expect(on(heard(walk).loops)).toEqual(['streetPiano']);
-    expect(on(heard({ ...walk, speed: 1.3 }).loops)).toEqual(['streetPiano', 'suitcaseWheels']);
-    expect(heard({ ...walk, phase: 'buzz' }).once).toEqual(['phoneBuzz']);
-    expect(heard({ ...walk, phase: 'buzz', phaseSeconds: 1 }).once).toEqual([]);
-    for (const phase of ['dark', 'words', 'done'] as const) expect(on(heard({ ...walk, phase }).loops)).toEqual([]);
   });
 });

@@ -39,6 +39,7 @@ import {
   type ChatMessage,
   type Emote,
   type ErrorReason,
+  type PianoNote,
   type PhoneAction,
   type InputFields,
   type Lane,
@@ -154,6 +155,7 @@ export interface Room {
   // The birthday night; only a refused bet is answered.
   dinnerAnswer(player: RoomPlayer, accept: boolean): void;
   dinnerBeat(player: RoomPlayer, beat: number, off: number): void;
+  piano(player: RoomPlayer, notes: readonly PianoNote[], now: number): void;
   massagePress(player: RoomPlayer, lane: Lane, beat: number, off: number): void;
   gesture(player: RoomPlayer, choice: TipGesture, took: number): void;
   // The player's game has drawn the world it was sent.
@@ -1066,6 +1068,13 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       player.emoteAt = now;
       side?.speak?.(player.playerId, { kind: 'emote', emote });
       relay(hearing(player), { type: 'emote', playerId: player.playerId, emote });
+    },
+    piano(player, notes, now) {
+      if (phase !== 'playing' || !player.connected) return;
+      const passed = side?.play?.(player.playerId, notes, now, paused);
+      if (!passed) return;
+      const message = JSON.stringify({ type: 'piano', notes: passed.notes } satisfies ServerMessage);
+      for (const to of players) if (to.connected && passed.to.includes(to.playerId)) to.connection.send(message);
     },
     setLoading(player, until) {
       player.loadingUntil = until;

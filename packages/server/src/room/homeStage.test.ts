@@ -66,7 +66,7 @@ describe('line 14 and the walk home as one stage', () => {
     effects.length = 0;
     run(3.2);
     expect(street('luiz').kind).toBe('street');
-    expect(street('luiz').walk).toMatchObject({ phase: 'street', door: null });
+    expect(street('luiz').walk).toMatchObject({ stage: 'street', doorX: null });
     expect(metro('huu').figures.map((figure) => figure.id)).not.toContain('luiz');
     expect(stage.effectsFor!('luiz', effects).map((effect) => effect.kind)).toEqual(['cut']);
     expect(stage.effectsFor!('huu', effects).map((effect) => effect.kind)).toContain('cut');
@@ -105,14 +105,14 @@ describe('line 14 and the walk home as one stage', () => {
     run(METRO_STOP_EVERY);
     expect(stage.settled!()).toBe(true);
     run(85);
-    expect(street('huu').walk.phase).toBe('done');
+    expect(street('huu').walk.stage).toBe('done');
     expect(effects.filter((effect) => effect.kind === 'over')).toHaveLength(1);
   });
 
   test('the street has a seed of its own', () => {
     const { street, toCuts } = ride(['huu']);
     toCuts(1);
-    expect(street('huu').walk.seed).toBe(99);
+    expect(street('huu').seed).toBe(99);
   });
 
   test('one who touches nothing walks on alone 20 s after he sees his street, not after the cut', () => {
@@ -121,9 +121,9 @@ describe('line 14 and the walk home as one stage', () => {
     stage.run(12);
     expect(stage.street('luiz').idle).toBeCloseTo(0, 1);
     stage.run(19.8);
-    expect(stage.street('luiz').walk).toMatchObject({ alone: false, x: 0 });
+    expect(stage.street('luiz').walk).toMatchObject({ auto: false, x: 0 });
     stage.run(1);
-    expect(stage.street('luiz').walk.alone).toBe(true);
+    expect(stage.street('luiz').walk.auto).toBe(true);
     expect(stage.street('luiz').walk.x).toBeGreaterThan(0);
   });
 
@@ -173,16 +173,17 @@ describe('line 14 and the walk home as one stage', () => {
   };
 
   for (const characters of [IDS, ['luiz', 'huu'], ['huu']] as CharacterId[][]) {
-    test(`with ${characters.length}, the last one off has his full 45 s once the white is over, and all reach their doors together`, () => {
+    const seconds = characters.length === 1 ? 90 : 45;
+    test(`with ${characters.length}, the last one off has his full ${seconds} s once the white is over, and all reach their doors together`, () => {
       const stage = ride(characters);
       untilStreet(stage, characters, characters.length);
       // The longest the screen takes from the cut to the street.
       stage.run(12);
-      for (const id of characters) expect(stage.street(id).walk.left).toBeCloseTo(45, 1);
-      stage.run(44.9);
-      expect(characters.map((id) => stage.street(id).walk.phase)).toEqual(characters.map(() => 'street'));
+      for (const id of characters) expect(stage.street(id).walk.left).toBeCloseTo(seconds, 1);
+      stage.run(seconds - 0.1);
+      expect(characters.map((id) => stage.street(id).walk.stage)).toEqual(characters.map(() => 'street'));
       stage.run(0.2);
-      expect(characters.map((id) => stage.street(id).walk.phase)).toEqual(characters.map(() => 'buzz'));
+      expect(characters.map((id) => stage.street(id).walk.stage)).toEqual(characters.map(() => 'buzz'));
     });
   }
 
@@ -202,5 +203,78 @@ describe('line 14 and the walk home as one stage', () => {
     stage.run(METRO_STOP_EVERY + 20);
     expect(stage.street('luiz').walk.left).not.toBeNull();
     expect(stage.street('luiz').walk.left).toBeLessThanOrEqual(45);
+  });
+
+  describe("Huu's piano", () => {
+    const strike = (at: number, note = 60) => ({ note, strength: 80, at });
+    const lift = (at: number, note = 60) => ({ note, strength: 0, at });
+    // Both in their streets and Huu at his piano, seated.
+    const atPiano = () => {
+      const made = ride(['luiz', 'huu']);
+      untilStreet(made, ['luiz', 'huu'], 2);
+      made.hold('huu', { moveX: 1 });
+      for (let i = 0; i < 20_000 && !made.street('huu').walk.canSit; i++) made.run(TICK_DT);
+      made.hold('huu', { use: true });
+      made.run(TICK_DT);
+      made.hold('huu', {});
+      made.run(TICK_DT);
+      expect(made.street('huu').walk).toMatchObject({ seated: true, canPlay: true });
+      return made;
+    };
+
+    test('his notes reach the friends already in their streets, and nobody on the train', () => {
+      // Huu gets off before Luiz does.
+      for (let seed = 1; seed < 40; seed++) {
+        const stage = createHomeStage(seed, ['luiz', 'huu', 'rafael'].map((id) => ({ playerId: id, characterId: id as CharacterId })), cards, 1);
+        const inputs = new Map<string, InputFields>();
+        const at = (id: string) => stage.viewFor(id)!;
+        for (let i = 0; i < 40_000 && !(at('luiz').kind === 'street' && at('huu').kind === 'street'); i++) stage.step(TICK_DT, inputs);
+        if (at('rafael').kind !== 'metro') continue;
+        inputs.set('huu', { ...NEUTRAL_INPUT, moveX: 1 });
+        for (let i = 0; i < 2000 && !(at('huu') as StreetSideView).walk.canSit; i++) stage.step(TICK_DT, inputs);
+        inputs.set('huu', { ...NEUTRAL_INPUT, use: true });
+        stage.step(TICK_DT, inputs);
+        expect(stage.play!('huu', [strike(1)], 1)).toEqual({ notes: [strike(1)], to: ['luiz'] });
+        return;
+      }
+      throw new Error('no such order');
+    });
+
+    test('only Huu plays, and only seated; the release of a note that passed always passes', () => {
+      const made = atPiano();
+      const { stage, hold, run } = made;
+      expect(stage.play!('luiz', [strike(1)], 1)).toBeNull();
+      expect(stage.play!('nobody', [strike(1)], 1)).toBeNull();
+      expect(stage.play!('huu', [strike(1), lift(1.1, 64)], 1)).toEqual({ notes: [strike(1)], to: ['luiz'] });
+      hold('huu', { moveX: 1 });
+      run(0.1);
+      expect(made.street('huu').walk.seated).toBe(false);
+      expect(stage.play!('huu', [strike(2, 62), lift(2)], 2)).toEqual({ notes: [lift(2)], to: ['luiz'] });
+      expect(stage.play!('huu', [strike(3, 62)], 3)).toBeNull();
+    });
+
+    test('no more than 20 strikes a second pass', () => {
+      const { stage } = atPiano();
+      const passed = stage.play!('huu', Array.from({ length: 30 }, (_, i) => strike(1 + i / 100, 50 + i)), 1)!;
+      expect(passed.notes).toHaveLength(20);
+    });
+
+    test('playing keeps him at the piano, and the game plays by itself once he stops', () => {
+      const { stage, run, street } = atPiano();
+      for (let i = 0; i < 25; i++) {
+        stage.play!('huu', [strike(i), lift(i + 0.5)], i);
+        run(1);
+      }
+      expect(street('huu').walk).toMatchObject({ seated: true, pianist: 'huu' });
+      expect(street('luiz').walk.pianist).toBe('huu');
+    });
+
+    test('in a pause only releases pass, and none reach a friend who is away', () => {
+      const { stage } = atPiano();
+      expect(stage.play!('huu', [strike(1)], 1)).not.toBeNull();
+      expect(stage.play!('huu', [strike(2, 62), lift(2)], 2, true)).toEqual({ notes: [lift(2)], to: ['luiz'] });
+      stage.leave('luiz');
+      expect(stage.play!('huu', [strike(3)], 3)).toEqual({ notes: [strike(3)], to: [] });
+    });
   });
 });

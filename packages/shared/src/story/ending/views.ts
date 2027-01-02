@@ -1,6 +1,6 @@
 import type { CharacterId } from '../../characters';
 import type { FlightView, MetroView, WeekCard } from '../homeward/types';
-import type { WalkView } from '../walkHome/walk';
+import type { WalkView } from '../walkHomePiano/street';
 
 // What of the week's ending goes over the network.
 
@@ -34,4 +34,6 @@ export interface StreetSideView {
   walk: WalkView;
   // s without input, which a replay of his walk needs.
   idle: number;
+  // The order of his pictures.
+  seed: number;
 }

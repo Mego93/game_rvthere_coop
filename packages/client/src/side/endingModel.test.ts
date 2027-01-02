@@ -7,7 +7,7 @@ const metro = (): MetroSideView => ({
   kind: 'metro', metro: metroView(newMetro({ seed: 1, present: ['huu', 'luiz'] })),
   figures: [{ id: 'huu', x: 1, yaw: 0, moving: true }, { id: 'luiz', x: -1, yaw: 0, moving: false }],
 });
-const street = (x: number): StreetSideView => ({ kind: 'street', idle: 0, walk: { x, speed: 1, facing: 1, alone: false, door: null, phase: 'street', phaseSeconds: x, left: null, seed: 1 } });
+const street = (x: number): StreetSideView => ({ kind: 'street', idle: 0, seed: 1, walk: { x, speed: 1, facing: 1, auto: false, seated: false, canSit: false, canPlay: false, left: null, doorX: null, stage: 'street', into: 0, length: 0, pianist: 'game' } });
 
 describe('between two views', () => {
   test('the flight runs smoothly within a part and jumps at its end', () => {
@@ -28,6 +28,11 @@ describe('between two views', () => {
 
   test('the walk too', () => {
     expect(blendStreet(street(1), street(2), 0.25).walk.x).toBeCloseTo(1.25);
+    const at = (into: number) => ({ ...street(1), walk: { ...street(1).walk, stage: 'photo' as const, into, length: 8 } });
+    expect(blendStreet(at(1), at(2), 0.5).walk.into).toBeCloseTo(1.5);
+    expect(blendStreet(street(1), at(0), 0.5).walk).toEqual(at(0).walk);
+    const seated = { ...street(2), walk: { ...street(2).walk, seated: true } };
+    expect(blendStreet(street(1), seated, 0.5).walk.x).toBe(2);
   });
 });
 
@@ -61,7 +66,7 @@ describe('the menu button on the street', () => {
     const menu = createQuietMenu();
     expect(menu.hidden('street', 0)).toBe(false);
     expect(menu.hidden('buzz', 1)).toBe(false);
-    for (const phase of ['group', 'dark', 'words', 'done'] as const) expect(menu.hidden(phase, 10)).toBe(true);
+    for (const phase of ['photo', 'dark', 'words', 'done'] as const) expect(menu.hidden(phase, 10)).toBe(true);
   });
 
   test('comes back for 3 s on a touch or a key, and then goes again', () => {

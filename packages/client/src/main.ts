@@ -441,6 +441,9 @@ function onMessage(message: ServerMessage) {
     case 'snapshot':
       game?.pushSnapshot(message);
       return;
+    case 'piano':
+      game?.onPiano(message.notes);
+      return;
     case 'sideSnapshot':
       game?.pushSide(message);
       return;

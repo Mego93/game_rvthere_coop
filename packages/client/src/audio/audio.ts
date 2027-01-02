@@ -8,12 +8,19 @@ export interface AudioDeps {
   load: (url: string) => Promise<ArrayBuffer>;
 }
 
+export interface SoundGraph {
+  context: AudioContext;
+  out: AudioNode;
+}
+
 export interface GameAudio {
   // Safe to call on every gesture: it makes the context once and resumes it whenever it is not running.
   unlock(): void;
   play(name: SoundName, opts?: { at?: Vec3; volume?: number }): void;
   // Idempotent; called every frame.
   setLoop(name: LoopName, on: boolean, params?: { rate?: number; volume?: number; at?: Vec3; offset?: number }): void;
+  // For a place that makes its own sounds: where to play them, or null while nothing can be heard.
+  graph(): SoundGraph | null;
   setListener(pos: Vec3, forward: Vec3): void;
   setMuted(muted: boolean): void;
   // Everything heard as through a pillow (a friend who has passed out).
@@ -182,6 +189,10 @@ export function createAudio(deps: AudioDeps): GameAudio {
       loop.source.playbackRate.value = params.rate ?? 1;
       loop.gain.gain.value = params.volume ?? 1;
       if (loop.panner && params.at) setPannerPosition(loop.panner, params.at);
+    },
+    graph() {
+      const context = ready();
+      return context && { context, out: master! };
     },
     setListener(pos, forward) {
       if (!ctx) return;

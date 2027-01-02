@@ -264,3 +264,16 @@ test('a loop can start part of the way in, to meet the game’s beats', async ()
   audio.setLoop('engine', true, { offset: 3.25 });
   expect(sources[sources.length - 1]!.start).toHaveBeenCalledWith(0, 3.25);
 });
+
+test('a place that makes its own sounds gets the master, so that mute holds for it, and nothing before the sound runs', () => {
+  const { audio, ctx, gains } = setup();
+  expect(audio.graph()).toBeNull();
+  audio.unlock();
+  const graph = audio.graph()!;
+  expect(graph.context).toBe(ctx);
+  audio.setMuted(true);
+  expect(graph.out).toBe(gains[0]);
+  expect((gains[0]!.gain as FakeParam).value).toBe(0);
+  ctx.state = 'interrupted';
+  expect(audio.graph()).toBeNull();
+});

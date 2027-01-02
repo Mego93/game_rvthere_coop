@@ -20,6 +20,8 @@ import { SELLER_STATES } from './sellers';
 import { cleanPick, isOutfitPick, type OutfitPick } from './story/outfit';
 import type { RunEffect } from './story/trolley/run';
 import type { TrolleyView } from './story/trolley/view';
+import { isPianoNote, type PianoNote } from './story/walkHomePiano/notes';
+import { ENDING_STAGES, PIANO_BATCH } from './story/walkHomePiano/constants';
 import type { FlightSideView, MetroSideView, StreetSideView } from './story/ending/views';
 import type { FlightEffect as HomeFlightEffect, MetroEffect, WeekCard } from './story/homeward/types';
 import { SOUK_KINDS, type SoukKind } from './story/souk';
@@ -97,6 +99,8 @@ export type ClientMessage =
   | { type: 'next' }
   | { type: 'chat'; text: string }
   | { type: 'emote'; emote: Emote }
+  // Huu at the piano in his street.
+  | { type: 'piano'; notes: PianoNote[] }
   | { type: 'phone'; action: PhoneAction }
   // Story mode, in the souk: an answer to a seller, and at the tailor's a choice of clothes.
   | { type: 'haggle'; sellerId: string; action: HaggleAction; amount?: number }
@@ -330,6 +334,7 @@ export type ServerMessage =
   | { type: 'error'; reason: ErrorReason }
   | ChatMessage
   | { type: 'emote'; playerId: string; emote: Emote }
+  | { type: 'piano'; notes: PianoNote[] }
   | DaySummaryMessage
   | StoryStateMessage
   | OfferMessage
@@ -712,6 +717,8 @@ export function parseClientMessage(raw: string): ClientMessage | null {
     case 'toLobby':
     case 'next':
       return { type: fields.type };
+    case 'piano':
+      return pianoMessage(fields.notes);
     case 'chat': {
       const text = cleanChat(fields.text);
       return text ? { type: 'chat', text } : null;
@@ -827,11 +834,15 @@ const isMetroSideView = (value: Record<string, unknown>): boolean => {
     (metro.current === null || isCharacterId(metro.current)) && Array.isArray(value.figures) && value.figures.every((f) => isRecord(f) && isCharacterId(f.id) && finite(f.x) && finite(f.yaw) && typeof f.moving === 'boolean') &&
     (value.card === undefined || isWeekCard(value.card));
 };
+const WALK_STAGES: readonly unknown[] = ['street', ...ENDING_STAGES.map(([name]) => name), 'done'];
 const isStreetSideView = (value: Record<string, unknown>): boolean => {
   const walk = value.walk;
-  return finite(value.idle) && isRecord(walk) && [walk.x, walk.speed, walk.phaseSeconds, walk.seed].every(finite) && (walk.facing === 1 || walk.facing === -1) && typeof walk.alone === 'boolean' &&
-    (walk.door === null || isCount(walk.door)) && isText(walk.phase) && (walk.left === null || finite(walk.left));
+  return finite(value.idle) && finite(value.seed) && isRecord(walk) && [walk.x, walk.speed, walk.into, walk.length].every(finite) && (walk.facing === 1 || walk.facing === -1) &&
+    [walk.auto, walk.seated, walk.canSit, walk.canPlay].every((flag) => typeof flag === 'boolean') && [walk.left, walk.doorX].every((n) => n === null || finite(n)) &&
+    WALK_STAGES.includes(walk.stage) && (walk.pianist === 'huu' || walk.pianist === 'game');
 };
+const pianoMessage = (value: unknown): { type: 'piano'; notes: PianoNote[] } | null =>
+  Array.isArray(value) && value.length > 0 && value.length <= PIANO_BATCH && value.every(isPianoNote) ? { type: 'piano', notes: value.map(({ note, strength, at }) => ({ note, strength, at })) } : null;
 const isSideView = (value: unknown): boolean =>
   isRecord(value) && (value.kind === 'trolley' ? isTrolleyView(value) : value.kind === 'flight' ? isFlightSideView(value) : value.kind === 'metro' ? isMetroSideView(value) : value.kind === 'street' && isStreetSideView(value));
 const isVehicleState = (value: unknown): value is VehicleState =>
@@ -1072,6 +1083,8 @@ export function parseServerMessage(raw: string): ServerMessage | null {
       return (ERROR_REASONS as readonly string[]).includes(data.reason) ? message : { type: 'error', reason: 'bad_message' };
     case 'chat':
       return isCount(data.id) && isText(data.playerId) && isText(data.name) && isText(data.text) && isCount(data.at) && (data.replay === undefined || data.replay === true) ? message : null;
+    case 'piano':
+      return pianoMessage(data.notes);
     case 'emote':
       return isText(data.playerId) && isEmote(data.emote) ? { type: 'emote', playerId: data.playerId, emote: data.emote } : null;
     case 'lobby':

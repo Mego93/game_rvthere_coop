@@ -1,11 +1,11 @@
 import type { EventMessage } from '@lodgy/shared';
 
-export type SoundName = 'impact' | 'hookAttach' | 'pickup' | 'use' | 'coin' | 'purchase' | 'hurt' | 'downed' | 'revive' | 'checkpoint' | 'vehicleLost' | 'click' | 'win' | 'beat' | 'honk' | 'splash' | 'alarm' | 'chime' | 'whoosh' | 'laugh' | 'shutter' | 'fanfare' | 'ballDrop' | 'oranges' | 'door' | 'crack' | 'aie' | 'thunder' | 'cluck' | 'clap' | 'boo' | 'roller' | 'rumble' | 'burner' | 'trainDoors' | 'phoneBuzz';
+export type SoundName = 'impact' | 'hookAttach' | 'pickup' | 'use' | 'coin' | 'purchase' | 'hurt' | 'downed' | 'revive' | 'checkpoint' | 'vehicleLost' | 'click' | 'win' | 'beat' | 'honk' | 'splash' | 'alarm' | 'chime' | 'whoosh' | 'laugh' | 'shutter' | 'fanfare' | 'ballDrop' | 'oranges' | 'door' | 'crack' | 'aie' | 'thunder' | 'cluck' | 'clap' | 'boo' | 'roller' | 'rumble' | 'burner' | 'trainDoors';
 // 'crowd' has no file: it is synthesised.
-export type LoopName = 'engine' | 'winch' | 'rain' | 'crowd' | 'traffic' | 'dinnerMusic' | 'finaleMusic' | 'casinoMusic' | 'wheel' | 'roofRain' | 'mumble' | 'massageSoft' | 'massageDrums' | 'trolleyRoll' | 'beltHum' | 'wind' | 'jetHum' | 'trainRoll' | 'suitcaseWheels' | 'streetPiano' | 'metro1' | 'metro2' | 'metro3' | 'metro4' | 'metro5';
+export type LoopName = 'engine' | 'winch' | 'rain' | 'crowd' | 'traffic' | 'dinnerMusic' | 'finaleMusic' | 'casinoMusic' | 'wheel' | 'roofRain' | 'mumble' | 'massageSoft' | 'massageDrums' | 'trolleyRoll' | 'beltHum' | 'wind' | 'jetHum' | 'trainRoll' | 'metro1' | 'metro2' | 'metro3' | 'metro4' | 'metro5';
 
 // A Record, so that a new loop cannot be left out of what a hidden tab silences.
-const EVERY_LOOP: Record<LoopName, true> = { engine: true, winch: true, rain: true, crowd: true, traffic: true, dinnerMusic: true, finaleMusic: true, casinoMusic: true, wheel: true, roofRain: true, mumble: true, massageSoft: true, massageDrums: true, trolleyRoll: true, beltHum: true, wind: true, jetHum: true, trainRoll: true, suitcaseWheels: true, streetPiano: true, metro1: true, metro2: true, metro3: true, metro4: true, metro5: true };
+const EVERY_LOOP: Record<LoopName, true> = { engine: true, winch: true, rain: true, crowd: true, traffic: true, dinnerMusic: true, finaleMusic: true, casinoMusic: true, wheel: true, roofRain: true, mumble: true, massageSoft: true, massageDrums: true, trolleyRoll: true, beltHum: true, wind: true, jetHum: true, trainRoll: true, metro1: true, metro2: true, metro3: true, metro4: true, metro5: true };
 export const LOOPS = Object.keys(EVERY_LOOP) as readonly LoopName[];
 
 // Absolute paths under public/; null means no file, and the sound is skipped.
@@ -52,11 +52,8 @@ export const SOUND_FILES: Record<SoundName | Exclude<LoopName, 'crowd'>, string 
   burner: null,
   wind: null,
   trainDoors: null,
-  phoneBuzz: null,
   jetHum: null,
   trainRoll: null,
-  suitcaseWheels: null,
-  streetPiano: null,
   metro1: null,
   metro2: null,
   metro3: null,

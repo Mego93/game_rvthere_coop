@@ -1,4 +1,4 @@
-import { INTERPOLATION_DELAY, type CharacterId, type Emote, type InputFields } from '@lodgy/shared';
+import { INTERPOLATION_DELAY, type CharacterId, type Emote, type InputFields, type PianoNote } from '@lodgy/shared';
 import type * as THREE from 'three';
 import { createViewBuffer } from './buffer';
 import { STORY_TOAST_SECONDS } from '../ui/hud/eventToast';
@@ -42,9 +42,13 @@ export interface SidePlace<V> {
   happened(effects: readonly unknown[]): void;
   say(id: CharacterId, text: string): void;
   emote(id: CharacterId, emote: Emote): void;
-  // The place's own buttons, added to what is sent.
+  // Huu's notes, for a friend in his street.
+  piano?(notes: readonly PianoNote[]): void;
+  // Whether a menu holds the controls.
+  frozen?(on: boolean): void;
   // The friends who are no longer here, for the faces.
   off?(): readonly CharacterId[];
+  // The place's own buttons, added to what is sent.
   amend?(fields: InputFields): InputFields;
   // Another stage is waiting: true once the picture may go. Without it, at once.
   leave?(): boolean;
@@ -79,6 +83,7 @@ export interface SideStage<V> {
   frame(seconds: number, now: number, alpha: number, aspect: number): void;
   say(id: CharacterId, text: string): void;
   emote(id: CharacterId, emote: Emote): void;
+  piano(notes: readonly PianoNote[]): void;
   leave(): boolean;
   alone(): boolean;
   off(): readonly CharacterId[];
@@ -241,6 +246,7 @@ export function createSideStage<V>({ doc, keys, parent, place, touch, ready, com
       place.happened(effects);
     },
     fields(read, frozen) {
+      place.frozen?.(frozen);
       const held = { jump: pressed.jump || tapped.jump, crouch: pressed.crouch || tapped.crouch, use: pressed.use || tapped.use };
       tapped.jump = tapped.crouch = tapped.use = false;
       const fields = sideFields(read, arrows.axis(), held, frozen, touch);
@@ -279,6 +285,7 @@ export function createSideStage<V>({ doc, keys, parent, place, touch, ready, com
       toastUntil = now + STORY_TOAST_SECONDS;
     },
     emote: (id, emote) => place.emote(id, emote),
+    piano: (notes) => place.piano?.(notes),
     leave: () => place.leave?.() ?? true,
     alone: () => place.alone?.() ?? false,
     off: () => place.off?.() ?? [],

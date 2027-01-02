@@ -26,6 +26,7 @@ import {
   type ShopItem,
   type Weather,
   type LobbyMessage,
+  type PianoNote,
   type PlayerSnapshot,
   type PropSnapshot,
   type Rapier,
@@ -219,6 +220,8 @@ export interface Game {
   // A stage seen from the side begins over this run, and its snapshots.
   startSide(kind: SideKind): void;
   pushSide(message: SideSnapshotMessage): void;
+  // Huu plays in his street.
+  onPiano(notes: readonly PianoNote[]): void;
   inSide(): boolean;
   // A friend jumped into the villa's pool.
   onSplash(message: SplashMessage): void;
@@ -1004,7 +1007,7 @@ export function createGame(
     story?.closeActions();
     sideOn = true;
     updateRunMenu();
-    side = createSideRun(kind, { doc: document, win: window, renderer, playerId, lobby: () => lobby, input, touchUi: view.touchUi, faces: (faces) => hud.faces(faces), audio: { play: (name) => audio.play(name), setLoop }, lite: view.touchUi !== null || view.softwareGl === true, rapier: view.rapier, send, alone: () => {
+    side = createSideRun(kind, { doc: document, win: window, renderer, playerId, lobby: () => lobby, input, touchUi: view.touchUi, faces: (faces) => hud.faces(faces), audio: { play: (name) => audio.play(name), setLoop, graph: () => audio.graph() }, lite: view.touchUi !== null || view.softwareGl === true, rapier: view.rapier, send, alone: () => {
       // Their panels are hidden by now, and an open one would still hold the controls.
       view.onChatClose();
       view.onEmoteWheelClose();
@@ -1742,6 +1745,7 @@ export function createGame(
       audio.play('splash', message.playerId === playerId ? {} : { at: message.pos });
       if (wetBy(message.playerId, message.pos, playerId, lastPlayers.find((player) => player.playerId === playerId)?.pos ?? null)) dayHud?.splash();
     },
+    onPiano: (notes) => side?.piano(notes),
     onEmote(message) {
       if (side) return side.emote(message.playerId, message.emote);
       const entry = playerMeshes.get(message.playerId);

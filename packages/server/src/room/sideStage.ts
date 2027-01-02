@@ -1,4 +1,4 @@
-import { type BeatPress, type CharacterId, type InputFields, type LastWord, type Rapier, type SideEffect, type SideKind, type SideView, type WeekCard, type WeekMoment } from '@lodgy/shared';
+import { type BeatPress, type CharacterId, type InputFields, type LastWord, type PianoNote, type Rapier, type SideEffect, type SideKind, type SideView, type WeekCard, type WeekMoment } from '@lodgy/shared';
 import { createFlightStage } from './flightStage';
 import { createHomeStage } from './homeStage';
 import { createTrolleyStage } from './trolleyStage';
@@ -26,6 +26,8 @@ export interface SideStage {
   // A player's emote or line, where a stage takes it for more than talk.
   speak?(playerId: string, word: LastWord): void;
   beat?(playerId: string, press: BeatPress): void;
+  // Notes a player sends at `at`: those that pass and the players who hear them; null when none does.
+  play?(playerId: string, notes: readonly PianoNote[], at: number, paused?: boolean): { notes: PianoNote[]; to: string[] } | null;
   // Nobody is left to take part in what the stage is waiting on.
   settled?(): boolean;
   dispose(): void;

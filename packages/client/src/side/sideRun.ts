@@ -1,4 +1,4 @@
-import { CHARACTER_IDS, NEUTRAL_INPUT, createLanePredictor, type CharacterId, type ClientMessage, type Emote, type InputFields, type LobbyMessage, type Rapier, type SideKind, type SideSnapshotMessage } from '@lodgy/shared';
+import { CHARACTER_IDS, NEUTRAL_INPUT, createLanePredictor, type CharacterId, type ClientMessage, type Emote, type InputFields, type LobbyMessage, type PianoNote, type Rapier, type SideKind, type SideSnapshotMessage } from '@lodgy/shared';
 import type * as THREE from 'three';
 import type { GameAudio } from '../audio/audio';
 import type { GameInput } from '../input/source';
@@ -28,7 +28,7 @@ export interface SideRunDeps {
   input: GameInput;
   touchUi: (TouchUi & { releaseAll?(): void }) | null;
   faces(view: TeamView): void;
-  audio: { play: GameAudio['play']; setLoop: GameAudio['setLoop'] };
+  audio: { play: GameAudio['play']; setLoop: GameAudio['setLoop']; graph: GameAudio['graph'] };
   lite: boolean;
   rapier: Rapier;
   send(message: ClientMessage): void;
@@ -46,6 +46,7 @@ export interface SideRun {
   say(playerId: string, line: number): void;
   toast(text: string, now: number): void;
   emote(playerId: string, emote: Emote): void;
+  piano(notes: readonly PianoNote[]): void;
   // Another stage takes over, once this one may go.
   change(kind: SideKind): void;
   // Whether there is anybody to emote or write to.
@@ -128,7 +129,7 @@ export function createSideRun(first: SideKind, deps: SideRunDeps): SideRun {
         );
       case 'street': {
         const { album: pictures, loaded } = openAlbum();
-        return make(createStreetPlace({ ...shared, appearance: looks[me], album: pictures, albumLoaded: loaded, credits }), '#fff');
+        return make(createStreetPlace({ parent: holder, me, lite: deps.lite, touch, graph: () => deps.audio.graph(), play: (notes) => deps.send({ type: 'piano', notes }), appearance: looks[me], album: pictures, albumLoaded: loaded, credits }), '#fff');
       }
     }
   };
@@ -172,6 +173,7 @@ export function createSideRun(first: SideKind, deps: SideRunDeps): SideRun {
       const id = characterOf(playerId);
       if (id) swap.stage().emote(id, emote);
     },
+    piano: (notes) => swap.stage().piano(notes),
     change: (kind) => swap.change(kind),
     talks: () => !swap.stage().alone(),
     dispose() {
