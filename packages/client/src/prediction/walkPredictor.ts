@@ -13,6 +13,8 @@ export interface WalkPredictor {
 export function createWalkPredictor(me: CharacterId): WalkPredictor {
   let pending: { seq: number; move: number }[] = [];
   let home: WalkHomeState | null = null;
+  // What the server last said, which also tells of Huu.
+  let told: WalkView | null = null;
   let before = 0;
   // Sitting down is the server's to say.
   const step = (move: number) => {
@@ -31,6 +33,7 @@ export function createWalkPredictor(me: CharacterId): WalkPredictor {
         home = null;
         return;
       }
+      told = walk;
       const { x, speed, facing, doorX, left } = walk;
       home = { ...newWalkHome(), left, lit: doorX !== null, friends: { [me]: { x, speed, facing, doorX, idle, seated: false, away: false, use: false, held: false, sincePlay: 0, riseIn: null } } };
       before = x;
@@ -43,7 +46,7 @@ export function createWalkPredictor(me: CharacterId): WalkPredictor {
     view(alpha) {
       const drawn = home && walkView(home, me);
       if (!drawn || drawn.stage !== 'street') return null;
-      return { ...drawn, x: before + (drawn.x - before) * alpha };
+      return { ...drawn, pianist: told!.pianist, x: before + (drawn.x - before) * alpha };
     },
   };
 }

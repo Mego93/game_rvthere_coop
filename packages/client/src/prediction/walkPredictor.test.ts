@@ -74,4 +74,16 @@ describe('the walk moved ahead', () => {
     expect(server.friends.huu!.doorX).not.toBeNull();
     expect(predictor.view(1)!.x).toBeCloseTo(walkView(server, 'huu')!.x, 5);
   });
+
+  test('a friend still sees that Huu is at his piano while his own walk is moved ahead', () => {
+    const server = newWalkHome();
+    enterStreet(server, 'huu');
+    enterStreet(server, 'luiz');
+    server.friends.huu!.x = 14;
+    stepWalkHome(server, TICK_DT, { huu: { move: 0, use: true, played: false } });
+    const predictor = createWalkPredictor('luiz');
+    predictor.correct({ kind: 'street', walk: walkView(server, 'luiz')!, idle: 0, seed: 3 }, 0);
+    predictor.record(1, right);
+    expect(predictor.view(1)).toMatchObject({ pianist: 'huu', speed: 1.4 });
+  });
 });

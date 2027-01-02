@@ -25,6 +25,8 @@ export interface StreetPlaceOptions {
   touch: boolean;
   // The game's own sound, null while it cannot be heard.
   graph(): SoundGraph | null;
+  // The world stands still.
+  halted(): boolean;
   // Huu's notes, for the friends.
   play(notes: PianoNote[]): void;
   album: Album;
@@ -39,7 +41,7 @@ const ALBUM_SECONDS = 5;
 const HINT_SECONDS = 8;
 const seconds = () => performance.now() / 1000;
 
-export function createStreetPlace({ parent, me, appearance, lite, touch, graph, play, album, albumLoaded, credits }: StreetPlaceOptions): SidePlace<StreetSideView> {
+export function createStreetPlace({ parent, me, appearance, lite, touch, graph, halted, play, album, albumLoaded, credits }: StreetPlaceOptions): SidePlace<StreetSideView> {
   const scene = new THREE.Scene();
   let camera: THREE.Camera = new THREE.PerspectiveCamera();
   let walk: WalkScene | null = null;
@@ -142,10 +144,6 @@ export function createStreetPlace({ parent, me, appearance, lite, touch, graph, 
     },
     correct(view, ackSeq) {
       last = view;
-      if (still) {
-        still = false;
-        mute();
-      }
       predictor.correct(view, ackSeq);
     },
     pause() {
@@ -167,6 +165,11 @@ export function createStreetPlace({ parent, me, appearance, lite, touch, graph, 
       return own && view.walk.stage === 'street' ? { ...view, walk: own } : view;
     },
     draw({ walk: view, seed }, dt, now, aspect) {
+      // Asked each frame: a page that joins in a pause is told of none.
+      if (halted() !== still) {
+        still = !still;
+        mute();
+      }
       walked += dt;
       if (!walk && !gone) open(seed);
       walk?.update(view, dt, aspect);
@@ -175,7 +178,7 @@ export function createStreetPlace({ parent, me, appearance, lite, touch, graph, 
       if (view.doorX !== null) panel?.close();
       else panel?.show(view.canPlay && !frozen && !still);
       page.body.classList.toggle('side-quiet', menu.hidden(view.stage, now));
-      listen(view, seconds());
+      if (!still) listen(view, seconds());
       const hint = !touch && view.stage === 'street' && !view.seated && walked < HINT_SECONDS ? '← → or A D: walk' : '';
       return { controls: { jump: false, crouch: false, use: view.canSit ? '♪' : null }, hint, end: null };
     },

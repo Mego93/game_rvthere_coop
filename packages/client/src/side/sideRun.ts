@@ -29,6 +29,8 @@ export interface SideRunDeps {
   touchUi: (TouchUi & { releaseAll?(): void }) | null;
   faces(view: TeamView): void;
   audio: { play: GameAudio['play']; setLoop: GameAudio['setLoop']; graph: GameAudio['graph'] };
+  // The world stands still.
+  halted(): boolean;
   lite: boolean;
   rapier: Rapier;
   send(message: ClientMessage): void;
@@ -129,7 +131,7 @@ export function createSideRun(first: SideKind, deps: SideRunDeps): SideRun {
         );
       case 'street': {
         const { album: pictures, loaded } = openAlbum();
-        return make(createStreetPlace({ parent: holder, me, lite: deps.lite, touch, graph: () => deps.audio.graph(), play: (notes) => deps.send({ type: 'piano', notes }), appearance: looks[me], album: pictures, albumLoaded: loaded, credits }), '#fff');
+        return make(createStreetPlace({ parent: holder, me, lite: deps.lite, touch, graph: () => deps.audio.graph(), halted: () => deps.halted(), play: (notes) => deps.send({ type: 'piano', notes }), appearance: looks[me], album: pictures, albumLoaded: loaded, credits }), '#fff');
       }
     }
   };

@@ -1007,7 +1007,7 @@ export function createGame(
     story?.closeActions();
     sideOn = true;
     updateRunMenu();
-    side = createSideRun(kind, { doc: document, win: window, renderer, playerId, lobby: () => lobby, input, touchUi: view.touchUi, faces: (faces) => hud.faces(faces), audio: { play: (name) => audio.play(name), setLoop, graph: () => audio.graph() }, lite: view.touchUi !== null || view.softwareGl === true, rapier: view.rapier, send, alone: () => {
+    side = createSideRun(kind, { doc: document, win: window, renderer, playerId, lobby: () => lobby, input, touchUi: view.touchUi, faces: (faces) => hud.faces(faces), audio: { play: (name) => audio.play(name), setLoop, graph: () => audio.graph() }, halted, lite: view.touchUi !== null || view.softwareGl === true, rapier: view.rapier, send, alone: () => {
       // Their panels are hidden by now, and an open one would still hold the controls.
       view.onChatClose();
       view.onEmoteWheelClose();
