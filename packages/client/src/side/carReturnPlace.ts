@@ -32,9 +32,9 @@ export function createReturnPlace({ parent, renderer, me, appearances, lite, red
     camera: piece.camera,
     exposure: RETURN_LOOK.exposure,
     async load() {
-      // The next stage's files.
-      void loadLoungeAssets(lite).catch((error: unknown) => console.warn('lounge files failed to load', error));
       await piece.load().catch((error: unknown) => console.warn('car return models failed to load', error));
+      // The next stage's files, once these are here.
+      void loadLoungeAssets(lite).catch((error: unknown) => console.warn('lounge files failed to load', error));
     },
     blend: blendReturn,
     record: () => {},

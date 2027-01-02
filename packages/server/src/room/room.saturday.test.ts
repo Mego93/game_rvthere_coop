@@ -1079,6 +1079,14 @@ describe('Saturday saved in the airport', () => {
     ctx.room.dispose();
   });
 
+  test('a week that already holds a complaint later than its clock does not silence Luiz', async () => {
+    const ctx = await saturday({ week: (w) => { w.clock = 90; w.friends.luiz.lastComplain = 400; w.goals = [{ id: 'returnCar', status: 'done' }]; } });
+    ctx.seconds(LOUIS_COMPLAIN_COOLDOWN + 1);
+    ctx.room.complain(ctx.admin);
+    expect(ctx.ofType('complain')).toHaveLength(1);
+    ctx.room.dispose();
+  });
+
   test('Luiz, who complained in the car return, can complain again in a new room', async () => {
     const first = await saturday();
     first.leave();

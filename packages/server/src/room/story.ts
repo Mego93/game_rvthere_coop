@@ -282,11 +282,11 @@ export function createStoryDirector(host: StoryHost) {
   // Friday's flight while it is in the air, and what it left for the night's summary.
   let flight: FlightRun | null = null;
   let moments: FlightMoments | null = null;
-  // The day clock and the needs stop in these.
   // The side stage the group is on.
   let ride: SideStage | null = null;
   // The finished week's ending is being watched again: nothing of it is kept.
   let replay = false;
+  // The day clock and the needs stop in these.
   const clockStopped = () => friday.showing() || saturday.gone() || (away !== null && ['golf', 'race', 'drive', 'jam', 'massage', 'storm', 'dinner', 'casino', 'morning'].includes(away.kind));
   // The group on the road in the Lodgy, to the restaurant or to the riad.
   const onTheRoad = () => away?.kind === 'drive' || away?.kind === 'jam' || away?.kind === 'airport';
@@ -398,6 +398,11 @@ export function createStoryDirector(host: StoryHost) {
   const eveningDone = () => eveningGoals().length > 0 && eveningGoals().every((goal) => goalIsDone(goal.id));
   const nextOpening = () => dayOf(week!).opening?.findIndex((entry) => !goalIsDone(entry.goalId)) ?? -1;
 
+  // A complaint timed on a stage's own clock would shut Luiz up in the next room.
+  const hushNoLonger = (of: Week) => {
+    for (const friend of Object.values(of.friends)) if (friend.lastComplain !== null) friend.lastComplain = Math.min(friend.lastComplain, of.clock);
+  };
+
   // After whatever may have done a goal: keep and save the week of that moment.
   const keep = () => {
     // Friday's morning is not saved in pieces.
@@ -405,8 +410,7 @@ export function createStoryDirector(host: StoryHost) {
     // The quarter's health is only in its world until the group leaves it.
     if (onTheRoad()) bringHealthHome(host.world());
     kept = storyCheckpoint(week!);
-    // A complaint timed on a stage's own clock would shut Luiz up in the next room.
-    for (const friend of Object.values(kept.friends)) if (friend.lastComplain !== null) friend.lastComplain = Math.min(friend.lastComplain, kept.clock);
+    hushNoLonger(kept);
     // The evening ends at 23:00 wherever the clock stood when the group left.
     if (away && eveningDone()) kept.clock = STORY_DAY_SECONDS;
     save();
@@ -1329,6 +1333,7 @@ export function createStoryDirector(host: StoryHost) {
       moments = null;
       boardIn = null;
       replay = false;
+      hushNoLonger(week!);
       // Saved in the middle of this day when it was another: it starts from its morning.
       if (week!.clock > 0 && savedBeforeDay(dayOf(week!), week!.goals)) {
         week = { ...week!, clock: 0, goals: [] };
