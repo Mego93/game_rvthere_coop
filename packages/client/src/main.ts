@@ -4,6 +4,10 @@ import * as THREE from 'three';
 import './ui/fonts.css';
 import { createAudio } from './audio/audio';
 import { isMuteKey } from './audio/soundMap';
+import { createAlbum } from './net/album';
+import { createPageAlbum } from './net/pageAlbum';
+import { createAlbumField } from './ui/albumField';
+import { createAlbumWord } from './ui/albumWord';
 import { createGame, type Game } from './game';
 import { isSoftwareRenderer, pixelRatioFor } from './render/renderScale';
 import { preloadAssets } from './render/models';
@@ -158,6 +162,10 @@ const fullQuality = new URLSearchParams(location.search).has('hq');
 // ?fp (or the remembered view, localStorage lodgy.fp = 1) starts a run in first person; ?fp is read at load, before a room's path replaces the address.
 const fpSearch = location.search;
 const storageOrNull = (): Storage | null => { try { return localStorage; } catch { return null; } };
+// One album for the page, so that a word typed in the lobby or the menu is the one the ending uses.
+const album = createPageAlbum(createAlbum({ fetch: (url, init) => window.fetch(url, init), store: storageOrNull() }));
+const albumWord = createAlbumWord(album);
+const menuAlbumField = createAlbumField(document, albumWord);
 // The joined socket, or the one that is joining. It is null while reconnecting.
 let socket: GameSocket | null = null;
 // The socket of a reconnect attempt, until its welcome makes it the joined socket.
@@ -283,7 +291,7 @@ const lobby = createLobby(document, {
   onCredits: () => credits.open(),
   onTutorial: () => tutorial.open(),
   onChat: sendChat,
-}, facePortrait);
+}, facePortrait, createAlbumField(document, albumWord));
 
 const results = createResults(document.querySelector<HTMLElement>('#results')!, {
   onNext: () => socket?.send({ type: 'next' }),
@@ -548,7 +556,7 @@ function startGame(lobby: LobbyMessage) {
   touchUi?.setVisible(true);
   // Building the stage and compiling its shaders can block the page for longer than the server waits for a silent client.
   socket?.send({ type: 'loading' });
-  game = createGame({ firstSeq, renderer, overlay, rapier: RAPIER, input, touchUi, pointerGate, audio, muted, softwareGl, firstPerson: loadFirstPerson(fpSearch, storageOrNull()), onViewChange: (on) => saveFirstPerson(on, storageOrNull()), sway: loadSway(storageOrNull()), onSwayChange: (on) => saveSway(on, storageOrNull()), onMute: toggleMute, onHelp: () => helpPanel.open(), onTutorial: () => tutorial.open(), controlsOpen: menuPanelOpen(), chatOpen: chatPanel.isOpen(), emoteOpen: emoteWheel.isOpen(), story: lobby.mode === 'story' ? storyUi : undefined, souk: soukUi, onChat: () => chatPanel.open(), onEmoteWheel: () => emoteWheel.open(), onEmoteWheelClose: () => emoteWheel.close(), onChatClose: () => chatPanel.close() }, playerId, lobby, (outgoing) => socket?.send(outgoing));
+  game = createGame({ firstSeq, renderer, overlay, rapier: RAPIER, input, touchUi, pointerGate, audio, muted, softwareGl, firstPerson: loadFirstPerson(fpSearch, storageOrNull()), onViewChange: (on) => saveFirstPerson(on, storageOrNull()), sway: loadSway(storageOrNull()), onSwayChange: (on) => saveSway(on, storageOrNull()), onMute: toggleMute, onHelp: () => helpPanel.open(), onTutorial: () => tutorial.open(), controlsOpen: menuPanelOpen(), chatOpen: chatPanel.isOpen(), emoteOpen: emoteWheel.isOpen(), story: lobby.mode === 'story' ? storyUi : undefined, souk: soukUi, onChat: () => chatPanel.open(), onEmoteWheel: () => emoteWheel.open(), onEmoteWheelClose: () => emoteWheel.close(), onChatClose: () => chatPanel.close(), album, albumField: lobby.mode === 'story' ? menuAlbumField : undefined }, playerId, lobby, (outgoing) => socket?.send(outgoing));
   warmNextStage(lobby);
 }
 
