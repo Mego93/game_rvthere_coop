@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { CharacterId } from '@lodgy/shared';
+import { type CharacterId, INSPECTION_LINES, inspectionView, newInspection, stepInspection, type InspectionView } from '@lodgy/shared';
 import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { setLiteHumans } from '../humanRig';
@@ -11,7 +11,6 @@ import { STAMP } from './returnOverlay';
 import { WAITING } from './returnPeople';
 import { createReturnScene, type ReturnScene } from './returnScene';
 import { OBSTACLES, RETURN_MODELS, RETURN_WORDS } from './returnSet';
-import { INSPECTION_LINES, inspectionView, newInspection, stepInspection, type InspectionView } from './shared';
 
 const files = vi.hoisted(() => ({ models: new Map<string, unknown>(), human: null as unknown }));
 vi.mock('../models', async (original) => ({

@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { CharacterId } from '@lodgy/shared';
+import { type CharacterId, loungeBotInputs, loungeView, newLounge, stepLounge, type LoungeView } from '@lodgy/shared';
 import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { setLiteHumans } from '../humanRig';
@@ -10,7 +10,6 @@ import type { HumanSources } from '../models';
 import { LOUNGE_GAME_MODELS, LOUNGE_MODEL_NAMES, LOUNGE_ROOM_MODELS } from './loungeAssets';
 import { readLoungeAssets } from './loungeFixture';
 import { createLoungeScene, type LoungeScene } from './loungeScene';
-import { loungeBotInputs, loungeView, newLounge, stepLounge, type LoungeView } from './shared';
 
 const human = vi.hoisted(() => ({ sources: null as unknown }));
 vi.mock('../models', async (original) => ({ ...(await original<typeof import('../models')>()), humanSources: () => human.sources as HumanSources | null }));

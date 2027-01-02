@@ -1,4 +1,4 @@
-import { CHARACTER_IDS, createLanePredictor, type CharacterId, type Emote, type InputFields, type LobbyMessage, type Rapier, type SideKind, type SideSnapshotMessage } from '@lodgy/shared';
+import { CHARACTER_IDS, createLanePredictor, type CharacterId, type Emote, type InputFields, type LobbyMessage, type Rapier, type SideKind, type SideSnapshotMessage, type SideView } from '@lodgy/shared';
 import type * as THREE from 'three';
 import type { GameAudio } from '../audio/audio';
 import type { GameInput } from '../input/source';
@@ -8,7 +8,9 @@ import { teamView } from '../ui/hud/teamView';
 import type { TeamView } from '../ui/hud/teamView';
 import { complaintText } from '../ui/story/complaints';
 import type { TouchUi } from '../ui/touchUi';
-import { createSideStage } from './sideStage';
+import { createSideStage, type SidePlace } from './sideStage';
+import { createReturnPlace } from './carReturnPlace';
+import { createLoungePlace } from './loungePlace';
 import { createTrolleyPlace } from './trolleyPlace';
 
 // What a running game hands over to a side stage, so that the game itself only asks whether one is on.
@@ -25,8 +27,12 @@ export interface SideRunDeps {
   audio: { play: GameAudio['play']; setLoop: GameAudio['setLoop'] };
   lite: boolean;
   rapier: Rapier;
-  send(message: { type: 'input'; seq: number } & InputFields | { type: 'loading' } | { type: 'loaded' }): void;
+  send(message: { type: 'input'; seq: number } & InputFields | { type: 'loading' } | { type: 'loaded' } | { type: 'pose'; choice: 0 | 1 | 2; took: number }): void;
   complain(): void;
+  // The run is paused.
+  halted(): boolean;
+  // Paused, or a menu or the chat is open.
+  blocked(): boolean;
 }
 
 export interface SideRun {
@@ -59,25 +65,34 @@ export function createSideRun(kind: SideKind, deps: SideRunDeps): SideRun {
   doc.body.append(holder);
   touchUi?.releaseAll?.();
   deps.send({ type: 'loading' });
-  const place = (() => {
+  const reducedMotion = deps.win.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const play = (name: Parameters<GameAudio['play']>[0]) => deps.audio.play(name);
+  // Each place reads only its own views: push() lets no other through.
+  const any = <V extends SideView>(made: SidePlace<V>) => made as unknown as SidePlace<SideView>;
+  const place = ((): SidePlace<SideView> => {
     switch (kind) {
       case 'trolley':
-        return createTrolleyPlace({
+        return any(createTrolleyPlace({
           parent: holder,
           me,
           appearances: looks,
           lite: deps.lite,
           touch,
-          reducedMotion: deps.win.matchMedia('(prefers-reduced-motion: reduce)').matches,
-          sounds: { play: (name) => deps.audio.play(name), loop: (name, on, params) => deps.audio.setLoop(name, on, params) },
+          reducedMotion,
+          sounds: { play, loop: (name, on, params) => deps.audio.setLoop(name, on, params) },
           // Luiz sits on the trolley: he has nothing of his own to move.
           predictor: me === 'luiz' ? undefined : sidePredictor(deps.rapier),
-        });
+        }));
+      case 'carReturn':
+        return any(createReturnPlace({ parent: holder, renderer, me, appearances: looks, lite: deps.lite, reducedMotion, play }));
+      case 'lounge':
+        return any(createLoungePlace({ parent: holder, me, appearances: looks, lite: deps.lite, reducedMotion, play, halted: deps.halted, blocked: deps.blocked, pose: (choice, took) => deps.send({ type: 'pose', choice, took }) }));
     }
   })();
   const stage = createSideStage({ doc, keys: deps.win, parent: holder, place, touch, ready: () => deps.send({ type: 'loaded' }), complain: deps.complain });
   return {
     push(message) {
+      if (message.side.kind !== kind) return;
       Object.assign(looks, appearances());
       stage.push(message.side, message.ackSeq, message.effects ?? [], performance.now() / 1000);
     },
@@ -88,10 +103,11 @@ export function createSideRun(kind: SideKind, deps: SideRunDeps): SideRun {
     },
     frame(seconds, now, alpha) {
       deps.faces(teamView(deps.lobby().players, [], deps.playerId, CHARACTER_IDS));
-      touchUi?.setJoystick(hasJoystick(input) ? input.joystick() : null);
+      // Nobody walks in the car return.
+      touchUi?.setJoystick(kind !== 'carReturn' && hasJoystick(input) ? input.joystick() : null);
       const canvas = renderer.domElement;
       stage.frame(seconds, now, alpha, canvas.clientWidth / Math.max(1, canvas.clientHeight));
-      renderer.toneMappingExposure = 1;
+      renderer.toneMappingExposure = stage.exposure;
       renderer.render(stage.scene, stage.camera);
     },
     pause: () => stage.pause(),

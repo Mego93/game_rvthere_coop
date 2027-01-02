@@ -16,6 +16,7 @@ import {
   SERVER_MAX_CATCHUP_STEPS,
   PROP_MOVED_EPSILON,
   type Bet,
+  type LoungeChoice,
   type TipGesture,
   RESUME_SECONDS,
   SNAPSHOT_EVERY_TICKS,
@@ -76,6 +77,9 @@ import type { CarResult } from './saturday';
 import { createSideStage, type SideStage } from './sideStage';
 import type { Connection, WeekStore } from './types';
 import { createMemoryWeekStore } from './weekStore';
+
+// s a side stage that waits is held for the games that have not drawn it.
+const SIDE_LOAD_WAIT = 10;
 
 export interface RoomPlayer {
   readonly playerId: string;
@@ -154,6 +158,8 @@ export interface Room {
   dinnerBeat(player: RoomPlayer, beat: number, off: number): void;
   massagePress(player: RoomPlayer, lane: Lane, beat: number, off: number): void;
   gesture(player: RoomPlayer, choice: TipGesture, took: number): void;
+  // The lounge's answer to a comment; ignored silently elsewhere.
+  pose(player: RoomPlayer, choice: LoungeChoice, took: number): void;
   // The player's game has drawn the world it was sent.
   loaded(player: RoomPlayer): void;
   // Demo night.
@@ -197,7 +203,7 @@ export interface Room {
   debugWeek(): Week | null;
   // Tests only.
   debugFlight(): Flight | null;
-  // Tests only: what the car return will be handed.
+  // Tests only: what the car return was handed.
   debugCarReturn(): CarResult | null;
   // Tests only: the side stage in place of a world.
   debugSide(): SideStage | null;
@@ -238,6 +244,9 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
   let side: SideStage | null = null;
   // What happened on it since the last snapshot.
   let sideEffects: SideEffect[] = [];
+  // Who has drawn the stage, and s of running time it has waited for them (null once it has begun).
+  const loaded = new Set<string>();
+  let waited: number | null = null;
   let settings: RoomSettings = { courseId: campaign[0]!, vehicleId: 'lodgy', timeOfDay: DEFAULT_TIME_OF_DAY, weather: DEFAULT_WEATHER, chain: false, mode: 'race' };
   let lastResults: ResultsMessage | null = null;
   // The latest final time of each course finished since the room was created.
@@ -449,11 +458,14 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
     characterOf: (playerId) => players.find((player) => player.playerId === playerId)?.appearance.characterId,
     world: () => world!,
     buildWorld: (courseId, story, vehicleId, race, look) => createRunWorld(story ? runNumber + 1 : runNumber, courseId, story, true, vehicleId, race, look?.weather),
-    buildSide: (kind) => createSideStage(rapier, kind, mixSeed(hashSeed(kind), runNumber), friendsIn()),
+    buildSide: (build) => createSideStage(rapier, build, mixSeed(hashSeed(build.kind), runNumber), friendsIn()),
     swapSide(next) {
       const current = world;
+      const before = side;
       world = null;
       side = next;
+      loaded.clear();
+      waited = next.waits ? 0 : null;
       sideEffects = [];
       tickOffset += worldTicks;
       worldTicks = 0;
@@ -461,6 +473,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       storyLook = null;
       for (const player of players) player.sentFull = false;
       current?.dispose();
+      before?.dispose();
       broadcast(stageMessage());
       broadcastSide(next);
     },
@@ -594,13 +607,18 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
   const stepSide = (stage: SideStage): boolean => {
     const inputs = new Map<string, InputFields>();
     for (const player of players) if (player.connected) inputs.set(player.playerId, player.queue.next().input);
-    stage.step(TICK_DT, inputs);
-    sideEffects.push(...stage.effects());
+    if (waited !== null) {
+      waited += TICK_DT;
+      if (waited >= SIDE_LOAD_WAIT - 1e-6 || players.every((player) => !player.connected || loaded.has(player.playerId))) waited = null;
+    }
+    const effects = waited === null ? (stage.step(TICK_DT, inputs), stage.effects()) : [];
+    sideEffects.push(...effects);
     tick += 1;
     worldTicks += 1;
-    director.afterSide(stage.effects());
+    director.afterSide(effects);
     if (phase !== 'playing') return true;
-    if (tick % SNAPSHOT_EVERY_TICKS === 0) broadcastSide(stage);
+    // The director may have gone on to the next stage.
+    if (side === stage && tick % SNAPSHOT_EVERY_TICKS === 0) broadcastSide(stage);
     return false;
   };
 
@@ -696,6 +714,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       player.queue = createInputQueue();
       player.sentFull = false;
       player.loadingUntil = Number.NEGATIVE_INFINITY;
+      loaded.delete(player.playerId);
       if (wasHeld && phase === 'playing') {
         world?.addPlayer(player.playerId);
         side?.join(player.playerId, player.appearance.characterId);
@@ -710,6 +729,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       if (storyCourse !== null) director.leaving(player.playerId);
       player.connected = false;
       player.heldSince = now;
+      loaded.delete(player.playerId);
       world?.removePlayer(player.playerId, 'hold');
       side?.leave(player.playerId);
       if (connectedCount() === 0) {
@@ -736,6 +756,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       if (!target || target === by) return 'bad_message';
       if (storyCourse !== null) director.leaving(target.playerId);
       freeSlot(target);
+      loaded.delete(target.playerId);
       world?.removePlayer(target.playerId, 'leave');
       side?.leave(target.playerId);
       broadcastLobby();
@@ -950,8 +971,13 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
     gesture(player, choice, took) {
       if (inStory(player)) director.gesture(player.playerId, choice, took);
     },
+    pose(player, choice, took) {
+      if (inStory(player) && waited === null) side?.pose?.(player.playerId, choice, took);
+    },
     loaded(player) {
-      if (storyCourse !== null && player.connected) director.arrived(player.playerId);
+      if (storyCourse === null || !player.connected) return;
+      loaded.add(player.playerId);
+      director.arrived(player.playerId);
     },
     flightBurner(player, take) {
       if (inStory(player)) director.flightBurner(player.playerId, take);

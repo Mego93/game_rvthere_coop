@@ -998,13 +998,15 @@ export function createGame(
   // A stage seen from the side takes the screen and the controls; the course behind it stands still.
   let side: SideRun | null = null;
   const startSide = (kind: SideKind) => {
-    if (side) return;
+    // One side stage follows another.
+    side?.dispose();
+    side = null;
     for (const loop of LOOPS) audio.setLoop(loop, false);
     reconciler.reset();
     story?.closeActions();
     sideOn = true;
     updateRunMenu();
-    side = createSideRun(kind, { doc: document, win: window, renderer, playerId, lobby: () => lobby, input, touchUi: view.touchUi, faces: (faces) => hud.faces(faces), audio: { play: (name) => audio.play(name), setLoop }, lite: view.touchUi !== null || view.softwareGl === true, rapier: view.rapier, send, complain: () => !menusBlock() && !anyOpen() && story?.complain() });
+    side = createSideRun(kind, { doc: document, win: window, renderer, playerId, lobby: () => lobby, input, touchUi: view.touchUi, faces: (faces) => hud.faces(faces), audio: { play: (name) => audio.play(name), setLoop }, lite: view.touchUi !== null || view.softwareGl === true, rapier: view.rapier, send, complain: () => !menusBlock() && !anyOpen() && story?.complain(), halted, blocked: () => halted() || anyOpen() });
   };
 
   const stepper = createFixedStepper(() => {

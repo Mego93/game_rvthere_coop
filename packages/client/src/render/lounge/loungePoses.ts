@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { aimBone } from '../palaisFigures';
-import type { LoungeVideoKind } from './shared';
+import type { LoungeVideoKind } from '@lodgy/shared';
 
 // Body poses laid over whatever clip is playing. Directions are in the figure's frame: +z its front, +y up, and for an arm or a leg +x is away from the body.
 

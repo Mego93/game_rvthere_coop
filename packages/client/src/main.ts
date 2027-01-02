@@ -351,7 +351,7 @@ function onLobby(message: LobbyMessage) {
   if (lastResults) results.show(lastResults, adminId === playerId);
 }
 
-const SIDE_TITLES = { trolley: 'Run for the plane' } as const;
+const SIDE_TITLES = { trolley: 'Run for the plane', carReturn: 'The car return', lounge: 'Film in the lounge' } as const;
 
 // A chained run moved to another stage: the course scene is rebuilt the way a Start builds it. The server keeps the players' state and the page keeps the pointer lock; the HUD is drawn again from the next snapshot.
 function onStage(message: StageMessage) {

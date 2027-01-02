@@ -10,12 +10,14 @@ import {
   type LaneWorld,
   type Rapier,
   type RunEffect,
+  type TrolleyView,
 } from '@lodgy/shared';
 import type { SideFriend, SideStage } from './sideStage';
 
 export interface TrolleyStage extends SideStage {
   // Tests only.
   debugLane(): LaneWorld;
+  viewFor(playerId: string): TrolleyView | null;
 }
 
 // The dash through the airport with Luiz on a luggage trolley.

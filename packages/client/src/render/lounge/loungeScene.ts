@@ -1,4 +1,4 @@
-import type { Appearance, CharacterId } from '@lodgy/shared';
+import type { Appearance, CharacterId, Emote, LoungeView } from '@lodgy/shared';
 import * as THREE from 'three';
 import type { Look } from '../conditions';
 import type { ModelKey } from '../modelManifest';
@@ -11,7 +11,6 @@ import { freeMeshes } from './loungeKit';
 import { createPeople, REVIEW } from './loungePeople';
 import { buffet, dressForm, lightPatch, mirror, picture, ringLight, trolley, tripod } from './loungeProps';
 import { buildLoungeSet, loungeSignSurfaces, LUIZ_CHAIR, luizSeat } from './loungeSet';
-import type { LoungeView } from './shared';
 
 // The lounge seen from the side: give it the lounge's view each frame and draw `root` with `camera`.
 
@@ -38,6 +37,9 @@ export interface LoungeScene {
   // Draws everything again with the files that loaded; until then the building stands without its furniture.
   build(assets: TerminalAssets | null): void;
   update(view: LoungeView, seconds: number, aspect: number): void;
+  // Words over a friend's head, and his emote.
+  say(id: CharacterId, text: string): void;
+  emote(id: CharacterId, emote: Emote): void;
   // The next update shows everything where it is, without easing.
   snap(): void;
   dispose(): void;
@@ -201,6 +203,8 @@ export function createLoungeScene(options: LoungeSceneOptions): LoungeScene {
     camera,
     build,
     update,
+    say: (id, text) => parts?.people.say(id, text, now),
+    emote: (id, emote) => parts?.people.emote(id, emote, now),
     snap() {
       fresh = true;
     },

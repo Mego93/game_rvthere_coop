@@ -270,6 +270,11 @@ export function createRoomServer(deps: RoomDeps, options: RoomServerOptions = {}
           room.gesture(player, message.choice, message.took);
           return null;
         });
+      case 'pose':
+        return command(session, (room, player) => {
+          room.pose(player, message.choice, message.took);
+          return null;
+        });
       case 'flightBurner':
         return command(session, (room, player) => {
           room.flightBurner(player, message.take);

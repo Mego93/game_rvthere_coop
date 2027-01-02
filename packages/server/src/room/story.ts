@@ -25,11 +25,13 @@ import {
   SATURDAY_FUEL,
   SOON_SECONDS,
   missedGoals,
+  settleReturn,
   STORY_PRICES,
   TICK_DT,
   type BeatPress,
   type Bet,
   type EventKind,
+  type GoalDef,
   type FlightMoments,
   type TipGesture,
   TICK_RATE,
@@ -81,7 +83,6 @@ import {
   type Result,
   type ServerMessage,
   type SideEffect,
-  type SideKind,
   type SpotKind,
   type StoryFriendView,
   type StoryItemKind,
@@ -100,8 +101,8 @@ import { STORM_ID, createStorm } from './storm';
 import { BALLOON_ID, LANDED_LINE, LOST_LINE, createFlightRun, type FlightRun } from './flight';
 import { LANES_ID, createFriday } from './friday';
 import { JAM_ID, createWednesday } from './wednesday';
-import { createSaturday, type CarResult } from './saturday';
-import type { SideStage } from './sideStage';
+import { createSaturday } from './saturday';
+import type { SideBuild, SideStage } from './sideStage';
 import type { WeekStore } from './types';
 
 export const VILLA_ID = 'villa';
@@ -168,7 +169,7 @@ export interface StoryHost {
   broadcast: (message: ServerMessage) => void;
   send: (playerId: string, message: ServerMessage) => void;
   // A side stage with every connected player in it, and the room's world replaced by it.
-  buildSide: (kind: SideKind) => SideStage;
+  buildSide: (build: SideBuild) => SideStage;
   swapSide: (next: SideStage) => void;
   // The same world under another light.
   relight: (look: Look) => void;
@@ -205,7 +206,7 @@ export function createStoryDirector(host: StoryHost) {
   let touched = false;
   let running = false;
   // Where the group is when it is not at the villa: an outing's stage, an opening world or PrimeGolf.
-  let away: { kind: 'outing' | 'opening' | 'golf' | 'race' | 'camp' | 'souk' | 'drive' | 'jam' | 'massage' | 'storm' | 'dinner' | 'casino' | 'morning' | 'airport' | 'trolley'; goalId: string; index: number } | null = null;
+  let away: { kind: 'outing' | 'opening' | 'golf' | 'race' | 'camp' | 'souk' | 'drive' | 'jam' | 'massage' | 'storm' | 'dinner' | 'casino' | 'morning' | 'airport' | 'trolley' | 'carReturn' | 'lounge'; goalId: string; index: number } | null = null;
   // Seconds of scoreboard left once the golf game is over, null while it is played.
   let golfLeaveIn: number | null = null;
   // Seconds until the group leaves the camp once lunch is done, null before.
@@ -263,9 +264,9 @@ export function createStoryDirector(host: StoryHost) {
   const massage = createMassage(evening);
   const storm = createStorm(evening);
   const friday = createFriday(evening);
-  // The car return takes over from here; until there is one, the day waits and the group goes back.
-  const arrived = (_result: CarResult) => saturday.wait();
-  const saturday = createSaturday({ ...evening, arrived });
+  const saturday = createSaturday(evening);
+  // A stage seen from the side holds the group, and there is no world.
+  const onSide = () => away?.kind === 'carReturn' || away?.kind === 'lounge' || away?.kind === 'trolley';
   // Seconds left at the plane's door once Luiz is there, null before.
   let boardIn: number | null = null;
   // Friday's flight while it is in the air, and what it left for the night's summary.
@@ -390,6 +391,8 @@ export function createStoryDirector(host: StoryHost) {
     // The quarter's health is only in its world until the group leaves it.
     if (onTheRoad()) bringHealthHome(host.world());
     kept = storyCheckpoint(week!);
+    // A complaint timed on a stage's own clock would shut Luiz up in the next room.
+    for (const friend of Object.values(kept.friends)) if (friend.lastComplain !== null) friend.lastComplain = Math.min(friend.lastComplain, kept.clock);
     // The evening ends at 23:00 wherever the clock stood when the group left.
     if (away && eveningDone()) kept.clock = STORY_DAY_SECONDS;
     save();
@@ -817,32 +820,44 @@ export function createStoryDirector(host: StoryHost) {
     sendState();
   };
 
-  // On foot through the airport: a stage of its own, with no health, needs or clock.
-  const startTrolley = (current: World) => {
-    const goal = dayOf(week!).goals.find((entry) => entry.kind === 'trolley')!;
-    const absent = CHARACTER_IDS.filter((id) => !present().includes(id));
-    bringHealthHome(current);
-    const next = host.buildSide('trolley');
+  // A stage of the airport, with no health, needs or clock. `current` is the world left behind, when it is not a stage.
+  const startSide = (build: SideBuild, current?: World, absent: readonly CharacterId[] = []) => {
+    const goal = dayOf(week!).goals.find((entry) => entry.kind === (build.kind satisfies GoalDef['kind']))!;
+    if (current) bringHealthHome(current);
+    const next = host.buildSide(build);
     newWorldState();
     mirrored.clear();
-    away = { kind: 'trolley', goalId: goal.id, index: 0 };
+    away = { kind: build.kind, goalId: goal.id, index: 0 };
     saturday.toPlane();
     host.swapSide(next);
     for (const id of absent) host.broadcast({ type: 'toast', text: `${CHARACTER_NAMES[id]} is at the WC` });
     sendState();
   };
 
-  // After the trolley's stage stepped.
-  const stepTrolley = (effects: readonly SideEffect[]) => {
+  const filming = (): SideBuild => ({ kind: 'lounge', suits: CHARACTER_IDS.filter((id) => week!.friends[id].outfit !== null) });
+
+  // After a side stage stepped.
+  const stageStep = (effects: readonly SideEffect[]) => {
     ticks += 1;
     if (boardIn !== null) {
       boardIn -= TICK_DT;
       if (boardIn <= 1e-9) return host.toLobby();
     } else {
-      const done = effects.find((effect) => effect.kind === 'done');
+      const done = effects.find((effect): effect is Extract<SideEffect, { kind: 'done' }> => effect.kind === 'done');
+      if (done && 'shares' in done) {
+        // Those the sheet names pay, in its order; a free return's happiness is part of the settling.
+        const paid = Object.keys(done.shares) as CharacterId[];
+        week = goalDone(settleReturn(week!, paid, done.bill), away!.goalId, paid);
+        keep();
+        return startSide(filming());
+      }
       if (done) {
         for (const id of present()) week!.friends[id].happiness = Math.min(100, week!.friends[id].happiness + done.happiness);
         week = goalDone(week!, away!.goalId, present());
+        if ('results' in done) {
+          keep();
+          return startSide({ kind: 'trolley' });
+        }
         boardIn = SOON_SECONDS;
         saturday.boarded();
       }
@@ -1091,7 +1106,7 @@ export function createStoryDirector(host: StoryHost) {
       }
       if (away!.kind === 'drive' && tuesday.driveStep(world, events)) return eveningNext(world);
       if (away!.kind === 'jam' && wednesday.jamStep(world, inputs)) return eveningNext(world);
-      if (away!.kind === 'airport' && saturday.driveStep(world)) return startTrolley(world);
+      if (away!.kind === 'airport' && saturday.driveStep(world)) return startSide({ kind: 'carReturn', ...saturday.car()! }, world);
     }
     for (const [playerId, since] of downedAt) {
       if (tuesday.holdsLoss() || wednesday.holdsLoss() || saturday.holdsLoss()) break;
@@ -1157,7 +1172,7 @@ export function createStoryDirector(host: StoryHost) {
       if (wednesday.villaStep(laptops, nightSince !== null)) return startJam(world);
       const leaving = saturday.villaStep(world, inputs);
       if (leaving === 'road') return startAirportDrive(world);
-      if (leaving === 'plane') return startTrolley(world);
+      if (leaving) return startSide(leaving === 'lounge' ? filming() : { kind: 'trolley' }, world, CHARACTER_IDS.filter((id) => !present().includes(id)));
       if (nightSince !== null) {
         const everyoneInBed = host.connected().length > 0 && host.connected().every((player) => slept.has(player.playerId));
         if (everyoneInBed || week!.clock - nightSince >= NIGHT_GRACE) return endOfDay();
@@ -1280,7 +1295,7 @@ export function createStoryDirector(host: StoryHost) {
       flight?.left(playerId);
       if (away?.kind === 'storm') storm.left(host.world(), playerId);
       // `downedAt` stays: who reloads while down keeps the time he had left, and only who is connected loses the day.
-      if (away?.kind !== 'trolley') leftWorlds.set(playerId, { world: host.world(), at: downClock() });
+      if (!onSide()) leftWorlds.set(playerId, { world: host.world(), at: downClock() });
       laptops.delete(playerId);
       pendingHurt.delete(playerId);
       for (const [sellerId, offer] of offers) if (offer.playerId === playerId) closeOffer(host.world(), sellerId);
@@ -1290,7 +1305,7 @@ export function createStoryDirector(host: StoryHost) {
     // A friend is back in the world he left: it kept his health, or stood him up at a restart.
     returned(playerId: string) {
       const id = host.characterOf(playerId);
-      if (!running || !week || !id || away?.kind === 'trolley' || leftWorlds.get(playerId)?.world !== host.world()) return;
+      if (!running || !week || !id || onSide() || leftWorlds.get(playerId)?.world !== host.world()) return;
       const { world, at } = leftWorlds.get(playerId)!;
       friday.returned(playerId);
       flight?.returned(playerId);
@@ -1383,8 +1398,8 @@ export function createStoryDirector(host: StoryHost) {
       const id = character(playerId);
       if (!running || !id) return false;
       // The cooldown runs on the way to the riad too, where the day's clock stands.
-      // On the trolley the clock stands too.
-      const result = complain(week!, id, week!.clock + (away?.kind === 'jam' ? wednesday.elapsed() : away?.kind === 'trolley' ? ticks * TICK_DT : 0));
+      // In the airport the clock stands too.
+      const result = complain(week!, id, week!.clock + (away?.kind === 'jam' ? wednesday.elapsed() : onSide() ? ticks * TICK_DT : 0));
       if (!result.ok) return false;
       week = result.week;
       if (away?.kind === 'jam') wednesday.complained();
@@ -1495,7 +1510,7 @@ export function createStoryDirector(host: StoryHost) {
 
     // After a side stage stepped; `effects` are what happened in it.
     afterSide(effects: readonly SideEffect[]) {
-      stepTrolley(effects);
+      stageStep(effects);
       keep();
     },
 

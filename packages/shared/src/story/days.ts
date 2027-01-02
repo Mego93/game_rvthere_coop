@@ -14,7 +14,7 @@ export interface GoalDef {
   // 'vibeTogether' is done by everyone at a laptop at once, 'jam' by the way to the riad, 'massage' by the song and 'storm' by the way home.
   // Saturday: 'pack' by every suitcase in the car, 'carReturn' by the inspection, 'trolley' by Luiz at the plane.
   // Friday: 'shuttle' by everyone at the right one, 'flight' by the landing, 'nap' and 'ownGame' by each friend's own, 'demo' by the vote.
-  kind: 'spot' | 'outing' | 'minigame' | 'opening' | 'tailor' | 'souk' | 'gym' | 'pool' | 'drive' | 'dinner' | 'casino' | 'vibeTogether' | 'jam' | 'massage' | 'storm' | 'shuttle' | 'nap' | 'ownGame' | 'demo' | 'flight' | 'pack' | 'carReturn' | 'trolley';
+  kind: 'spot' | 'outing' | 'minigame' | 'opening' | 'tailor' | 'souk' | 'gym' | 'pool' | 'drive' | 'dinner' | 'casino' | 'vibeTogether' | 'jam' | 'massage' | 'storm' | 'shuttle' | 'nap' | 'ownGame' | 'demo' | 'flight' | 'pack' | 'carReturn' | 'lounge' | 'trolley';
   spot?: SpotKind;
   courseId?: string;
   minigame?: 'primegolf' | 'buggyRace' | 'quarter';
@@ -108,7 +108,8 @@ export const STORY_DAYS: Record<number, DayDef> = {
     goals: [
       { id: 'pack', label: 'Pack the suitcases', kind: 'pack' },
       { id: 'returnCar', label: 'Give back the rental car', kind: 'carReturn', spot: 'gate', venue: 'airport-road' },
-      { id: 'plane', label: 'Get Luiz to the plane', kind: 'trolley', after: 'returnCar' },
+      { id: 'lounge', label: 'Film in the lounge', kind: 'lounge', after: 'returnCar' },
+      { id: 'plane', label: 'Get Luiz to the plane', kind: 'trolley', after: 'lounge' },
     ],
   },
 };
@@ -161,7 +162,9 @@ export function resumeGoals(day: DayDef, saved: readonly GoalState[], present: r
   const done = (id: string) => saved.some((s) => s.id === id && s.status === 'done');
   // A week saved before there was a flight had landed by the time it was saved.
   const flew = (id: string) => day.goals.some((goal) => goal.id === id && goal.kind === 'flight' && goal.after !== undefined && done(goal.after) && !saved.some((s) => s.id === id));
-  return startGoals(day, present).map((state) => (done(state.id) || flew(state.id) ? { id: state.id, status: 'done' } : state));
+  // One saved with the plane done and before there was a lounge has been through it.
+  const filmed = (id: string) => day.goals.some((goal) => goal.id === id && goal.kind === 'lounge' && !saved.some((s) => s.id === id) && day.goals.some((next) => next.after === id && done(next.id)));
+  return startGoals(day, present).map((state) => (done(state.id) || flew(state.id) || filmed(state.id) ? { id: state.id, status: 'done' } : state));
 }
 
 // A week saved in the middle of this day while it had other goals.

@@ -59,7 +59,7 @@ export const laneOwn = (f: LaneFriend, use: boolean): LaneOwn => ({
 });
 
 // A copy with every number to 0.01.
-const rounded = <T>(value: T): T => JSON.parse(JSON.stringify(value, (_key, entry) => (typeof entry === 'number' ? Math.round(entry * 100) / 100 : entry))) as T;
+export const rounded = <T>(value: T): T => JSON.parse(JSON.stringify(value, (_key, entry) => (typeof entry === 'number' ? Math.round(entry * 100) / 100 : entry))) as T;
 
 export function trolleyView(world: LaneWorld, viewer: CharacterId): TrolleyView {
   const me = world.friend(viewer);

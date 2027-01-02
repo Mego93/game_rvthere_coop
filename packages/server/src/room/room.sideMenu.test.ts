@@ -13,8 +13,8 @@ const flush = async () => {
   for (let i = 0; i < 20; i += 1) await Promise.resolve();
 };
 
-// Saturday, up to the trolley: out of the villa, and the car in the return bay.
-async function onTheTrolley() {
+// Saturday, up to the car return: out of the villa, and the car in the return bay.
+async function inTheCarReturn() {
   const store = createMemoryWeekStore();
   const week = newWeek();
   week.day = 7;
@@ -50,13 +50,13 @@ async function onTheTrolley() {
   const { finish } = getCourse('airport-road');
   room.debugWorld()!.parkVehicle({ pos: { x: finish.center.x, y: 0, z: finish.center.z }, rot: finish.rot });
   seconds(9);
-  expect(room.debugSide()).not.toBeNull();
+  expect(room.debugSide()!.kind).toBe('carReturn');
   return { room, admin };
 }
 
 describe('the run menu on a stage seen from the side', () => {
   test('has no checkpoint: the server refuses a restart from one and a skip, and allows the rest', async () => {
-    const { room, admin } = await onTheTrolley();
+    const { room, admin } = await inTheCarReturn();
     expect(room.restartCheckpoint(admin)).toBe('bad_phase');
     expect(room.adminTool(admin, 'skipCheckpoint')).toBe('bad_phase');
     expect(room.pause(admin, true)).toBeNull();

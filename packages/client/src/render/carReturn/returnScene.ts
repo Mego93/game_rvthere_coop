@@ -1,4 +1,4 @@
-import { VEHICLES, type Appearance, type CharacterId, type Emote } from '@lodgy/shared';
+import { VEHICLES, type Appearance, type CharacterId, type Emote, INSPECTION_POINTS, type InspectionStop, type InspectionView, type InspectorPose } from '@lodgy/shared';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { conditionsLook, type Look } from '../conditions';
@@ -7,7 +7,6 @@ import { loadModels } from '../models';
 import { createVehicleMesh } from '../vehicleMesh';
 import { createFriends, createInspector, type Friends, type Inspector, type ReturnFigure } from './returnPeople';
 import { Marks, RETURN_MODELS, createReturnSet, type ReturnSet } from './returnSet';
-import { INSPECTION_POINTS, type InspectionStop, type InspectionView, type InspectorPose } from './shared';
 
 // The car return: give it the inspection's view and the friends each frame, and draw `root` with `camera` under the game's midday sky and sun.
 
@@ -36,6 +35,8 @@ export interface ReturnScene {
   load(): Promise<void>;
   update(frame: ReturnFrame, seconds: number, aspect: number): void;
   emote(id: CharacterId, emote: Emote): void;
+  // Words over a friend's head.
+  say(id: CharacterId, text: string): void;
   // The next update shows everything where it is, without easing.
   snap(): void;
   dispose(): void;
@@ -342,6 +343,9 @@ export function createReturnScene(options: ReturnSceneOptions): ReturnScene {
     },
     emote(id, emote) {
       friends?.emote(id, emote, now);
+    },
+    say(id, text) {
+      friends?.say(id, text, now);
     },
     snap() {
       fresh = true;

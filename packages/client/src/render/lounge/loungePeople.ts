@@ -1,19 +1,19 @@
-import { CHARACTER_IDS, CHARACTER_NAMES, PLAYER_COLOURS, PLAYER_RADIUS, defaultAppearance, type Appearance, type CharacterId, type PlayerSnapshot } from '@lodgy/shared';
+import { type Emote, CHARACTER_IDS, CHARACTER_NAMES, PLAYER_COLOURS, PLAYER_RADIUS, defaultAppearance, type Appearance, type CharacterId, type PlayerSnapshot, LOUNGE_PASSER_HURRY, LOUNGE_PASSER_SPEED, LOUNGE_TROLLEY_HANDLE, type LoungeView } from '@lodgy/shared';
 import * as THREE from 'three';
 import { createAnimator, type Animator } from '../humanAnimator';
 import { HUMAN_SCALE, STRIDE_SPEEDS, type ClipName } from '../humanMotion';
 import { createHuman, disposeHuman, lookFor, type Human, type HumanLook } from '../humanRig';
 import type { ModelKey } from '../modelManifest';
 import { costumeLook, walkRate } from '../palaisFigures';
-import { createPlayerMesh, disposePlayerMesh, placePlayerMesh, setNameVisible } from '../playerMesh';
+import { createPlayerMesh, disposePlayerMesh, placePlayerMesh, playEmote, setNameVisible } from '../playerMesh';
 import { canvasTexture } from '../signTexture';
+import { BUBBLE_SECONDS, showBubble, tickBubble } from '../speechBubble';
 import { boundsOf, pourModel, type Pour } from '../terminal/terminalModels';
 import { at } from '../terminal/terminalShapes';
 import { freeMeshes, piece, rod, soft } from './loungeKit';
 import { LOUNGE_POSE_SHAPES, POSE_CARRY_CARD, POSE_FILM, POSE_HOLD_LIGHT, POSE_PUSH, POSE_SLIDING, POSE_SLUMPED, POSE_WAG, createPoser, type Pose, type Poser } from './loungePoses';
 import { goldStar, metalCard, morsel, pastryPlate, phone, PICTURE, sparkle, thumb } from './loungeProps';
 import { LUIZ_CHAIR } from './loungeSet';
-import { LOUNGE_PASSER_HURRY, LOUNGE_PASSER_SPEED, LOUNGE_TROLLEY_HANDLE, type LoungeView } from './shared';
 
 // The friends, Luiz in his armchair, the people passing behind and the airport's man with the trolley.
 
@@ -21,6 +21,8 @@ export interface People {
   group: THREE.Group;
   // `front`: how far Luiz's chair has come forward for his own video, 0 to 1.
   update(view: LoungeView, seconds: number, now: number, snap: boolean, front: number): void;
+  say(id: CharacterId, text: string, now: number): void;
+  emote(id: CharacterId, emote: Emote, now: number): void;
   dispose(): void;
 }
 
@@ -225,6 +227,9 @@ export function createPeople(p: Pour, game: ((key: ModelKey) => THREE.Object3D |
   largeName(label);
   group.add(label);
   let lean = 0;
+  // What Luiz says by himself, beside what the rules have him say.
+  let aside: { text: string; until: number } | null = null;
+  let green: Extra | null = null;
 
   const friends = new Map<CharacterId, Friend>();
   const passers = new Map<number, { figure: Extra; bag: THREE.Group; yaw: number }>();
@@ -301,6 +306,16 @@ export function createPeople(p: Pour, game: ((key: ModelKey) => THREE.Object3D |
 
   return {
     group,
+    say(id, text, now) {
+      if (id === 'luiz') aside = { text, until: now + BUBBLE_SECONDS };
+      const friend = friends.get(id);
+      if (friend) showBubble(friend.mesh, text, now);
+    },
+    emote(id, emote, now) {
+      if (id === 'luiz') green?.animator.emote(emote, now);
+      const friend = friends.get(id);
+      if (friend) playEmote(friend.mesh, emote, now);
+    },
     update(view, seconds, now, snap, front) {
       const k = snap ? 1 : 1 - Math.exp(-10 * seconds);
       // Poses settle at once when snapped.
@@ -369,6 +384,7 @@ export function createPeople(p: Pour, game: ((key: ModelKey) => THREE.Object3D |
         friend.poser?.restore();
         placePlayerMesh(friend.mesh, snapshot(f.id, friend.x, friend.z, friend.yaw), seconds, now);
         const drop = friend.poser?.apply(pose, posing) ?? 0;
+        tickBubble(friend.mesh, now);
         friend.mesh.position.y = -drop;
         const name = friend.mesh.getObjectByName('label');
         if (name && drop > 0) name.position.y += drop;
@@ -397,6 +413,7 @@ export function createPeople(p: Pour, game: ((key: ModelKey) => THREE.Object3D |
       greens.forEach((g, i) => g && (g.root.visible = i === step));
       luiz.userData.green = step;
       const own = greens[step];
+      green = own ?? null;
       const reviews = starring && star === 'luiz';
       const slid = view.luiz.slid;
       const s = slid * slid * (3 - 2 * slid);
@@ -458,8 +475,9 @@ export function createPeople(p: Pour, game: ((key: ModelKey) => THREE.Object3D |
       label.position.set(head.x, head.y + 0.46 * big, head.z);
       const names = [label, ...[...friends.values()].flatMap((f) => (f.mesh.getObjectByName('label') as THREE.Sprite | undefined) ?? [])];
       stagger(names, reviews ? head.clone() : null);
-      speech.say(view.luiz.says);
-      if (view.luiz.says !== null) {
+      const says = view.luiz.says ?? (aside && now < aside.until ? aside.text : null);
+      speech.say(says);
+      if (says !== null) {
         // Kept clear of the edges, and raised over the REC tag, the names and the star's face.
         const bx = Math.max(-5, Math.min(5, head.x));
         let by = head.y + 0.55;

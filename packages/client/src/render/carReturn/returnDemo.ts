@@ -1,16 +1,16 @@
 import '@fontsource-variable/inter';
 import '@fontsource-variable/rubik';
-import { CHARACTER_IDS, EMOTES, type CharacterId } from '@lodgy/shared';
+import { CHARACTER_IDS, EMOTES, type CharacterId, inspectionView, newInspection, stepInspection } from '@lodgy/shared';
 import * as THREE from 'three';
-import { applyConditions, configureRenderer } from '../conditions';
-import { applySky, preloadSkies } from '../environment';
+import { configureRenderer } from '../conditions';
+import { preloadSkies } from '../environment';
 import { preloadGroundTextures } from '../groundTextures';
 import { setLiteHumans } from '../humanRig';
 import { preloadAssets } from '../models';
+import { lightReturnBay } from './returnLight';
 import { createReturnOverlay } from './returnOverlay';
 import { WAITING } from './returnPeople';
 import { RETURN_LOOK, createReturnScene } from './returnScene';
-import { inspectionView, newInspection, stepInspection } from './shared';
 
 // Development only (saturday.html?piece=return): the inspection by itself.
 // ?friends=1..6 &fuel=0..1 &health=0..1 &seed &me= &phone &still &at=seconds ; R restarts
@@ -33,19 +33,7 @@ export async function startReturnDemo(query: URLSearchParams): Promise<void> {
   await Promise.all([preloadAssets(phone), preloadGroundTextures(!phone), preloadSkies()]);
 
   const scene = new THREE.Scene();
-  const hdri = applySky(renderer, scene, look, 'midday');
-  const environment = scene.environment;
-  const conditions = applyConditions(scene, look, phone, { x: 0.88, y: 0.55, z: 2.25 }, hdri);
-  scene.environment = environment;
-  // The bay is small: the game's 80 m shadow box is too coarse for legs and thins them away from the shoes.
-  scene.traverse((o) => {
-    if (!(o instanceof THREE.DirectionalLight) || !o.castShadow) return;
-    Object.assign(o.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13 });
-    o.shadow.camera.updateProjectionMatrix();
-    o.shadow.bias = -0.00005;
-    o.shadow.normalBias = 0.01;
-  });
-  scene.environmentIntensity = look.environmentIntensity;
+  const light = lightReturnBay(renderer, scene, phone);
   const piece = createReturnScene({ lite: phone, me, reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches });
   await piece.load();
   scene.add(piece.root);
@@ -80,7 +68,7 @@ export async function startReturnDemo(query: URLSearchParams): Promise<void> {
       piece.emote(present[n % present.length]!, EMOTES[n % EMOTES.length]!);
     }
     overlay.update(view);
-    conditions.update(piece.camera.position, seconds, { x: 0, y: 0, z: 0 });
+    light.update(piece.camera.position, seconds, { x: 0, y: 0, z: 0 });
     renderer.render(scene, piece.camera);
   };
   const play = (seconds: number) => {

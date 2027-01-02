@@ -1,10 +1,18 @@
-import { type CharacterId, type InputFields, type Rapier, type SideEffect, type SideKind, type SideView } from '@lodgy/shared';
+import { type CharacterId, type InputFields, type LoungeChoice, type Rapier, type SideEffect, type SideKind, type SideView } from '@lodgy/shared';
+import { createCarReturnStage } from './carReturnStage';
+import { createLoungeStage } from './loungeStage';
 import { createTrolleyStage } from './trolleyStage';
 
 export interface SideFriend {
   playerId: string;
   characterId: CharacterId;
 }
+
+// What each kind is built from.
+export type SideBuild =
+  | { kind: 'trolley' }
+  | { kind: 'carReturn'; fuel: number; condition: number }
+  | { kind: 'lounge'; suits: readonly CharacterId[] };
 
 // A place seen from the side. The room holds one instead of a world and does not know which.
 export interface SideStage {
@@ -17,12 +25,20 @@ export interface SideStage {
   // What happened in the last step.
   effects(): readonly SideEffect[];
   canEmote(playerId: string): boolean;
+  // The lounge's answer to a comment, used at the next step.
+  pose?(playerId: string, choice: LoungeChoice, took: number): void;
+  // It is not stepped before the games have drawn it.
+  readonly waits?: true;
   dispose(): void;
 }
 
-export function createSideStage(rapier: Rapier, kind: SideKind, seed: number, friends: readonly SideFriend[]): SideStage {
-  switch (kind) {
+export function createSideStage(rapier: Rapier, build: SideBuild, seed: number, friends: readonly SideFriend[]): SideStage {
+  switch (build.kind) {
     case 'trolley':
       return createTrolleyStage(rapier, seed, friends);
+    case 'carReturn':
+      return createCarReturnStage({ seed, fuel: build.fuel, condition: build.condition, friends });
+    case 'lounge':
+      return createLoungeStage({ seed, friends, suits: build.suits });
   }
 }

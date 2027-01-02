@@ -27,6 +27,8 @@ export interface SideShown {
 export interface SidePlace<V> {
   scene: THREE.Scene;
   camera: THREE.Camera;
+  // The renderer's, 1 when absent.
+  exposure?: number;
   // Fetches its files and builds; never rejects.
   load(): Promise<void>;
   blend(a: V, b: V, t: number): V;
@@ -61,6 +63,7 @@ export interface SideStageOptions<V> {
 export interface SideStage<V> {
   readonly scene: THREE.Scene;
   readonly camera: THREE.Camera;
+  readonly exposure: number;
   push(view: V, ackSeq: number, effects: readonly unknown[], now: number): void;
   // The input to send for what the keys, the stick and the buttons say now.
   fields(read: InputFields, frozen: boolean): InputFields;
@@ -78,12 +81,16 @@ export interface SideStage<V> {
 const STYLE = `
 body.side-stage #touch-actions, body.side-stage #touch-slots, body.side-stage #touch-view, body.side-stage #story-needs, body.side-stage #story-goals-btn, body.side-stage #story-phone-btn, body.side-stage #story-complain-btn, body.side-stage #saturday-ui, body.side-stage #hud > :not(#hud-team):not(style) { display: none !important; }
 body.side-stage #hud-team .centre { visibility: hidden; }
+#side-cover { transition: opacity 0.4s, visibility 0s 0.4s; }
+#side-cover.gone { opacity: 0; visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { #side-cover { transition: none; } #side-cover.gone { transition: none; } }
 #side-ui { position: fixed; inset: 0; z-index: 9; pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; color: var(--on-glass); font: 600 14px/1.2 var(--font-text); }
 #side-ui [hidden] { display: none; }
 #side-cover { position: absolute; inset: 0; display: grid; place-items: center; background: #f3dcc0; color: #2a1d14; font: 700 clamp(20px, 3vw, 28px)/1.3 var(--font-display); }
 /* One row in the corner: the lane's floor is drawn above it. */
 #side-buttons { position: absolute; right: calc(12px + var(--safe-right)); bottom: calc(8px + var(--safe-bottom)); display: flex; gap: 10px; }
 #side-buttons button { width: 64px; height: 64px; pointer-events: auto; touch-action: none; -webkit-tap-highlight-color: transparent; border-radius: 50%; border: 2px solid var(--glass-line-strong); background: var(--glass-strong); color: var(--on-glass); font: inherit; font-size: 15px; padding: 0; text-shadow: var(--glass-text-shadow); }
+#side-buttons button.long { font-size: 12.5px; }
 #side-buttons button.down { background: var(--glass-press); }
 #side-hint { position: absolute; left: calc(12px + var(--safe-left)); bottom: calc(8px + var(--safe-bottom)); padding: 5px 10px; border-radius: 9px; background: var(--glass); font-weight: 500; font-size: 13px; text-shadow: var(--glass-text-shadow); }
 /* On a phone the clock and the stomach stand in the left corner, under nothing. */
@@ -197,6 +204,15 @@ export function createSideStage<V>({ doc, keys, parent, place, touch, ready, com
     if (bottom !== below) parent.style.setProperty('--lane-below', `${(below = bottom)}px`);
   };
 
+  // The server's line stands above whatever a place has at the bottom.
+  const liftToast = () => {
+    let top = Infinity;
+    for (const low of parent.querySelectorAll?.('[data-low]') ?? []) if (low.getClientRects().length > 0) top = Math.min(top, low.getBoundingClientRect().top);
+    const lifted = top < Infinity;
+    toast.style.bottom = lifted ? `${Math.round((doc.defaultView?.innerHeight ?? 0) - top + 8)}px` : '';
+    toast.style.maxWidth = lifted ? 'min(520px, 90vw)' : '';
+  };
+
   const show = (button: HTMLButtonElement, shown: boolean, index: number) => {
     button.hidden = !shown;
     if (!shown) releases[index]!();
@@ -205,6 +221,7 @@ export function createSideStage<V>({ doc, keys, parent, place, touch, ready, com
   return {
     scene: place.scene,
     camera: place.camera,
+    exposure: place.exposure ?? 1,
     push(view, ackSeq, effects, now) {
       views.push(view, now);
       place.correct(view, ackSeq);
@@ -233,6 +250,7 @@ export function createSideStage<V>({ doc, keys, parent, place, touch, ready, com
       show(crouch, shown.controls.crouch, 1);
       show(use, shown.controls.use !== null, 2);
       if (shown.controls.use !== null && use.textContent !== shown.controls.use) use.textContent = shown.controls.use;
+      use.classList.toggle('long', (shown.controls.use?.length ?? 0) > 6);
       buttons.classList.toggle('alone', !shown.controls.jump);
       hint.hidden = shown.hint === '' || shown.end !== null;
       if (hint.textContent !== shown.hint) hint.textContent = shown.hint;
@@ -240,7 +258,8 @@ export function createSideStage<V>({ doc, keys, parent, place, touch, ready, com
       if (shown.end !== null && end.textContent !== shown.end) end.textContent = shown.end;
       moan.hidden = shown.controls.moan !== true;
       if (toast.textContent === shown.end) toast.hidden = true;
-      if (loaded) cover.hidden = true;
+      if (loaded) cover.classList.add('gone');
+      if (!toast.hidden) liftToast();
     },
     say: (id, text) => place.say(id, text),
     toast(text, now) {

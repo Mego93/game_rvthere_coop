@@ -1,10 +1,13 @@
-import { CHARACTER_NAMES, type CharacterId } from '@lodgy/shared';
-import { LOUNGE_APP, LOUNGE_POSE_NAMES, LOUNGE_POSE_WITHIN, LOUNGE_TITLES, type LoungeChoice, type LoungeRole, type LoungeView } from './shared';
+import { CHARACTER_NAMES, type CharacterId, LOUNGE_APP, LOUNGE_POSE_NAMES, LOUNGE_POSE_WITHIN, LOUNGE_TITLES, type LoungeChoice, type LoungeRole, type LoungeView } from '@lodgy/shared';
 
 // What is written over the lounge: the video and its score, the likes, the caption, what I can do, the loudspeaker, and the star's three buttons.
 
 export interface LoungeOverlayOptions {
   me: CharacterId;
+  // Seconds, on a clock that stands still while the game does.
+  now(): number;
+  // Asked before a pose counts as answered.
+  canPose(): boolean;
   // `took` is the time from seeing the pose asked to choosing it, measured here.
   onPose?: (choice: LoungeChoice, took: number) => void;
 }
@@ -44,7 +47,7 @@ export function hintText(view: LoungeView, me: CharacterId): string {
 }
 
 const CSS = `
-.lounge-overlay{position:absolute;inset:0;pointer-events:none;overflow:hidden;font-family:"Inter Variable",system-ui,sans-serif;color:#fff;--top:max(10px,env(safe-area-inset-top));--bottom:max(10px,env(safe-area-inset-bottom))}
+.lounge-overlay{position:absolute;inset:0;pointer-events:none;overflow:hidden;font-family:"Inter Variable",system-ui,sans-serif;color:#fff;--top:max(10px,env(safe-area-inset-top),calc(var(--lane-below,0px) + 6px));--bottom:max(10px,env(safe-area-inset-bottom))}
 .lounge-overlay [hidden]{display:none!important}
 .lounge-top{position:absolute;top:var(--top);left:50%;transform:translateX(-50%);display:flex;gap:10px;align-items:stretch}
 .lounge-chip{background:rgba(22,18,16,.8);border-radius:14px;padding:7px 14px;display:flex;flex-direction:column;justify-content:center;gap:5px;box-shadow:0 2px 10px rgba(0,0,0,.25)}
@@ -79,7 +82,7 @@ const CSS = `
 .lounge-pose.good{background:#5fbf83;color:#12301f}
 .lounge-pose.bad{background:#e2705a;color:#2a0f09}
 .lounge-poses.waiting .lounge-pose:not(.wanted):not(.good):not(.bad){opacity:.78}
-@media (max-height:480px){.lounge-title{font-size:16px}.lounge-chip{padding:5px 11px}.lounge-caption,.lounge-speaker,.lounge-likes{top:calc(var(--top) + 54px)}.lounge-line{font-size:14px}.lounge-pose{min-width:132px;height:52px;font-size:15px}.lounge-poses:not([hidden])~.lounge-hint{bottom:calc(var(--bottom) + 60px)}.lounge-likes .count{font-size:28px}}
+@media (max-height:480px){.lounge-overlay.moaning .lounge-caption{visibility:hidden}.lounge-title{font-size:16px}.lounge-chip{padding:5px 11px}.lounge-caption,.lounge-speaker,.lounge-likes{top:calc(var(--top) + 54px)}.lounge-line{font-size:14px}.lounge-pose{min-width:132px;height:52px;font-size:15px}.lounge-poses:not([hidden])~.lounge-hint{bottom:calc(var(--bottom) + 60px)}.lounge-likes .count{font-size:28px}}
 @media (prefers-reduced-motion:reduce){.lounge-pose.wanted{transform:none}}
 `;
 
@@ -92,8 +95,8 @@ export function createLoungeOverlay(parent: HTMLElement, options: LoungeOverlayO
 <div class="lounge-chip lounge-score"><b>Score <span></span></b><div class="lounge-bar"><i></i></div></div></div>
 <div class="lounge-line lounge-caption" hidden></div><div class="lounge-line lounge-speaker" role="status" hidden></div>
 <div class="lounge-likes" role="status" hidden><div class="app">${LOUNGE_APP}</div><div class="count"></div><p></p><small></small></div>
-<div class="lounge-poses" hidden>${[0, 1, 2].map(button).join('')}</div>
-<div class="lounge-hint" hidden></div>`;
+<div class="lounge-poses" data-low hidden>${[0, 1, 2].map(button).join('')}</div>
+<div class="lounge-hint" data-low hidden></div>`;
   parent.append(root);
   const find = <T extends Element = HTMLElement>(selector: string) => root.querySelector(selector) as unknown as T;
   const [title, sub, scoreChip, score, bar] = [find('.lounge-title'), find('.lounge-clock small'), find('.lounge-score'), find('.lounge-score b span'), find('.lounge-bar i')];
@@ -110,9 +113,9 @@ export function createLoungeOverlay(parent: HTMLElement, options: LoungeOverlayO
   let likedSince: { index: number; at: number } | null = null;
 
   const choose = (choice: LoungeChoice) => {
-    if (!ask || ask.done || poses.hidden) return;
+    if (!ask || ask.done || poses.hidden || !options.canPose()) return;
     ask.done = true;
-    options.onPose?.(choice, (performance.now() - ask.at) / 1000);
+    options.onPose?.(choice, options.now() - ask.at);
   };
   for (const b of buttons) {
     b.addEventListener('pointerdown', (e) => {
@@ -123,6 +126,8 @@ export function createLoungeOverlay(parent: HTMLElement, options: LoungeOverlayO
     b.addEventListener('click', (e) => e.detail === 0 && choose(Number(b.dataset.choice) as LoungeChoice));
   }
   const keyed = (e: KeyboardEvent) => {
+    const field = ['INPUT', 'SELECT', 'TEXTAREA'].includes((e.target as Element | null)?.tagName ?? '');
+    if (field || e.ctrlKey || e.metaKey || e.altKey) return;
     const i = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
     const n = i >= 0 ? i : ['Numpad1', 'Numpad2', 'Numpad3'].indexOf(e.code);
     if (n >= 0 && !e.repeat) choose(n as LoungeChoice);
@@ -144,8 +149,8 @@ export function createLoungeOverlay(parent: HTMLElement, options: LoungeOverlayO
       const posted = view.phase === 'likes' ? view.results.at(-1) : undefined;
       likes.hidden = !posted;
       if (posted) {
-        if (likedSince?.index !== view.results.length) likedSince = { index: view.results.length, at: performance.now() };
-        write(count, likesLabel(reduced ? posted.likes : countedLikes(posted.likes, (performance.now() - likedSince.at) / 1000)));
+        if (likedSince?.index !== view.results.length) likedSince = { index: view.results.length, at: options.now() };
+        write(count, likesLabel(reduced ? posted.likes : countedLikes(posted.likes, options.now() - likedSince.at)));
         write(comment, `“${posted.comment}”`);
         write(total, `${CHARACTER_NAMES[posted.star]} · ${LOUNGE_TITLES[posted.kind]} · ${posted.score} %`);
       }
@@ -153,6 +158,8 @@ export function createLoungeOverlay(parent: HTMLElement, options: LoungeOverlayO
       speaker.hidden = view.loudspeaker === null;
       write(speaker, view.loudspeaker ?? '');
       caption.hidden = !filming;
+      // On a phone Luiz's bubble stands where the caption is.
+      root.classList.toggle('moaning', view.luiz.says !== null);
       write(caption, filming ? video.caption : '');
 
       const mine = filming && video.star === options.me;
@@ -160,7 +167,7 @@ export function createLoungeOverlay(parent: HTMLElement, options: LoungeOverlayO
       if (!mine) ask = null;
       else {
         const asked = view.asked;
-        if (asked && (ask?.n !== asked.n || ask.video !== video.index)) ask = { n: asked.n, video: video.index, at: performance.now(), done: false };
+        if (asked && (ask?.n !== asked.n || ask.video !== video.index)) ask = { n: asked.n, video: video.index, at: options.now(), done: false };
         const wanted = asked && !ask?.done ? asked.choice : null;
         poses.classList.toggle('waiting', wanted === null);
         buttons.forEach((b, i) => {

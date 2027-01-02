@@ -20,6 +20,8 @@ import { SELLER_STATES } from './sellers';
 import { cleanPick, isOutfitPick, type OutfitPick } from './story/outfit';
 import type { RunEffect } from './story/trolley/run';
 import type { TrolleyView } from './story/trolley/view';
+import { INSPECTION_STOPS, type InspectionEffect, type InspectionView } from './story/carReturn/inspection';
+import type { LoungeEffect, LoungeView } from './story/lounge/lounge';
 import { SOUK_KINDS, type SoukKind } from './story/souk';
 import { clamp, deepFreeze, type Quat, type Vec3 } from './math';
 import type { PropSnapshot } from './props';
@@ -111,6 +113,8 @@ export type ClientMessage =
   // A move of the massage: the lane, the beat of the song and by how much off.
   | { type: 'massagePress'; lane: Lane; beat: number; off: number }
   | { type: 'gesture'; choice: TipGesture; took: number }
+  // The lounge: the star's answer to a comment, and how long he took.
+  | { type: 'pose'; choice: 0 | 1 | 2; took: number }
   | { type: 'bet'; bet: Bet | null }
   | { type: 'betReady'; on: boolean }
   // Demo night: the presenter's answer to a bug, the audience's noise, and the vote.
@@ -298,10 +302,28 @@ export interface SnapshotMessage extends WorldSnapshot {
 }
 
 // The places seen from the side, which have a stage of their own instead of a course and its world.
-export const SIDE_KINDS = ['trolley'] as const;
+export const SIDE_KINDS = ['trolley', 'carReturn', 'lounge'] as const;
 export type SideKind = (typeof SIDE_KINDS)[number];
-export type SideView = TrolleyView;
-export type SideEffect = RunEffect;
+
+export interface CarReturnFriend {
+  id: CharacterId;
+  // Which of the six places beside the car he stands on.
+  place: number;
+}
+
+export interface CarReturnSideView {
+  kind: 'carReturn';
+  inspection: InspectionView;
+  friends: CarReturnFriend[];
+}
+
+export interface LoungeSideView {
+  kind: 'lounge';
+  lounge: LoungeView;
+}
+
+export type SideView = TrolleyView | CarReturnSideView | LoungeSideView;
+export type SideEffect = RunEffect | InspectionEffect | LoungeEffect;
 
 export interface SideSnapshotMessage {
   type: 'sideSnapshot';
@@ -747,6 +769,10 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       const { choice, took } = fields;
       return (TIP_GESTURES as readonly unknown[]).includes(choice) && finite(took) && took >= 0 ? { type: 'gesture', choice: choice as TipGesture, took } : null;
     }
+    case 'pose': {
+      const { choice, took } = fields;
+      return (choice === 0 || choice === 1 || choice === 2) && finite(took) && took >= 0 ? { type: 'pose', choice, took } : null;
+    }
     case 'excuse': {
       const { choice, took } = fields;
       return (TIP_GESTURES as readonly unknown[]).includes(choice) && finite(took) && took >= 0 ? { type: 'excuse', choice: choice as TipGesture, took } : null;
@@ -808,6 +834,42 @@ const isLaneOwn = (value: unknown): boolean =>
   [value.grounded, value.crouched, value.use].every((flag) => typeof flag === 'boolean') && (value.platform === null || isCount(value.platform));
 const isTrolleyView = (value: unknown): boolean =>
   isRecord(value) && value.kind === 'trolley' && isCharacterList(value.present) && isRunView(value.run) && Array.isArray(value.friends) && value.friends.every(isLaneFigure) && (value.me === undefined || isLaneOwn(value.me));
+const isFlag = (value: unknown): boolean => typeof value === 'boolean';
+const isOneOf = (value: unknown, of: readonly unknown[]): boolean => of.includes(value);
+const isListOf = (value: unknown, test: (entry: unknown) => boolean): boolean => Array.isArray(value) && value.every(test);
+const INSPECTOR_ACTS = ['walk', 'talk', 'tap', 'write', 'sigh', 'crouch', 'point'] as const;
+const isInspectionView = (value: unknown): boolean => {
+  if (!isRecord(value) || !isRecord(value.inspector) || !isRecord(value.bill)) return false;
+  const { inspector, bill } = value;
+  return [value.t, value.fade, inspector.x, inspector.z, inspector.yaw].every(finite) && isFlag(value.done) && isOneOf(inspector.act, INSPECTOR_ACTS) && isOneOf(inspector.stop, INSPECTION_STOPS) &&
+    (value.line === null || isText(value.line)) && isListOf(value.notes, (note) => isOneOf(note, INSPECTION_STOPS)) &&
+    [bill.fuel, bill.condition, bill.total].every((row) => row === undefined || finite(row)) && (bill.scratch === undefined || bill.scratch === true) && (bill.shares === undefined || isByCharacter(bill.shares, finite));
+};
+const isCarReturnView = (value: unknown): boolean =>
+  isRecord(value) && value.kind === 'carReturn' && isInspectionView(value.inspection) && isListOf(value.friends, (friend) => isRecord(friend) && isCharacterId(friend.id) && isCount(friend.place) && friend.place <= 5);
+const LOUNGE_PHASE_NAMES = ['intro', 'video', 'likes', 'slide', 'done'] as const;
+const LOUNGE_ROLE_NAMES = ['star', 'film', 'light', 'free', 'luiz'] as const;
+const LOUNGE_KIND_NAMES = ['sartorial', 'buffet', 'card', 'guide', 'review'] as const;
+const LOUNGE_CHOICES = [0, 1, 2] as const;
+const isPose = (value: unknown): value is Record<string, unknown> => isRecord(value) && isOneOf(value.choice, LOUNGE_CHOICES);
+const isLoungeVideo = (value: unknown): boolean =>
+  isRecord(value) && isOneOf(value.kind, LOUNGE_KIND_NAMES) && isCharacterId(value.star) && isCount(value.index) && finite(value.seconds) && isFlag(value.suit) && isText(value.caption);
+const isLoungePasser = (value: unknown): boolean => isRecord(value) && isCount(value.id) && finite(value.x) && isOneOf(value.dir, [1, -1]) && isFlag(value.turnedBack) && isFlag(value.counted);
+const isLoungeResult = (value: unknown): boolean => isRecord(value) && isOneOf(value.kind, LOUNGE_KIND_NAMES) && isCharacterId(value.star) && finite(value.score) && finite(value.likes) && isText(value.comment);
+const isLoungeFriend = (value: unknown): boolean => isRecord(value) && isCharacterId(value.id) && finite(value.x) && finite(value.vx) && isOneOf(value.facing, [1, -1]) && isOneOf(value.role, LOUNGE_ROLE_NAMES);
+const isLounge = (value: unknown): boolean => {
+  if (!isRecord(value)) return false;
+  const { video, star, asked, posed, picture, light, luiz, props, score, trolley } = value;
+  return isOneOf(value.phase, LOUNGE_PHASE_NAMES) && finite(value.left) && isCount(value.good) && (video === null || isLoungeVideo(video)) && (star === null || (isRecord(star) && finite(star.x) && finite(star.vx))) &&
+    (asked === null || (isPose(asked) && finite(asked.left) && isCount(asked.n))) && (posed === null || (isPose(posed) && isFlag(posed.good))) &&
+    isRecord(picture) && finite(picture.x) && finite(picture.standX) && (picture.by === 'tripod' || picture.by === 'stand' || isCharacterId(picture.by)) &&
+    isRecord(light) && finite(light.x) && (light.by === null || isCharacterId(light.by)) && isFlag(light.lit) &&
+    isListOf(value.passers, isLoungePasser) && isRecord(luiz) && finite(luiz.x) && finite(luiz.green) && finite(luiz.slid) && isFlag(luiz.leaning) && (luiz.says === null || isText(luiz.says)) &&
+    isRecord(props) && finite(props.eaten) && finite(props.dropped) && isRecord(score) && [score.score, score.framed, score.good, score.passers, score.lit].every(finite) && isFlag(score.leaned) &&
+    isListOf(value.results, isLoungeResult) && isListOf(value.friends, isLoungeFriend) &&
+    (trolley === null || (isRecord(trolley) && finite(trolley.x) && (trolley.by === 'staff' || isCharacterId(trolley.by)))) && (value.loudspeaker === null || isText(value.loudspeaker));
+};
+const isSideView = (value: unknown): boolean => isTrolleyView(value) || isCarReturnView(value) || (isRecord(value) && value.kind === 'lounge' && isLounge(value.lounge));
 const isVehicleState = (value: unknown): value is VehicleState =>
   isRecord(value) &&
   isVec3(value.pos) &&
@@ -1096,7 +1158,7 @@ export function parseServerMessage(raw: string): ServerMessage | null {
     case 'splash':
       return isText(data.playerId) && isVec3(data.pos) ? message : null;
     case 'sideSnapshot':
-      return isCount(data.tick) && isCount(data.ackSeq) && isTrolleyView(data.side) && (data.effects === undefined || (Array.isArray(data.effects) && data.effects.every((effect) => isRecord(effect) && isText(effect.kind)))) ? message : null;
+      return isCount(data.tick) && isCount(data.ackSeq) && isSideView(data.side) && (data.effects === undefined || (Array.isArray(data.effects) && data.effects.every((effect) => isRecord(effect) && isText(effect.kind)))) ? message : null;
     case 'snapshot':
       return isCount(data.tick) &&
         isCount(data.ackSeq) &&

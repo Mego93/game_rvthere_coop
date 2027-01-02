@@ -1,13 +1,12 @@
 import '@fontsource-variable/inter';
 import '@fontsource-variable/rubik';
-import { CHARACTER_IDS, OUTFIT_BUYERS, TICK_DT, defaultAppearance, type Appearance, type CharacterId } from '@lodgy/shared';
+import { CHARACTER_IDS, OUTFIT_BUYERS, TICK_DT, defaultAppearance, type Appearance, type CharacterId, loungeBotInputs, loungeView, newLounge, stepLounge, type LoungeChoice, type LoungeInput } from '@lodgy/shared';
 import * as THREE from 'three';
 import { setLiteHumans } from '../humanRig';
 import { preloadAssets } from '../models';
 import { loadLoungeAssets } from './loungeAssets';
 import { createLoungeOverlay } from './loungeOverlay';
 import { createLoungeScene } from './loungeScene';
-import { loungeBotInputs, loungeView, newLounge, stepLounge, type LoungeChoice, type LoungeInput } from './shared';
 
 // Development only (saturday.html?piece=lounge): the lounge by itself, played by one friend with bots for the rest.
 // ?me=alexander &friends=1..6 &suits &bots (they play for you too) &phone &still &at=seconds &seed
@@ -48,6 +47,8 @@ export async function startLoungeDemo(query: URLSearchParams): Promise<void> {
   let posed: LoungeInput['pose'];
   const overlay = createLoungeOverlay(document.body, {
     me,
+    now: () => performance.now() / 1000,
+    canPose: () => true,
     onPose: (choice: LoungeChoice, took: number) => {
       posed = { choice, took };
     },

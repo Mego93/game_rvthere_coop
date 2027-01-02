@@ -1,5 +1,4 @@
-import { CHARACTER_NAMES, type CharacterId } from '@lodgy/shared';
-import type { InspectionView } from './shared';
+import { CHARACTER_NAMES, type CharacterId, type InspectionView } from '@lodgy/shared';
 
 // What is written over the return: what he says, his sheet as it fills, and the dark at the end. It takes no input.
 
@@ -58,6 +57,8 @@ const CSS = `
 .return-overlay [hidden]{display:none}
 .return-fade{position:absolute;inset:0;background:#000;opacity:0}
 @media (max-height:480px){.return-sheet{width:206px;border-width:5px;padding:11px 10px 8px}.return-sheet h2{font-size:13px;margin-bottom:2px}.return-row{font-size:12px;padding:3px 0}.return-row b{font-size:12px}.return-row.total,.return-row.total b{font-size:13px}.return-say{font-size:14px;left:calc(50% - 100px);max-width:calc(100% - 270px)}.return-chip b{font-size:14px}.return-stamp{font-size:15px}.return-sheet.perfect{padding-bottom:40px}}
+/* In the game on a phone: under the emote, chat and menu buttons and the faces. */
+body.side-touch .return-sheet{top:calc(66px + var(--safe-top,0px))}
 @media (prefers-reduced-motion:reduce){.return-stamp{animation:none}}
 `;
 
@@ -72,7 +73,7 @@ export function createReturnOverlay(parent: HTMLElement): ReturnOverlay {
   root.innerHTML = `<style>${CSS}</style>
 <div class="return-chip"><b>Car return</b><small>Do not touch the vehicle</small></div>
 <div class="return-sheet"><h2>Return sheet</h2><div class="return-rows"></div><div class="return-row total"><span>Total</span><b></b></div><div class="return-shares"></div><div class="return-stamp" hidden></div></div>
-<div class="return-say" role="status" hidden><small>The man from Avide</small><span></span></div>
+<div class="return-say" role="status" data-low hidden><small>The man from Avide</small><span></span></div>
 <div class="return-fade"></div>`;
   parent.append(root);
   const find = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;

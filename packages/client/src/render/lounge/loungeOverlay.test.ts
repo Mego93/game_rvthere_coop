@@ -1,7 +1,6 @@
-import type { CharacterId } from '@lodgy/shared';
+import { type CharacterId, loungeBotInputs, loungeView, newLounge, stepLounge, type LoungeView } from '@lodgy/shared';
 import { describe, expect, it } from 'vitest';
 import { clockText, countedLikes, hintText, likesLabel, roleOf, titleText } from './loungeOverlay';
-import { loungeBotInputs, loungeView, newLounge, stepLounge, type LoungeView } from './shared';
 
 const ALL: CharacterId[] = ['huu', 'nandan', 'rafael', 'alexander', 'sounile', 'luiz'];
 const at = (phase: LoungeView['phase']): LoungeView => {

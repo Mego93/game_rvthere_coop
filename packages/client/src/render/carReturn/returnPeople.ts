@@ -1,4 +1,4 @@
-import { CHARACTER_IDS, CHARACTER_NAMES, PLAYER_COLOURS, defaultAppearance, type Appearance, type CharacterId, type Emote, type PlayerSnapshot } from '@lodgy/shared';
+import { CHARACTER_IDS, CHARACTER_NAMES, PLAYER_COLOURS, defaultAppearance, type Appearance, type CharacterId, type Emote, type PlayerSnapshot, INSPECTOR_SPEED, type InspectorPose } from '@lodgy/shared';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -6,7 +6,7 @@ import { createAnimator, type Animator } from '../humanAnimator';
 import { createHuman, disposeHuman, type Human, type HumanPart } from '../humanRig';
 import { aimBone, costumeLook, walkRate } from '../palaisFigures';
 import { createPlayerMesh, disposePlayerMesh, placePlayerMesh, playEmote } from '../playerMesh';
-import { INSPECTOR_SPEED, type InspectorPose } from './shared';
+import { showBubble, tickBubble } from '../speechBubble';
 
 // The man from the rental company, and the friends who wait for him to finish.
 
@@ -285,6 +285,7 @@ export interface Friends {
   group: THREE.Group;
   update(present: readonly CharacterId[], figures: readonly ReturnFigure[], seconds: number, now: number): void;
   emote(id: CharacterId, emote: Emote, now: number): void;
+  say(id: CharacterId, text: string, now: number): void;
   dispose(): void;
 }
 
@@ -316,11 +317,22 @@ export function createFriends(me: CharacterId, appearances: Partial<Record<Chara
           group.add(mesh);
         }
         placePlayerMesh(mesh, { pos: { x: f.x, y: f.y ?? 0, z: f.z }, yaw: f.yaw, seat: null, downed: null } as unknown as PlayerSnapshot, seconds, now);
+        tickBubble(mesh, now);
       }
     },
     emote(id, emote, now) {
       const mesh = meshes.get(id);
       if (mesh) playEmote(mesh, emote, now);
+    },
+    say(id, text, now) {
+      const mesh = meshes.get(id);
+      if (!mesh) return;
+      showBubble(mesh, text, now);
+      // Larger and hung from the chest: they stand far off, and above their heads are the faces of the HUD.
+      const bubble = mesh.getObjectByName('bubble') as THREE.Sprite | undefined;
+      bubble?.center.set(0.5, 1);
+      bubble?.position.setY(1.05);
+      bubble?.scale.multiplyScalar(1.7);
     },
     dispose() {
       for (const mesh of meshes.values()) drop(mesh);
