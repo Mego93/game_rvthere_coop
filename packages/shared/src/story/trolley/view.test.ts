@@ -55,7 +55,7 @@ describe('what a friend is shown of the run', () => {
     expect(parseServerMessage(JSON.stringify(message))).toEqual(message);
     for (const broken of [
       { ...message, tick: -1 },
-      { ...message, side: { ...message.side, kind: 'metro' } },
+      { ...message, side: { ...message.side, kind: 'terrace' } },
       { ...message, side: { ...message.side, run: { ...message.side.run, x: null } } },
       { ...message, side: { ...message.side, friends: [{ id: 'nobody' }] } },
       { ...message, side: { ...message.side, me: { pos: 1 } } },
@@ -66,6 +66,6 @@ describe('what a friend is shown of the run', () => {
   test('the stage message of a side stage has no course', () => {
     const stage = { type: 'stage', side: 'trolley' };
     expect(parseServerMessage(JSON.stringify(stage))).toEqual(stage);
-    expect(parseServerMessage(JSON.stringify({ type: 'stage', side: 'metro' }))).toBeNull();
+    expect(parseServerMessage(JSON.stringify({ type: 'stage', side: 'terrace' }))).toBeNull();
   });
 });

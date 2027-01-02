@@ -1,5 +1,6 @@
 import { SONG_BEAT_SECONDS } from '@lodgy/shared';
 import { describe, expect, it } from 'vitest';
+import { ENDING_SOUNDS } from './ending';
 import { MASSAGE_LOOP_SECONDS } from './music';
 import { LOOP_SECONDS, SYNTHESISED, synthSamples, type SynthName } from './synth';
 
@@ -13,7 +14,7 @@ describe('synthSamples', () => {
   const music: SynthName[] = ['dinnerMusic', 'finaleMusic', 'casinoMusic'];
 
   it('makes each sound short, audible, within bounds and ending in silence', () => {
-    for (const name of SYNTHESISED) {
+    for (const name of SYNTHESISED.filter((n) => !(ENDING_SOUNDS as readonly string[]).includes(n))) {
       const samples = synthSamples(name, 8000, rand());
       expect(samples.length, name).toBeGreaterThan(400);
       expect(samples.length, name).toBeLessThanOrEqual(8000 * (name.startsWith('massage') ? MASSAGE_LOOP_SECONDS : music.includes(name) ? LOOP_SECONDS : name === 'wheel' ? 6 : name === 'thunder' ? 3 : 2));
@@ -24,7 +25,7 @@ describe('synthSamples', () => {
   });
 
   it('covers Tuesday: the drive, the table and the casino', () => {
-    expect([...SYNTHESISED].sort()).toEqual(['alarm', 'ballDrop', 'beat', 'casinoMusic', 'chime', 'dinnerMusic', 'fanfare', 'finaleMusic', 'honk', 'laugh', 'shutter', 'splash', 'wheel', 'whoosh', 'roofRain', 'mumble', 'oranges', 'door', 'massageSoft', 'massageDrums', 'crack', 'aie', 'thunder', 'cluck', 'clap', 'boo', 'trolleyRoll', 'beltHum', 'roller', 'rumble', 'burner', 'wind'].sort());
+    expect([...SYNTHESISED].sort()).toEqual(['alarm', 'ballDrop', 'beat', 'casinoMusic', 'chime', 'dinnerMusic', 'fanfare', 'finaleMusic', 'honk', 'laugh', 'shutter', 'splash', 'wheel', 'whoosh', 'roofRain', 'mumble', 'oranges', 'door', 'massageSoft', 'massageDrums', 'crack', 'aie', 'thunder', 'cluck', 'clap', 'boo', 'trolleyRoll', 'beltHum', 'roller', 'rumble', 'burner', 'wind', ...ENDING_SOUNDS].sort());
   });
 
   const RATE = 8000;

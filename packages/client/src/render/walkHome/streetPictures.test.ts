@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { photoAt } from './shared';
+import { photoAt } from '@lodgy/shared';
 import { createStreetPictures } from './streetPictures';
 
 const SEED = 7;

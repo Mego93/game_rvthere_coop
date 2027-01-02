@@ -51,11 +51,9 @@ describe('Saturday on the screen', () => {
     expect(model).toMatchObject({ title: 'Leaving in 3 s', line: 'Use the gate again to stay', urgent: true });
   });
 
-  it('asks for the bay on the road, and waits once there', () => {
+  it('asks for the bay on the road', () => {
     const road = state({}, { luiz: 'car', huu: 'car' });
     expect(saturdayModel(road, input({ onRoad: true }))).toMatchObject({ title: 'Return the rental car', line: 'Stop in the bay at the end of the road', prompt: null, mark: null });
-    const waiting = { ...road, saturday: { ...road.saturday!, soon: true as const } };
-    expect(saturdayModel(waiting, input({ onRoad: true }))).toMatchObject({ title: 'Car returned', line: 'The inspection is coming soon' });
   });
 
   it('points the compass and the radar at the mark', () => {

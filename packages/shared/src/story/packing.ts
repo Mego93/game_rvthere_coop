@@ -12,8 +12,6 @@ export type PackingView = Partial<Record<CharacterId, CaseAt>>;
 export interface SaturdayView {
   // Where each friend's suitcase is, at the villa and on the road.
   cases: PackingView;
-  // The car is in the return bay and the day waits.
-  soon?: true;
 }
 
 // At the foot of each friend's bed, in the order of CHARACTER_IDS and of the villa's bed spots.

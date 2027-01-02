@@ -323,6 +323,8 @@ export function createRoomServer(deps: RoomDeps, options: RoomServerOptions = {}
           room.golfShot(player, { yaw: message.yaw, power: message.power, curve: message.curve });
           return null;
         });
+      case 'watchEnding':
+        return command(session, (room, player) => room.watchEnding(player));
       case 'resetWeek':
         return command(session, (room, player) => room.resetWeek(player));
       case 'chat':

@@ -56,7 +56,9 @@ interface Trip {
   still: number;
 }
 
-const PLANE_LINE = 'The flight is coming soon';
+// What the gate leads to once the car is given back, first to last.
+const ON_FOOT = [['lounge', 'lounge'], ['trolley', 'plane'], ['flightHome', 'flight'], ['walkHome', 'home']] as const;
+export type Leaving = 'road' | (typeof ON_FOOT)[number][1];
 // m above or below a friend's feet his suitcase can still be reached.
 const REACH_HEIGHT = 1.5;
 
@@ -72,7 +74,6 @@ export function createSaturday(ctx: SaturdayContext) {
   let warned = false;
   let leaveIn: number | null = null;
   let gone = false;
-  let boarding = false;
   let trip: Trip | null = null;
   let car: CarResult | null = null;
 
@@ -83,6 +84,7 @@ export function createSaturday(ctx: SaturdayContext) {
     const def = goal(kind);
     return def && ctx.week().goals.some((entry) => entry.id === def.id && entry.status === 'pending') ? def : undefined;
   };
+  const onFoot = () => ON_FOOT.find(([kind]) => pending(kind))?.[1] ?? null;
   const toast = (text: string) => host.broadcast({ type: 'toast', text });
   const tell = (playerId: string, text: string) => host.send(playerId, { type: 'toast', text });
 
@@ -176,7 +178,6 @@ export function createSaturday(ctx: SaturdayContext) {
       ran = 0;
       warned = false;
       gone = false;
-      boarding = false;
       car = null;
     },
 
@@ -206,11 +207,7 @@ export function createSaturday(ctx: SaturdayContext) {
 
     // A use of the villa's gate; false on a day whose gate does something else.
     useGate(world: World, playerId: string): boolean {
-      if (!pending('carReturn') && !pending('lounge') && !pending('trolley')) {
-        if (!goal('trolley')) return false;
-        toast(PLANE_LINE);
-        return true;
-      }
+      if (!pending('carReturn') && !onFoot()) return false;
       const id = characterOf(playerId);
       const snap = world.snapshot().players.find((entry) => entry.playerId === playerId);
       // The car stands by the gate: a press that loads a suitcase does only that.
@@ -237,10 +234,10 @@ export function createSaturday(ctx: SaturdayContext) {
     },
 
     // At the villa, every tick. Where the group leaves for now, or null while it stays: with the car to give back, or already without it.
-    villaStep(world: World, inputs: ReadonlyMap<string, InputFields>): 'road' | 'lounge' | 'plane' | null {
+    villaStep(world: World, inputs: ReadonlyMap<string, InputFields>): Leaving | null {
       const road = pending('carReturn') !== undefined;
-      const lounge = pending('lounge') !== undefined;
-      if (!road && !lounge && !pending('trolley')) return null;
+      const next = road ? 'road' : onFoot();
+      if (!next) return null;
       if (road) {
         stepPacking(world, inputs);
         ran += TICK_DT;
@@ -253,7 +250,7 @@ export function createSaturday(ctx: SaturdayContext) {
       const called = leaveIn !== null && leaveIn <= 1e-9;
       if (!called && !(road && ran >= SATURDAY_LEAVE_SECONDS - 1e-6)) return null;
       if (road) leave();
-      return road ? 'road' : lounge ? 'lounge' : 'plane';
+      return next;
     },
 
     // The road is built and every friend is in the car.
@@ -280,13 +277,6 @@ export function createSaturday(ctx: SaturdayContext) {
       gone = true;
     },
 
-    // Luiz is at the plane: the line at its door.
-    boarded() {
-      boarding = true;
-      toast(PLANE_LINE);
-      ctx.changed();
-    },
-
     // While true, a friend down too long does not lose the day: nobody is standing to revive him.
     holdsLoss: (): boolean => trip !== null && trip.crew.allDown(),
 
@@ -294,8 +284,8 @@ export function createSaturday(ctx: SaturdayContext) {
     view(home: boolean): Pick<StoryStateMessage, 'saturday' | 'gateOpen' | 'leavingIn'> {
       if (!goal('carReturn')) return {};
       return {
-        saturday: { cases: packingView(suitcases()), ...(boarding ? { soon: true as const } : {}) },
-        ...(home && (pending('carReturn') || pending('lounge') || pending('trolley')) ? { gateOpen: true as const } : {}),
+        saturday: { cases: packingView(suitcases()) },
+        ...(home && (pending('carReturn') || onFoot()) ? { gateOpen: true as const } : {}),
         ...(leaveIn !== null ? { leavingIn: Math.ceil(leaveIn - 1e-6) } : {}),
       };
     },

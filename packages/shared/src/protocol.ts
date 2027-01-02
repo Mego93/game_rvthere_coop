@@ -22,6 +22,8 @@ import type { RunEffect } from './story/trolley/run';
 import type { TrolleyView } from './story/trolley/view';
 import { INSPECTION_STOPS, type InspectionEffect, type InspectionView } from './story/carReturn/inspection';
 import type { LoungeEffect, LoungeView } from './story/lounge/lounge';
+import type { FlightSideView, MetroSideView, StreetSideView } from './story/ending/views';
+import type { FlightEffect as HomeFlightEffect, MetroEffect, WeekCard } from './story/homeward/types';
 import { SOUK_KINDS, type SoukKind } from './story/souk';
 import { clamp, deepFreeze, type Quat, type Vec3 } from './math';
 import type { PropSnapshot } from './props';
@@ -130,6 +132,8 @@ export type ClientMessage =
   // PrimeGolf: yaw in radians, power in [0, 1] and curve in [-1, 1]; accepted from the player on turn only.
   | { type: 'golfShot'; yaw: number; power: number; curve: number }
   | { type: 'resetWeek' }
+  // Admin, in the lobby of a finished week.
+  | { type: 'watchEnding' }
   // The admin stops the world, or starts the countdown that moves it again.
   | { type: 'pause'; on: boolean };
 
@@ -191,7 +195,7 @@ export interface LobbyMessage {
   mode: RoomMode;
   // Present when mode is 'story'. While a world sets its own time or weather, `timeOfDay` and `weather` above are that world's.
   // `clock` is the seconds into a day that has started.
-  story?: { day: number; finishedDays: number[]; clock?: number };
+  story?: { day: number; finishedDays: number[]; clock?: number; finished?: true; cards?: WeekCard[] };
   // The admin paused the run; `resumeIn` is the seconds of countdown left once they resume.
   paused?: true;
   resumeIn?: number;
@@ -302,7 +306,7 @@ export interface SnapshotMessage extends WorldSnapshot {
 }
 
 // The places seen from the side, which have a stage of their own instead of a course and its world.
-export const SIDE_KINDS = ['trolley', 'carReturn', 'lounge'] as const;
+export const SIDE_KINDS = ['carReturn', 'lounge', 'trolley', 'flight', 'metro', 'street'] as const;
 export type SideKind = (typeof SIDE_KINDS)[number];
 
 export interface CarReturnFriend {
@@ -322,8 +326,9 @@ export interface LoungeSideView {
   lounge: LoungeView;
 }
 
-export type SideView = TrolleyView | CarReturnSideView | LoungeSideView;
-export type SideEffect = RunEffect | InspectionEffect | LoungeEffect;
+export type SideView = TrolleyView | CarReturnSideView | LoungeSideView | FlightSideView | MetroSideView | StreetSideView;
+// Which of these a kind is depends on the view's.
+export type SideEffect = RunEffect | InspectionEffect | LoungeEffect | HomeFlightEffect | MetroEffect | { kind: 'over' };
 
 export interface SideSnapshotMessage {
   type: 'sideSnapshot';
@@ -722,6 +727,7 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return typeof fields.playerId === 'string' && fields.playerId !== '' ? { type: 'kick', playerId: fields.playerId } : null;
     case 'start':
     case 'complain':
+    case 'watchEnding':
     case 'resetWeek':
     case 'restartCheckpoint':
     case 'restartCourse':
@@ -869,7 +875,43 @@ const isLounge = (value: unknown): boolean => {
     isListOf(value.results, isLoungeResult) && isListOf(value.friends, isLoungeFriend) &&
     (trolley === null || (isRecord(trolley) && finite(trolley.x) && (trolley.by === 'staff' || isCharacterId(trolley.by)))) && (value.loudspeaker === null || isText(value.loudspeaker));
 };
-const isSideView = (value: unknown): boolean => isTrolleyView(value) || isCarReturnView(value) || (isRecord(value) && value.kind === 'lounge' && isLounge(value.lounge));
+const isWeekCard = (value: unknown): boolean =>
+  isRecord(value) && isCharacterId(value.friend) && isText(value.id) && isText(value.title) && finite(value.number) && isTextList(value.unit) && (value.unit as unknown[]).length === 2;
+const isFlightSideView = (value: Record<string, unknown>): boolean => {
+  const flight = value.flight;
+  return isCharacterList(value.present) && isRecord(flight) && isText(flight.part) && [flight.t, flight.left, flight.flying, flight.through].every(finite) && isRecord(flight.held) && Array.isArray(flight.pictures) &&
+    typeof flight.done === 'boolean' && typeof flight.landed === 'boolean' && isText(flight.luiz);
+};
+const isMetroSideView = (value: Record<string, unknown>): boolean => {
+  const metro = value.metro;
+  return isRecord(metro) && isText(metro.phase) && [metro.t, metro.left, metro.doors, metro.speed, metro.stopsDone, metro.stopsTotal, metro.instruments].every(finite) && isCharacterList(metro.aboard) &&
+    (metro.current === null || isCharacterId(metro.current)) && Array.isArray(value.figures) && value.figures.every((f) => isRecord(f) && isCharacterId(f.id) && finite(f.x) && finite(f.yaw) && typeof f.moving === 'boolean') &&
+    (value.card === undefined || isWeekCard(value.card));
+};
+const isStreetSideView = (value: Record<string, unknown>): boolean => {
+  const walk = value.walk;
+  return finite(value.idle) && isRecord(walk) && [walk.x, walk.speed, walk.phaseSeconds, walk.seed].every(finite) && (walk.facing === 1 || walk.facing === -1) && typeof walk.alone === 'boolean' &&
+    (walk.door === null || isCount(walk.door)) && isText(walk.phase) && (walk.left === null || finite(walk.left));
+};
+const isSideView = (value: unknown): boolean => {
+  if (!isRecord(value)) return false;
+  switch (value.kind) {
+    case 'trolley':
+      return isTrolleyView(value);
+    case 'carReturn':
+      return isCarReturnView(value);
+    case 'lounge':
+      return isLounge(value.lounge);
+    case 'flight':
+      return isFlightSideView(value);
+    case 'metro':
+      return isMetroSideView(value);
+    case 'street':
+      return isStreetSideView(value);
+    default:
+      return false;
+  }
+};
 const isVehicleState = (value: unknown): value is VehicleState =>
   isRecord(value) &&
   isVec3(value.pos) &&
@@ -1080,7 +1122,7 @@ const isStoryState = (data: Record<string, unknown>): boolean =>
   (data.search === undefined || isSearchView(data.search)) &&
   (data.ride === undefined || (isRecord(data.ride) && finite(data.ride.left) && typeof data.ride.ending === 'boolean')) &&
   (data.flight === undefined || isFlightView(data.flight)) &&
-  (data.saturday === undefined || (isRecord(data.saturday) && isByCharacter(data.saturday.cases, isCaseAt) && (data.saturday.soon === undefined || data.saturday.soon === true))) &&
+  (data.saturday === undefined || (isRecord(data.saturday) && isByCharacter(data.saturday.cases, isCaseAt))) &&
   (data.ownGames === undefined || (isRecord(data.ownGames) && isByCharacter(data.ownGames.progress, finite) && isByCharacter(data.ownGames.helping, isCharacterId))) &&
   [data.lying, data.napped, data.cup].every((list) => list === undefined || isCharacterList(list)) &&
   (data.demo === undefined || isDemoView(data.demo));
@@ -1122,7 +1164,7 @@ export function parseServerMessage(raw: string): ServerMessage | null {
         isWeatherSetting(data.weather) &&
         typeof data.chain === 'boolean' &&
         isRoomMode(data.mode) &&
-        (data.story === undefined || (isRecord(data.story) && Number.isSafeInteger(data.story.day) && Array.isArray(data.story.finishedDays) && data.story.finishedDays.every((day) => Number.isSafeInteger(day)) && (data.story.clock === undefined || finite(data.story.clock)))) &&
+        (data.story === undefined || (isRecord(data.story) && Number.isSafeInteger(data.story.day) && Array.isArray(data.story.finishedDays) && data.story.finishedDays.every((day) => Number.isSafeInteger(day)) && (data.story.clock === undefined || finite(data.story.clock)) && (data.story.finished === undefined || data.story.finished === true) && (data.story.cards === undefined || (Array.isArray(data.story.cards) && data.story.cards.every(isWeekCard))))) &&
         (data.paused === undefined || data.paused === true) &&
         (data.resumeIn === undefined || (finite(data.resumeIn) && data.resumeIn >= 0))
         ? message

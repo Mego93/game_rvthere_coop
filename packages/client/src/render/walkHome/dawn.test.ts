@@ -1,7 +1,7 @@
 import { TICK_DT } from '@lodgy/shared';
 import { describe, expect, it } from 'vitest';
 import { dawnAt } from './dawn';
-import { LAST_SECONDS, leaveMetro, newWalkHome, stepWalkHome, walkView } from './shared';
+import { LAST_SECONDS, leaveMetro, newWalkHome, stepWalkHome, walkView } from '@lodgy/shared';
 
 describe('the dawn', () => {
   it.each([0, 24, 120, 400])('goes from blue to peach without a jump when the last friend leaves at %s s', (last) => {

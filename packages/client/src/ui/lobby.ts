@@ -1,6 +1,7 @@
 import { CHAT_LIMIT, CHAT_FORM_STYLE, createChatForm, renderChatLines, type ChatLine, type SubmitResult } from './chat';
-import { CAMPAIGN, CHARACTER_IDS, ROOM_MODES, CHARACTER_NAMES, TIMES_OF_DAY, VEHICLE_IDS, WEATHER_SETTINGS, courseIds, defaultAppearance, getCourseDef, type Appearance, type LobbyMessage, type RoomSettings, type WeatherSetting } from '@lodgy/shared';
+import { CAMPAIGN, CHARACTER_IDS, ROOM_MODES, CHARACTER_NAMES, PLAYER_COLOURS, TIMES_OF_DAY, VEHICLE_IDS, WEATHER_SETTINGS, cardLine, courseIds, defaultAppearance, getCourseDef, type Appearance, type LobbyMessage, type RoomSettings, type WeatherSetting } from '@lodgy/shared';
 import { OPTION_ROWS, createPickerState, optionText, portraitModel, skinSwatch } from './characterPicker';
+import type { AlbumField } from './albumField';
 import { lobbyDayText } from './story/summaryView';
 
 export const VEHICLE_LABELS: Record<string, string> = { lodgy: 'Lodgy', rv: 'RV' };
@@ -9,6 +10,8 @@ export const weatherOptions = () => WEATHER_SETTINGS.map((id) => ({ value: id, t
 // The name a course shows in the lobby: its label, or its id when it has none.
 export const courseLabel = (id: string): string => getCourseDef(id)?.label ?? id;
 export const courseOptions = () => courseIds().map((id) => ({ value: id, text: courseLabel(id) }));
+const SATURDAY = 7;
+
 export const MODE_LABELS: Record<RoomSettings['mode'], string> = { race: 'Race', story: 'Story' };
 export const modeOptions = () => ROOM_MODES.map((id) => ({ value: id, text: MODE_LABELS[id] }));
 export const CHAIN_LABEL = 'Run all five stages';
@@ -44,7 +47,12 @@ export interface LobbyView {
   // The course select and the chain box belong to the race.
   showCourse: boolean;
   story: { dayText: string; finishedText: string } | null;
+  // The field for the album's secret word: on Saturday, and in a finished week.
+  album: boolean;
   showReset: boolean;
+  resetLabel: string;
+  // A finished week: its six cards, and whether this player may watch the ending again.
+  ending: { watch: boolean; cards: { name: string; title: string; number: string; colour: string }[] } | null;
   players: LobbyPlayerView[];
   showReady: boolean;
   localReady: boolean;
@@ -78,22 +86,28 @@ export function lobbyView(message: LobbyMessage, localId: string): LobbyView {
   const others = message.players.filter((entry) => entry.playerId !== message.adminId && entry.connected);
   const inStory = message.mode === 'story';
   const finished = message.story?.finishedDays ?? [];
+  const over = inStory && message.story?.finished === true;
+  const album = inStory && (over || message.story?.day === SATURDAY);
+  const cards = (message.story?.cards ?? []).map((card) => ({ name: CHARACTER_NAMES[card.friend], title: card.title, number: cardLine(card), colour: PLAYER_COLOURS[CHARACTER_IDS.indexOf(card.friend)]! }));
   return {
     isAdmin,
     settingsEditable: isAdmin,
     showMode: true,
     modeEditable: isAdmin,
     showCourse: !inStory,
-    story: inStory && message.story ? { dayText: lobbyDayText(message.story.day, message.story.clock), finishedText: finished.length > 0 ? `Finished days: ${finished.join(', ')}` : 'No days finished yet' } : null,
+    album,
+    story: over ? { dayText: 'The week is finished', finishedText: '' } : inStory && message.story ? { dayText: lobbyDayText(message.story.day, message.story.clock), finishedText: finished.length > 0 ? `Finished days: ${finished.join(', ')}` : 'No days finished yet' } : null,
     showReset: isAdmin && inStory,
+    resetLabel: over ? 'Start a new week' : 'Reset week',
+    ending: over ? { watch: isAdmin, cards } : null,
     showChain: !inStory && chainShown(message.courseId),
     chainEditable: isAdmin,
     settings: { courseId: message.courseId, vehicleId: message.vehicleId, timeOfDay: message.timeOfDay, weather: message.weather, chain: message.chain, mode: message.mode },
     players,
-    showReady: !isAdmin,
+    showReady: !isAdmin && !over,
     localReady: message.players.find((entry) => entry.playerId === localId)?.ready ?? false,
-    showStart: isAdmin,
-    startEnabled: isAdmin && others.every((entry) => entry.ready),
+    showStart: isAdmin && !over,
+    startEnabled: isAdmin && !over && others.every((entry) => entry.ready),
     attribution: OSM_ATTRIBUTION,
   };
 }
@@ -145,6 +159,8 @@ export interface LobbyHandlers {
   onTutorial(): void;
   // The admin confirmed Reset week.
   onResetWeek(): void;
+  // The admin of a finished week.
+  onWatchEnding(): void;
   // Sends a line typed or picked in the lobby chat; says whether it went.
   onChat(text: string): SubmitResult;
 }
@@ -269,6 +285,11 @@ const STYLE = `${CHAT_FORM_STYLE}
 #lobby-osm { font-size: 12px; color: var(--ink-soft); text-align: center; }
 #lobby-story { display: grid; gap: 4px; padding: 8px 10px; border-radius: var(--radius-ctl); background: var(--paper); }
 #lobby-story[hidden] { display: none; }
+#lobby-week-cards { list-style: none; margin: 4px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; }
+#lobby-week-cards[hidden], #lobby-watch[hidden] { display: none; }
+#lobby-week-cards li { display: grid; gap: 2px; padding: 6px 8px; border-radius: var(--radius-ctl); border-top: 4px solid; background: var(--paper); }
+#lobby-week-cards b { font-size: 15px; line-height: 1.2; }
+#lobby-week-cards span { font-size: 13px; }
 .lobby-story-line { margin: 0; font-weight: 600; }
 #lobby-reset-row[hidden], .lobby-row[hidden] { display: none; }
 #lobby-reset-row .ui-btn { flex: 1 1 0; }
@@ -328,7 +349,7 @@ function paintPortrait(portrait: HTMLElement, appearance: Appearance, withAddOns
 }
 
 // `portrait` gives the picture of a friend's own human, the same one the HUD shows; without it the flat shapes stay.
-export function createLobby(doc: Document, handlers: LobbyHandlers, portrait: (appearance: Appearance) => string | null = () => null): LobbyScreen {
+export function createLobby(doc: Document, handlers: LobbyHandlers, portrait: (appearance: Appearance) => string | null = () => null, albumField?: AlbumField): LobbyScreen {
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, id?: string, text?: string) => {
     const element = doc.createElement(tag);
     if (id) element.id = id;
@@ -370,7 +391,12 @@ export function createLobby(doc: Document, handlers: LobbyHandlers, portrait: (a
   resetConfirm.hidden = true;
   resetCancel.hidden = true;
   resetRow.append(reset, resetConfirm, resetCancel);
-  storyBox.append(storyDay, storyFinished, resetRow);
+  const weekCards = el('ul', 'lobby-week-cards');
+  const watch = el('button', 'lobby-watch', 'Watch the ending again');
+  watch.className = 'ui-btn';
+  watch.type = 'button';
+  watch.addEventListener('click', () => handlers.onWatchEnding());
+  storyBox.append(storyDay, storyFinished, weekCards, watch, ...(albumField ? [albumField.element] : []), resetRow);
   const players = el('ul', 'lobby-players');
   const picker = el('section', 'lobby-picker');
   picker.hidden = true;
@@ -735,6 +761,18 @@ export function createLobby(doc: Document, handlers: LobbyHandlers, portrait: (a
         storyDay.textContent = view.story.dayText;
         storyFinished.textContent = view.story.finishedText;
       }
+      weekCards.hidden = view.ending === null;
+      weekCards.replaceChildren(
+        ...(view.ending?.cards ?? []).map((card) => {
+          const item = el('li');
+          item.style.borderTopColor = card.colour;
+          item.append(el('b', undefined, card.title), el('span', undefined, `${card.name} · ${card.number}`));
+          return item;
+        }),
+      );
+      watch.hidden = view.ending?.watch !== true;
+      albumField?.show(view.album);
+      reset.textContent = view.resetLabel;
       resetRow.hidden = !view.showReset;
       if (!view.showReset) setResetStep('idle');
       const fresh = new Set(newPlayerIds(previous?.players ?? null, view.players));
@@ -772,6 +810,7 @@ export function createLobby(doc: Document, handlers: LobbyHandlers, portrait: (a
       root.hidden = false;
     },
     hide() {
+      albumField?.leave();
       pending = {};
       pickerState.reset();
       lastMessage = null;

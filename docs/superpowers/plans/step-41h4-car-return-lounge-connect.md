@@ -1,4 +1,4 @@
-# Step 41h-3: the car return and the lounge connected to Saturday
+# Step 41h-4: the car return and the lounge connected to Saturday
 
 Design: `docs/superpowers/specs/2026-12-24-saturday-design.md`: "The car return", "The lounge", "The side view", "Rewards and costs", "Joining, leaving, pausing and saving". The finished pieces and their rules: `saturday-car-return-and-lounge.md`, kept as they are unless a rule below says otherwise. The stage they plug into: `step-41h2-trolley-connect.md`.
 
@@ -45,6 +45,11 @@ Design: `docs/superpowers/specs/2026-12-24-saturday-design.md`: "The car return"
 18. Budgets with six friends in the running game: phone 110 calls and 450,000 triangles, desktop 180 and 1.2 M.
 19. `saturday.html` keeps working for both pieces.
 
+## After `main` brought the way home (step 41h-3)
+
+20. The way home's stages share `SideBuild`, `enterSide` and the client's `stageSwap`. The chain is `airport` drive, `carReturn`, `lounge`, `trolley`, `flight`, `home`. `SaturdayView.soon` goes: nothing says "coming soon" any more.
+21. The week's moments the flight looks back at are filled: `carCost` (who paid, the total; 0 for a free return) and one `video` for each friend who starred (his best likes, at least 1).
+
 ## Existing tests that change
 
 - `story/saturdayDay.test.ts` (the goals' list, `plane` after `lounge`, four statuses), `room.friday.test.ts` line 618, and in `room.saturday.test.ts` line 526, "at 8:00 at the villa…" and "is the goal after the car…": the list has `lounge`.
@@ -67,4 +72,4 @@ Design: `docs/superpowers/specs/2026-12-24-saturday-design.md`: "The car return"
 
 **Task 2, client** (rules 11 to 19), tests first for the pure parts. Then the real game (`npm run dev`, a saved week placed on Saturday, bots or several pages) from the bay to the trolley run, at 1280x720 and 667x375, with every picture looked at in full size, and draws and triangles read in the running game.
 
-**End:** review of the whole branch, every check, `ROADMAP.md` (row 41h-3, decisions, `needs sign-off`), pull request.
+**End:** review of the whole branch, every check, `ROADMAP.md` (row 41h-4, decisions, `needs sign-off`), pull request.

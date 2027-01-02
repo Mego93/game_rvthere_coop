@@ -33,7 +33,7 @@ export function saturdayModel(state: StoryStateMessage, input: SaturdayInput): S
   const view = state.saturday;
   if (!view) return null;
   const plain = (title: string, line: string, more: Partial<SaturdayModel> = {}): SaturdayModel => ({ title, line, urgent: false, prompt: null, mark: null, carrying: false, ...more });
-  if (input.onRoad) return view.soon ? plain('Car returned', 'The inspection is coming soon') : plain('Return the rental car', 'Stop in the bay at the end of the road');
+  if (input.onRoad) return plain('Return the rental car', 'Stop in the bay at the end of the road');
   const { me, present, feet, car } = input;
   const own = view.cases[me];
   const packed = present.filter((id) => view.cases[id] === 'car').length;

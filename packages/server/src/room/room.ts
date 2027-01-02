@@ -4,6 +4,8 @@ import {
   CAMPAIGN,
   CHAT_BURST,
   CHAT_PHRASES,
+  LAST_PHRASES,
+  type SideKind,
   CHAT_HISTORY,
   CHAT_REFILL_SECONDS,
   EMOTE_COOLDOWN,
@@ -180,6 +182,8 @@ export interface Room {
   // Lobby only, admin only: starts the story week over.
   resetWeek(by: RoomPlayer): ErrorReason | null;
   toLobby(by: RoomPlayer): ErrorReason | null;
+  // Admin, in the lobby of a finished week: line 14 and the walk once more.
+  watchEnding(by: RoomPlayer): ErrorReason | null;
   // Selects the next campaign course and enters the lobby; refused on the last course or one outside the campaign.
   next(by: RoomPlayer): ErrorReason | null;
   // Relays a valid chat line to every connected player and keeps it in the history; a player with no token left is ignored silently.
@@ -282,7 +286,10 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
   let creatorToken: string | null = null;
   let joinedByOthers = false;
   // The last CHAT_HISTORY chat lines; chatId counts lines from 1 and is never reset.
-  const chatHistory: ChatMessage[] = [];
+  // With each line, who it reached; all, where a stage did not limit it.
+  const chatHistory: { line: ChatMessage; heard: Set<string> | null }[] = [];
+  // The side stage each friend's page was last told it is on.
+  const toldSide = new Map<string, SideKind>();
   let chatId = 0;
 
   const broadcast = (message: ServerMessage) => {
@@ -427,7 +434,10 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
   const sideMessage = (stage: SideStage, player: RoomPlayer, effects: SideEffect[]) => {
     const view = stage.viewFor(player.playerId);
     if (!view) return;
+    // One friend leaves a stage without the others.
+    if (toldSide.get(player.playerId) !== view.kind) tellStage(player);
     player.sentFull = true;
+    effects = stage.effectsFor?.(player.playerId, effects) ?? effects;
     player.connection.send(JSON.stringify({ type: 'sideSnapshot', tick: worldTicks + tickOffset, ackSeq: player.queue.ackSeq(), side: view, ...(effects.length > 0 ? { effects } : {}) } satisfies SideSnapshotMessage));
   };
 
@@ -436,14 +446,29 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
     sideEffects = [];
   };
 
-  const stageMessage = (): StageMessage =>
-    side ? { type: 'stage', side: side.kind } : storyCourse !== null ? { type: 'stage', courseId: storyCourse, index: 0, of: 1, ...storyLook } : { type: 'stage', courseId: campaign[chainIndex!]!, index: chainIndex!, of: campaign.length };
+  const stageMessage = (player?: RoomPlayer): StageMessage =>
+    side ? { type: 'stage', side: (player && side.viewFor(player.playerId)?.kind) ?? side.kind } : storyCourse !== null ? { type: 'stage', courseId: storyCourse, index: 0, of: 1, ...storyLook } : { type: 'stage', courseId: campaign[chainIndex!]!, index: chainIndex!, of: campaign.length };
+
+  const tellStage = (player: RoomPlayer) => {
+    const message = stageMessage(player);
+    if ('side' in message) toldSide.set(player.playerId, message.side!);
+    player.connection.send(JSON.stringify(message));
+  };
+
+  // Those a friend's words and gestures reach; everyone, unless the stage has cut some off.
+  const hearing = (from: RoomPlayer): RoomPlayer[] | null => (side?.hears ? players.filter((to) => side!.hears!(from.playerId, to.playerId)) : null);
+  const relay = (heard: RoomPlayer[] | null, message: ServerMessage) => {
+    if (!heard) return broadcast(message);
+    for (const player of heard) if (player.connected) player.connection.send(JSON.stringify(message));
+  };
 
   const say = (player: RoomPlayer, text: string, now: number) => {
+    const heard = hearing(player);
+    if (heard && heard.length === 0) return;
     const line: ChatMessage = { type: 'chat', id: chatId, playerId: player.playerId, name: player.name, text, at: Math.floor(now) };
-    chatHistory.push(line);
+    chatHistory.push({ line, heard: heard && new Set(heard.map((to) => to.playerId)) });
     if (chatHistory.length > CHAT_HISTORY) chatHistory.shift();
-    broadcast(line);
+    relay(heard, line);
   };
 
   const random = config.random ?? Math.random;
@@ -458,11 +483,16 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
     characterOf: (playerId) => players.find((player) => player.playerId === playerId)?.appearance.characterId,
     world: () => world!,
     buildWorld: (courseId, story, vehicleId, race, look) => createRunWorld(story ? runNumber + 1 : runNumber, courseId, story, true, vehicleId, race, look?.weather),
-    buildSide: (build) => createSideStage(rapier, build, mixSeed(hashSeed(build.kind), runNumber), friendsIn()),
+    // Line 14's order and the street are each drawn afresh: neither can be worked out from the other or from the run.
+    buildSide(build) {
+      const draw = () => Math.floor(random() * 2 ** 32);
+      if (build.kind === 'metro') return createSideStage(rapier, build, draw(), friendsIn(), draw());
+      return createSideStage(rapier, build, mixSeed(hashSeed(build.kind), runNumber), friendsIn());
+    },
     swapSide(next) {
       const current = world;
-      const before = side;
       world = null;
+      side?.dispose();
       side = next;
       loaded.clear();
       waited = next.waits ? 0 : null;
@@ -473,8 +503,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       storyLook = null;
       for (const player of players) player.sentFull = false;
       current?.dispose();
-      before?.dispose();
-      broadcast(stageMessage());
+      for (const player of players) if (player.connected) tellStage(player);
       broadcastSide(next);
     },
     swapWorld(next, courseId, look) {
@@ -617,8 +646,9 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
     worldTicks += 1;
     director.afterSide(effects);
     if (phase !== 'playing') return true;
-    // The director may have gone on to the next stage.
-    if (side === stage && tick % SNAPSHOT_EVERY_TICKS === 0) broadcastSide(stage);
+    // The next stage is on, and has sent its own first snapshot.
+    if (side !== stage) return false;
+    if (tick % SNAPSHOT_EVERY_TICKS === 0) broadcastSide(stage);
     return false;
   };
 
@@ -640,6 +670,20 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
     phase = 'lobby';
     for (const player of players) player.ready = false;
     broadcastLobby();
+  };
+
+  // The counters and queues of a run that begins.
+  const newRun = () => {
+    for (const player of players) {
+      player.queue = createInputQueue();
+      player.sentFull = false;
+    }
+    lastSent.clear();
+    restarted = false;
+    tick = 0;
+    worldTicks = 0;
+    tickOffset = 0;
+    startTime = lastNow;
   };
 
   const connectedCount = () => players.filter((player) => player.connected).length;
@@ -764,12 +808,13 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
     },
     announce: broadcastLobby,
     catchUp(player) {
-      if (phase === 'playing' && (chainIndex !== null || storyCourse !== null)) player.connection.send(JSON.stringify(stageMessage()));
+      if (phase === 'playing' && side) tellStage(player);
+      else if (phase === 'playing' && (chainIndex !== null || storyCourse !== null)) player.connection.send(JSON.stringify(stageMessage()));
       if (phase === 'results' && lastResults) player.connection.send(JSON.stringify(lastResults));
       if (phase === 'playing') player.connection.send(JSON.stringify(tallyMessage()));
       // A paused story sends no state of its own.
       if (phase === 'playing' && paused && storyCourse !== null) player.connection.send(JSON.stringify(director.state(player.playerId)));
-      for (const line of chatHistory) player.connection.send(JSON.stringify({ ...line, replay: true }));
+      for (const { line, heard } of chatHistory) if (!heard || heard.has(player.playerId)) player.connection.send(JSON.stringify({ ...line, replay: true }));
     },
     setReady(player, ready) {
       if (phase !== 'lobby') return 'bad_phase';
@@ -810,6 +855,8 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
         director.ensureLoaded();
         // The week is still being read from the store.
         if (!director.loaded()) return 'bad_phase';
+        // Watched again or reset, but never played on.
+        if (director.finished()) return 'bad_phase';
       }
       // Built first: if it throws, the room is still in the lobby, untouched.
       const first = settings.chain ? campaign[0]! : settings.courseId;
@@ -820,16 +867,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       storyCourse = stage ? stage.courseId : null;
       storyLook = stage?.look ?? null;
       stageCarry = null;
-      for (const player of players) {
-        player.queue = createInputQueue();
-        player.sentFull = false;
-      }
-      lastSent.clear();
-      restarted = false;
-      tick = 0;
-      worldTicks = 0;
-      tickOffset = 0;
-      startTime = lastNow;
+      newRun();
       lastResults = null;
       world = fresh;
       phase = 'playing';
@@ -839,6 +877,25 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       if (story) director.begin();
       broadcastLobby();
       if (chainIndex !== null || story) broadcast(stageMessage());
+      return null;
+    },
+    watchEnding(by) {
+      const refused = refusal(by, 'lobby');
+      if (refused) return refused;
+      if (settings.mode !== 'story' || !director.finished()) return 'bad_phase';
+      runNumber += 1;
+      chainIndex = null;
+      stageCarry = null;
+      storyCourse = '';
+      storyLook = null;
+      newRun();
+      lastResults = null;
+      phase = 'playing';
+      clearPause();
+      resetTallies();
+      tallyAt = Number.NEGATIVE_INFINITY;
+      broadcastLobby();
+      director.watch();
       return null;
     },
     restartCourse(by) {
@@ -931,6 +988,7 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       if (player.chatTokens < 1 - 1e-6) return;
       player.chatTokens = Math.max(0, player.chatTokens - 1);
       chatId += 1;
+      side?.speak?.(player.playerId, { kind: text === LAST_PHRASES[player.appearance.characterId] ? 'phrase' : 'chat', text });
       say(player, text, now);
       // The quick phrase "Le mal est fait" is Huu's.
       if (storyCourse !== null && phase === 'playing' && !paused && text === CHAT_PHRASES[CHAT_PHRASES.length - 1]) director.say(player.playerId);
@@ -1029,7 +1087,8 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       // The same 1e-6 allowance as the chat bucket.
       if (now - player.emoteAt < EMOTE_COOLDOWN - 1e-6) return;
       player.emoteAt = now;
-      broadcast({ type: 'emote', playerId: player.playerId, emote });
+      side?.speak?.(player.playerId, { kind: 'emote', emote });
+      relay(hearing(player), { type: 'emote', playerId: player.playerId, emote });
     },
     setLoading(player, until) {
       player.loadingUntil = until;

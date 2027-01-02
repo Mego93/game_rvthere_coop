@@ -1,4 +1,4 @@
-import { BAY } from './shared';
+import { BAY } from '@lodgy/shared';
 
 // The dawn's light, worked out once into the vertex colours; the slow turn to peach is the material's colour, not this.
 

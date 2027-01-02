@@ -64,6 +64,8 @@ Made for this game, no third-party source: `agave.glb`, `cactus-tall.glb`, `fenc
 
 Far versions of files already credited under models/sketchfab, rendered or simplified from them: `far/reuse-palm-tall.glb`, `far/reuse-palm-slim.glb`, `far/reuse-palm-pair.glb`, `far/reuse-pine.glb`, `far/reuse-broadleaf.glb`, `far/reuse-adobe-house.glb`, `far/reuse-taxi.glb`, `far/reuse-car-sedan.glb`, `far/reuse-car-hatch.glb`, `far/reuse-scooter.glb`.
 
+`packages/client/public/models/arrival/light.glb`: simplified versions, made for this game, of files already credited under models/sketchfab and models/terminal (list and authors in `arrival/License.txt`).
+
 ## Sketchfab models (`models/sketchfab`)
 
 These models come from Sketchfab and are licensed CC BY 4.0 (Creative Commons Attribution 4.0 International, http://creativecommons.org/licenses/by/4.0/) except the coin, which is CC0 1.0. Each was modified: its textures were resized (at most 256 or 512 px) and re-encoded, and unused data was removed, by `scripts/assets/optimizeGlb.mjs`. The same notes sit in the folder's `License.txt`.
@@ -343,3 +345,9 @@ Wednesday's villa breakfast and the rainy street to the riad; phones load the `p
 The Paris street of the walk home. It also reuses the suitcase and trees credited above.
 
 - "Fontaine Wallace" by mauricesvay (https://sketchfab.com/mauricesvay). Source: https://sketchfab.com/3d-models/fontaine-wallace-5be06c9f4f904e71a4a85da53812b8e9 . Licence: CC BY 4.0. Used as `paris/fountain.glb`. Modified: the scanned ground removed, simplified, texture replaced by one bronze-green colour, scaled to 2.7 m.
+
+## models/walkHomePiano
+
+The walk home. Licensed CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/).
+
+- "Vintage Upright Piano" by Zack_Hawley (https://sketchfab.com/Zack_Hawley). Source: https://sketchfab.com/3d-models/vintage-upright-piano-535d2c6465d243c4a17dd87650fa2c88 . Licence: CC BY 4.0. Used as `walkHomePiano/upright-piano.glb`. Modified: floor removed, meshes joined, only the colour textures kept at 512 px.
