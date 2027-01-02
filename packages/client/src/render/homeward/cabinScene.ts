@@ -7,7 +7,7 @@ import { buildCabinSet, CABIN, createFolded, WINDOW_X } from './cabinSet';
 import { coffeeCup, createFlyers, glassOfWater, glowTexture, lapBlanket, paperBag, sleepBlanket, trayTable, zedTexture } from './cabinThings';
 import { createSideCamera, disposeTree } from './homewardKit';
 import { createFriends, type Friends } from './homewardPeople';
-import { FLIGHT_PART_SECONDS, type FlightEffect, type FlightView, type LuizThing, type PictureId } from './shared';
+import { FLIGHT_PART_SECONDS, type HomeFlightEffect as FlightEffect, type HomeFlightView as FlightView, type LuizThing, type PictureId } from '@lodgy/shared';
 
 // The flight seen from the side: give it the flight's view each frame, and draw `root` with `camera`.
 

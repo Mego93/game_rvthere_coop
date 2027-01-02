@@ -5,7 +5,7 @@ import { setLiteHumans } from '../humanRig';
 import { loadHumanSources, loadManifestModel } from '../modelTestHelper';
 import type { HumanSources } from '../models';
 import { createMetroScene, type MetroFigure, type MetroFrame, type MetroScene } from './metroScene';
-import type { MetroView } from './shared';
+import type { MetroView } from '@lodgy/shared';
 
 const human = vi.hoisted(() => ({ sources: null as unknown }));
 vi.mock('../models', async (original) => ({ ...(await original<typeof import('../models')>()), humanSources: () => human.sources as HumanSources | null }));

@@ -100,7 +100,7 @@ const consumeTwo = (first: Partial<PlayerInput>, second: Partial<PlayerInput> = 
   return { queue, tick: queue.next() };
 };
 
-test.each(['jump', 'interact', 'drop'] as const)('keeps a %s tap from the first of two consumed inputs', (button) => {
+test.each(['jump', 'interact', 'drop', 'use'] as const)('keeps a %s tap from the first of two consumed inputs', (button) => {
   const { tick, queue } = consumeTwo({ [button]: true, moveY: 1 });
   expect(queue.ackSeq()).toBe(2);
   expect(tick.input[button]).toBe(true);
@@ -122,12 +122,30 @@ test.each(['sprint', 'crouch'] as const)('(T6) a %s hold is not a tap: the first
   expect(held.tick.input[key]).toBe(true);
 });
 
-test('takes axes, aim, use, reel and slot from the second of two consumed inputs', () => {
+test('takes axes, aim, reel and slot from the second of two consumed inputs', () => {
   const { tick } = consumeTwo(
-    { moveX: 1, moveY: 1, yaw: 1, pitch: 1, use: true, reel: 1, slot: 1 },
-    { moveX: -1, moveY: -1, yaw: 2, pitch: 0.5, use: false, reel: -1, slot: 2 },
+    { moveX: 1, moveY: 1, yaw: 1, pitch: 1, reel: 1, slot: 1 },
+    { moveX: -1, moveY: -1, yaw: 2, pitch: 0.5, reel: -1, slot: 2 },
   );
   expect(tick.input).toEqual({ ...NEUTRAL_INPUT, moveX: -1, moveY: -1, yaw: 2, pitch: 0.5, reel: -1, slot: 2 });
+});
+
+// Pushing, buying and the burner count a press on the change from up to down.
+test.each([
+  ['a hold', [true, true, true, true, true, true]],
+  ['a tap in the skipped input', [true, false, false, false, false, false]],
+  ['a release', [true, true, false, false, false, false]],
+] as const)('%s of use stays one press through a long queue', (_name, uses) => {
+  const queue = createInputQueue();
+  uses.forEach((use, i) => queue.push(input(i + 1, { use })));
+  let down = false;
+  let presses = 0;
+  for (let i = 0; i < uses.length + 3; i++) {
+    const now = queue.next().input.use === true;
+    if (now && !down) presses += 1;
+    down = now;
+  }
+  expect(presses).toBe(1);
 });
 
 test('returns a single consumed input unchanged', () => {

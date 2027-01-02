@@ -1048,6 +1048,7 @@ async function playGolf(ctx: Awaited<ReturnType<typeof setup>>) {
 test('S8: a full two-player golf game applies the results, completes the goal and returns the group to the villa', async () => {
   const ctx = await toGolf();
   for (const player of ctx.players) ctx.week().friends[player.appearance.characterId].happiness = 20;
+  for (const player of ctx.players) ctx.week().friends[player.appearance.characterId].cash = 200;
   const before = JSON.parse(JSON.stringify(ctx.week())) as Week;
   const first = golfOf(ctx).order[0]!;
   const second = golfOf(ctx).order[1]!;
@@ -1070,6 +1071,11 @@ test('S8: a full two-player golf game applies the results, completes the goal an
   // The best player gained happiness, the worst paid from his cash.
   expect(ctx.friend(first).happiness).toBeGreaterThanOrEqual(before.friends[first].happiness + 15);
   expect(ctx.friend(second).cash).toBe(Math.max(0, before.friends[second].cash - 30));
+  const points = ended.scores[first]!.reduce((sum, n) => sum + n, 0);
+  expect(ctx.week().moments).toEqual([
+    { day: 'sunday', kind: 'golfBest', friends: [first], numbers: { points } },
+    { day: 'sunday', kind: 'coffeePaid', friends: [second], numbers: { dh: before.friends[second].cash - ctx.friend(second).cash } },
+  ]);
   // The clock runs again.
   const clock = ctx.week().clock;
   ctx.run(60);
@@ -1193,6 +1199,7 @@ test('S11: the win applies the medal happiness, sends raceResult, marks the bugg
   ctx.winAt(120);
   ctx.run(2);
   expect(ctx.lastOf('raceResult')).toEqual({ type: 'raceResult', time: 120, target: 160, medal: 'gold' });
+  expect(ctx.week().moments).toContainEqual({ day: 'monday', kind: 'buggyMedal', friends: ['sounile', 'luiz', 'huu'].filter((id) => ctx.week().moments.at(-1)!.friends.includes(id as never)), numbers: { medal: 1, seconds: 120 } });
   expect(statusOf(ctx, 'buggy')).toBe('done');
   expect(ctx.room.debugWorld()!.course.id).toBe('camp');
   expect(ctx.ofType('stage').map((message) => message.courseId)).toEqual(['villa', 'agafay', 'camp']);

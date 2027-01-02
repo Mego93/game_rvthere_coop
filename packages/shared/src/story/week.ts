@@ -1,6 +1,8 @@
 import { CHARACTER_IDS, type CharacterId } from '../characters';
 import { ITEM_KINDS } from '../constants';
 import type { GoalState } from './days';
+import { validMoments } from './homeward/moments';
+import type { WeekCard, WeekMoment } from './homeward/types';
 import {
   COFFEE_FAST, FAKE_REPUBLIC_BELOW, FAKE_REPUBLIC_OUTCOMES, FAKE_REPUBLIC_WEIGHTS, FOOD_FALL_PER_SECOND, GOAL_DONE_HAPPINESS, HUNGER_BELOW, HUNGER_HEALTH_PER_SECOND, HUU_PHRASE_WINDOW,
   LOUIS_COMPLAIN_COOLDOWN, LOUIS_COMPLAIN_HAPPINESS, MISSED_GOAL_HAPPINESS, NEED_START, PHONE_BUY_HAPPINESS, PHONE_SHOP_PRICES, RAPH_ANGER_FALL_PER_SECOND, RAPH_ANGER_FOOD_BELOW, RAPH_ANGER_MAX,
@@ -42,6 +44,12 @@ export interface Week {
   goals: GoalState[];
   finishedDays: number[];
   morning: Week | null;
+  // What happened, for the look back and the cards.
+  moments: WeekMoment[];
+  // The last words have been shown: the week goes no further.
+  finished?: true;
+  // The six cards of a finished week, made once.
+  cards?: WeekCard[];
 }
 
 export type Refusal = 'not_carried' | 'wrong_food' | 'not_for_sale' | 'not_enough_cash' | 'not_enough_bank' | 'bad_amount' | 'not_alexander' | 'not_luiz' | 'cooldown' | 'not_poor' | 'already_played' | 'bad_pick' | 'not_a_buyer' | 'already_bought';
@@ -68,7 +76,7 @@ const newFriend = (): FriendState => ({
 
 export function newWeek(): Week {
   const friends = Object.fromEntries(CHARACTER_IDS.map((id) => [id, newFriend()])) as Record<CharacterId, FriendState>;
-  const week: Week = { version: 2, day: 1, clock: 0, friends, goals: [], finishedDays: [], morning: null };
+  const week: Week = { version: 2, day: 1, clock: 0, friends, goals: [], finishedDays: [], morning: null, moments: [] };
   week.morning = copy(week);
   return week;
 }
@@ -306,11 +314,27 @@ const upgrade = (v: unknown, nested: boolean): unknown => {
   return { ...v, version: 2, friends, morning: !nested && v.morning !== null ? upgrade(v.morning, true) : v.morning };
 };
 
+const isText = (v: unknown): v is string => typeof v === 'string';
+const isCard = (v: unknown): v is WeekCard =>
+  isRecord(v) && CHARACTER_IDS.includes(v.friend as CharacterId) && isText(v.id) && isText(v.title) && isNum(v.number) && Array.isArray(v.unit) && v.unit.length === 2 && v.unit.every(isText);
+
+// The ending's fields are not worth losing a week over: what does not fit is dropped.
+const tidy = (week: Week): Week => {
+  const { finished, cards, ...rest } = week;
+  return {
+    ...rest,
+    moments: validMoments(Array.isArray(week.moments) ? week.moments : []),
+    ...(finished === true ? { finished } : {}),
+    ...(Array.isArray(cards) && cards.every(isCard) ? { cards } : {}),
+  };
+};
+
 // Null for anything that is not a week of version 1 or 2: the caller logs it and starts a new week.
 export function parseWeek(json: string): Week | null {
   try {
     const value = upgrade(JSON.parse(json), false);
-    return validWeek(value, false) ? value : null;
+    if (!validWeek(value, false)) return null;
+    return tidy(value.morning ? { ...value, morning: tidy(value.morning) } : value);
   } catch {
     return null;
   }

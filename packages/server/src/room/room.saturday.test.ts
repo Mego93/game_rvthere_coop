@@ -2,6 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import {
   BAY_FRONT,
   CASE_SPOTS,
+  type TrolleyView,
   CHARACTER_IDS,
   GOAL_DONE_HAPPINESS,
   NEUTRAL_INPUT,
@@ -193,7 +194,7 @@ describe('Saturday begins', () => {
     expect(ctx.state()).toMatchObject({ day: 7, night: false });
     expect(ctx.state().clock).toBeLessThan(2);
     expect(ctx.lastOf('lobby')).toMatchObject({ timeOfDay: 'midday', weather: 'clear' });
-    expect(ctx.state().goals.map((goal) => [goal.label, goal.status])).toEqual([['Pack the suitcases', 'pending'], ['Give back the rental car', 'pending'], ['Get Luiz to the plane', 'pending']]);
+    expect(ctx.state().goals.map((goal) => [goal.label, goal.status])).toEqual([['Pack the suitcases', 'pending'], ['Give back the rental car', 'pending'], ['Get Luiz to the plane', 'pending'], ['Fly home', 'pending'], ['Go home', 'pending']]);
     expect(ctx.cases()).toEqual({ sounile: 'car', rafael: 'car', nandan: 'car', alexander: 'car', luiz: 'bed', huu: 'bed' });
     expect(ctx.state().gateOpen).toBe(true);
     expect(ctx.state().dressing).toBeUndefined();
@@ -523,7 +524,7 @@ describe('saving', () => {
   test('a week saved on day 7 before there was a Saturday starts it from the morning', async () => {
     const ctx = await saturday({ week: (w) => { w.clock = 200; w.goals = [{ id: 'vibecode', status: 'done' }, { id: 'eat', status: 'done' }, { id: 'outing', status: 'pending' }]; } });
     expect(ctx.state().clock).toBeLessThan(2);
-    expect(ctx.state().goals.map((goal) => goal.id)).toEqual(['pack', 'returnCar', 'plane']);
+    expect(ctx.state().goals.map((goal) => goal.id)).toEqual(['pack', 'returnCar', 'plane', 'flightHome', 'walkHome']);
     expect(ctx.cases().luiz).toBe('bed');
     ctx.room.dispose();
   });
@@ -548,7 +549,7 @@ const happy = (ctx: Awaited<ReturnType<typeof saturday>>) => ctx.players.map((pl
 describe('the trolley run', () => {
   test('is the goal after the car: no world, side snapshots to each friend, the clock and the needs standing', async () => {
     const ctx = await onThePlane();
-    expect(ctx.state().goals.map((goal) => [goal.id, goal.status])).toEqual([['pack', 'missed'], ['returnCar', 'done'], ['plane', 'pending']]);
+    expect(ctx.state().goals.map((goal) => [goal.id, goal.status])).toEqual([['pack', 'missed'], ['returnCar', 'done'], ['plane', 'pending'], ['flightHome', 'pending'], ['walkHome', 'pending']]);
     const worlds = ctx.ofType('snapshot').length;
     const clock = ctx.state().clock;
     const food = ctx.week().friends.huu.food;
@@ -572,7 +573,7 @@ describe('the trolley run', () => {
     ctx.room.dispose();
   });
 
-  test('on time: each friend 5 happiness and the goal; the plane says it is coming soon for 6 s; saved, then the lobby', async () => {
+  test('on time: each friend 5 happiness and the goal; 6 s at the plane\'s door; saved, then the flight', async () => {
     const ctx = await onThePlane();
     const before = happy(ctx);
     ctx.nearPlane();
@@ -581,19 +582,18 @@ describe('the trolley run', () => {
     for (let i = 0; i < 300 && ctx.status('plane') !== 'done'; i++) ctx.run(1);
     expect(ctx.status('plane')).toBe('done');
     expect(happy(ctx)).toEqual(before.map((value) => Math.min(100, value + GOAL_DONE_HAPPINESS + 5)));
-    expect(ctx.toasts()).toContain('The flight is coming soon');
+    expect(ctx.week().moments).toEqual([{ day: 'saturday', kind: 'planeOnTime', friends: ['luiz', 'huu'], numbers: { seconds: expect.any(Number) } }]);
     ctx.seconds(1);
-    expect(ctx.state().saturday!.soon).toBe(true);
-    expect(ctx.lastOf('sideSnapshot').side.run.done).toBe(true);
+    expect((ctx.lastOf('sideSnapshot').side as TrolleyView).run.done).toBe(true);
     ctx.seconds(4.8);
-    expect(ctx.room.phase()).toBe('playing');
+    expect(ctx.room.debugSide()!.kind).toBe('trolley');
     ctx.seconds(0.4);
-    expect(ctx.room.phase()).toBe('lobby');
-    expect(ctx.room.debugSide()).toBeNull();
+    expect(ctx.room.debugSide()!.kind).toBe('flight');
+    expect(ctx.ofType('stage').at(-1)).toEqual({ type: 'stage', side: 'flight' });
     await flush();
     const saved = await ctx.saved();
     expect(saved.day).toBe(7);
-    expect(saved.goals.map((goal) => goal.status)).toEqual(['missed', 'done', 'done']);
+    expect(saved.goals.map((goal) => goal.status)).toEqual(['missed', 'done', 'done', 'pending', 'pending']);
     ctx.room.dispose();
   });
 
@@ -605,6 +605,7 @@ describe('the trolley run', () => {
     ctx.seconds(3);
     expect(ctx.status('plane')).toBe('done');
     expect(happy(ctx)).toEqual(before.map((value) => Math.min(100, value + GOAL_DONE_HAPPINESS)));
+    expect(ctx.week().moments.map((m) => m.kind)).toEqual(['planeLate']);
     ctx.room.dispose();
   });
 
@@ -690,13 +691,12 @@ describe('the trolley run', () => {
     ctx.room.dispose();
   });
 
-  test('reopened with Luiz at the plane: the gate only says the flight is coming soon', async () => {
+  test('reopened with Luiz at the plane: the gate leads straight to the flight', async () => {
     const ctx = await saturday({ week: (w) => { w.clock = 90; w.goals = [{ id: 'pack', status: 'done' }, { id: 'returnCar', status: 'done' }, { id: 'plane', status: 'done' }]; } });
     ctx.useGate();
-    expect(ctx.toasts()).toContain('The flight is coming soon');
-    expect(ctx.state().leavingIn).toBeUndefined();
-    ctx.seconds(8);
-    expect(ctx.world().course.id).toBe('villa');
+    expect(ctx.state().leavingIn).toBe(5);
+    ctx.seconds(5.2);
+    expect(ctx.room.debugSide()!.kind).toBe('flight');
     ctx.room.dispose();
   });
 });
@@ -712,7 +712,7 @@ describe('the whole of Saturday', () => {
       ctx.arrive();
       // The run's own scripted friends, through the game's input.
       const group = createScriptedGroup(ctx.lane());
-      for (let i = 0; i < 400 / TICK_DT && ctx.room.phase() === 'playing'; i++) {
+      for (let i = 0; i < 400 / TICK_DT && ctx.room.debugSide()?.kind === 'trolley'; i++) {
         const lane = group.inputs();
         for (const player of ctx.players) {
           const input = lane[player.appearance.characterId];
@@ -720,7 +720,7 @@ describe('the whole of Saturday', () => {
         }
         ctx.run(1);
       }
-      expect(ctx.room.phase()).toBe('lobby');
+      expect(ctx.room.debugSide()!.kind).toBe('flight');
       await flush();
       expect((await ctx.saved()).goals.find((goal) => goal.id === 'plane')!.status).toBe('done');
       expect((await ctx.saved()).day).toBe(7);
