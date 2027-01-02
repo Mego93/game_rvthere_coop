@@ -1061,7 +1061,8 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       return null;
     },
     pianoNote(player, { note, strength, at }, now) {
-      if (phase !== 'playing' || paused || !player.connected || !players.includes(player)) return;
+      // A release passes a pause, or the note would hang.
+      if (phase !== 'playing' || (paused && strength > 0) || !player.connected || !players.includes(player)) return;
       const to = side?.note?.(player.playerId, { note, strength, at }, now);
       if (!to?.length) return;
       const data = JSON.stringify({ type: 'pianoNote', note, strength, at } satisfies ServerMessage);

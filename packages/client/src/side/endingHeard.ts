@@ -30,3 +30,7 @@ export function createMetroSounds(): (view: MetroView, gone: boolean, effects: r
   };
 }
 
+const OVERDUE = 0.5;
+
+// After a hidden tab the queued strikes are long past and would all sound at once; a release always passes.
+export const inTime = <T extends { strength: number; when: number }>(due: readonly T[], now: number): T[] => due.filter((note) => note.strength === 0 || note.when > now - OVERDUE);

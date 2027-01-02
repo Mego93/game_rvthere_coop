@@ -11,6 +11,7 @@ import { createWalkPhotos, type WalkPhotos } from '../render/walkHomePiano/walkP
 import { createPianoPanel, type PianoPanel } from '../render/walkHomePiano/walkPianoPanel';
 import { createWalkScene, type WalkScene } from '../render/walkHomePiano/walkScene';
 import { createWalkSound, type WalkSound } from '../render/walkHomePiano/walkSound';
+import { inTime } from './endingHeard';
 import { blendStreet, createQuietMenu } from './endingModel';
 import type { SidePlace } from './sideStage';
 
@@ -122,7 +123,7 @@ export function createStreetPlace({ parent, me, appearance, lite, touch, audio, 
       takeGroup();
     }
     if (entered === 'inside') sound?.door();
-    for (const due of playback.due(seconds(), NEAR_SECONDS)) if (bus) sound?.strike(due.note, due.strength, bus.context.currentTime + Math.max(0, due.when - seconds()));
+    for (const due of inTime(playback.due(seconds(), NEAR_SECONDS), seconds())) if (bus) sound?.strike(due.note, due.strength, bus.context.currentTime + Math.max(0, due.when - seconds()));
   };
 
   return {

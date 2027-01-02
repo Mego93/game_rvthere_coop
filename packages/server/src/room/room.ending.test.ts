@@ -529,4 +529,26 @@ describe('Huu’s piano', () => {
     for (const player of [huu, rafael, nandan]) expect(ctx.of(player, 'pianoNote')).toEqual([]);
     ctx.room.dispose();
   });
+
+  test('a pause refuses his strikes, never a release', async () => {
+    const ctx = await ending({ characters: ['luiz', 'huu'] });
+    const [luiz, huu] = ctx.players as [RoomPlayer, RoomPlayer];
+    ctx.toMetro();
+    ctx.run(cutAt(2));
+    ctx.run(8);
+    const send = (fields: Partial<InputFields>, seconds: number) => {
+      ctx.holding.set(huu.playerId, fields);
+      ctx.run(seconds);
+    };
+    send({ moveX: 1 }, PIANO_X / PACE);
+    send({}, 0.1);
+    send({ use: true }, 0.1);
+    send({}, 0.2);
+    ctx.room.pianoNote(huu, { note: 60, strength: 84, at: 1 }, ctx.now());
+    expect(ctx.room.pause(ctx.admin, true)).toBeNull();
+    ctx.room.pianoNote(huu, { note: 62, strength: 84, at: 1.2 }, ctx.now());
+    ctx.room.pianoNote(huu, { note: 60, strength: 0, at: 1.4 }, ctx.now());
+    expect(ctx.of(luiz, 'pianoNote').map((m) => [m.note, m.strength])).toEqual([[60, 84], [60, 0]]);
+    ctx.room.dispose();
+  });
 });
