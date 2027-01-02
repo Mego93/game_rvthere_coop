@@ -17,6 +17,7 @@ export function createWalkPredictor(me: CharacterId): WalkPredictor {
   let acked = NONE;
   let home: WalkHomeState | null = null;
   let before = 0;
+  let pianist: WalkView['pianist'] = 'game';
   const step = (input: StreetInput) => {
     if (!home) return;
     before = home.friends[me]!.x;
@@ -36,6 +37,7 @@ export function createWalkPredictor(me: CharacterId): WalkPredictor {
         return;
       }
       const { x, speed, facing, seated, doorX, left } = walk;
+      pianist = walk.pianist;
       home = newWalkHome();
       home.left = left;
       home.lit = doorX !== null;
@@ -51,7 +53,8 @@ export function createWalkPredictor(me: CharacterId): WalkPredictor {
     view(alpha) {
       const drawn = home && walkView(home, me);
       if (!drawn || drawn.stage !== 'street') return null;
-      return { ...drawn, x: before + (drawn.x - before) * alpha };
+      // Huu is not in a friend's own street, so only the server knows that he plays.
+      return { ...drawn, pianist, x: before + (drawn.x - before) * alpha };
     },
   };
 }

@@ -48,6 +48,19 @@ describe('the walk moved ahead', () => {
     expect(predictor.view(1)).toMatchObject({ seated: true, x: PIANO_X });
   });
 
+  test('who plays the piano is what the server says, as a friend does not predict Huu', () => {
+    const server = home();
+    enterStreet(server, 'luiz');
+    server.friends.huu!.x = PIANO_X;
+    stepWalkHome(server, TICK_DT, { huu: { move: 0, use: true, played: false } });
+    const walk = walkView(server, 'luiz')!;
+    expect(walk.pianist).toBe('huu');
+    const predictor = createWalkPredictor('luiz');
+    predictor.correct({ kind: 'street', seed: 3, walk, idle: 0 }, 0);
+    predictor.record(1, right);
+    expect(predictor.view(1)!.pianist).toBe('huu');
+  });
+
   test('after the lamp he is moved to the same door', () => {
     const server = home();
     server.left = 5;
