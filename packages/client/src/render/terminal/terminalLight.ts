@@ -23,7 +23,13 @@ export const LAMPS: readonly Lamp[] = [
   ...[-18, -10, -2, 6].map((x) => lamp(x, 5.5, 58, 0.22, 5)),
 ];
 
-const floorOf = (zone: ZoneName, y: number): number => (zone === 'lounge' || zone === 'bridge+cabin' ? (ARRIVAL_ZONES.find((z) => z.name === zone && y >= z.floor - 0.7)?.floor ?? 0) : 0);
+// bakedLight runs once a vertex, so each zone's lamps and floors are picked out once.
+const lampsIn = new Map<ZoneName, Lamp[]>();
+for (const l of LAMPS) lampsIn.set(l.zone, [...(lampsIn.get(l.zone) ?? []), l]);
+const floorsOf = (name: ZoneName): number[] => ARRIVAL_ZONES.filter((z) => z.name === name).map((z) => z.floor);
+const raised: Partial<Record<ZoneName, number[]>> = { lounge: floorsOf('lounge'), 'bridge+cabin': floorsOf('bridge+cabin') };
+
+const floorOf = (zone: ZoneName, y: number): number => raised[zone]?.find((floor) => y >= floor - 0.7) ?? 0;
 
 // The light on a point with this normal in this zone, as factors of the surface's colour (linear).
 export function bakedLight(x: number, y: number, z: number, nx: number, ny: number, nz: number, zone: ZoneName): [number, number, number] {
@@ -31,11 +37,12 @@ export function bakedLight(x: number, y: number, z: number, nx: number, ny: numb
   let r = sky;
   let g = sky * 0.995;
   let b = sky * 0.985;
-  for (const l of LAMPS) {
-    if (l.zone !== zone) continue;
+  for (const l of lampsIn.get(zone) ?? []) {
     const dx = l.x - x;
     const dy = l.y - y;
     const dz = l.z - z;
+    // Clearly out of reach: skip before the dearer hypot, which still decides the rim.
+    if (dx * dx + dy * dy + dz * dz > l.radius * l.radius * 1.000001) continue;
     const d = Math.hypot(dx, dy, dz);
     if (d >= l.radius) continue;
     const fall = (1 - d / l.radius) ** 2;

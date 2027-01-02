@@ -1,18 +1,21 @@
-import { statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { getCourse } from '@lodgy/shared';
+import { ARRIVAL_ROUTES, getCourse } from '@lodgy/shared';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { describe, expect, it } from 'vitest';
 import { MOUNTAIN_PIECES, MINARET_PIECES, citySkyline, createCityStrip } from './arrivalBackdrop';
-import { placementsOf } from './arrivalScene';
+import { LIGHT_FILE, lightPack } from './arrivalLight';
+import { pourOutdoors } from './arrivalOutdoors';
+import { OUTDOOR_STEPS, placementsOf, standingOf } from './arrivalScene';
 import { createGroundDetail } from './arrivalGround';
 import { PROP_BUDGET } from './dressMap';
-import { MODEL_MANIFEST } from './modelManifest';
 import { loadManifestModel } from './modelTestHelper';
-import { createPropLayer } from './propLayer';
 
 // Every standing model of the street and its groups, drawn all at once.
 const PHONE_PROP_TRIANGLES = 500_000;
+// What a phone draws of them, all round the player, from the worst point of the routes.
+const PHONE_OUTDOOR_TRIANGLES = 120_000;
 const PUBLIC = join(import.meta.dirname, '../../public');
 const arrival = getCourse('arrival');
 
@@ -45,13 +48,25 @@ describe('step 43a2 budget (test 3)', () => {
     expect(MOUNTAIN_PIECES.length + MINARET_PIECES.length).toBeLessThanOrEqual(12);
   });
 
-  it('draws the street\'s models as instances, few meshes a model', async () => {
+  it('draws what stands outside in few triangles from anywhere on the three routes', async () => {
     const placements = placementsOf(arrival);
     expect(placements.length).toBeLessThanOrEqual(PROP_BUDGET.phone.cap);
     const models = new Map<string, THREE.Object3D>();
-    for (const key of new Set(placements.map((p) => p.key))) models.set(key, await loadManifestModel(key));
-    const layer = createPropLayer(new THREE.Group(), placements, MODEL_MANIFEST, { drawDistance: 90, shadows: false, model: (key) => models.get(key)?.clone() ?? null });
-    expect(layer.stats.instances).toBe(placements.length);
+    for (const key of new Set(placements.map((p) => p.key))) models.set(key, await loadManifestModel(key, true));
+    const bytes = readFileSync(join(PUBLIC, 'models', LIGHT_FILE));
+    const light = lightPack((await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '')).scene);
+    const outdoors = pourOutdoors(standingOf(placements), { phone: true, light, model: (key) => models.get(key)?.clone() ?? null });
+    expect(outdoors.pieces.list).toHaveLength(placements.length);
+    const triangles = () => outdoors.meshes.reduce((sum, mesh) => sum + (mesh.visible ? mesh.geometry.drawRange.count / 3 : 0), 0);
+    let most = 0;
+    for (const route of ARRIVAL_ROUTES) {
+      for (const { x, y, z } of route.points) {
+        outdoors.pieces.choose({ x, y: y + 1.6, z }, OUTDOOR_STEPS.phone, () => true);
+        for (const mesh of outdoors.meshes) mesh.refresh();
+        most = Math.max(most, triangles());
+      }
+    }
+    expect(most).toBeLessThanOrEqual(PHONE_OUTDOOR_TRIANGLES);
   }, 60_000);
 
   it('gives a phone one-mesh cars, and caps the street\'s meshes and triangles there', async () => {

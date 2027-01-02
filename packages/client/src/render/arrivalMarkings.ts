@@ -1,5 +1,6 @@
 import { PARKING, mulberry32, terrainHeightAt, type Box, type BuiltCourse } from '@lodgy/shared';
 import { FLAGS, FOUNTAIN, buildingOf, composedAt, coverPieces, palms, terminalDoors, terminalFront } from './arrivalLayout';
+import { wallsOf } from './arrivalWalls';
 import { groundYAt, walkLines, type PropPlacement } from './dressMap';
 import { PROP_THEMES } from './propLibrary';
 
@@ -53,22 +54,6 @@ export function markingCorners(m: Pick<Marking, 'x' | 'z' | 'w' | 'd' | 'yaw'>):
   });
 }
 
-const yawOf = (box: Box) => 2 * Math.atan2(box.rot.y, box.rot.w);
-
-// Whether (x, z) is inside a wall box that reaches the height y.
-function inWall(course: BuiltCourse, x: number, z: number, y: number): boolean {
-  for (const w of course.walls) {
-    if (y < w.center.y - w.halfExtents.y - 0.02 || y > w.center.y + w.halfExtents.y) continue;
-    const yaw = yawOf(w);
-    const dx = x - w.center.x;
-    const dz = z - w.center.z;
-    const lx = Math.cos(yaw) * dx - Math.sin(yaw) * dz;
-    const lz = Math.sin(yaw) * dx + Math.cos(yaw) * dz;
-    if (Math.abs(lx) <= w.halfExtents.x && Math.abs(lz) <= w.halfExtents.z) return true;
-  }
-  return false;
-}
-
 // Points across a rectangle: its corners, its middle and a point every metre along both sides.
 function across(c: Pick<Marking, 'x' | 'z' | 'w' | 'd' | 'yaw'>): { x: number; z: number }[] {
   const cos = Math.cos(c.yaw);
@@ -92,10 +77,11 @@ const FLAT = 0.015;
 function placed(course: BuiltCourse, c: Candidate, off = false): Marking | null {
   const base = groundYAt(course, c.x, c.z);
   if (base === null) return null;
+  const inWall = wallsOf(course);
   for (const p of across(c)) {
     const ground = groundYAt(course, p.x, p.z);
     if (ground === null || Math.abs(ground - base) > FLAT) return null;
-    if (inWall(course, p.x, p.z, base + 0.05)) return null;
+    if (inWall(p.x, p.z, base + 0.05)) return null;
     if (composedAt(p.x, p.z, 0.5)) return null;
     // Scattered marks stay off the gravel patches, which are drawn by their own meshes.
     if (off && terrainHeightAt(course, p.x, p.z) !== null) return null;
@@ -322,6 +308,7 @@ export function arrivalKerbs(course: BuiltCourse): Box[] {
   const front = terminalFront(course)[0]!.center.z;
   const frontKerb: readonly (readonly [number, number, number, number])[] = [[-39.5, front - 4.8, 39.5, front - 4.8]];
   const away = distanceToWalkLines(course);
+  const inWall = wallsOf(course);
   const boxes: Box[] = [];
   for (const [x0, z0, x1, z1] of [...KERB_EDGES, ...frontKerb]) {
     const length = Math.hypot(x1 - x0, z1 - z0);
@@ -351,7 +338,7 @@ export function arrivalKerbs(course: BuiltCourse): Box[] {
         const reach = KERB_STEP / 2;
         for (const [px, pz] of [-1, 0, 1].flatMap((u) => [-1, 0, 1].map((v) => (alongX ? [x + u * reach, z + (v * KERB_WIDTH) / 2] : [x + (v * KERB_WIDTH) / 2, z + u * reach])))) {
           const ground = groundYAt(course, px!, pz!);
-          if (ground === null || Math.abs(ground - base!) > FLAT || inWall(course, px!, pz!, base! + KERB_HEIGHT / 2)) keep = false;
+          if (ground === null || Math.abs(ground - base!) > FLAT || inWall(px!, pz!, base! + KERB_HEIGHT / 2)) keep = false;
         }
       }
       if (keep) run = run ? { from: run.from, to: i } : { from: i, to: i };

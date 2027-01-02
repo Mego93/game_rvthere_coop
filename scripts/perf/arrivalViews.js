@@ -1,0 +1,27 @@
+// Fixed pictures of the arrival, as the walking camera sees them: [name, feet, yaw, pitch]. Yaw 0 looks north (−z), pi south.
+const PI = Math.PI;
+export const VIEWS = [
+  ['start', [0, 0, 22], 0, 0],
+  ['passport-back', [0, 0, 8], PI, 0],
+  ['baggage', [-14, 0, 19], PI / 2, 0],
+  ['duty-free', [15, 0, 20], -PI / 3, 0],
+  ['hall-north', [3.5, 0, 1], 0, 0],
+  ['hall-west', [6, 0, -9], PI / 2, 0],
+  ['hall-east', [-6, 0, -9], -PI / 2, 0],
+  ['hall-back', [0, 0, -20], PI, 0.1],
+  ['front-door', [0, 0, -21], 0, 0],
+  ['lounge-east', [-30, 4, 7], -PI / 2, 0],
+  ['lounge-back', [0, 4, 9], PI, 0],
+  ['gallery', [0, 4, 6], 0, -0.15],
+  ['cabin', [4, 3.5, 58], PI / 2, 0],
+  ['apron', [-10, 0, 72], 0.2, 0.05],
+  ['apron-far', [20, 0, 68], 0.9, 0],
+  ['forecourt', [0, 0, -30], 0, 0],
+  ['forecourt-back', [0, 0, -50], PI, 0.05],
+  ['lane', [-10, 0, -80], -PI / 2, 0],
+  ['lane-back', [40, 0, -78.5], PI / 2, 0],
+  ['deck', [66, 3.5, -50], PI / 2, -0.05],
+  ['deck-south', [92, 3.5, -50], 0.4, -0.05],
+  ['service', [101, 0, -60], 0, 0],
+  ['stop', [68, 0, -98], 0.1, 0],
+];
