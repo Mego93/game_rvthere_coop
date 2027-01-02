@@ -4,7 +4,7 @@ import { canvasTexture } from '../signTexture';
 import { drawGroup, MADE_PICTURES } from './walkMade';
 import { pictureAt } from './shared';
 
-// The pictures on the walls: the album's, or the game's own where one is missing. None is kept longer than its stretch is near, and none is stored.
+// The pictures on the walls: the album's, or where one is missing a made-up one of the trip, taken inside the game; a drawn one if that cannot be had either. None is kept longer than its stretch is near, and none is stored.
 
 export interface WalkPicture {
   texture: THREE.Texture | null;
@@ -33,8 +33,10 @@ export interface WalkPhotosOptions {
   seed: number;
   most?: number; // the longest side of a texture, in pixels
   decode?: (blob: Blob, most: number) => Promise<DecodedPhoto>;
+  trip?: (name: number | 'group') => Promise<Blob | null>;
 }
 
+export const TRIP_PICTURES = 8;
 const MADE_SIDE = 768;
 const GROUP_SIDE = 1600;
 
@@ -60,12 +62,17 @@ async function decodePhoto(blob: Blob, most: number): Promise<DecodedPhoto> {
   }
 }
 
+async function fetchTrip(name: number | 'group'): Promise<Blob | null> {
+  const answer = await fetch(`/pictures/trip/${name === 'group' ? name : name + 1}.jpg`);
+  return answer.ok ? answer.blob() : null;
+}
+
 interface Entry {
   picture: WalkPicture | null;
   close?: () => void;
 }
 
-export function createWalkPhotos({ album, seed, most = 1024, decode = decodePhoto }: WalkPhotosOptions): WalkPhotos {
+export function createWalkPhotos({ album, seed, most = 1024, decode = decodePhoto, trip = fetchTrip }: WalkPhotosOptions): WalkPhotos {
   const held = new Map<number, Entry>();
   let gone = false;
 
@@ -77,31 +84,42 @@ export function createWalkPhotos({ album, seed, most = 1024, decode = decodePhot
     return { texture: canvasTexture(width, height, draw), aspect };
   };
 
-  const make = (slot: number): Entry => {
-    const entry: Entry = { picture: null };
-    const photos = album?.photos() ?? [];
-    const index = Math.max(0, pictureAt(slot, photos.length || MADE_PICTURES.length, seed));
-    const blob = photos[index];
-    if (!blob) {
-      entry.picture = made(index);
-      return entry;
+  // The first of these that can be had and read.
+  const firstOf = async (sources: readonly (() => Promise<Blob | null> | Blob | null)[], wanted: () => boolean): Promise<{ blob: Blob; photo: DecodedPhoto } | null> => {
+    for (const source of sources) {
+      try {
+        const had = source();
+        const blob = had instanceof Promise ? await had : had;
+        if (!wanted()) return null;
+        if (blob) return { blob, photo: await decode(blob, most) };
+      } catch {
+        // The next one takes its place, while it is still wanted.
+        if (!wanted()) return null;
+      }
     }
-    const still = () => !gone && held.get(slot) === entry;
-    decode(blob, most).then(
-      (photo) => {
-        if (!still()) return photo.close?.();
-        const texture = new THREE.Texture(photo.image as HTMLCanvasElement);
-        texture.colorSpace = THREE.SRGBColorSpace;
-        texture.anisotropy = 4;
-        texture.needsUpdate = true;
-        entry.picture = { texture, aspect: photo.width / photo.height };
-        entry.close = photo.close?.bind(photo);
-      },
-      () => {
-        if (still()) entry.picture = made(index);
-      },
-    );
-    return entry;
+    return null;
+  };
+
+  const hang = (slot: number): void => {
+    const entry: Entry = { picture: null };
+    held.set(slot, entry);
+    const photos = album?.photos() ?? [];
+    const index = Math.max(0, pictureAt(slot, photos.length || TRIP_PICTURES, seed));
+    const wanted = () => !gone && held.get(slot) === entry;
+    void firstOf([() => photos[index] ?? null, () => trip(index % TRIP_PICTURES)], wanted).then((found) => {
+      if (!wanted()) return found?.photo.close?.();
+      if (!found) {
+        entry.picture = made(index);
+        return;
+      }
+      const { photo } = found;
+      const texture = new THREE.Texture(photo.image as HTMLCanvasElement);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = 4;
+      texture.needsUpdate = true;
+      entry.picture = { texture, aspect: photo.width / photo.height };
+      entry.close = photo.close?.bind(photo);
+    });
   };
 
   const free = (entry: Entry) => {
@@ -124,18 +142,14 @@ export function createWalkPhotos({ album, seed, most = 1024, decode = decodePhot
         held.delete(slot);
         free(entry);
       }
-      for (const slot of wanted) if (!held.has(slot)) held.set(slot, make(slot));
+      for (const slot of wanted) if (!held.has(slot)) hang(slot);
     },
     at: (slot) => held.get(slot)?.picture ?? null,
     async group() {
-      const blob = album?.group();
-      if (blob) {
-        try {
-          (await decode(blob, most)).close?.();
-          return address(blob);
-        } catch {
-          // A file that cannot be read gives way to the drawn picture.
-        }
+      const found = await firstOf([() => album?.group() ?? null, () => trip('group')], () => true);
+      if (found) {
+        found.photo.close?.();
+        return address(found.blob);
       }
       const nothing = { url: '', free: () => {} };
       if (typeof document === 'undefined') return nothing;

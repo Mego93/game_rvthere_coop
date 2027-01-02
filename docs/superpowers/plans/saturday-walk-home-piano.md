@@ -20,7 +20,7 @@ Spec: `docs/superpowers/specs/2026-12-24-saturday-design.md`, "The walk home", "
 | `pictures.ts` | `pictureAt(slot, count, seed)` |
 | `index.ts` | all of it |
 
-`packages/client/src/render/walkHomePiano/`: `shared.ts` (the way to the rules until `@lodgy/shared` exports them), `walkSound.ts` + `walkSamples.ts`, `walkPianoPanel.ts`, `walkMade.ts` (pictures made by the game), `walkPhotos.ts` (album or made), `walkCredits.ts`, `walkOverlay.ts`, `walkBatch.ts`, `walkFacade.ts`, `walkFurniture.ts`, `walkSet.ts`, `walkAssets.ts`, `walkScene.ts`, `walkDemo.ts`, and the page `packages/client/walk-home-piano.html` (development only, not in the build).
+`packages/client/src/render/walkHomePiano/`: `shared.ts` (the way to the rules until `@lodgy/shared` exports them), `walkSound.ts` + `walkSamples.ts`, `walkPianoPanel.ts`, `walkMade.ts` (pictures made by the game), `walkPhotos.ts` (album, trip or made), `walkCredits.ts`, `walkOverlay.ts`, `walkBatch.ts`, `walkFacade.ts`, `walkFurniture.ts`, `walkSet.ts`, `walkAssets.ts`, `walkScene.ts`, `walkDemo.ts`, and the page `packages/client/walk-home-piano.html` (development only, not in the build).
 
 ## Shared types
 
@@ -75,7 +75,7 @@ type PianoNote = { note: number; strength: number; at: number }; // MIDI number;
 25. The arcade with the piano is in Huu's street only, centred on x = 14.
 26. Nothing in front of the lane may hide the friend (nothing taller than 0.5 m unless at most 0.4 m wide). Nothing blocky, no real brand, no address, no operator's logo.
 27. Phones: at most 110 draw calls and 450,000 triangles anywhere, Huu's arcade and the home included.
-28. No photo is kept: textures are made from the album's blobs when their stretch comes near, at most 1024 px, and freed after it. One that is missing or cannot be read is replaced by a picture made by the game. The made pictures are drawn on a canvas in code.
+28. No photo is kept: textures are made from the album's blobs when their stretch comes near, at most 1024 px, and freed after it. One that is missing or cannot be read is replaced by a made-up picture of the trip, taken inside the game (`public/pictures/trip/`), and by one drawn on a canvas if that file cannot be had either.
 
 **The sound**
 29. Everything is made in code: piano notes, wheels (louder with speed, silent at rest), the phone's buzz, the door. Friends hear Huu's notes softer, darker and with more echo. The game's piano comes in over 12 s and stops within 0.25 s when `pianist` becomes `huu`; nothing sounds in the stages `dark` and `words`.
