@@ -1,6 +1,7 @@
 import { terrainHeightAt, type Box, type BuiltCourse } from '@lodgy/shared';
 import * as THREE from 'three';
 import { composedAt, coverPieces, palms as streetPalms } from './arrivalLayout';
+import { wallsOf } from './arrivalWalls';
 import { groundYAt } from './dressMap';
 import { groundTexture, type TextureSet } from './groundTextures';
 
@@ -38,21 +39,6 @@ const PLANTER_BED = 1;
 
 const inside = (r: { x0: number; x1: number; z0: number; z1: number }, x: number, z: number) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1;
 
-const yawOf = (box: Box) => 2 * Math.atan2(box.rot.y, box.rot.w);
-
-function inWall(course: BuiltCourse, x: number, z: number, y: number): boolean {
-  for (const w of course.walls) {
-    if (y < w.center.y - w.halfExtents.y - 0.02 || y > w.center.y + w.halfExtents.y) continue;
-    const yaw = yawOf(w);
-    const dx = x - w.center.x;
-    const dz = z - w.center.z;
-    const lx = Math.cos(yaw) * dx - Math.sin(yaw) * dz;
-    const lz = Math.sin(yaw) * dx + Math.cos(yaw) * dz;
-    if (Math.abs(lx) <= w.halfExtents.x && Math.abs(lz) <= w.halfExtents.z) return true;
-  }
-  return false;
-}
-
 // What a point's surface is, by priority: grass beds, then the concrete yard, then slabs, the sidewalks and the terrace, then the plaza's pavers.
 function kindAt(palms: readonly { x: number; z: number }[], planters: readonly Box[], x: number, z: number): SurfaceKind | null {
   if (palms.some((p) => Math.abs(x - p.x) < PALM_BED && Math.abs(z - p.z) < PALM_BED) || MEDIANS.some((r) => inside(r, x, z))) return 'grass';
@@ -66,16 +52,28 @@ function kindAt(palms: readonly { x: number; z: number }[], planters: readonly B
 }
 
 // A cell is laid only where the ground under it is flat and exists, off the gravel mounds and clear of the wall boxes.
+const HALF = CELL / 2;
+const AROUND = [[-HALF, -HALF], [-HALF, HALF], [HALF, -HALF], [HALF, HALF]] as const;
+const PROBES = [-HALF, -HALF / 2, 0, HALF / 2, HALF].flatMap((dx) => [-HALF, -HALF / 2, 0, HALF / 2, HALF].map((dz) => [dx, dz] as const));
+
+// A cell is laid only where the ground under it is flat and exists, off the gravel mounds and clear of the wall boxes.
 function flatBase(course: BuiltCourse, x: number, z: number): number | null {
-  const h = CELL / 2;
-  const heights = [[0, 0], [-h, -h], [h, -h], [-h, h], [h, h]].map(([dx, dz]) => groundYAt(course, x + dx!, z + dz!));
-  if (heights.some((v) => v === null)) return null;
-  const known = heights as number[];
-  if (Math.max(...known) - Math.min(...known) > FLAT) return null;
-  for (const [dx, dz] of [-h, -h / 2, 0, h / 2, h].flatMap((dx) => [-h, -h / 2, 0, h / 2, h].map((dz) => [dx, dz] as const))) {
-    if (composedAt(x + dx!, z + dz!) || terrainHeightAt(course, x + dx!, z + dz!) !== null || inWall(course, x + dx!, z + dz!, known[0]! + 0.05)) return null;
+  // Cheapest first: any one failing probe drops the cell, so the order cannot change the result.
+  if (PROBES.some(([dx, dz]) => composedAt(x + dx, z + dz))) return null;
+  const base = groundYAt(course, x, z);
+  if (base === null) return null;
+  let low = base;
+  let high = base;
+  for (const [dx, dz] of AROUND) {
+    const v = groundYAt(course, x + dx, z + dz);
+    if (v === null) return null;
+    low = Math.min(low, v);
+    high = Math.max(high, v);
+    if (high - low > FLAT) return null;
   }
-  return known[0]!;
+  const inWall = wallsOf(course);
+  if (PROBES.some(([dx, dz]) => inWall(x + dx, z + dz, base + 0.05) || terrainHeightAt(course, x + dx, z + dz) !== null)) return null;
+  return base;
 }
 
 export function arrivalSurfaces(course: BuiltCourse): SurfaceRect[] {

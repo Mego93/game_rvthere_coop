@@ -1,0 +1,38 @@
+light.glb holds simplified versions, made for this game, of the geometry of the files below (no textures).
+Their authors, sources and licences are in ../sketchfab/License.txt and ../terminal/License.txt.
+Built by scripts/assets/buildArrivalLight.mjs.
+
+- sketchfab/baggage-cart.glb: Airport baggage equipment (cart) lowpoly by menX1151
+- sketchfab/bench-modern.glb: Modern Bench 1 by luca3d
+- sketchfab/bin.glb: Trash Can by longtail
+- sketchfab/bollard-post.glb: Street Bollard by FameProductions
+- sketchfab/booth-guard.glb: Guard Booth with interior by castleonsandYT
+- sketchfab/bus-stop-glass.glb: Bus stop by Mentailst
+- sketchfab/cafe-terrace.glb: Handpainted Terrace Set by Ellemieke25
+- sketchfab/car-hatch.glb: Low Poly Small car by scailman
+- sketchfab/car-hatch-phone.glb: Low Poly Small car by scailman
+- sketchfab/car-sedan.glb: Low-Poly Sedan car by scailman
+- sketchfab/car-sedan-phone.glb: Low-Poly Sedan car by scailman
+- sketchfab/drain-grate.glb: Draincover by ellisrb
+- sketchfab/flag-pole.glb: Animated Flag by noears6
+- sketchfab/fountain.glb: Fountain by yorre.detavernier
+- sketchfab/guard-booth.glb: Small Guard Booth by fdgasd7
+- sketchfab/hedge.glb: Hedge by Ingenuitee
+- sketchfab/lamp-post.glb: Street lamp (low poly) by pinokio21
+- terminal/lantern.glb: "Lowpoly moroccan lantern" by n-malmberg
+- terminal/lounge-armchair.glb: "Santa Monica Lounge - armchair 3D lowpoly" by mustafasahinfb
+- terminal/lounge-chesterfield.glb: "Couch" by victorberdugo1
+- sketchfab/luggage-trolley.glb: Gold Hotel Luggage Trolley (modified) by iDamian
+- sketchfab/minibus.glb: Passenger Van L2H3 GLX 2020 (modified) by aeroux
+- sketchfab/palm-tall.glb: Arabic Palmtree by rodrigogelmi
+- sketchfab/planter-urn.glb: Garden Urn by longtail
+- sketchfab/seats-row.glb: Airport Seats by Its_Bucks
+- sketchfab/suitcase-brown.glb: Suitcase by sergeilihandristov
+- sketchfab/suitcase-rolling.glb: Suitcase by arlinetjandra
+- sketchfab/suitcase-trunk.glb: Old Suitcase // Game Ready by Xlay3D
+- sketchfab/taxi.glb: E7 Taxi (modified) by TSB3DMODELS
+- sketchfab/taxi-yellow.glb: Taxi stylized lowpoly by strielecki
+- sketchfab/traffic-cone.glb: Traffic cone (Game ready) by PT34
+- sketchfab/wayfinding-totem.glb: Mall Directories by kapookkt
+
+Of files made for this game: terminal/aircraft-stair.glb, terminal/baggage-belt.glb, terminal/baggage-tug.glb, terminal/book-rack.glb, terminal/cafe-counter.glb, terminal/cafe-table.glb, terminal/coffee-machine.glb, terminal/dutyfree-display.glb, terminal/escalator.glb, terminal/flight-board.glb, terminal/floodlight.glb, terminal/fuel-truck.glb, terminal/galley.glb, terminal/info-desk.glb, terminal/jetbridge.glb, terminal/lounge-sofa.glb, terminal/passport-booth.glb, terminal/plane-seats.glb, terminal/potted-palm.glb, terminal/queue-post.glb, terminal/scanner-arch.glb, terminal/shelf-bottles.glb, terminal/shelf-goods.glb, terminal/stairs.glb, terminal/sweets-stand.glb, terminal/toilet-door.glb, terminal/vending-machine.glb, terminal/xray-belt.glb.
