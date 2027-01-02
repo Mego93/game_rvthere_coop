@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import type { Album } from '../../net/album';
 import { setLiteHumans } from '../humanRig';
 import { preloadAssets } from '../models';
-import { MELODY, closeMetro, createHands, createNoteGate, createPlayback, enterStreet, hearsHuu, newWalkHome, stepWalkHome, walkView, type PianoNote, type WalkFriend, type WalkInput } from './shared';
+import { MELODY, closeMetro, createHands, createNoteGate, createPlayback, enterStreet, hearsHuu, newWalkHome, stepWalkHome, walkView, type PianoNote, type WalkFriend, type StreetInput } from '@lodgy/shared';
 import { loadWalkAssets } from './walkAssets';
 import { creditsFor } from './walkCredits';
 import { createWalkOverlay } from './walkOverlay';
@@ -117,7 +117,7 @@ let huuPlayed = false;
 let nextNote = 0;
 let nextAt = 14;
 const hands = createHands();
-const script = (t: number): WalkInput => {
+const script = (t: number): StreetInput => {
   const x = state.friends.huu!.x;
   const seated = state.friends.huu!.seated;
   while (seated && t >= nextAt && (state.left ?? 99) > 12.5) {
@@ -142,7 +142,7 @@ addEventListener('keydown', (e) => keys.add(e.code));
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
 const pressed = { left: false, right: false, use: false };
-const typed = (): WalkInput => {
+const typed = (): StreetInput => {
   const seated = state.friends[me]!.seated;
   const move = (keys.has('ArrowRight') || pressed.right || (!seated && keys.has('KeyD')) ? 1 : 0) - (keys.has('ArrowLeft') || pressed.left || (!seated && keys.has('KeyA')) ? 1 : 0);
   const input = { move: rise && seated ? 1 : seated ? 0 : move, use: !seated && (keys.has('KeyE') || pressed.use), played };
@@ -182,10 +182,10 @@ const moves = pads.map(([name, text, place]) => {
 let elapsed = 0;
 let shown = false;
 let stage = 'street';
-const tick = (input: WalkInput) => {
+const tick = (input: StreetInput) => {
   elapsed += TICK_DT;
   if (elapsed >= metro) closeMetro(state);
-  const inputs: Partial<Record<CharacterId, WalkInput>> = { [me]: input };
+  const inputs: Partial<Record<CharacterId, StreetInput>> = { [me]: input };
   if (scripted) inputs.huu = script(elapsed);
   for (const effect of stepWalkHome(state, TICK_DT, inputs)) if (effect.kind === 'lamp') panel?.close();
 };
@@ -233,7 +233,7 @@ Object.assign(window, {
   walkDemo: {
     state, walk, renderer, audio, sound, panel,
     // For the pictures: he walks on for so many seconds, then it is drawn once.
-    play(seconds: number, input: Partial<WalkInput> = { move: 1 }) {
+    play(seconds: number, input: Partial<StreetInput> = { move: 1 }) {
       for (let t = 0; t < seconds; t += TICK_DT) tick({ move: 0, use: false, played: false, ...input });
       walk.snap();
       for (let i = 0; i < 30; i++) draw(1 / 30);

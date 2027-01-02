@@ -710,5 +710,3 @@ export const MADE_PICTURES: readonly MadePicture[] = [
   print('storm', 3 / 4, storm),
   print('atlas', 4 / 3, atlas),
 ];
-
-export const drawGroup = (context: CanvasRenderingContext2D, w: number, h: number): void => MADE_PICTURES[MADE_PICTURES.length - 1]!.draw(context, w, h);

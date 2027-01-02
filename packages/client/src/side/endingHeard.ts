@@ -1,4 +1,4 @@
-import { WALK_SPEED, type HomeFlightView, type MetroEffect, type MetroView, type WalkView } from '@lodgy/shared';
+import { type HomeFlightView, type MetroEffect, type MetroView } from '@lodgy/shared';
 import type { LoopName, SoundName } from '../audio/soundMap';
 
 // What is heard of the ending, from what is seen: each call is one frame.
@@ -30,14 +30,7 @@ export function createMetroSounds(): (view: MetroView, gone: boolean, effects: r
   };
 }
 
-export function createStreetSounds(): (view: WalkView) => Heard {
-  let buzzed = false;
-  return (view) => {
-    const { phase } = view;
-    const speed = Math.abs(view.speed);
-    const once: SoundName[] = phase === 'buzz' && !buzzed ? ['phoneBuzz'] : [];
-    if (phase === 'buzz') buzzed = true;
-    const quiet = phase === 'dark' || phase === 'words' || phase === 'done';
-    return { once, loops: { suitcaseWheels: loop(phase === 'street' && speed > 0.1, 0.9, Math.max(0.6, speed / WALK_SPEED)), streetPiano: loop(!quiet, 0.5) } };
-  };
-}
+const OVERDUE = 0.5;
+
+// After a hidden tab the queued strikes are long past and would all sound at once; a release always passes.
+export const inTime = <T extends { strength: number; when: number }>(due: readonly T[], now: number): T[] => due.filter((note) => note.strength === 0 || note.when > now - OVERDUE);

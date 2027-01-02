@@ -1,4 +1,5 @@
 import { CHARACTER_IDS, CHARACTER_NAMES, PLAYER_COLOURS, defaultAppearance, type Appearance, type CharacterId, type PlayerSnapshot } from '@lodgy/shared';
+import { CASE_TINTS, caseBase } from '../homeward/caseColours';
 import * as THREE from 'three';
 import { HUMAN_BONES } from '../humanRig';
 import type { ModelKey } from '../modelManifest';
@@ -6,7 +7,7 @@ import { instantiate } from '../models';
 import { createPlayerMesh, disposePlayerMesh, placePlayerMesh, seatPlayerMesh, setNameVisible } from '../playerMesh';
 import { canvasTexture } from '../signTexture';
 import { LANE_VIEW, createLaneCamera, type LaneCamera } from '../trolley/laneCamera';
-import type { WalkView } from './shared';
+import type { WalkView } from '@lodgy/shared';
 import type { WalkAssets } from './walkAssets';
 import { STRETCH, createWalkSet, type CreditPanel, type WalkSetPictures } from './walkSet';
 
@@ -55,8 +56,6 @@ const CASE_SCALE = 1.32;
 const CASE_LEAN = 0.62;
 // While he plays the camera looks lower, which lifts him and the piano above the keys laid over the bottom of the picture.
 const PLAY_FLOOR = -2.6;
-// By the friends' order: each has his own.
-const CASE_COLOURS = [0xb5523a, 0x2f7f86, 0xc79a3a, 0x5d8046, 0x6d4f96, 0xa84f6c] as const;
 const DUSK_LIMIT = 0.5;
 const DUSK_SECONDS = 90;
 
@@ -139,7 +138,7 @@ export function createWalkScene(options: WalkSceneOptions): WalkScene {
       const mesh = object as THREE.Mesh;
       if (!mesh.isMesh) return;
       const dyed = (mesh.material as THREE.MeshStandardMaterial).clone();
-      dyed.color.multiply(new THREE.Color(CASE_COLOURS[order % CASE_COLOURS.length]));
+      dyed.color.copy(caseBase(dyed)).multiply(new THREE.Color(CASE_TINTS[order % CASE_TINTS.length]));
       owned.push(dyed);
       mesh.material = dyed;
     });

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import type { Album } from '../../net/album';
 import { canvasTexture } from '../signTexture';
-import { drawGroup, MADE_PICTURES } from './walkMade';
-import { pictureAt } from './shared';
+import { MADE_PICTURES } from './walkMade';
+import { pictureAt } from '@lodgy/shared';
 
 // The pictures on the walls: the album's, or the game's own where one is missing. None is kept longer than its stretch is near, and none is stored.
 
@@ -36,7 +36,7 @@ export interface WalkPhotosOptions {
 }
 
 const MADE_SIDE = 768;
-const GROUP_SIDE = 1600;
+export const GROUP_PICTURE = '/pictures/trip/group.jpg';
 
 async function decodePhoto(blob: Blob, most: number): Promise<DecodedPhoto> {
   const bitmap = await createImageBitmap(blob, { imageOrientation: 'from-image' });
@@ -134,20 +134,11 @@ export function createWalkPhotos({ album, seed, most = 1024, decode = decodePhot
           (await decode(blob, most)).close?.();
           return address(blob);
         } catch {
-          // A file that cannot be read gives way to the drawn picture.
+          // A file that cannot be read gives way to the game's picture.
         }
       }
-      const nothing = { url: '', free: () => {} };
-      if (typeof document === 'undefined') return nothing;
-      const canvas = document.createElement('canvas');
-      canvas.width = GROUP_SIDE;
-      canvas.height = (GROUP_SIDE * 3) / 4;
-      const context = canvas.getContext('2d');
-      if (!context) return nothing;
-      drawGroup(context, canvas.width, canvas.height);
-      const drawn = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.92));
-      canvas.width = canvas.height = 0;
-      return drawn ? address(drawn) : nothing;
+      // The game's own picture of the six, made from the friends as they look in it.
+      return { url: GROUP_PICTURE, free: () => {} };
     },
     dispose() {
       gone = true;

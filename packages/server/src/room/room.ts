@@ -38,6 +38,7 @@ import {
   type BuiltCourse,
   type ChatMessage,
   type Emote,
+  type PianoNote,
   type ErrorReason,
   type PhoneAction,
   type InputFields,
@@ -187,6 +188,7 @@ export interface Room {
   setLoading(player: RoomPlayer, until: number): void;
   // Relays an emote to every connected player when the player is on foot in a run and the cooldown has passed; otherwise ignored silently.
   emote(player: RoomPlayer, emote: Emote, now: number): void;
+  pianoNote(player: RoomPlayer, note: PianoNote, now: number): void;
   // Spends the crew's coins on an item at a fuel station's counter; applies at once.
   buy(player: RoomPlayer, item: ShopItem): 'ok' | 'cannot_buy';
   // Runs the simulation ticks that are due at `now` and broadcasts snapshots.
@@ -1057,6 +1059,14 @@ export function createRoom(rapier: Rapier, config: RoomConfig, createdAt: number
       if (refused) return refused;
       director.reset();
       return null;
+    },
+    pianoNote(player, { note, strength, at }, now) {
+      // A release passes a pause, or the note would hang.
+      if (phase !== 'playing' || (paused && strength > 0) || !player.connected || !players.includes(player)) return;
+      const to = side?.note?.(player.playerId, { note, strength, at }, now);
+      if (!to?.length) return;
+      const data = JSON.stringify({ type: 'pianoNote', note, strength, at } satisfies ServerMessage);
+      for (const other of players) if (other.connected && to.includes(other.playerId)) other.connection.send(data);
     },
     emote(player, emote, now) {
       if (phase !== 'playing' || paused || !player.connected || !players.includes(player)) return;

@@ -1,13 +1,13 @@
 import { describe, expect, test } from 'vitest';
 import { CHARACTER_IDS, type CharacterId } from '../../characters';
 import { DOOR_AHEAD, LATE_PACE, PACE, PIANO_X } from './constants';
-import { closeMetro, enterStreet, hearsHuu, leaveStreet, newWalkHome, pianist, stepWalkHome, walkView, type WalkHomeState, type WalkInput, type WalkEffect } from './street';
+import { closeMetro, enterStreet, hearsHuu, leaveStreet, newWalkHome, pianist, stepWalkHome, walkView, type WalkHomeState, type StreetInput, type WalkEffect } from './street';
 
-const STILL: WalkInput = { move: 0, use: false, played: false };
-const go = (move: number): WalkInput => ({ move, use: false, played: false });
-const USE: WalkInput = { move: 0, use: true, played: false };
+const STILL: StreetInput = { move: 0, use: false, played: false };
+const go = (move: number): StreetInput => ({ move, use: false, played: false });
+const USE: StreetInput = { move: 0, use: true, played: false };
 
-function run(w: WalkHomeState, seconds: number, input: Partial<Record<CharacterId, WalkInput>> = {}, dt = 1 / 60): WalkEffect[] {
+function run(w: WalkHomeState, seconds: number, input: Partial<Record<CharacterId, StreetInput>> = {}, dt = 1 / 60): WalkEffect[] {
   const out: WalkEffect[] = [];
   for (let n = Math.round(seconds / dt); n > 0; n--) out.push(...stepWalkHome(w, dt, input));
   return out;
@@ -216,7 +216,7 @@ describe('the end of the street', () => {
     for (let step = 0; step < 2000; step++) {
       if (step % 240 === 0 && step / 240 < 6) enterStreet(w, CHARACTER_IDS[step / 240]!);
       if (step === 1200) closeMetro(w);
-      const inputs: Partial<Record<CharacterId, WalkInput>> = {};
+      const inputs: Partial<Record<CharacterId, StreetInput>> = {};
       for (const id of CHARACTER_IDS) inputs[id] = { move: random() * 1.8 - 1, use: random() < 0.1, played: false };
       stepWalkHome(w, dt, inputs);
       for (const id of CHARACTER_IDS) {

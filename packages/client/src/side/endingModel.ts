@@ -1,4 +1,4 @@
-import { CHARACTER_IDS, type CarriageFigure, type CharacterId, type FlightSideView, type MetroSideView, type MetroView, type StreetSideView, type WalkPhase } from '@lodgy/shared';
+import { CHARACTER_IDS, type CarriageFigure, type CharacterId, type FlightSideView, type MetroSideView, type MetroView, type StreetSideView, type WalkStage } from '@lodgy/shared';
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
@@ -22,8 +22,8 @@ export function blendMetro(a: MetroSideView, b: MetroSideView, t: number): Metro
 
 export function blendStreet(a: StreetSideView, b: StreetSideView, t: number): StreetSideView {
   const [from, to] = [a.walk, b.walk];
-  if (from.phase !== to.phase) return b;
-  return { ...b, walk: { ...to, x: mix(from.x, to.x, t), speed: mix(from.speed, to.speed, t), phaseSeconds: mix(from.phaseSeconds, to.phaseSeconds, t) } };
+  if (from.stage !== to.stage) return b;
+  return { ...b, walk: { ...to, x: mix(from.x, to.x, t), speed: mix(from.speed, to.speed, t), into: mix(from.into, to.into, t) } };
 }
 
 export const myStop = (view: Pick<MetroView, 'phase' | 'current'>, me: CharacterId): boolean => view.phase === 'open' && view.current === me;
@@ -43,15 +43,15 @@ export const offTrain = (view: Pick<MetroView, 'aboard' | 'current'>, cut: Reado
 const MENU_SECONDS = 3;
 
 // The menu button stands over the group photo and the last words for a moment after a touch or a key, so that nobody is locked in.
-export function createQuietMenu(): { touch(): void; hidden(phase: WalkPhase, now: number): boolean } {
+export function createQuietMenu(): { touch(): void; hidden(stage: WalkStage, now: number): boolean } {
   let touched = false;
   let until = 0;
   return {
     touch: () => (touched = true),
-    hidden(phase, now) {
+    hidden(stage, now) {
       if (touched) until = now + MENU_SECONDS;
       touched = false;
-      return (phase === 'group' || phase === 'dark' || phase === 'words' || phase === 'done') && now >= until;
+      return (stage === 'photo' || stage === 'dark' || stage === 'words' || stage === 'done') && now >= until;
     },
   };
 }

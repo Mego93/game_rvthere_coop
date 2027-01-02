@@ -1,5 +1,5 @@
 import { buzzSamples, doorSamples, pianoSamples, roomSamples, wheelSamples } from './walkSamples';
-import { gamePiano, type WalkStage } from './shared';
+import { gamePiano, type WalkStage } from '@lodgy/shared';
 
 // The walk's ears: Huu's notes, the game's own quiet piano, the suitcase's wheels, the phone and the door.
 

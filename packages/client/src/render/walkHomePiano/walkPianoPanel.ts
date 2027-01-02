@@ -1,4 +1,4 @@
-import { BLACK_CODES, createGuide, createHands, WHITE_CODES, type PianoNote } from './shared';
+import { BLACK_CODES, createGuide, createHands, WHITE_CODES, type PianoNote } from '@lodgy/shared';
 
 // The piano under the player's hands: a small keyboard with its letters on a desktop, large keys for several fingers on a phone.
 
@@ -34,6 +34,16 @@ export function keyLetters(map: { get(code: string): string | undefined } | null
   );
 }
 
+const OWN = new Set<string>([...WHITE_CODES, ...BLACK_CODES, 'KeyZ', 'KeyX', 'Space']);
+
+// What the piano takes of a key: nothing while typing, and no shortcut of the browser's.
+export function pianoKey(event: Pick<KeyboardEvent, 'code' | 'ctrlKey' | 'metaKey' | 'altKey' | 'target'>): 'rise' | 'note' | null {
+  const tag = (event.target as { tagName?: string } | null)?.tagName?.toUpperCase() ?? '';
+  if (event.ctrlKey || event.metaKey || event.altKey || ['INPUT', 'SELECT', 'TEXTAREA'].includes(tag)) return null;
+  if (event.code === 'ArrowLeft' || event.code === 'ArrowRight') return 'rise';
+  return OWN.has(event.code) ? 'note' : null;
+}
+
 const WHITE_SEMITONES = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17];
 // A black key sits on the line after these white keys.
 const BLACK_AFTER = [0, 1, 3, 4, 5, 7, 8];
@@ -53,7 +63,7 @@ export function keyUnder(x: number, y: number, width: number, height: number, wh
 }
 
 const CSS = `
-.walk-piano{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-family:"Inter Variable",system-ui,sans-serif;color:#f4ead6;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.walk-piano{position:fixed;inset:0;z-index:10;pointer-events:none;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-family:"Inter Variable",system-ui,sans-serif;color:#f4ead6;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 .walk-piano[hidden]{display:none}
 .walk-case{pointer-events:auto;touch-action:none;background:linear-gradient(#3b2417,#24150d);border-radius:16px 16px 0 0;box-shadow:0 -6px 30px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,226,180,.18);padding:8px 10px max(10px,env(safe-area-inset-bottom));box-sizing:border-box}
 .walk-keys{position:relative;touch-action:none;width:min(720px,84vw);height:min(190px,28vh);border-top:4px solid #7a1f1f}
@@ -263,12 +273,11 @@ export function createPianoPanel(parent: HTMLElement, options: PianoPanelOptions
 
   // The keys whose press the piano took: their release is the piano's too.
   const taken = new Set<string>();
-  const OWN = new Set<string>([...WHITE_CODES, ...BLACK_CODES, 'KeyZ', 'KeyX', 'Space']);
   let opened = 0;
   const keydown = (event: KeyboardEvent) => {
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
-    const rise = event.code === 'ArrowLeft' || event.code === 'ArrowRight';
-    if (!rise && !OWN.has(event.code)) return;
+    const kind = pianoKey(event);
+    if (!kind) return;
+    const rise = kind === 'rise';
     // The press that opened the piano is not a note.
     if (!rise && event.timeStamp <= opened) return;
     event.preventDefault();

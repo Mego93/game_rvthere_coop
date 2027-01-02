@@ -1,5 +1,7 @@
 # Saturday, part 2: the walk home (a piece that stands alone)
 
+**Replaced on 2027-01-01 by `saturday-walk-home-piano.md`, at the owner's choice. The street this plan built is removed; it stays in the history (#67).**
+
 Spec: `docs/superpowers/specs/2026-12-24-saturday-design.md`, "The walk home", "Afterwards", "The private album". The owner asked for a short plan and no wait for a go-ahead.
 
 **In:** the street, the walk, the suitcase, the credits on the walls, the photos, the door, the phone, the light, the last words.

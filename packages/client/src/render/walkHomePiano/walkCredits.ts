@@ -1,5 +1,5 @@
 import { CHARACTER_IDS, CHARACTER_NAMES, PLAYER_COLOURS, type CharacterId } from '@lodgy/shared';
-import { creditCards } from '../walkHome/creditCards';
+import { makers } from './walkMakers';
 
 // What the walls say, in order: the six friends, who made the game, and everyone whose work is in it. The licences stay in CREDITS.md.
 
@@ -19,8 +19,8 @@ const panels = (title: string, names: readonly string[], per = PER_PANEL): Credi
 // What everybody passes first.
 const FIRST: readonly CreditPanel[] = [
   { title: 'Six friends', lines: CHARACTER_IDS.map((id, i) => ({ text: CHARACTER_NAMES[id], colour: PLAYER_COLOURS[i]! })) },
-  // The owner confirms the names to put here.
-  { title: 'Made by', lines: [{ text: 'the friends, for the friends' }] },
+  // The owner's own word.
+  { title: 'Made by', lines: [{ text: 'slop' }] },
   ...panels('Made with', ['Three.js', 'Rapier', 'Vite', 'TypeScript', 'Node.js', 'MakeHuman', 'Claude Code']),
   { title: 'Thank you', lines: [{ text: 'for playing' }, { text: 'and for the trip' }] },
 ];
@@ -33,8 +33,7 @@ const OTHERS: readonly CreditPanel[] = [
 // The authors of the models come from the game's own credits file, so that a new one appears by himself.
 export function creditPanels(credits: string | null): readonly CreditPanel[] {
   const named = new Set(OTHERS.flatMap((panel) => panel.lines.map((line) => line.text)));
-  const makers = creditCards(credits).filter((card) => card.title === 'With work by').flatMap((card) => card.lines);
-  const modellers = makers.filter((name) => !named.has(name));
+  const modellers = makers(credits ?? '').filter((name) => !named.has(name));
   return [...FIRST, ...OTHERS, ...panels('Models', modellers, Math.max(PER_PANEL, Math.ceil(modellers.length / MODEL_PANELS)))];
 }
 

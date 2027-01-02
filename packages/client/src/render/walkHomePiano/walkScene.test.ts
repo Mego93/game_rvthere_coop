@@ -8,7 +8,7 @@ import { setLiteHumans } from '../humanRig';
 import type { ModelKey } from '../modelManifest';
 import type { HumanSources } from '../models';
 import { loadHumanSources, loadManifestModel } from '../modelTestHelper';
-import type { WalkView } from './shared';
+import type { WalkView } from '@lodgy/shared';
 import { creditsFor } from './walkCredits';
 import type { WalkAssets } from './walkAssets';
 import { createWalkScene, homecoming, originFor, type WalkScene } from './walkScene';
@@ -119,4 +119,19 @@ describe('the phone\'s limits (rule 27)', () => {
     expect(most.triangles).toBeLessThanOrEqual(450_000);
     scene.dispose();
   }, 30_000);
+});
+
+describe('the suitcase on the street', () => {
+  it("has the colour it had in the train: Huu's is pink", () => {
+    const model = () => new THREE.Group().add(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.7, 0.3), new THREE.MeshStandardMaterial({ color: 0x404040 })));
+    const scene = createWalkScene({ lite: true, me: 'huu', assets, creditAt: creditsFor('huu', null), game: (key) => (key === 'airport.suitcaseRolling' ? model() : null), pictures: { want: () => {}, at: () => null } });
+    let colour: THREE.Color | null = null;
+    scene.root.getObjectByName('suitcase')!.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (mesh.isMesh) colour = (mesh.material as THREE.MeshStandardMaterial).color;
+    });
+    const train = new THREE.Color(0x404040).lerp(new THREE.Color(0xffffff), 0.6).multiply(new THREE.Color(0xffbfd8));
+    expect(colour!.getHex()).toBe(train.getHex());
+    scene.dispose();
+  });
 });

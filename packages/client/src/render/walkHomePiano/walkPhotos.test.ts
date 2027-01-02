@@ -94,3 +94,14 @@ describe('createWalkPhotos', () => {
     expect(revoke).toHaveBeenCalledWith('blob:made-up');
   });
 });
+
+describe('without a group photo', () => {
+  it('shows the game’s picture of the six, also when the album’s cannot be read', async () => {
+    const none = createWalkPhotos({ album: album([]), seed: 1 });
+    expect((await none.group()).url).toBe('/pictures/trip/group.jpg');
+    const broken = createWalkPhotos({ album: album([], new Blob(['x'])), seed: 1, decode: () => Promise.reject(new Error('broken')) });
+    expect((await broken.group()).url).toBe('/pictures/trip/group.jpg');
+    const alone = createWalkPhotos({ album: null, seed: 1 });
+    expect((await alone.group()).url).toBe('/pictures/trip/group.jpg');
+  });
+});
